@@ -31,9 +31,28 @@ const RADIO_CERCANIA_METROS = 600; // ~5 a 6 cuadras del pedido
 const VENTAJA_MINIMA_CERCANIA_METROS = 250; // Al menos 2.5 cuadras más cerca que el #1 de la tabla
 const RADIO_FIN_VIAJE_ENCADENADO_METROS = 2000; // Máx. 2 km restantes para terminar viaje EN_CURSO (~4-5 min)
 const RADIO_DESTINO_ENCADENADO_METROS = 1500; // Máx. 1.5 km entre el destino del viaje actual y el nuevo pasajero
+export const ESPERA_GRACIA_SEGUNDOS = 180; // 3 minutos de cortesía luego de llegar a la puerta
 
 export const ofertasViajesMap = new Map<string, OfertaViajeState>();
 export const choferHeartbeatMap = new Map<string, number>();
+export const viajeEnCaminoAtMap = new Map<string, number>();
+
+function resolverEnCaminoAtMs(viaje: {
+  id: string;
+  estado?: string;
+  updatedAt?: Date | string | null;
+}): number | null {
+  if (viaje.estado !== 'EN_CAMINO') return null;
+  let ts = viajeEnCaminoAtMap.get(viaje.id);
+  if (!ts && viaje.updatedAt) {
+    const parsed = new Date(viaje.updatedAt).getTime();
+    if (Number.isFinite(parsed) && parsed > 0) {
+      ts = parsed;
+      viajeEnCaminoAtMap.set(viaje.id, ts);
+    }
+  }
+  return ts ?? null;
+}
 
 async function resolverChoferFallbackId(): Promise<string | undefined> {
   // 1) Priorizar chofer que actualmente tenga un viaje activo en curso (excluyendo ART programados en ACEPTADO)
@@ -2146,9 +2165,11 @@ export const choferController = {
           clienteId: viajeActual.clienteId,
           clienteTelefono: viajeActual.clienteTelefono || viajeActual.cliente?.telefono || null,
         });
+        const enCaminoAtMs = resolverEnCaminoAtMs(viajeActual);
         viajeActualConDeudas = {
           ...viajeActual,
           deudasPendientesPasajero,
+          ...(enCaminoAtMs ? { enCaminoAt: new Date(enCaminoAtMs).toISOString() } : {}),
         };
       }
 
@@ -2968,6 +2989,19 @@ export const choferController = {
         });
       }
 
+      if (estado === 'EN_CAMINO') {
+        if (viaje.estado !== 'EN_CAMINO' || !viajeEnCaminoAtMap.has(viaje.id)) {
+          viajeEnCaminoAtMap.set(viaje.id, Date.now());
+        }
+      } else if (estado === 'EN_CURSO' || estado === 'COMPLETADO' || estado === 'CANCELADO') {
+        viajeEnCaminoAtMap.delete(viaje.id);
+      }
+
+      const enCaminoAtMs = resolverEnCaminoAtMs(viajeActualizado);
+      const viajeConTimestamp: any = enCaminoAtMs
+        ? { ...viajeActualizado, enCaminoAt: new Date(enCaminoAtMs).toISOString() }
+        : viajeActualizado;
+
       // Si el viaje se completa o avanza y trae distancias, acumular al turno activo del chofer
       const choferId = viaje.choferId;
       if (choferId && ((distCon && distCon > 0) || (distSin && distSin > 0))) {
@@ -3122,7 +3156,7 @@ export const choferController = {
 
       res.json({
         success: true,
-        data: viajeActualizado,
+        data: viajeConTimestamp,
         siguienteViajeEncadenado,
         message: siguienteViajeEncadenado
           ? 'Viaje completado. Se activó automáticamente tu próximo viaje en cola.'
@@ -3485,6 +3519,24 @@ export const choferController = {
       let inicioEsperaActual = viaje.inicioEsperaActual;
 
       if (accion === 'INICIAR') {
+        if (viaje.estado === 'EN_CAMINO' && !viaje.enEspera && (viaje.tiempoEsperaSegundos || 0) === 0) {
+          const enCaminoAtMs = resolverEnCaminoAtMs(viaje);
+          if (enCaminoAtMs !== null) {
+            const transcurridosSeg = Math.max(0, Math.floor((Date.now() - enCaminoAtMs) / 1000));
+            if (transcurridosSeg < ESPERA_GRACIA_SEGUNDOS) {
+              const restantesSeg = ESPERA_GRACIA_SEGUNDOS - transcurridosSeg;
+              const mins = Math.floor(restantesSeg / 60);
+              const secs = restantesSeg % 60;
+              return res.status(400).json({
+                success: false,
+                esperaBloqueadaPorGracia: true,
+                segundosRestantesGracia: restantesSeg,
+                enCaminoAt: new Date(enCaminoAtMs).toISOString(),
+                message: `Esperá los 3 minutos de cortesía antes de activar la espera (faltan ${mins}:${secs < 10 ? '0' : ''}${secs}).`,
+              });
+            }
+          }
+        }
         enEspera = true;
         inicioEsperaActual = new Date();
       } else if (accion === 'PAUSAR') {

@@ -184,6 +184,9 @@ export default function ChoferApp() {
   const [pinInput, setPinInput] = useState('');
   const [validatingPin, setValidatingPin] = useState(false);
   const [pinError, setPinError] = useState('');
+  const [segundosGraciaRestantes, setSegundosGraciaRestantes] = useState<number>(0);
+  const autoOpenedPinTripIdRef = useRef<string | null>(null);
+  const localEnCaminoAtRef = useRef<{ tripId: string; ts: number } | null>(null);
 
   // Helpers para fechas y horarios de viajes de ART programados en cola de espera
   const getLocalDateOnly = (dateInput: any): string => {
@@ -649,7 +652,9 @@ export default function ChoferApp() {
   const avisarLlegadaEnPuerta = async () => {
     if (!viajeActual || actionLoading) return;
     if (String(viajeActual.id).startsWith('viaje-test')) {
-      setViajeActual({ ...viajeActual, estado: 'EN_CAMINO' });
+      const nowIso = new Date().toISOString();
+      localEnCaminoAtRef.current = { tripId: viajeActual.id, ts: Date.now() };
+      setViajeActual({ ...viajeActual, estado: 'EN_CAMINO', enCaminoAt: nowIso });
       toast.success('Avisamos al cliente que estás esperando afuera');
       return;
     }
@@ -661,6 +666,10 @@ export default function ChoferApp() {
       if (res.success && res.data) {
         acceptedAtRef.current = Date.now();
         previousViajeIdRef.current = res.data.id;
+        localEnCaminoAtRef.current = {
+          tripId: res.data.id,
+          ts: res.data.enCaminoAt ? new Date(res.data.enCaminoAt).getTime() : Date.now(),
+        };
         viajeActualRef.current = res.data;
         setViajeActual(res.data);
         toast.success('Avisamos al cliente que estás esperando afuera en la puerta');
@@ -1035,6 +1044,19 @@ export default function ChoferApp() {
   const toggleEspera = async () => {
     if (!viajeActual || actionLoading) return;
     const accion = viajeActual.enEspera ? 'PAUSAR' : 'INICIAR';
+    if (
+      accion === 'INICIAR' &&
+      viajeActual.estado === 'EN_CAMINO' &&
+      segundosGraciaRestantes > 0 &&
+      !(Number(viajeActual.tiempoEsperaSegundos) > 0)
+    ) {
+      const mins = Math.floor(segundosGraciaRestantes / 60);
+      const secs = segundosGraciaRestantes % 60;
+      toast(`Esperá los 3 minutos de cortesía (faltan ${mins}:${secs < 10 ? '0' : ''}${secs}).`, {
+        icon: '⏳',
+      });
+      return;
+    }
     setActionLoading(true);
     try {
       const res = await choferService.controlarEspera(viajeActual.id, accion);
@@ -1051,12 +1073,79 @@ export default function ChoferApp() {
       } else {
         toast.error(res.message || 'Error al modificar espera');
       }
-    } catch {
-      toast.error('Error al controlar espera');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Error al controlar espera');
     } finally {
       setActionLoading(false);
     }
   };
+
+  // Apertura automática de pantalla de código PIN al llegar a la puerta (EN_CAMINO)
+  useEffect(() => {
+    if (!viajeActual) {
+      autoOpenedPinTripIdRef.current = null;
+      localEnCaminoAtRef.current = null;
+      return;
+    }
+    if (viajeActual.estado !== 'EN_CAMINO') {
+      if (viajeActual.estado !== 'ACEPTADO') {
+        setIsModalPinOpen(false);
+      }
+      return;
+    }
+    if (viajeActual.codigoPin && autoOpenedPinTripIdRef.current !== viajeActual.id) {
+      autoOpenedPinTripIdRef.current = viajeActual.id;
+      setPinInput('');
+      setPinError('');
+      setIsModalPinOpen(true);
+    }
+  }, [viajeActual?.id, viajeActual?.estado, viajeActual?.codigoPin]);
+
+  // Cuenta regresiva de 3 minutos (180s) de cortesía desde la llegada a puerta
+  useEffect(() => {
+    if (
+      !viajeActual ||
+      viajeActual.estado !== 'EN_CAMINO' ||
+      viajeActual.enEspera ||
+      Number(viajeActual.tiempoEsperaSegundos) > 0
+    ) {
+      setSegundosGraciaRestantes(0);
+      return;
+    }
+
+    let llegadaMs: number | null = null;
+    if (viajeActual.enCaminoAt) {
+      const parsed = new Date(viajeActual.enCaminoAt).getTime();
+      if (Number.isFinite(parsed) && parsed > 0) llegadaMs = parsed;
+    }
+    if (!llegadaMs && localEnCaminoAtRef.current?.tripId === viajeActual.id) {
+      llegadaMs = localEnCaminoAtRef.current.ts;
+    }
+    if (!llegadaMs && viajeActual.updatedAt) {
+      const parsedUpd = new Date(viajeActual.updatedAt).getTime();
+      if (Number.isFinite(parsedUpd) && parsedUpd > 0) llegadaMs = parsedUpd;
+    }
+    if (!llegadaMs) {
+      llegadaMs = Date.now();
+    }
+    localEnCaminoAtRef.current = { tripId: viajeActual.id, ts: llegadaMs };
+
+    const updateGracia = () => {
+      const transcurridos = Math.max(0, Math.floor((Date.now() - (llegadaMs as number)) / 1000));
+      setSegundosGraciaRestantes(Math.max(0, 180 - transcurridos));
+    };
+
+    updateGracia();
+    const timer = setInterval(updateGracia, 1000);
+    return () => clearInterval(timer);
+  }, [
+    viajeActual?.id,
+    viajeActual?.estado,
+    viajeActual?.enCaminoAt,
+    viajeActual?.updatedAt,
+    viajeActual?.enEspera,
+    viajeActual?.tiempoEsperaSegundos,
+  ]);
 
   // Cronómetro en vivo de espera del viaje actual (sumando segundo a segundo en tiempo real)
   const [segundosEsperaLive, setSegundosEsperaLive] = useState<number>(0);
@@ -1160,6 +1249,61 @@ export default function ChoferApp() {
   }, [viajeActual, tripDistanceRef.current?.con]);
 
   const debeMostrarPeajes = esViajeLargaDistancia || mostrarPeajesManual || (parseFloat(peajesInputChofer) > 0);
+
+  const renderEsperaControl = (variant: 'card' | 'modal' = 'card') => {
+    if (!viajeActual || !['EN_CAMINO', 'EN_CURSO'].includes(viajeActual.estado)) {
+      return null;
+    }
+
+    const bloqueadaPorGracia =
+      viajeActual.estado === 'EN_CAMINO' &&
+      segundosGraciaRestantes > 0 &&
+      !viajeActual.enEspera &&
+      !(Number(viajeActual.tiempoEsperaSegundos) > 0);
+
+    const minsGracia = Math.floor(segundosGraciaRestantes / 60);
+    const secsGracia = segundosGraciaRestantes % 60;
+    const timerGraciaStr = `${minsGracia}:${secsGracia < 10 ? '0' : ''}${secsGracia}`;
+    const isModal = variant === 'modal';
+
+    if (bloqueadaPorGracia) {
+      return (
+        <div className="space-y-1">
+          <button
+            type="button"
+            disabled
+            className={`w-full ${isModal ? 'py-2.5 px-3 text-xs' : 'py-3.5 px-4 text-sm'} rounded-2xl font-semibold flex items-center justify-center gap-2 border border-amber-500/25 bg-amber-500/10 text-amber-300/90 cursor-not-allowed opacity-90`}
+          >
+            <Clock className="w-4 h-4 shrink-0 text-amber-400" />
+            <span>CORTESÍA 3 MIN · ESPERA EN {timerGraciaStr}</span>
+          </button>
+          <p className="text-[11px] text-slate-400 text-center">
+            Pasajero notificado. Pasados los 3 min podrás activar la espera.
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <button
+        type="button"
+        onClick={toggleEspera}
+        disabled={actionLoading}
+        className={`w-full ${isModal ? 'py-2.5 px-3 text-xs' : 'py-3.5 px-4 text-sm'} rounded-2xl font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer border ${
+          viajeActual.enEspera
+            ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-200'
+            : 'bg-slate-800/80 hover:bg-slate-800 border-white/10 text-slate-200'
+        }`}
+      >
+        <Clock className={`w-4 h-4 shrink-0 ${viajeActual.enEspera ? 'text-amber-300 animate-spin' : 'text-amber-400'}`} />
+        <span>
+          {viajeActual.enEspera
+            ? `ESPERA ACTIVA (${minutosEsperaChofer}:${segundosRestantesChofer < 10 ? '0' : ''}${segundosRestantesChofer}) — TOCAR PARA PAUSAR`
+            : 'ACTIVAR ESPERA'}
+        </span>
+      </button>
+    );
+  };
 
   if (!user) return null;
 
@@ -2274,25 +2418,7 @@ export default function ChoferApp() {
 
             {/* Botón de Espera + Botón de Acción Principal siempre visible al pie */}
             <div className="pt-1 flex flex-col gap-2.5">
-              {['EN_CAMINO', 'EN_CURSO'].includes(viajeActual.estado) && (
-                <button
-                  type="button"
-                  onClick={toggleEspera}
-                  disabled={actionLoading}
-                  className={`w-full py-3.5 px-4 rounded-2xl text-sm font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer border ${
-                    viajeActual.enEspera
-                      ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-200'
-                      : 'bg-slate-800/80 hover:bg-slate-800 border-white/10 text-slate-200'
-                  }`}
-                >
-                  <Clock className={`w-4 h-4 shrink-0 ${viajeActual.enEspera ? 'text-amber-300 animate-spin' : 'text-amber-400'}`} />
-                  <span>
-                    {viajeActual.enEspera
-                      ? `ESPERA ACTIVA (${minutosEsperaChofer}:${segundosRestantesChofer < 10 ? '0' : ''}${segundosRestantesChofer}) — TOCAR PARA PAUSAR`
-                      : 'ACTIVAR ESPERA'}
-                  </span>
-                </button>
-              )}
+              {renderEsperaControl('card')}
 
               {viajeActual.estado === 'ACEPTADO' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -3333,7 +3459,7 @@ export default function ChoferApp() {
       {/* Modal de Validación de PIN de Abordaje (Estilo Uber) */}
       {isModalPinOpen && viajeActual && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-sm w-full p-5 shadow-2xl text-center space-y-4 animate-in fade-in zoom-in-95">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-sm w-full max-h-[92vh] overflow-y-auto p-5 shadow-2xl text-center space-y-4 animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
@@ -3445,6 +3571,21 @@ export default function ChoferApp() {
               >
                 {validatingPin ? 'Validando código...' : 'Validar e Iniciar Viaje'}
               </button>
+            </div>
+
+            {/* Control de Espera debajo del PIN (con regla de 3 minutos de cortesía) */}
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 text-left">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Tiempo de espera en puerta
+                </span>
+                {(viajeActual.enEspera || Number(viajeActual.tiempoEsperaSegundos) > 0) && (
+                  <span className="text-xs font-bold text-amber-500 dark:text-amber-400">
+                    +${costoEsperaChoferLive.toLocaleString('es-AR')}
+                  </span>
+                )}
+              </div>
+              {renderEsperaControl('modal')}
             </div>
           </div>
         </div>

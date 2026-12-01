@@ -12,7 +12,8 @@
   },
   "android": {
     "allowMixedContent": false,
-    "backgroundColor": "#0b1120",
-    "useLegacyBridge": true
+    "backgroundColor": "#060b16",
+    "useLegacyBridge": true,
+    "adjustMarginsForEdgeToEdge": "force"
   }
 }

@@ -2946,3 +2946,110 @@ test('APK/GPS choferController.actualizarUbicacion valida coordenadas y actualiz
     limpiarGpsChofer(choferTestId, vehiculoTestId);
   }
 });
+
+test('ESPERA/GRACIA choferController.controlarEspera bloquea espera antes de 3 minutos en EN_CAMINO y la habilita luego', async () => {
+  const { viajeEnCaminoAtMap } = await import('../src/controllers/choferController');
+  const viajeGraciaId = 'viaje-gracia-test-1';
+
+  try {
+    // 1. Llegó hace 45 segundos -> debe rechazar INICIAR espera por regla de 3 minutos (180s)
+    viajeEnCaminoAtMap.set(viajeGraciaId, Date.now() - 45_000);
+    const resEarly = createMockRes();
+    let updateCalled = false;
+
+    await withPatches(
+      [
+        [
+          prisma.viaje,
+          'findUnique',
+          async () => ({
+            id: viajeGraciaId,
+            remiseriaId: 'remi-1',
+            estado: 'EN_CAMINO',
+            enEspera: false,
+            tiempoEsperaSegundos: 0,
+            costoEspera: 0,
+            precio: 5000,
+            inicioEsperaActual: null,
+            updatedAt: new Date(),
+            remiseria: { valorHoraEspera: 12000 },
+          }),
+        ],
+        [
+          prisma.viaje,
+          'update',
+          async () => {
+            updateCalled = true;
+            return {};
+          },
+        ],
+      ],
+      async () => {
+        await choferController.controlarEspera(
+          createMockReq({
+            params: { viajeId: viajeGraciaId },
+            body: { accion: 'INICIAR' },
+          }),
+          resEarly as any
+        );
+      }
+    );
+
+    assert.equal(resEarly.getStatus(), 400);
+    assert.equal(updateCalled, false);
+    assert.equal(resEarly.getPayload()?.esperaBloqueadaPorGracia, true);
+    assert.ok(Number(resEarly.getPayload()?.segundosRestantesGracia) > 0);
+
+    // 2. Llegó hace 185 segundos (> 3 minutos) -> debe permitir INICIAR espera
+    viajeEnCaminoAtMap.set(viajeGraciaId, Date.now() - 185_000);
+    const resOk = createMockRes();
+
+    await withPatches(
+      [
+        [
+          prisma.viaje,
+          'findUnique',
+          async () => ({
+            id: viajeGraciaId,
+            remiseriaId: 'remi-1',
+            estado: 'EN_CAMINO',
+            enEspera: false,
+            tiempoEsperaSegundos: 0,
+            costoEspera: 0,
+            precio: 5000,
+            inicioEsperaActual: null,
+            updatedAt: new Date(Date.now() - 185_000),
+            remiseria: { valorHoraEspera: 12000 },
+          }),
+        ],
+        [
+          prisma.viaje,
+          'update',
+          async ({ data }: any) => ({
+            id: viajeGraciaId,
+            enEspera: data.enEspera,
+            inicioEsperaActual: data.inicioEsperaActual,
+            tiempoEsperaSegundos: data.tiempoEsperaSegundos,
+            costoEspera: data.costoEspera,
+            precio: data.precio,
+          }),
+        ],
+      ],
+      async () => {
+        await choferController.controlarEspera(
+          createMockReq({
+            params: { viajeId: viajeGraciaId },
+            body: { accion: 'INICIAR' },
+          }),
+          resOk as any
+        );
+      }
+    );
+
+    assert.equal(resOk.getStatus(), 200);
+    assert.equal(resOk.getPayload()?.success, true);
+    assert.equal(resOk.getPayload()?.data?.enEspera, true);
+  } finally {
+    viajeEnCaminoAtMap.delete(viajeGraciaId);
+  }
+});

@@ -79,6 +79,7 @@ export interface ViajeActualChofer extends Partial<Viaje> {
   inicioEsperaActual?: string | null;
   tiempoEsperaSegundos?: number;
   costoEspera?: number;
+  enCaminoAt?: string | null;
   esViajeCalle?: boolean;
   esArt?: boolean;
   conMascota?: boolean;
