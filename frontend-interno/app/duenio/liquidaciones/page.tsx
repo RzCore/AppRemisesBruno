@@ -1696,33 +1696,33 @@ export default function HistorialLiquidacionesPage() {
           )}
 
           {/* Tarjetas Informativas Choferes (incluye Comisiones Pendientes de Cobrar, Transf. Agencia y Cta. Cte.) */}
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-4">
-            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+            <div className="min-w-0 bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
+              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider leading-snug block">
                 Total Recaudado
               </span>
-              <span className="text-xl sm:text-2xl font-black text-slate-900 block mt-1">
+              <span className="text-lg sm:text-xl font-black text-slate-900 block mt-1 tabular-nums break-words">
                 ${totalRecaudadoChoferes.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
               <span className="text-[10px] text-slate-400 mt-1 block">Bruto en viajes cerrados</span>
             </div>
 
-            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs">
-              <span className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider block">
+            <div className="min-w-0 bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
+              <span className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider leading-snug block">
                 Comisión Agencia (15%/20%)
               </span>
-              <span className="text-xl sm:text-2xl font-black text-emerald-700 block mt-1">
+              <span className="text-lg sm:text-xl font-black text-emerald-700 block mt-1 tabular-nums break-words">
                 ${totalAgenciaChoferes.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
               <span className="text-[10px] text-emerald-600 mt-1 block">20% local • 15% ≥20km</span>
             </div>
 
-            <div className="bg-amber-50/70 p-4 sm:p-5 rounded-2xl border-2 border-amber-300 shadow-xs">
-              <span className="text-[11px] font-extrabold text-amber-900 uppercase tracking-wider flex items-center gap-1">
+            <div className="min-w-0 bg-amber-50/70 p-4 rounded-2xl border-2 border-amber-300 shadow-xs">
+              <span className="text-[11px] font-extrabold text-amber-900 uppercase tracking-wider leading-snug flex items-center gap-1">
                 <Coins className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                Comisiones Pendientes de Cobrar
+                <span>Comisiones Pendientes de Cobrar</span>
               </span>
-              <span className="text-xl sm:text-2xl font-black text-amber-800 block mt-1">
+              <span className="text-lg sm:text-xl font-black text-amber-800 block mt-1 tabular-nums break-words">
                 ${totalComisionesPendientesCobrar.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
               <span className="text-[10px] font-bold text-amber-700 mt-1 block">
@@ -1731,11 +1731,11 @@ export default function HistorialLiquidacionesPage() {
               </span>
             </div>
 
-            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-blue-200 shadow-xs bg-blue-50/30">
-              <span className="text-[11px] font-semibold text-blue-700 uppercase tracking-wider block">
+            <div className="min-w-0 bg-white p-4 rounded-2xl border border-blue-200 shadow-xs bg-blue-50/30">
+              <span className="text-[11px] font-semibold text-blue-700 uppercase tracking-wider leading-snug block">
                 🏦 Transf. Cuenta Agencia
               </span>
-              <span className="text-xl sm:text-2xl font-black text-blue-800 block mt-1">
+              <span className="text-lg sm:text-xl font-black text-blue-800 block mt-1 tabular-nums break-words">
                 ${totalTransferenciaAgenciaChoferes.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
               <span className="text-[10px] text-indigo-600 mt-1 block">
@@ -1743,11 +1743,11 @@ export default function HistorialLiquidacionesPage() {
               </span>
             </div>
 
-            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-purple-200 shadow-xs bg-purple-50/30">
-              <span className="text-[11px] font-semibold text-purple-700 uppercase tracking-wider block">
+            <div className="min-w-0 bg-white p-4 rounded-2xl border border-purple-200 shadow-xs bg-purple-50/30">
+              <span className="text-[11px] font-semibold text-purple-700 uppercase tracking-wider leading-snug block">
                 🏛️ Cuenta Corriente
               </span>
-              <span className="text-xl sm:text-2xl font-black text-purple-800 block mt-1">
+              <span className="text-lg sm:text-xl font-black text-purple-800 block mt-1 tabular-nums break-words">
                 ${totalCuentaCorrienteChoferes.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
               <span className="text-[10px] text-purple-600 mt-1 block">
@@ -1756,11 +1756,11 @@ export default function HistorialLiquidacionesPage() {
               </span>
             </div>
 
-            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-red-200 bg-red-50/30 shadow-xs">
-              <span className="text-[11px] font-semibold text-red-700 uppercase tracking-wider block">
+            <div className="min-w-0 bg-white p-4 rounded-2xl border border-red-200 bg-red-50/30 shadow-xs">
+              <span className="text-[11px] font-semibold text-red-700 uppercase tracking-wider leading-snug block">
                 Pagar a Choferes
               </span>
-              <span className="text-xl sm:text-2xl font-black text-red-700 block mt-1">
+              <span className="text-lg sm:text-xl font-black text-red-700 block mt-1 tabular-nums break-words">
                 ${totalSaldoAFavorPendienteDuenio.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
               <span className="text-[10px] text-slate-500 mt-1 block">
@@ -1768,11 +1768,11 @@ export default function HistorialLiquidacionesPage() {
               </span>
             </div>
 
-            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs">
-              <span className="text-[11px] font-semibold text-indigo-700 uppercase tracking-wider block">
+            <div className="min-w-0 bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
+              <span className="text-[11px] font-semibold text-indigo-700 uppercase tracking-wider leading-snug block">
                 Ganancia Autos
               </span>
-              <span className="text-xl sm:text-2xl font-black text-indigo-800 block mt-1">
+              <span className="text-lg sm:text-xl font-black text-indigo-800 block mt-1 tabular-nums break-words">
                 ${totalGananciaPropietarioChoferes.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
               <span className="text-[10px] text-indigo-600 mt-1 block">Remanente propietarios</span>

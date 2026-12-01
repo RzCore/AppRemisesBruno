@@ -213,7 +213,7 @@ export default function CoordinadorDashboard() {
   const [viajesHistorial, setViajesHistorial] = useState<any[]>([]);
   const [subTabHistorial, setSubTabHistorial] = useState<'lista' | 'auditoria'>('lista');
   const [historialFiltroEstado, setHistorialFiltroEstado] = useState<'TODOS' | 'COMPLETADO' | 'CANCELADO'>('TODOS');
-  const [historialFiltroFecha, setHistorialFiltroFecha] = useState<'hoy' | 'semana' | 'mes' | 'todos'>('todos');
+  const [historialFiltroFecha, setHistorialFiltroFecha] = useState<'hoy' | 'semana' | 'mes' | 'todos'>('hoy');
   const [selectedHistorialViaje, setSelectedHistorialViaje] = useState<any>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [auditoriaData, setAuditoriaData] = useState<any>(null);
@@ -1312,13 +1312,18 @@ export default function CoordinadorDashboard() {
     }
     setCreandoViaje(true);
     try {
+      const isClienteEmpresa =
+        clientData.apellido === '(Empresa)' ||
+        clientData.apellido === '(Institución)' ||
+        (clientData.email || '').toLowerCase().endsWith('@empresa.brunoremises.com.ar');
       const baseClienteNombre =
         clientData.apellido === '(Empresa)'
           ? clientData.nombre
           : `${clientData.nombre} ${clientData.apellido}`.trim();
-      const clienteNombreFinal = pasajeroAutorizado.trim()
-        ? `${baseClienteNombre} · ${pasajeroAutorizado.trim()}`
-        : baseClienteNombre;
+      const clienteNombreFinal =
+        isClienteEmpresa && pasajeroAutorizado.trim()
+          ? `${baseClienteNombre} · ${pasajeroAutorizado.trim()}`
+          : baseClienteNombre;
 
       const payload = {
         origen: tripData.origen,
@@ -1404,12 +1409,16 @@ export default function CoordinadorDashboard() {
           ? new Date(`${reservaData.fechaFin}T${reservaData.horaFin || '23:59'}:00`).toISOString()
           : undefined;
 
+      const isClienteEmpresaReserva =
+        clientData.apellido === '(Empresa)' ||
+        clientData.apellido === '(Institución)' ||
+        (clientData.email || '').toLowerCase().endsWith('@empresa.brunoremises.com.ar');
       const nombreBaseReserva =
         clientData.apellido === '(Empresa)' || clientData.apellido === '(Institución)'
           ? clientData.nombre.trim()
           : `${clientData.nombre} ${clientData.apellido}`.trim();
       const clienteNombreReserva =
-        clientData.cuentaCorrienteHabilitada && pasajeroAutorizado.trim()
+        isClienteEmpresaReserva && pasajeroAutorizado.trim()
           ? `${nombreBaseReserva} · ${pasajeroAutorizado.trim()}`
           : nombreBaseReserva;
 
@@ -2362,7 +2371,7 @@ export default function CoordinadorDashboard() {
     { id: 'sin-asignar-art', label: 'ART Sin Asignar', icon: Shield, count: viajesSinAsignarArt.length, isArt: true },
     { id: 'reservados', label: 'Reservados', icon: Calendar, count: stats.viajesReservados },
     { id: 'conectados', label: 'Conectados', icon: Users, count: choferesConectados.length },
-    { id: 'historial', label: 'Finalizados / Anulados', icon: CheckCircle2, count: viajesHistorial.length }
+    { id: 'historial', label: 'Finalizados / Anulados', icon: CheckCircle2, count: filteredHistorial.length }
   ];
 
   const hasAlerts = viajesSinAsignarNormales.length > 0;
@@ -4555,7 +4564,9 @@ export default function CoordinadorDashboard() {
                     </button>
                   </div>
 
-                  {clientData.cuentaCorrienteHabilitada && (
+                  {(clientData.apellido === '(Empresa)' ||
+                    clientData.apellido === '(Institución)' ||
+                    (clientData.email || '').toLowerCase().endsWith('@empresa.brunoremises.com.ar')) && (
                     <div>
                       <label className="block text-xs font-medium text-amber-900 mb-0.5">
                         👤 ¿Quién viaja? (Opcional — empleado / autorizado)

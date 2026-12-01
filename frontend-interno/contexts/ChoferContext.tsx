@@ -631,6 +631,23 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
   }, []);
 
+  const refrescarYEnviarGpsActual = useCallback(() => {
+    if (typeof window === 'undefined' || !('geolocation' in navigator)) return;
+    if (!isActiveRef.current) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        setLatestCoords({ lat, lon });
+        lastCoordsRef.current = [lat, lon];
+        lastGpsEmitRef.current = Date.now();
+        emitirUbicacionGps(lat, lon);
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+    );
+  }, [emitirUbicacionGps]);
+
   // ==========================================
   // SYNCHRONIZE STATE FROM BACKEND
   // ==========================================
@@ -940,18 +957,22 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           solicitarWakeLock();
         }
         sincronizarEstadoRef.current?.();
+        refrescarYEnviarGpsActual();
       }
     };
     const handleFocus = () => {
       sincronizarEstadoRef.current?.();
+      refrescarYEnviarGpsActual();
     };
     document.addEventListener('visibilitychange', handleResume);
     window.addEventListener('focus', handleFocus);
+    window.addEventListener('pageshow', handleFocus);
     return () => {
       document.removeEventListener('visibilitychange', handleResume);
       window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('pageshow', handleFocus);
     };
-  }, [solicitarWakeLock]);
+  }, [solicitarWakeLock, refrescarYEnviarGpsActual]);
 
   // Network online/offline resilience
   useEffect(() => {
@@ -1014,7 +1035,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const joinAndSync = () => {
       socket.emit('join_room', { remiseriaId: resolvedRemiseriaId });
-      // Re-emit latest GPS on socket connect/reconnect when online
+      // Re-emit latest GPS on socket connect/reconnect when online, then force a fresh GPS fix
       if (isActiveRef.current && lastCoordsRef.current) {
         const [lat, lon] = lastCoordsRef.current;
         const chofer = choferDataRef.current || userRef.current?.chofer;
@@ -1030,6 +1051,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           });
         }
       }
+      refrescarYEnviarGpsActual();
       sincronizarEstadoRef.current?.();
     };
 
@@ -1308,6 +1330,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     dispararAlertaSalidaArt,
     reproducirAlarmaSalidaArt,
     setIsActiveState,
+    refrescarYEnviarGpsActual,
   ]);
 
   // ==========================================

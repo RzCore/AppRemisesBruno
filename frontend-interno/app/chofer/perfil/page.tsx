@@ -34,7 +34,7 @@ import { evaluarDocumentacionClient, getDocumentoBadgeClasses } from '@/lib/docu
 
 export default function ChoferPerfilPage() {
   const { user, updateUser, logout } = useAuth();
-  const { choferData, disconnectSocketAndCleanup, sincronizarEstado } = useChofer();
+  const { choferData, disconnectSocketAndCleanup, sincronizarEstado, isActive, kmConPasajero, kmSinPasajero, kmTotalConectado } = useChofer();
   const router = useRouter();
   const [resumen, setResumen] = useState<any>(null);
   const [loading, setLoading] = useState(false);
@@ -729,6 +729,48 @@ export default function ChoferPerfilPage() {
           </div>
         );
       })()}
+
+      {/* Odómetro de Jornada (en tiempo real del turno actual) */}
+      <div className="bg-slate-900 text-white rounded-2xl p-4 shadow-md">
+        <div className="flex items-center justify-between mb-3 border-b border-white/10 pb-2">
+          <div className="flex items-center gap-1.5 text-xs text-slate-300 font-semibold uppercase tracking-wider">
+            <Gauge className="w-4 h-4 text-emerald-400" />
+            <span>Odómetro de Jornada</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {isActive ? (
+              <span className="text-[11px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
+                <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse"></span>
+                GPS Activo
+              </span>
+            ) : (
+              <span className="text-[11px] bg-slate-700/70 text-slate-300 px-2 py-0.5 rounded-full font-medium">
+                Desconectado
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="p-2 rounded-xl transition-all bg-white/5">
+            <p className="text-[10px] text-slate-400 uppercase font-semibold">C/ Pasajeros</p>
+            <p className="text-lg font-black text-emerald-400">{kmConPasajero}</p>
+            <span className="text-[10px] text-slate-400">km ocupado</span>
+          </div>
+
+          <div className="p-2 rounded-xl transition-all bg-white/5">
+            <p className="text-[10px] text-slate-400 uppercase font-semibold">S/ Pasajeros</p>
+            <p className="text-lg font-black text-amber-400">{kmSinPasajero}</p>
+            <span className="text-[10px] text-slate-400">km vacío/espera</span>
+          </div>
+
+          <div className="bg-white/5 p-2 rounded-xl">
+            <p className="text-[10px] text-slate-400 uppercase font-semibold">Total Turno</p>
+            <p className="text-lg font-black text-white">{kmTotalConectado}</p>
+            <span className="text-[10px] text-slate-400">km totales</span>
+          </div>
+        </div>
+      </div>
 
       {/* Rendimiento y Kilometraje del Mes */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 space-y-3 transition-colors">

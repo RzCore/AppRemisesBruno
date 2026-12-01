@@ -28,24 +28,36 @@ const soloNumeros = (val: string) => val.replace(/\D/g, '');
 
 function useGeocodeSuggestions(query: string, enabled: boolean) {
   const [suggestions, setSuggestions] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
   useEffect(() => {
-    if (!enabled || query.trim().length < 4) {
+    const trimmed = query.trim();
+    if (!enabled || trimmed.length < 3) {
       setSuggestions([]);
+      setLoading(false);
       return;
     }
     let cancelled = false;
+    setLoading(true);
     const t = setTimeout(async () => {
-      const res = await coordinadorDashboardService.geocode(query.trim());
-      if (!cancelled && res.success && Array.isArray(res.data)) {
-        setSuggestions(res.data.slice(0, 5));
+      try {
+        const res = await coordinadorDashboardService.geocode(trimmed);
+        if (!cancelled && res.success && Array.isArray(res.data)) {
+          setSuggestions(res.data.slice(0, 6));
+        } else if (!cancelled) {
+          setSuggestions([]);
+        }
+      } catch {
+        if (!cancelled) setSuggestions([]);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-    }, 450);
+    }, 300);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
   }, [query, enabled]);
-  return [suggestions, setSuggestions] as const;
+  return [suggestions, setSuggestions, loading] as const;
 }
 
 export default function DuenioNuevoViajeModal({
@@ -91,8 +103,8 @@ export default function DuenioNuevoViajeModal({
     }
   }, [open, remiseriaId, remiserias]);
 
-  const [origenSug, setOrigenSug] = useGeocodeSuggestions(origen, focus === 'origen' && !origenSel);
-  const [destinoSug, setDestinoSug] = useGeocodeSuggestions(destino, focus === 'destino' && !destinoSel);
+  const [origenSug, setOrigenSug, buscandoOrigen] = useGeocodeSuggestions(origen, open && !origenSel);
+  const [destinoSug, setDestinoSug, buscandoDestino] = useGeocodeSuggestions(destino, open && !destinoSel);
 
   // Búsqueda predictiva de clientes frecuentes / cuenta corriente
   useEffect(() => {
@@ -287,10 +299,28 @@ export default function DuenioNuevoViajeModal({
 
   const renderSugerencias = (
     lista: any[],
-    onPick: (s: any) => void
+    onPick: (s: any) => void,
+    onCloseSug?: () => void
   ) =>
     lista.length > 0 && (
-      <div className="absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-48 overflow-y-auto divide-y divide-slate-100">
+      <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-48 overflow-y-auto divide-y divide-slate-100">
+        {onCloseSug && (
+          <div className="px-3 py-1 bg-slate-50 flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase">
+            <span>Sugerencias</span>
+            <button
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onCloseSug();
+              }}
+              onClick={onCloseSug}
+              className="text-slate-400 hover:text-slate-700 px-1"
+              title="Cerrar sugerencias"
+            >
+              ✕
+            </button>
+          </div>
+        )}
         {lista.map((s, idx) => (
           <button
             key={idx}
@@ -299,9 +329,11 @@ export default function DuenioNuevoViajeModal({
               e.preventDefault();
               onPick(s);
             }}
-            className="w-full text-left px-3 py-2 text-xs hover:bg-slate-50 text-slate-700"
+            onClick={() => onPick(s)}
+            className="w-full text-left px-3 py-2 text-xs hover:bg-slate-50 text-slate-700 flex items-start gap-2"
           >
-            {s.display_name || s.nombre || s.label}
+            <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+            <span>{s.display_name || s.nombre || s.label}</span>
           </button>
         ))}
       </div>
@@ -435,30 +467,61 @@ export default function DuenioNuevoViajeModal({
 
           {/* Origen */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Origen *</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-semibold text-slate-700">Origen *</label>
+              <button
+                type="button"
+                onClick={() => {
+                  setOrigen('Agencia (Avenida Sarmiento 271, Chivilcoy)');
+                  setOrigenCoords({ lat: -34.9011383, lon: -60.0137782 });
+                  setOrigenSel(true);
+                  setOrigenSug([]);
+                  setFocus(null);
+                }}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition-colors"
+                title="Avenida Sarmiento 271, Chivilcoy"
+              >
+                🏢 Agencia
+              </button>
+            </div>
             <div className="relative">
               <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-500" />
               <input
                 type="text"
+                autoComplete="off"
                 value={origen}
                 onFocus={() => setFocus('origen')}
-                onBlur={() => setTimeout(() => setFocus((f) => (f === 'origen' ? null : f)), 150)}
+                onBlur={() => setTimeout(() => setFocus((f) => (f === 'origen' ? null : f)), 200)}
                 onChange={(e) => {
                   setOrigen(e.target.value);
                   setOrigenSel(false);
                   setOrigenCoords(null);
+                  setFocus('origen');
                 }}
                 placeholder="Calle y número, localidad"
                 className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-sm"
               />
+              {focus === 'origen' && !origenSel && buscandoOrigen && origenSug.length === 0 && (
+                <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg px-3 py-2 text-xs text-slate-500 flex items-center gap-2">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-600" />
+                  <span>Buscando direcciones...</span>
+                </div>
+              )}
               {focus === 'origen' && !origenSel &&
-                renderSugerencias(origenSug, (s) => {
-                  setOrigen(s.display_name || origen);
-                  if (s.lat && s.lon) setOrigenCoords({ lat: parseFloat(s.lat), lon: parseFloat(s.lon) });
-                  setOrigenSel(true);
-                  setOrigenSug([]);
-                  setFocus(null);
-                })}
+                renderSugerencias(
+                  origenSug,
+                  (s) => {
+                    setOrigen(s.display_name || s.nombre || s.label || origen);
+                    if (s.lat && s.lon) setOrigenCoords({ lat: parseFloat(s.lat), lon: parseFloat(s.lon) });
+                    setOrigenSel(true);
+                    setOrigenSug([]);
+                    setFocus(null);
+                  },
+                  () => {
+                    setOrigenSug([]);
+                    setFocus(null);
+                  }
+                )}
             </div>
           </div>
 
@@ -469,25 +532,40 @@ export default function DuenioNuevoViajeModal({
               <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-rose-500" />
               <input
                 type="text"
+                autoComplete="off"
                 value={destino}
                 onFocus={() => setFocus('destino')}
-                onBlur={() => setTimeout(() => setFocus((f) => (f === 'destino' ? null : f)), 150)}
+                onBlur={() => setTimeout(() => setFocus((f) => (f === 'destino' ? null : f)), 200)}
                 onChange={(e) => {
                   setDestino(e.target.value);
                   setDestinoSel(false);
                   setDestinoCoords(null);
+                  setFocus('destino');
                 }}
                 placeholder="Calle y número, localidad"
                 className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-sm"
               />
+              {focus === 'destino' && !destinoSel && buscandoDestino && destinoSug.length === 0 && (
+                <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg px-3 py-2 text-xs text-slate-500 flex items-center gap-2">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-600" />
+                  <span>Buscando direcciones...</span>
+                </div>
+              )}
               {focus === 'destino' && !destinoSel &&
-                renderSugerencias(destinoSug, (s) => {
-                  setDestino(s.display_name || destino);
-                  if (s.lat && s.lon) setDestinoCoords({ lat: parseFloat(s.lat), lon: parseFloat(s.lon) });
-                  setDestinoSel(true);
-                  setDestinoSug([]);
-                  setFocus(null);
-                })}
+                renderSugerencias(
+                  destinoSug,
+                  (s) => {
+                    setDestino(s.display_name || s.nombre || s.label || destino);
+                    if (s.lat && s.lon) setDestinoCoords({ lat: parseFloat(s.lat), lon: parseFloat(s.lon) });
+                    setDestinoSel(true);
+                    setDestinoSug([]);
+                    setFocus(null);
+                  },
+                  () => {
+                    setDestinoSug([]);
+                    setFocus(null);
+                  }
+                )}
             </div>
           </div>
 
