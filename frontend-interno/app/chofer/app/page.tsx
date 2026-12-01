@@ -39,10 +39,15 @@ import {
   ChevronUp,
   Key,
   Delete,
-  BellRing,
+  Bell,
   Calendar,
   Power,
   Trash2,
+  Pause,
+  Building2,
+  Shield,
+  Flame,
+  Link2,
 } from 'lucide-react';
 import { choferService, coordinadorDashboardService } from '@/lib/api';
 import { choferExtraService } from '@/lib/choferApi';
@@ -100,8 +105,10 @@ export default function ChoferApp() {
     lastCoordsRef,
     pendingDeltaRef,
     tripDistanceRef,
+    tripDistanceInterruptedRef,
     viajeActualRef,
     recordatoriosSalidaNotificadosRef,
+    pushStatus,
     isPushSubscribed,
     subscribingPush,
     handleActivarNotificaciones,
@@ -115,6 +122,19 @@ export default function ChoferApp() {
   const [viajeExpandido, setViajeExpandido] = useState(false);
   const [navbarSlot, setNavbarSlot] = useState<HTMLElement | null>(null);
   const [alertasDocExpandidas, setAlertasDocExpandidas] = useState(false);
+  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
+  const statusMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!statusMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (statusMenuRef.current && !statusMenuRef.current.contains(e.target as Node)) {
+        setStatusMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [statusMenuOpen]);
 
   // Modal de Pedidos Propios / Reservas Propias
   const [modalPedidoPropioOpen, setModalPedidoPropioOpen] = useState(false);
@@ -757,6 +777,7 @@ export default function ChoferApp() {
 
     let precioSugerido = precioBase + costoEsperaChoferLive;
     const esViajeCortadoAntes =
+      !tripDistanceInterruptedRef.current &&
       !viajeActual.artEmpresaId &&
       distGps >= 0.2 &&
       distEstimada > 0 &&
@@ -827,7 +848,11 @@ export default function ChoferApp() {
       if (res.success) {
         const viajeFin = viajeActual;
         const siguienteEnc = (res as any).siguienteViajeEncadenado || null;
+        try {
+          localStorage.removeItem(`chofer_trip_dist_${viajeFin.id}`);
+        } catch {}
         tripDistanceRef.current = { con: 0, sin: 0 };
+        tripDistanceInterruptedRef.current = false;
         setUltimoDestinoCompletado(viajeFin?.destino || null);
         if (siguienteEnc) {
           previousViajeIdRef.current = siguienteEnc.id;
@@ -1140,205 +1165,168 @@ export default function ChoferApp() {
 
   return (
     <div className="p-3 sm:p-4 space-y-3 max-w-lg mx-auto pb-16 overflow-x-hidden">
-      {/* Estado EN LÍNEA / PAUSAR / DESCONECTARSE inyectado directamente en el Navbar superior */}
+      {/* Selector único de estado EN LÍNEA / PAUSA / DESCONECTARSE en el Navbar superior */}
       {navbarSlot &&
         createPortal(
           !isActive ? (
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-slate-500 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold leading-tight truncate text-white">FUERA DE LÍNEA</p>
-                  <p className="text-[10px] text-white/80 dark:text-slate-400 leading-tight truncate">
-                    Sin turno iniciado
-                  </p>
-                </div>
-              </div>
-            </div>
-          ) : enPausa ? (
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
-                  <Coffee className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-xs font-extrabold text-amber-300 leading-tight truncate">EN PAUSA</p>
-                    <span className="text-[9px] bg-amber-500/30 text-amber-200 px-1.5 py-0.5 rounded-full font-bold shrink-0">
-                      {motivoPausa || 'Descanso'}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-white/80 dark:text-slate-400 leading-tight truncate">
-                    Turno abierto en descanso
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleTogglePausa(false)}
-                  disabled={pausandoTurno}
-                  className="px-2.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold rounded-lg shadow-xs flex items-center gap-1 transition-all cursor-pointer"
-                >
-                  <Play className="w-3 h-3 fill-current" />
-                  <span>Reanudar</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleToggleClick}
-                  disabled={Boolean(viajeActual) || actionLoading}
-                  className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl shadow-lg ring-2 ring-rose-300/70 flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-40"
-                >
-                  <Power className="w-3.5 h-3.5" />
-                  <span>Desconectarse</span>
-                </button>
-              </div>
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-900 border border-white/10">
+              <span className="w-2 h-2 rounded-full bg-slate-500 shrink-0" />
+              <span className="text-xs font-semibold text-slate-300 truncate">Fuera de línea</span>
             </div>
           ) : (
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="relative shrink-0">
-                  <div className="w-2.5 h-2.5 bg-emerald-400 rounded-full animate-ping absolute"></div>
-                  <div className="w-2.5 h-2.5 bg-emerald-400 rounded-full relative"></div>
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-white leading-tight truncate">EN LÍNEA</p>
-                  <p className="text-[10px] text-emerald-200 dark:text-emerald-400 leading-tight truncate">
-                    {viajeActual
-                      ? viajeActual.estado === 'EN_CURSO'
-                        ? 'Con pasajero a bordo'
-                        : 'Yendo a buscar al pasajero'
-                      : 'Esperando solicitudes de viaje...'}
-                  </p>
-                </div>
-              </div>
+            <div className="relative inline-block" ref={statusMenuRef}>
+              <button
+                type="button"
+                onClick={() => setStatusMenuOpen((prev) => !prev)}
+                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
+                  enPausa
+                    ? 'bg-amber-500/10 border-amber-400/25 text-amber-200 hover:bg-amber-500/15'
+                    : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300 hover:bg-emerald-500/15'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    enPausa ? 'bg-amber-400' : 'bg-emerald-400'
+                  }`}
+                />
+                <span className="truncate max-w-[140px]">
+                  {enPausa
+                    ? `En pausa${motivoPausa ? ` · ${motivoPausa}` : ''}`
+                    : viajeActual
+                    ? 'En viaje'
+                    : 'En línea'}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 opacity-80 shrink-0" />
+              </button>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                {!viajeActual && (
+              {statusMenuOpen && (
+                <div className="absolute left-0 mt-2 w-56 rounded-xl bg-slate-900 border border-white/15 shadow-2xl p-1.5 z-50">
+                  {enPausa ? (
+                    <button
+                      type="button"
+                      disabled={pausandoTurno}
+                      onClick={() => {
+                        setStatusMenuOpen(false);
+                        handleTogglePausa(false);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-emerald-300 hover:bg-white/5 transition-colors cursor-pointer"
+                    >
+                      <Play className="w-4 h-4 shrink-0" />
+                      <span>Reanudar turno</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={Boolean(viajeActual)}
+                      onClick={() => {
+                        setStatusMenuOpen(false);
+                        setIsPausaModalOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-200 hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    >
+                      <Pause className="w-4 h-4 text-slate-400 shrink-0" />
+                      <span>Pausar turno</span>
+                    </button>
+                  )}
+
+                  <div className="my-1 border-t border-white/10" />
+
                   <button
                     type="button"
-                    onClick={() => setIsPausaModalOpen(true)}
-                    className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold rounded-lg shadow-xs flex items-center gap-1 transition-all cursor-pointer"
+                    disabled={Boolean(viajeActual) || actionLoading}
+                    onClick={() => {
+                      setStatusMenuOpen(false);
+                      handleToggleClick();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
-                    <Coffee className="w-3 h-3" />
-                    <span>Pausar</span>
+                    <Power className="w-4 h-4 text-slate-400 shrink-0" />
+                    <span>Cerrar turno (Desconectarse)</span>
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleToggleClick}
-                  disabled={Boolean(viajeActual) || actionLoading}
-                  className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl shadow-lg ring-2 ring-rose-300/70 flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-40"
-                >
-                  <Power className="w-3.5 h-3.5" />
-                  <span>Desconectarse</span>
-                </button>
-              </div>
+                </div>
+              )}
             </div>
           ),
           navbarSlot
         )}
 
-      {/* Indicador de Pérdida de Conexión / Modo Offline Resiliente */}
+      {/* Indicador de Pérdida de Conexión */}
       {isOffline && (
-        <div className="bg-rose-600 text-white px-3.5 py-2.5 rounded-2xl text-xs font-bold flex items-center justify-between shadow-lg animate-pulse">
-          <div className="flex items-center gap-2">
-            <WifiOff className="w-4 h-4 shrink-0" />
-            <span>Sin conexión a internet. Guardando odometría en búfer local...</span>
+        <div className="bg-amber-500/10 border border-amber-400/25 text-amber-200 px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <WifiOff className="w-4 h-4 text-amber-400 shrink-0" />
+            <span className="truncate">Sin conexión. Guardando recorrido en memoria local.</span>
           </div>
-          <span className="text-[10px] bg-black/25 px-2 py-0.5 rounded-full font-mono uppercase tracking-wider">Offline</span>
+          <span className="text-[10px] text-amber-300/80 font-mono uppercase shrink-0">Offline</span>
         </div>
       )}
 
-      {/* Alerta de Documentación por Vencer / Vencida (Seguro, VTV, Matafuego, Carnet) */}
+      {/* Alerta de Documentación por Vencer / Vencida (sutil, sin ruido visual) */}
       {documentacionResumen?.tieneAlertas && (
-        <div
-          className={`rounded-2xl border p-3.5 transition-all shadow-sm ${
-            documentacionResumen.tieneCriticas
-              ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800/60 text-red-900 dark:text-red-200'
-              : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200'
-          }`}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div
-                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                  documentacionResumen.tieneCriticas
-                    ? 'bg-red-500 text-white'
-                    : 'bg-amber-500 text-white'
-                }`}
-              >
-                <ShieldAlert className="w-5 h-5" />
+        <div className="rounded-xl border border-amber-400/25 bg-amber-500/10 text-slate-200 p-3 transition-all">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-400/25 text-amber-300 flex items-center justify-center shrink-0">
+                <ShieldAlert className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <h4 className="text-xs font-black uppercase tracking-wide">
+                  <h4 className="text-xs font-semibold text-slate-100">
                     {documentacionResumen.tieneCriticas
-                      ? 'Atención: Documentación Crítica / Vencida'
-                      : 'Aviso: Documentación Próxima a Vencer'}
+                      ? 'Documentación vencida o crítica'
+                      : 'Documentación próxima a vencer'}
                   </h4>
-                  <span
-                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                      documentacionResumen.tieneCriticas
-                        ? 'bg-red-200 dark:bg-red-900/60 text-red-800 dark:text-red-300'
-                        : 'bg-amber-200 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300'
-                    }`}
-                  >
-                    {documentacionResumen.cantidadAlertas} {documentacionResumen.cantidadAlertas === 1 ? 'aviso' : 'avisos'}
+                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200">
+                    {documentacionResumen.cantidadAlertas}
                   </span>
                 </div>
-                <p className="text-[11px] opacity-90 mt-0.5 leading-tight">
-                  Regularizá estos papeles con la agencia para asegurar cobertura y continuidad de servicio:
+                <p className="text-[11px] text-slate-400 leading-tight mt-0.5 truncate">
+                  Regularizá tus papeles con la agencia.
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setAlertasDocExpandidas(!alertasDocExpandidas)}
-              className="text-xs font-bold underline opacity-80 hover:opacity-100 shrink-0 cursor-pointer pt-0.5"
+              className="text-xs font-medium text-amber-300 hover:text-amber-200 shrink-0 cursor-pointer"
             >
               {alertasDocExpandidas ? 'Ocultar' : 'Ver detalle'}
             </button>
           </div>
 
-          {/* Lista detallada de alertas */}
           {alertasDocExpandidas && (
-            <div className="mt-3 pt-3 border-t border-current/15 space-y-2 animate-in fade-in duration-200">
+            <div className="mt-2.5 pt-2.5 border-t border-white/10 space-y-1.5">
               {documentacionResumen.alertas.map((doc, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white/70 dark:bg-slate-900/80 text-xs border border-current/10"
+                  className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-900/70 text-xs border border-white/10"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-base shrink-0">
-                      {doc.tipo === 'LICENCIA' ? '🪪' : doc.tipo === 'SEGURO' ? '🛡️' : doc.tipo === 'VTV' ? '📋' : '🧯'}
-                    </span>
+                    {doc.tipo === 'LICENCIA' ? (
+                      <FileText className="w-4 h-4 text-slate-400 shrink-0" />
+                    ) : doc.tipo === 'SEGURO' ? (
+                      <Shield className="w-4 h-4 text-slate-400 shrink-0" />
+                    ) : doc.tipo === 'VTV' ? (
+                      <Car className="w-4 h-4 text-slate-400 shrink-0" />
+                    ) : (
+                      <Flame className="w-4 h-4 text-slate-400 shrink-0" />
+                    )}
                     <div className="min-w-0">
-                      <p className="font-bold truncate text-slate-900 dark:text-slate-100">{doc.nombre}</p>
-                      <p className="text-[10px] opacity-75">
+                      <p className="font-medium truncate text-slate-100">{doc.nombre}</p>
+                      <p className="text-[10px] text-slate-400">
                         {doc.fecha ? `Vencimiento: ${doc.fecha}` : 'Sin fecha registrada'}
                       </p>
                     </div>
                   </div>
-                  <span
-                    className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
-                      doc.estado === 'VENCIDO' || doc.estado === 'VENCE_HOY' || doc.diasRestantes === 1
-                        ? 'bg-red-500 text-white'
-                        : doc.estado === 'PROXIMO_A_VENCER'
-                        ? 'bg-amber-500 text-white'
-                        : 'bg-slate-200 text-slate-700'
-                    }`}
-                  >
-                    {doc.label || (
-                      doc.diasRestantes === 0
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-200 border border-amber-400/20 shrink-0">
+                    {doc.label ||
+                      (doc.diasRestantes === 0
                         ? 'Vence hoy'
                         : doc.diasRestantes === 1
                         ? 'Vence mañana'
                         : (doc.diasRestantes || 0) < 0
                         ? `Vencido hace ${Math.abs(doc.diasRestantes || 0)}d`
-                        : `Vence en ${doc.diasRestantes}d`
-                    )}
+                        : `Vence en ${doc.diasRestantes}d`)}
                   </span>
                 </div>
               ))}
@@ -1347,19 +1335,19 @@ export default function ChoferApp() {
         </div>
       )}
 
-      {/* Banner / Activador de Notificaciones Push en Segundo Plano (Solo si aún no están activadas) */}
-      {!isPushSubscribed && (
-        <div className="rounded-2xl p-3.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 text-white shadow-md shadow-blue-500/20 border border-blue-400/30 flex items-center justify-between gap-3 animate-in fade-in">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0">
-              <BellRing className="w-5 h-5 animate-bounce" />
+      {/* Banner compacto de Notificaciones Push (desaparece apenas otorga permiso) */}
+      {!isPushSubscribed && pushStatus !== 'granted' && pushStatus !== 'unsupported' && (
+        <div className="rounded-xl px-3 py-2 bg-sky-500/10 border border-sky-400/20 text-slate-200 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-7 h-7 rounded-lg bg-sky-500/15 text-sky-300 flex items-center justify-center shrink-0">
+              <Bell className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h4 className="text-xs font-black uppercase tracking-wider">
-                Recibir viajes con el celular bloqueado
-              </h4>
-              <p className="text-[11px] text-blue-100 leading-tight mt-0.5">
-                Activá las alertas para que el teléfono suene y vibre aunque salgas de la app.
+              <p className="text-xs font-semibold text-slate-100 leading-tight truncate">
+                Alertas con celular bloqueado
+              </p>
+              <p className="text-[11px] text-slate-400 leading-tight truncate">
+                Activá avisos sonoros en segundo plano
               </p>
             </div>
           </div>
@@ -1367,33 +1355,33 @@ export default function ChoferApp() {
             type="button"
             onClick={handleActivarNotificaciones}
             disabled={subscribingPush}
-            className="px-3.5 py-2 rounded-xl bg-white text-blue-700 hover:bg-blue-50 font-black text-xs uppercase tracking-wider shrink-0 shadow-sm active:scale-95 disabled:opacity-50 transition-all cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-200 font-semibold text-xs shrink-0 disabled:opacity-50 transition-colors cursor-pointer"
           >
             {subscribingPush ? 'Activando...' : 'Activar'}
           </button>
         </div>
       )}
 
-      {/* Botón de Estado / Toggle Activo */}
+      {/* Estado / Toggle Activo */}
       {!estadoInicializado ? (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-800 flex flex-col items-center justify-center min-h-[40vh] transition-colors">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600 mb-3"></div>
-          <p className="text-xs font-semibold text-gray-500 dark:text-slate-400">Sincronizando tu estado...</p>
+        <div className="bg-slate-900/90 rounded-2xl p-6 border border-white/10 flex flex-col items-center justify-center min-h-[40vh]">
+          <div className="animate-spin rounded-full h-9 w-9 border-2 border-slate-700 border-t-emerald-400 mb-3" />
+          <p className="text-xs font-medium text-slate-400">Sincronizando tu estado...</p>
         </div>
       ) : !isActive ? (
         <div className="space-y-3">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-800 flex flex-col items-center justify-center min-h-[42vh] transition-colors">
-            <h2 className="text-xl font-bold text-gray-800 dark:text-white mb-6">Comenzar Jornada</h2>
+          <div className="bg-slate-900/90 rounded-2xl p-6 border border-white/10 flex flex-col items-center justify-center min-h-[42vh]">
+            <h2 className="text-lg font-bold text-slate-100 mb-6">Comenzar Jornada</h2>
             <button
               onClick={handleToggleClick}
               disabled={actionLoading}
-              className="relative w-40 h-40 rounded-full flex flex-col items-center justify-center transition-all duration-300 shadow-xl bg-gradient-to-br from-gray-100 to-gray-300 dark:from-slate-800 dark:to-slate-700 text-gray-600 dark:text-slate-200 shadow-gray-500/20 dark:shadow-black/50 active:scale-95 disabled:opacity-50 cursor-pointer"
+              className="relative w-40 h-40 rounded-full flex flex-col items-center justify-center transition-all duration-200 bg-emerald-500/10 hover:bg-emerald-500/20 border-2 border-emerald-500/40 text-emerald-300 shadow-lg shadow-black/30 active:scale-95 disabled:opacity-50 cursor-pointer"
             >
-              <Car className="w-12 h-12 mb-2 text-primary-600 dark:text-primary-400" />
-              <span className="font-extrabold text-lg tracking-wide text-gray-800 dark:text-white">CONECTARSE</span>
+              <Car className="w-11 h-11 mb-2 text-emerald-400" />
+              <span className="font-bold text-base tracking-wide text-white">CONECTARSE</span>
             </button>
-            <p className="text-xs text-gray-400 dark:text-slate-400 mt-6 text-center max-w-xs">
-              Pulsa el botón para ponerte en línea y comenzar a registrar tus kilómetros y recibir viajes.
+            <p className="text-xs text-slate-400 mt-6 text-center max-w-xs">
+              Pulsá para iniciar turno, registrar kilómetros y recibir viajes.
             </p>
           </div>
 
@@ -1403,58 +1391,71 @@ export default function ChoferApp() {
               setPedidoPropioInitialMode('RESERVA');
               setModalPedidoPropioOpen(true);
             }}
-            className="w-full py-3.5 px-4 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-black rounded-2xl shadow-md flex items-center justify-center gap-2 text-xs transition-all active:scale-98 cursor-pointer"
+            className="w-full py-3.5 px-4 bg-slate-900 hover:bg-slate-800/90 border border-white/10 text-slate-100 font-semibold rounded-2xl flex items-center justify-center gap-2 text-xs transition-colors cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
-            <span>➕ Pedido Propio / Reserva</span>
+            <Plus className="w-4 h-4 text-sky-400" />
+            <span>Pedido Propio / Reserva</span>
           </button>
 
           {reservasPropias.length > 0 && (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-indigo-200 dark:border-indigo-800/60 shadow-sm space-y-2.5">
+            <div className="bg-slate-900/90 rounded-2xl p-4 border border-white/10 space-y-2.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4" />
-                  Mis Reservas Propias ({reservasPropias.length})
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-sky-400" />
+                  <span>Mis Reservas Propias ({reservasPropias.length})</span>
                 </h3>
               </div>
               <div className="space-y-2">
                 {reservasPropias.map((r) => (
                   <div
                     key={r.id}
-                    className="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 space-y-2 text-xs"
+                    className="p-3 rounded-xl bg-slate-950/60 border border-white/10 space-y-2 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-black text-indigo-900 dark:text-indigo-200">
-                        📅 {formatearFechaLegible(r.fechaInicio)} • {r.horaInicio} hs
+                      <span className="font-semibold text-slate-100 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                        <span>{formatearFechaLegible(r.fechaInicio)} · {r.horaInicio} hs</span>
                       </span>
                       {r.precioEstimado ? (
-                        <span className="font-black text-emerald-600 dark:text-emerald-400">
+                        <span className="font-bold text-emerald-400">
                           ${Number(r.precioEstimado).toLocaleString('es-AR')}
                         </span>
                       ) : null}
                     </div>
-                    <div className="text-[11px] text-gray-700 dark:text-slate-300 space-y-0.5">
-                      {r.clienteNombre && <p>👤 <strong>{r.clienteNombre}</strong>{r.clienteTelefono ? ` (${r.clienteTelefono})` : ''}</p>}
-                      <p className="truncate">📍 {r.origen}</p>
-                      <p className="truncate">🏁 {r.destino}</p>
+                    <div className="text-[11px] text-slate-300 space-y-1">
+                      {r.clienteNombre && (
+                        <p className="flex items-center gap-1.5">
+                          <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <strong className="text-slate-100">{r.clienteNombre}</strong>
+                          {r.clienteTelefono ? ` (${r.clienteTelefono})` : ''}
+                        </p>
+                      )}
+                      <p className="truncate flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span className="truncate">{r.origen}</span>
+                      </p>
+                      <p className="truncate flex items-center gap-1.5">
+                        <Navigation className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="truncate">{r.destino}</span>
+                      </p>
                     </div>
                     <div className="flex gap-2 pt-1">
                       <button
                         type="button"
                         disabled={reservaPropiaActionId === r.id}
                         onClick={() => handleIniciarReservaPropia(r.id)}
-                        className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                        className="flex-1 py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-[11px] flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                       >
-                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <Play className="w-3.5 h-3.5" />
                         <span>Iniciar ahora</span>
                       </button>
                       <button
                         type="button"
                         disabled={reservaPropiaActionId === r.id}
                         onClick={() => handleCancelarReservaPropia(r.id)}
-                        className="py-2 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 font-bold text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                        className="py-2 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 border border-white/10 font-medium text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5 text-slate-400" />
                         <span>Cancelar</span>
                       </button>
                     </div>
@@ -1466,7 +1467,7 @@ export default function ChoferApp() {
         </div>
       ) : !viajeActual ? (
         <div className="space-y-3">
-          {/* COLA DE ESPERA: TRASLADOS PROGRAMADOS DE ART ASIGNADOS POR EL DUEÑO (COMPACTO Y COLAPSABLE) */}
+          {/* COLA DE ESPERA: TRASLADOS PROGRAMADOS DE ART */}
           {viajesProgramados.length > 0 && (() => {
             const proximoViaje = viajesProgramados[0];
             const hayViajeHoraSalida = viajesProgramados.some((v) => esHoraDeSalirViaje(v));
@@ -1475,58 +1476,56 @@ export default function ChoferApp() {
 
             return (
               <div
-                className={`text-white rounded-2xl transition-all shadow-lg border ${
+                className={`text-white rounded-2xl transition-all border ${
                   hayViajeHoraSalida
-                    ? 'bg-gradient-to-r from-amber-950/80 via-slate-900 to-slate-950 border-amber-400/80 shadow-amber-950/30 ring-1 ring-amber-400/50'
-                    : 'bg-gradient-to-r from-emerald-950/70 via-slate-900 to-slate-950 border-emerald-500/40'
+                    ? 'bg-slate-900 border-amber-400/50'
+                    : 'bg-slate-900/90 border-white/10'
                 }`}
               >
-                {/* BARRA COMPACTA PRINCIPAL (Ocupa mínimo espacio en pantalla) */}
                 <div className="p-3 flex items-center justify-between gap-2.5">
                   <div
-                    className="flex items-center gap-2 min-w-0 cursor-pointer flex-1"
+                    className="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1"
                     onClick={() => setViajesArtExpandidos(!viajesArtExpandidos)}
                   >
                     <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-base shrink-0 ${
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
                         hayViajeHoraSalida
-                          ? 'bg-amber-500/20 text-amber-300 animate-bounce'
-                          : 'bg-emerald-500/20 text-emerald-400'
+                          ? 'bg-amber-500/15 border-amber-400/30 text-amber-300'
+                          : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
                       }`}
                     >
-                      {hayViajeHoraSalida ? '⏰' : '🏢'}
+                      {hayViajeHoraSalida ? <Clock className="w-4 h-4" /> : <Building2 className="w-4 h-4" />}
                     </div>
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-xs font-black text-white">
+                        <span className="text-xs font-semibold text-slate-100">
                           ART ({viajesProgramados.length})
                         </span>
                         {hayViajeHoraSalida ? (
-                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 animate-pulse">
-                            ¡HORA DE SALIR {primerViajeSalida.horaSalidaChofer} HS!
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 border border-amber-400/30 text-amber-200">
+                            Hora de salir · {primerViajeSalida.horaSalidaChofer} hs
                           </span>
                         ) : (
-                          <span className={`px-1.5 py-0.5 rounded-full text-[10px] uppercase font-bold ${badgeProximo.color}`}>
+                          <span className={`px-1.5 py-0.5 rounded-full text-[10px] uppercase font-semibold ${badgeProximo.color}`}>
                             {badgeProximo.texto} {primerViajeSalida.horaSalidaChofer || '08:00'} hs
                           </span>
                         )}
                       </div>
 
-                      <p className="text-[11px] text-slate-300 truncate">
-                        {primerViajeSalida.clienteNombre} • {primerViajeSalida.artEmpresa?.nombre || 'Empresa'}
+                      <p className="text-[11px] text-slate-400 truncate">
+                        {primerViajeSalida.clienteNombre} · {primerViajeSalida.artEmpresa?.nombre || 'Empresa'}
                       </p>
                     </div>
                   </div>
 
-                  {/* ACCIONES RÁPIDAS EN LA BARRA */}
                   <div className="flex items-center gap-1.5 shrink-0">
                     {hayViajeHoraSalida && (
                       <button
                         type="button"
                         onClick={() => iniciarViajeArt(primerViajeSalida)}
                         disabled={actionLoading}
-                        className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md animate-pulse flex items-center gap-1 active:scale-95 transition-all"
+                        className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/35 text-emerald-200 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                       >
                         <Car className="w-3.5 h-3.5" />
                         <span>Salir</span>
@@ -1536,32 +1535,31 @@ export default function ChoferApp() {
                     <button
                       type="button"
                       onClick={() => setViajesArtExpandidos(!viajesArtExpandidos)}
-                      className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-bold flex items-center gap-1 transition-colors"
+                      className="px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-white/10 text-slate-300 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
                       title={viajesArtExpandidos ? 'Ocultar viajes' : 'Ver viajes en cola'}
                     >
                       <span className="hidden sm:inline text-[11px]">
                         {viajesArtExpandidos ? 'Ocultar' : 'Ver'}
                       </span>
                       {viajesArtExpandidos ? (
-                        <ChevronUp className="w-4 h-4 text-emerald-400" />
+                        <ChevronUp className="w-4 h-4 text-slate-400" />
                       ) : (
-                        <ChevronDown className="w-4 h-4 text-emerald-400" />
+                        <ChevronDown className="w-4 h-4 text-slate-400" />
                       )}
                     </button>
                   </div>
                 </div>
 
-                {/* DETALLE EXPANDIBLE (Solo se despliega si el chofer lo solicita) */}
                 {viajesArtExpandidos && (
-                  <div className="px-3 pb-3 pt-1 border-t border-white/10 space-y-2.5 animate-in fade-in">
+                  <div className="px-3 pb-3 pt-1 border-t border-white/10 space-y-2.5">
                     <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-                      <span>Servicios asignados con fecha y horario programado:</span>
+                      <span>Servicios asignados con fecha y horario programado</span>
                       <button
                         type="button"
                         onClick={() => setViajesArtExpandidos(false)}
-                        className="text-emerald-400 hover:underline font-semibold"
+                        className="text-slate-300 hover:text-white font-medium cursor-pointer"
                       >
-                        ▲ Ocultar
+                        Ocultar
                       </button>
                     </div>
 
@@ -1573,20 +1571,20 @@ export default function ChoferApp() {
                       return (
                         <div
                           key={progViaje.id}
-                          className={`bg-white/5 rounded-xl p-3 border transition-all space-y-2 ${
+                          className={`bg-slate-950/60 rounded-xl p-3 border transition-all space-y-2 ${
                             esHoraSalir
-                              ? 'border-amber-400/80 bg-amber-950/20 shadow-md ring-1 ring-amber-400/40'
+                              ? 'border-amber-400/40'
                               : 'border-white/10'
                           }`}
                         >
-                          {/* Encabezado del viaje */}
                           <div className="flex items-center justify-between gap-2 flex-wrap">
                             <div className="flex items-center gap-1.5">
-                              <span className="text-xs font-bold text-emerald-400">
-                                🏢 {progViaje.artEmpresa?.nombre || 'ART / Empresa'}
+                              <Building2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                              <span className="text-xs font-semibold text-slate-100">
+                                {progViaje.artEmpresa?.nombre || 'ART / Empresa'}
                               </span>
                               {progViaje.numeroSiniestro && (
-                                <span className="text-[10px] bg-white/10 text-slate-300 px-1.5 py-0.5 rounded">
+                                <span className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-white/10">
                                   Sin: {progViaje.numeroSiniestro}
                                 </span>
                               )}
@@ -1596,74 +1594,79 @@ export default function ChoferApp() {
                             </span>
                           </div>
 
-                          {/* Fecha y Horarios en píldoras compactas */}
-                          <div className="flex items-center justify-between text-xs bg-black/30 p-2 rounded-lg border border-white/5 flex-wrap gap-2">
-                            <div className="text-[11px] text-slate-300 font-medium">
-                              📅 <strong className="text-white capitalize">{fechaTexto}</strong>
+                          <div className="flex items-center justify-between text-xs bg-slate-900/90 p-2 rounded-lg border border-white/5 flex-wrap gap-2">
+                            <div className="text-[11px] text-slate-300 font-medium flex items-center gap-1.5">
+                              <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                              <strong className="text-slate-100 capitalize">{fechaTexto}</strong>
                             </div>
-                            <div className="flex items-center gap-3">
-                              <span className="text-amber-300 font-black">
-                                🚗 Salida: {progViaje.horaSalidaChofer || '08:00'} hs
+                            <div className="flex items-center gap-3 text-[11px]">
+                              <span className="text-slate-200 font-semibold flex items-center gap-1">
+                                <Car className="w-3.5 h-3.5 text-amber-400" />
+                                Salida: {progViaje.horaSalidaChofer || '08:00'} hs
                               </span>
-                              <span className="text-emerald-300 font-black">
-                                🏥 Turno: {progViaje.horaTurno || '10:00'} hs
+                              <span className="text-slate-200 font-semibold flex items-center gap-1">
+                                <Clock className="w-3.5 h-3.5 text-emerald-400" />
+                                Turno: {progViaje.horaTurno || '10:00'} hs
                               </span>
                             </div>
                           </div>
 
-                          {/* Aviso de hora de salida */}
                           {esHoraSalir && (
-                            <div className="bg-amber-500/20 border border-amber-400/40 text-amber-200 p-2 rounded-lg text-xs font-bold flex items-center gap-2 animate-pulse">
+                            <div className="bg-amber-500/10 border border-amber-400/30 text-amber-200 p-2 rounded-lg text-xs font-medium flex items-center gap-2">
                               <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-                              <span>¡Es el horario de salida acordado! Iniciá viaje para llegar a tiempo.</span>
+                              <span>Es el horario de salida acordado. Iniciá el viaje para llegar a tiempo.</span>
                             </div>
                           )}
 
-                          {/* Info Pasajero y Origen/Destino */}
                           <div className="text-xs space-y-1 text-slate-300">
-                            <div className="flex items-center justify-between">
-                              <span>👤 Pasajero: <strong className="text-white">{progViaje.clienteNombre}</strong></span>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="flex items-center gap-1.5">
+                                <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <span>Pasajero: <strong className="text-slate-100">{progViaje.clienteNombre}</strong></span>
+                              </span>
                               {progViaje.clienteTelefono && (
                                 <a
                                   href={`tel:${progViaje.clienteTelefono}`}
-                                  className="text-emerald-400 hover:underline flex items-center gap-1 font-semibold text-[11px]"
+                                  className="text-emerald-400 hover:underline flex items-center gap-1 font-medium text-[11px]"
                                 >
-                                  📞 {progViaje.clienteTelefono}
+                                  <Phone className="w-3 h-3" />
+                                  <span>{progViaje.clienteTelefono}</span>
                                 </a>
                               )}
                             </div>
-                            <div className="truncate">📍 <strong>Origen:</strong> {progViaje.origen}</div>
-                            <div className="truncate">🏁 <strong>Destino:</strong> {progViaje.destino}</div>
+                            <div className="truncate flex items-center gap-1.5">
+                              <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                              <span className="truncate"><strong>Origen:</strong> {progViaje.origen}</span>
+                            </div>
+                            <div className="truncate flex items-center gap-1.5">
+                              <Navigation className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span className="truncate"><strong>Destino:</strong> {progViaje.destino}</span>
+                            </div>
                             {progViaje.precio && (
                               <div className="pt-0.5 text-slate-400 flex items-center justify-between">
                                 <span>Paga Chofer:</span>
-                                <span className="text-emerald-400 font-bold text-xs">
+                                <span className="text-emerald-400 font-semibold text-xs">
                                   ${Number(progViaje.precio).toLocaleString('es-AR')}
                                 </span>
                               </div>
                             )}
                           </div>
 
-                          {/* Botones de acción del viaje */}
                           <div className="flex items-center gap-2 pt-1">
                             <button
                               type="button"
                               onClick={() => iniciarViajeArt(progViaje)}
                               disabled={actionLoading}
-                              className={`flex-1 py-2 px-3 rounded-xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow active:scale-95 transition-all ${
-                                esHoraSalir
-                                  ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 animate-pulse'
-                                  : 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                              }`}
+                              className="flex-1 py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                             >
                               <Car className="w-3.5 h-3.5" />
-                              <span>🚗 Iniciar Salida</span>
+                              <span>Iniciar Salida</span>
                             </button>
 
                             <button
                               type="button"
                               onClick={() => setModalDetalleArt(progViaje)}
-                              className="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 font-bold text-xs"
+                              className="py-2 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-white/10 text-slate-200 font-medium text-xs cursor-pointer"
                               title="Ver ficha completa"
                             >
                               Ficha
@@ -1676,9 +1679,9 @@ export default function ChoferApp() {
                     <button
                       type="button"
                       onClick={() => setViajesArtExpandidos(false)}
-                      className="w-full py-2 text-center text-xs text-slate-400 hover:text-white transition-colors"
+                      className="w-full py-1.5 text-center text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
                     >
-                      ▲ Minimizar lista de viajes ART
+                      Minimizar lista de viajes ART
                     </button>
                   </div>
                 )}
@@ -1691,18 +1694,59 @@ export default function ChoferApp() {
       {/* Estado de espera cuando está conectado y sin viaje ni alerta */}
       {isActive && !alertaViaje && !viajeActual && (
         <div className="space-y-3">
-          {/* Botones de Acción Rápida: Pedido Propio / Reserva, Viaje de Calle y Rotación */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {/* PROTAGONISTA ARRIBA: Tarjeta de Estado y Puesto en Tabla */}
+          <div className="bg-slate-900/95 rounded-2xl p-6 border border-white/10 text-center space-y-3.5">
+            <div className="w-12 h-12 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-2xl flex items-center justify-center mx-auto">
+              <Car className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-bold text-slate-100 text-base">Esperando solicitudes</h3>
+              <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
+                Se respeta el orden de la Tabla en base o cercanía automática al pedido.
+              </p>
+            </div>
+
+            {paradaVirtualEstado.puesto && (
+              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800/80 border border-white/10 text-slate-100 text-xs font-semibold">
+                <ListOrdered className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>
+                  Puesto #{paradaVirtualEstado.puesto} en la Tabla
+                  {paradaVirtualEstado.totalEnCola > 0 ? ` de ${paradaVirtualEstado.totalEnCola}` : ''}
+                </span>
+                {paradaVirtualEstado.puesto === 1 && (
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-semibold">
+                    Próximo
+                  </span>
+                )}
+              </div>
+            )}
+
+            {viajeEnColaTabla && (
+              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/20 text-amber-200 text-xs font-medium flex items-center justify-center gap-2">
+                <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>
+                  En rotación: Puesto #{viajeEnColaTabla.puestoOfertado} ({viajeEnColaTabla.choferOfertadoNombre}) • {viajeEnColaTabla.segundosRestantes}s
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* DEBAJO EN 2 COLUMNAS: Botones de acción neutros y sutiles */}
+          <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => {
                 setPedidoPropioInitialMode('INMEDIATO');
                 setModalPedidoPropioOpen(true);
               }}
-              className="w-full py-3.5 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-black rounded-2xl shadow-md flex items-center justify-center gap-2 text-xs transition-all active:scale-98 cursor-pointer"
+              className="bg-slate-900 hover:bg-slate-800/90 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col items-center justify-center gap-2.5 text-center transition-colors active:scale-[0.98] cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
-              <span>➕ Pedido Propio / Reserva</span>
+              <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-400/20 flex items-center justify-center">
+                <Plus className="w-5 h-5 text-sky-400" />
+              </div>
+              <span className="text-xs font-semibold text-slate-100 leading-snug">
+                Pedido Propio / Reserva
+              </span>
             </button>
 
             <button
@@ -1712,72 +1756,89 @@ export default function ChoferApp() {
                 setViajeCalleDestino('');
                 setModalViajeCalleOpen(true);
               }}
-              className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold rounded-2xl shadow-md flex items-center justify-center gap-2 text-xs transition-all active:scale-98 cursor-pointer"
+              className="bg-slate-900 hover:bg-slate-800/90 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col items-center justify-center gap-2.5 text-center transition-colors active:scale-[0.98] cursor-pointer"
             >
-              <Car className="w-4 h-4" />
-              <span>🚖 Iniciar Viaje de Calle (Taxímetro)</span>
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                <Car className="w-5 h-5 text-emerald-400" />
+              </div>
+              <span className="text-xs font-semibold text-slate-100 leading-snug">
+                Viaje de Calle (Taxímetro)
+              </span>
             </button>
-
-            {ultimoDestinoCompletado && (
-              <button
-                type="button"
-                onClick={() => handleIniciarViajeCalle(ultimoDestinoCompletado)}
-                disabled={creandoViajeCalle}
-                className="sm:col-span-2 w-full py-3.5 px-4 bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 text-white font-bold rounded-2xl shadow-md flex items-center justify-center gap-2 text-xs transition-all active:scale-98 cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span className="truncate">🔄 Pasajero Aquí ({ultimoDestinoCompletado.split(',')[0]})</span>
-              </button>
-            )}
           </div>
+
+          {ultimoDestinoCompletado && (
+            <button
+              type="button"
+              onClick={() => handleIniciarViajeCalle(ultimoDestinoCompletado)}
+              disabled={creandoViajeCalle}
+              className="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800/90 border border-white/10 hover:border-white/20 text-slate-200 font-medium rounded-xl flex items-center justify-center gap-2 text-xs transition-colors active:scale-[0.99] cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4 text-sky-400 shrink-0" />
+              <span className="truncate">Pasajero Aquí ({ultimoDestinoCompletado.split(',')[0]})</span>
+            </button>
+          )}
 
           {/* Próximas Reservas Propias del Chofer */}
           {reservasPropias.length > 0 && (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-indigo-200 dark:border-indigo-800/60 shadow-sm space-y-2.5">
+            <div className="bg-slate-900/90 rounded-2xl p-4 border border-white/10 space-y-2.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4" />
-                  Mis Reservas Propias ({reservasPropias.length})
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-sky-400" />
+                  <span>Mis Reservas Propias ({reservasPropias.length})</span>
                 </h3>
               </div>
               <div className="space-y-2">
                 {reservasPropias.map((r) => (
                   <div
                     key={r.id}
-                    className="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 space-y-2 text-xs"
+                    className="p-3 rounded-xl bg-slate-950/60 border border-white/10 space-y-2 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-black text-indigo-900 dark:text-indigo-200">
-                        📅 {formatearFechaLegible(r.fechaInicio)} • {r.horaInicio} hs
+                      <span className="font-semibold text-slate-100 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                        <span>{formatearFechaLegible(r.fechaInicio)} · {r.horaInicio} hs</span>
                       </span>
                       {r.precioEstimado ? (
-                        <span className="font-black text-emerald-600 dark:text-emerald-400">
+                        <span className="font-bold text-emerald-400">
                           ${Number(r.precioEstimado).toLocaleString('es-AR')}
                         </span>
                       ) : null}
                     </div>
-                    <div className="text-[11px] text-gray-700 dark:text-slate-300 space-y-0.5">
-                      {r.clienteNombre && <p>👤 <strong>{r.clienteNombre}</strong>{r.clienteTelefono ? ` (${r.clienteTelefono})` : ''}</p>}
-                      <p className="truncate">📍 {r.origen}</p>
-                      <p className="truncate">🏁 {r.destino}</p>
+                    <div className="text-[11px] text-slate-300 space-y-1">
+                      {r.clienteNombre && (
+                        <p className="flex items-center gap-1.5">
+                          <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <strong className="text-slate-100">{r.clienteNombre}</strong>
+                          {r.clienteTelefono ? ` (${r.clienteTelefono})` : ''}
+                        </p>
+                      )}
+                      <p className="truncate flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span className="truncate">{r.origen}</span>
+                      </p>
+                      <p className="truncate flex items-center gap-1.5">
+                        <Navigation className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="truncate">{r.destino}</span>
+                      </p>
                     </div>
                     <div className="flex gap-2 pt-1">
                       <button
                         type="button"
                         disabled={reservaPropiaActionId === r.id}
                         onClick={() => handleIniciarReservaPropia(r.id)}
-                        className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                        className="flex-1 py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-[11px] flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                       >
-                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <Play className="w-3.5 h-3.5" />
                         <span>Iniciar ahora</span>
                       </button>
                       <button
                         type="button"
                         disabled={reservaPropiaActionId === r.id}
                         onClick={() => handleCancelarReservaPropia(r.id)}
-                        className="py-2 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 font-bold text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                        className="py-2 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 border border-white/10 font-medium text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5 text-slate-400" />
                         <span>Cancelar</span>
                       </button>
                     </div>
@@ -1786,76 +1847,35 @@ export default function ChoferApp() {
               </div>
             </div>
           )}
-
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-800 text-center space-y-3 transition-colors">
-            <div className="w-12 h-12 bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 rounded-full flex items-center justify-center mx-auto">
-              <Car className="w-6 h-6 animate-pulse" />
-            </div>
-            <h3 className="font-bold text-gray-800 dark:text-white text-sm">Esperando solicitudes</h3>
-            {paradaVirtualEstado.puesto && (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-extrabold">
-                <ListOrdered className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                <span>
-                  Puesto #{paradaVirtualEstado.puesto} en la Tabla
-                  {paradaVirtualEstado.totalEnCola > 0 ? ` (de ${paradaVirtualEstado.totalEnCola} libres)` : ''}
-                </span>
-                {paradaVirtualEstado.puesto === 1 && (
-                  <span className="ml-1 px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[10px] uppercase">
-                    Próximo en salir
-                  </span>
-                )}
-              </div>
-            )}
-            {viajeEnColaTabla && (
-              <div className="mt-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-200 text-xs font-semibold flex items-center justify-center gap-2 animate-pulse">
-                <Clock className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>
-                  Viaje en rotación: ofreciéndose al <strong>Puesto #{viajeEnColaTabla.puestoOfertado}</strong> ({viajeEnColaTabla.choferOfertadoNombre}) • pasa al siguiente en <strong>{viajeEnColaTabla.segundosRestantes}s</strong>
-                </span>
-              </div>
-            )}
-            <p className="text-xs text-gray-400 dark:text-slate-400 max-w-xs mx-auto">
-              Se respeta el orden de la Tabla en base, o prioridad automática si estás a pocas cuadras de un pedido.
-            </p>
-          </div>
-
-          {/* Botón prominente de Desconectarse en pantalla principal */}
-          <button
-            type="button"
-            onClick={handleToggleClick}
-            disabled={actionLoading}
-            className="w-full py-3.5 px-4 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white font-black rounded-2xl shadow-lg shadow-rose-600/25 ring-2 ring-rose-300/60 flex items-center justify-center gap-2 text-sm transition-all active:scale-98 cursor-pointer disabled:opacity-50"
-          >
-            <Power className="w-4 h-4" />
-            <span>Desconectarse y Cerrar Turno</span>
-          </button>
         </div>
       )}
 
       {/* Tarjeta compacta de Próximo Viaje Encadenado en Cola */}
       {viajeActual && viajeEnColaEncadenado && (
-        <div className="bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 rounded-2xl p-3.5 shadow-sm">
+        <div className="bg-slate-900/90 border border-white/10 rounded-2xl p-3.5">
           <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-indigo-800 dark:text-indigo-200">
-              🔗 PRÓXIMO VIAJE EN COLA
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300">
+              <Link2 className="w-3.5 h-3.5" />
+              <span>Próximo viaje en cola</span>
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
+            <span className="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/25 text-sky-200 text-[10px] font-medium">
               Se activa al finalizar
             </span>
           </div>
-          <div className="text-xs text-indigo-950 dark:text-indigo-100 space-y-0.5">
+          <div className="text-xs text-slate-300 space-y-0.5">
             <p className="truncate">
-              <span className="font-bold">Origen:</span> {viajeEnColaEncadenado.origen}
+              <span className="font-semibold text-slate-200">Origen:</span> {viajeEnColaEncadenado.origen}
             </p>
             <p className="truncate">
-              <span className="font-bold">Destino:</span> {viajeEnColaEncadenado.destino}
+              <span className="font-semibold text-slate-200">Destino:</span> {viajeEnColaEncadenado.destino}
             </p>
-            <div className="flex items-center justify-between pt-1 text-[11px] text-indigo-700 dark:text-indigo-300 font-semibold">
-              <span>
-                👤 {viajeEnColaEncadenado.clienteNombre || (viajeEnColaEncadenado.cliente ? `${viajeEnColaEncadenado.cliente.nombre} ${viajeEnColaEncadenado.cliente.apellido || ''}`.trim() : 'Pasajero')}
+            <div className="flex items-center justify-between pt-1 text-[11px] text-slate-400 font-medium">
+              <span className="flex items-center gap-1">
+                <User className="w-3 h-3" />
+                {viajeEnColaEncadenado.clienteNombre || (viajeEnColaEncadenado.cliente ? `${viajeEnColaEncadenado.cliente.nombre} ${viajeEnColaEncadenado.cliente.apellido || ''}`.trim() : 'Pasajero')}
               </span>
               {viajeEnColaEncadenado.precio ? (
-                <span>${Number(viajeEnColaEncadenado.precio).toLocaleString('es-AR')}</span>
+                <span className="text-emerald-400 font-semibold">${Number(viajeEnColaEncadenado.precio).toLocaleString('es-AR')}</span>
               ) : null}
             </div>
           </div>
@@ -1877,8 +1897,8 @@ export default function ChoferApp() {
                     {viajeActual.estado === 'EN_CURSO' && 'AL DESTINO'}
                   </span>
                   {viajeActual.asignadoPorRol === 'DUENIO' && (
-                    <span className="inline-flex px-2 py-0.5 bg-amber-500/25 text-amber-200 border border-amber-400/40 text-[10px] font-bold rounded-md">
-                      👑 Asignado por el Dueño
+                    <span className="inline-flex px-2 py-0.5 bg-amber-500/15 text-amber-200 border border-amber-400/30 text-[10px] font-semibold rounded-md">
+                      Asignado por el Dueño
                     </span>
                   )}
                 </div>
@@ -1926,8 +1946,8 @@ export default function ChoferApp() {
                   )}
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-gray-900 dark:text-white truncate">{clienteNombreActual}</p>
-                    <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold truncate">
-                      {viajeActual.metodoPago === 'CUENTA_CORRIENTE' ? '🏛️ Cuenta Corriente (No cobrar)' : viajeActual.metodoPago === 'TRANSFERENCIA' ? '💳 Transferencia' : '💵 Efectivo'}
+                    <p className="text-[10px] text-emerald-400 font-semibold truncate">
+                      {viajeActual.metodoPago === 'CUENTA_CORRIENTE' ? 'Cuenta Corriente (No cobrar)' : viajeActual.metodoPago === 'TRANSFERENCIA' ? 'Transferencia' : 'Efectivo'}
                       {viajeActual.pagaCon ? ` (Paga c/ $${Number(viajeActual.pagaCon).toLocaleString('es-AR')})` : ''}
                     </p>
                     {((viajeActual.cantidadPasajeros && viajeActual.cantidadPasajeros > 1) || viajeActual.conMascota || viajeActual.conSillaRuedas) && (
@@ -2237,7 +2257,7 @@ export default function ChoferApp() {
                   <button
                     onClick={anularViaje}
                     disabled={actionLoading}
-                    className="flex-1 py-2 px-3 bg-white dark:bg-slate-900 text-rose-500 dark:text-rose-400 text-xs font-semibold rounded-xl border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 transition-colors"
+                    className="flex-1 py-2 px-3 bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs font-semibold rounded-xl border border-white/10 transition-colors cursor-pointer"
                   >
                     Anular Viaje
                   </button>
@@ -2252,24 +2272,24 @@ export default function ChoferApp() {
               estado={viajeActual.estado}
             />
 
-            {/* Botón de Espera prominente + Botón de Acción Principal siempre visible al pie */}
+            {/* Botón de Espera + Botón de Acción Principal siempre visible al pie */}
             <div className="pt-1 flex flex-col gap-2.5">
               {['EN_CAMINO', 'EN_CURSO'].includes(viajeActual.estado) && (
                 <button
                   type="button"
                   onClick={toggleEspera}
                   disabled={actionLoading}
-                  className={`w-full py-3.5 px-4 rounded-2xl text-sm font-black shadow-md flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer ${
+                  className={`w-full py-3.5 px-4 rounded-2xl text-sm font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer border ${
                     viajeActual.enEspera
-                      ? 'bg-amber-600 hover:bg-amber-700 text-white ring-2 ring-amber-300 animate-pulse'
-                      : 'bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 dark:hover:bg-amber-900/70 border-2 border-amber-400 dark:border-amber-700 text-amber-950 dark:text-amber-200'
+                      ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-200'
+                      : 'bg-slate-800/80 hover:bg-slate-800 border-white/10 text-slate-200'
                   }`}
                 >
-                  <Clock className={`w-5 h-5 shrink-0 ${viajeActual.enEspera ? 'animate-spin' : ''}`} />
+                  <Clock className={`w-4 h-4 shrink-0 ${viajeActual.enEspera ? 'text-amber-300 animate-spin' : 'text-amber-400'}`} />
                   <span>
                     {viajeActual.enEspera
-                      ? `⏸️ ESPERA ACTIVA (${minutosEsperaChofer}:${segundosRestantesChofer < 10 ? '0' : ''}${segundosRestantesChofer}) — TOCAR PARA PAUSAR`
-                      : '⏱️ ACTIVAR ESPERA'}
+                      ? `ESPERA ACTIVA (${minutosEsperaChofer}:${segundosRestantesChofer < 10 ? '0' : ''}${segundosRestantesChofer}) — TOCAR PARA PAUSAR`
+                      : 'ACTIVAR ESPERA'}
                   </span>
                 </button>
               )}
@@ -2280,15 +2300,15 @@ export default function ChoferApp() {
                   <button
                     onClick={avisarEstoyLlegando}
                     disabled={actionLoading || avisoLlegandoEnviado}
-                    className={`w-full py-2.5 px-3 rounded-xl border flex items-center justify-center gap-1.5 font-bold text-xs transition-all shadow-xs ${
+                    className={`w-full py-2.5 px-3 rounded-xl border flex items-center justify-center gap-1.5 font-semibold text-xs transition-all ${
                       avisoLlegandoEnviado
-                        ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 cursor-default'
-                        : 'bg-white dark:bg-slate-900 border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30'
+                        ? 'bg-sky-500/10 border-sky-400/30 text-sky-300 cursor-default'
+                        : 'bg-slate-800/80 border-white/15 text-slate-200 hover:bg-slate-800 cursor-pointer'
                     }`}
                   >
-                    <Navigation className="w-3.5 h-3.5 shrink-0" />
+                    <Navigation className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                     <span className="truncate">
-                      {avisoLlegandoEnviado ? '✓ Aviso "Llegando" enviado' : 'Avisar "Estoy Llegando"'}
+                      {avisoLlegandoEnviado ? 'Aviso "Llegando" enviado' : 'Avisar "Estoy Llegando"'}
                     </span>
                   </button>
 
@@ -2296,10 +2316,10 @@ export default function ChoferApp() {
                   <button
                     onClick={avisarLlegadaEnPuerta}
                     disabled={actionLoading}
-                    className="w-full py-3 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 disabled:opacity-50 text-sm transition-colors"
+                    className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl flex items-center justify-center gap-2 disabled:opacity-50 text-sm transition-colors cursor-pointer"
                   >
                     <CheckCircle className="w-4 h-4 shrink-0" />
-                    <span>¡YA LLEGUÉ A LA PUERTA!</span>
+                    <span>YA LLEGUÉ A LA PUERTA</span>
                   </button>
                 </div>
               )}
@@ -2313,16 +2333,16 @@ export default function ChoferApp() {
                       setIsModalPinOpen(true);
                     }}
                     disabled={actionLoading}
-                    className="w-full py-3.5 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-700 hover:to-teal-700 text-white font-black rounded-xl shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 text-sm transition-all active:scale-[0.99]"
+                    className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl flex items-center justify-center gap-2 text-sm transition-colors cursor-pointer"
                   >
-                    <Key className="w-4 h-4 shrink-0 animate-bounce" />
-                    <span>🔑 INGRESAR PIN DEL PASAJERO Y COMENZAR</span>
+                    <Key className="w-4 h-4 shrink-0" />
+                    <span>INGRESAR PIN DEL PASAJERO Y COMENZAR</span>
                   </button>
                 ) : (
                   <button
                     onClick={iniciarViaje}
                     disabled={actionLoading}
-                    className="w-full py-3 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl shadow-md shadow-primary-500/20 disabled:opacity-50 text-sm transition-colors"
+                    className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl disabled:opacity-50 text-sm transition-colors cursor-pointer"
                   >
                     INICIAR VIAJE (PASAJERO A BORDO)
                   </button>
@@ -2333,7 +2353,7 @@ export default function ChoferApp() {
                 <button
                   onClick={abrirModalFinalizar}
                   disabled={actionLoading}
-                  className="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl shadow-md shadow-emerald-500/20 disabled:opacity-50 text-sm"
+                  className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl disabled:opacity-50 text-sm transition-colors cursor-pointer"
                 >
                   FINALIZAR VIAJE (${Number(precioActual).toLocaleString('es-AR')})
                 </button>

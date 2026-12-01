@@ -12,7 +12,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { io, Socket } from 'socket.io-client';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
-import { choferService, getSocketUrl, pushService } from '@/lib/api';
+import { choferService, getApiBaseUrl, getSocketUrl, pushService } from '@/lib/api';
 import { choferExtraService } from '@/lib/choferApi';
 import { extractCoordsFromLocation } from '@/lib/mapsLinkUtils';
 import {
@@ -127,6 +127,7 @@ interface ChoferContextValue {
   latestCoords: { lat: number; lon: number } | null;
   pendingDeltaRef: React.MutableRefObject<{ con: number; sin: number }>;
   tripDistanceRef: React.MutableRefObject<{ con: number; sin: number }>;
+  tripDistanceInterruptedRef: React.MutableRefObject<boolean>;
   viajeActualRef: React.MutableRefObject<ViajeActualChofer | null>;
   recordatoriosSalidaNotificadosRef: React.MutableRefObject<{ [viajeId: string]: number }>;
   wakeLockEnabled: boolean;
@@ -260,6 +261,9 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const lastCoordsRef = useRef<[number, number] | null>(null);
   const pendingDeltaRef = useRef<{ con: number; sin: number }>({ con: 0, sin: 0 });
   const tripDistanceRef = useRef<{ con: number; sin: number }>({ con: 0, sin: 0 });
+  const tripDistanceInterruptedRef = useRef<boolean>(false);
+  const hiddenAtRef = useRef<number | null>(null);
+  const backgroundTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const offlineKmBufferRef = useRef<{ con: number; sin: number }>({ con: 0, sin: 0 });
   const choferDataRef = useRef<any>(choferData);
   const viajeActualRef = useRef<ViajeActualChofer | null>(null);
@@ -436,12 +440,18 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setSubscribingPush(true);
     try {
       const res = await subscribeToPushNotifications();
+      const perm = getNotificationPermissionState();
+      if (perm === 'granted') {
+        setPushStatus('granted');
+      } else if (perm !== 'unsupported') {
+        setPushStatus(perm);
+      }
       if (res.success) {
         setIsPushSubscribed(true);
         setPushStatus('granted');
         toast.success(
-          '¡Listo! Recibirás avisos de viajes aunque tengas el celular bloqueado.',
-          { icon: '🔔', duration: 5000 }
+          'Alertas activadas: recibirás avisos de viajes aunque tengas el celular bloqueado.',
+          { duration: 5000 }
         );
       } else {
         toast.error(res.message || 'No se pudieron activar las notificaciones');
@@ -797,15 +807,37 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (previousViajeIdRef.current && !viajeEnCurso) {
         toast('El viaje actual fue finalizado o cancelado.', { icon: 'ℹ️' });
+        try {
+          localStorage.removeItem(`chofer_trip_dist_${previousViajeIdRef.current}`);
+        } catch {}
         tripDistanceRef.current = { con: 0, sin: 0 };
+        tripDistanceInterruptedRef.current = false;
       }
-      if (!previousViajeIdRef.current && viajeEnCurso && lastAlertedIdRef.current !== viajeEnCurso.id) {
-        toast.success(
-          viajeEnCurso.asignadoPorRol === 'DUENIO'
-            ? '👑 ¡Tenés un viaje asignado por el Dueño!'
-            : '¡Tienes un viaje asignado!'
-        );
-        tripDistanceRef.current = { con: 0, sin: 0 };
+      if (!previousViajeIdRef.current && viajeEnCurso) {
+        if (lastAlertedIdRef.current !== viajeEnCurso.id) {
+          toast.success(
+            viajeEnCurso.asignadoPorRol === 'DUENIO'
+              ? 'Tenés un viaje asignado por el Dueño'
+              : 'Tienes un viaje asignado'
+          );
+        }
+        try {
+          const savedDistRaw = localStorage.getItem(`chofer_trip_dist_${viajeEnCurso.id}`);
+          if (savedDistRaw) {
+            const parsed = JSON.parse(savedDistRaw);
+            tripDistanceRef.current = {
+              con: Number(parsed?.con) || 0,
+              sin: Number(parsed?.sin) || 0,
+            };
+            tripDistanceInterruptedRef.current = true;
+          } else {
+            tripDistanceRef.current = { con: 0, sin: 0 };
+            tripDistanceInterruptedRef.current = false;
+          }
+        } catch {
+          tripDistanceRef.current = { con: 0, sin: 0 };
+          tripDistanceInterruptedRef.current = false;
+        }
       }
 
       const nextId = viajeEnCurso?.id || null;
@@ -949,10 +981,79 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => clearInterval(interval);
   }, [user?.id, user?.rol]);
 
-  // Visibility & focus resume
+  // Visibility, background/close audit & focus resume
   useEffect(() => {
+    const sendAppEventKeepalive = (action: string, extra?: Record<string, any>) => {
+      try {
+        const chofer = choferDataRef.current || userRef.current?.chofer;
+        if (!chofer || !isActiveRef.current) return;
+        const token =
+          sessionStorage.getItem('interno_accessToken') ||
+          localStorage.getItem('interno_accessToken');
+        if (!token) return;
+        const trip = viajeActualRef.current;
+        const payload = {
+          action,
+          details: {
+            choferId: chofer.id,
+            numeroChofer: chofer.numeroChofer || '',
+            choferNombre: `${chofer.nombre || ''} ${chofer.apellido || ''}`.trim(),
+            remiseriaId: chofer.remiseriaId,
+            enViaje: Boolean(trip),
+            viajeId: trip?.id || null,
+            viajeEstado: trip?.estado || null,
+            lat: lastCoordsRef.current?.[0] ?? null,
+            lng: lastCoordsRef.current?.[1] ?? null,
+            timestamp: new Date().toISOString(),
+            ...extra,
+          },
+        };
+        fetch(`${getApiBaseUrl()}/app-usage/track`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+          keepalive: true,
+        }).catch(() => {});
+      } catch {}
+    };
+
     const handleResume = () => {
+      if (document.visibilityState === 'hidden') {
+        if (isActiveRef.current) {
+          hiddenAtRef.current = Date.now();
+          if (backgroundTimerRef.current) clearTimeout(backgroundTimerRef.current);
+          backgroundTimerRef.current = setTimeout(() => {
+            if (document.visibilityState === 'hidden' && isActiveRef.current) {
+              if (viajeActualRef.current?.estado === 'EN_CURSO') {
+                tripDistanceInterruptedRef.current = true;
+              }
+              sendAppEventKeepalive('CHOFER_APP_SEGUNDO_PLANO_EN_TURNO');
+            }
+          }, 15000);
+        }
+        return;
+      }
+
       if (document.visibilityState === 'visible') {
+        if (backgroundTimerRef.current) {
+          clearTimeout(backgroundTimerRef.current);
+          backgroundTimerRef.current = null;
+        }
+        if (hiddenAtRef.current && isActiveRef.current) {
+          const secs = Math.round((Date.now() - hiddenAtRef.current) / 1000);
+          hiddenAtRef.current = null;
+          if (secs >= 10) {
+            if (viajeActualRef.current?.estado === 'EN_CURSO') {
+              tripDistanceInterruptedRef.current = true;
+            }
+            sendAppEventKeepalive('CHOFER_APP_REABIERTA_EN_TURNO', { duracionSegundos: secs });
+          }
+        } else {
+          hiddenAtRef.current = null;
+        }
         if (isActiveRef.current && wakeLockEnabledRef.current) {
           solicitarWakeLock();
         }
@@ -964,13 +1065,33 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       sincronizarEstadoRef.current?.();
       refrescarYEnviarGpsActual();
     };
+    const handlePageHide = () => {
+      if (!isActiveRef.current) return;
+      if (viajeActualRef.current?.estado === 'EN_CURSO') {
+        tripDistanceInterruptedRef.current = true;
+        try {
+          localStorage.setItem(
+            `chofer_trip_dist_${viajeActualRef.current.id}`,
+            JSON.stringify({
+              con: tripDistanceRef.current.con,
+              sin: tripDistanceRef.current.sin,
+              interrupted: true,
+            })
+          );
+        } catch {}
+      }
+      sendAppEventKeepalive('CHOFER_APP_CERRADA_EN_TURNO', { reason: 'pagehide' });
+    };
     document.addEventListener('visibilitychange', handleResume);
     window.addEventListener('focus', handleFocus);
     window.addEventListener('pageshow', handleFocus);
+    window.addEventListener('pagehide', handlePageHide);
     return () => {
+      if (backgroundTimerRef.current) clearTimeout(backgroundTimerRef.current);
       document.removeEventListener('visibilitychange', handleResume);
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('pageshow', handleFocus);
+      window.removeEventListener('pagehide', handlePageHide);
     };
   }, [solicitarWakeLock, refrescarYEnviarGpsActual]);
 
@@ -1035,6 +1156,14 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const joinAndSync = () => {
       socket.emit('join_room', { remiseriaId: resolvedRemiseriaId });
+      const choferSesion = choferDataRef.current || userRef.current?.chofer;
+      if (choferSesion?.id) {
+        socket.emit('registrar_chofer_sesion', {
+          choferId: choferSesion.id,
+          remiseriaId: resolvedRemiseriaId,
+          vehiculoId: choferSesion.vehiculoId || null,
+        });
+      }
       // Re-emit latest GPS on socket connect/reconnect when online, then force a fresh GPS fix
       if (isActiveRef.current && lastCoordsRef.current) {
         const [lat, lon] = lastCoordsRef.current;
@@ -1358,6 +1487,18 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               setKmConPasajero((prev) => Number((prev + deltaKm).toFixed(2)));
               pendingDeltaRef.current.con += deltaKm;
               tripDistanceRef.current.con += deltaKm;
+              if (viaje?.id) {
+                try {
+                  localStorage.setItem(
+                    `chofer_trip_dist_${viaje.id}`,
+                    JSON.stringify({
+                      con: tripDistanceRef.current.con,
+                      sin: tripDistanceRef.current.sin,
+                      interrupted: tripDistanceInterruptedRef.current,
+                    })
+                  );
+                } catch {}
+              }
             } else {
               setKmSinPasajero((prev) => Number((prev + deltaKm).toFixed(2)));
               pendingDeltaRef.current.sin += deltaKm;
@@ -1812,6 +1953,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         latestCoords,
         pendingDeltaRef,
         tripDistanceRef,
+        tripDistanceInterruptedRef,
         viajeActualRef,
         recordatoriosSalidaNotificadosRef,
         wakeLockEnabled,

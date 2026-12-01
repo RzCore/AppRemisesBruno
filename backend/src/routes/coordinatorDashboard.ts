@@ -88,6 +88,7 @@ router.patch('/viajes/:id/reasignar', coordinatorDashboardController.reasignarVi
 
 // Auditoría completa de cancelaciones
 router.get('/auditoria/cancelaciones', coordinatorDashboardController.getAuditoriaCancelaciones);
+router.get('/auditoria/app-choferes', coordinatorDashboardController.getAuditoriaAppChoferes);
 
 // Tarifas dinámicas especiales (Lluvia, Nocturna, Feriado)
 router.get('/tarifas', coordinatorDashboardController.getConfiguracionTarifas);

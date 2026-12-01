@@ -35,6 +35,12 @@ export interface LiveGpsEntry {
 
 const liveGpsByChoferMap = new Map<string, LiveGpsEntry>();
 const liveGpsByVehiculoMap = new Map<string, LiveGpsEntry>();
+const activeChoferSockets = new Map<string, string>();
+const pendingDisconnectTimers = new Map<string, NodeJS.Timeout>();
+const lastAppCloseAuditAt = new Map<string, number>();
+
+const CHOFER_DISCONNECT_GRACE_MS = 20000;
+const APP_CLOSE_DEDUP_MS = 45000;
 
 // Fórmula de Haversine para distancia en metros entre dos coordenadas GPS
 function calcularDistanciaMetros(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -117,9 +123,40 @@ export const initSocket = (server: HttpServer): Server => {
     socket.on('join_room', ({ remiseriaId }: { remiseriaId: string }) => {
       if (remiseriaId) {
         socket.join(remiseriaId);
+        socket.data.remiseriaId = remiseriaId;
         console.log(`👤 Socket ${socket.id} se unió a la sala de Remisería: ${remiseriaId}`);
       }
     });
+
+    // Registrar sesión activa del chofer para detectar cierres inesperados en turno/viaje
+    socket.on(
+      'registrar_chofer_sesion',
+      ({
+        choferId,
+        remiseriaId,
+        vehiculoId,
+      }: {
+        choferId?: string;
+        remiseriaId?: string;
+        vehiculoId?: string | null;
+      }) => {
+        if (!choferId) return;
+        socket.data.choferId = choferId;
+        if (remiseriaId) {
+          socket.data.remiseriaId = remiseriaId;
+          socket.join(remiseriaId);
+        }
+        if (vehiculoId) {
+          socket.data.vehiculoId = vehiculoId;
+        }
+        activeChoferSockets.set(choferId, socket.id);
+        const pending = pendingDisconnectTimers.get(choferId);
+        if (pending) {
+          clearTimeout(pending);
+          pendingDisconnectTimers.delete(choferId);
+        }
+      }
+    );
 
     // Actualización de GPS del Chofer / Vehículo en tiempo real (Optimizado con RAM Cache)
     socket.on('actualizar_gps', async ({
@@ -262,6 +299,13 @@ export const initSocket = (server: HttpServer): Server => {
         };
         if (choferId) {
           socket.data.choferId = choferId;
+          socket.data.remiseriaId = remiseriaId;
+          activeChoferSockets.set(choferId, socket.id);
+          const pending = pendingDisconnectTimers.get(choferId);
+          if (pending) {
+            clearTimeout(pending);
+            pendingDisconnectTimers.delete(choferId);
+          }
           liveGpsByChoferMap.set(choferId, snapshotEntry);
         }
         if (vId) {
@@ -393,12 +437,18 @@ export const initSocket = (server: HttpServer): Server => {
     });
 
     // Desconexión
-    socket.on('disconnect', () => {
-      console.log(`🔌 Cliente desconectado: ${socket.id}`);
+    socket.on('disconnect', (reason: string) => {
+      console.log(`🔌 Cliente desconectado: ${socket.id} (${reason})`);
       const cId = socket.data?.choferId as string | undefined;
       const vId = socket.data?.vehiculoId as string | undefined;
+      const rId = socket.data?.remiseriaId as string | undefined;
+      let lastKnownCoords: { lat: number; lng: number } | null = null;
+
       if (cId) {
         const entry = liveGpsByChoferMap.get(cId);
+        if (entry) {
+          lastKnownCoords = { lat: entry.lat, lng: entry.lng };
+        }
         if (entry && entry.socketId === socket.id) {
           liveGpsByChoferMap.delete(cId);
         }
@@ -408,6 +458,84 @@ export const initSocket = (server: HttpServer): Server => {
         if (entryV && entryV.socketId === socket.id) {
           liveGpsByVehiculoMap.delete(vId);
         }
+      }
+
+      if (cId && activeChoferSockets.get(cId) === socket.id) {
+        const prevTimer = pendingDisconnectTimers.get(cId);
+        if (prevTimer) clearTimeout(prevTimer);
+
+        const timer = setTimeout(async () => {
+          pendingDisconnectTimers.delete(cId);
+          // Si ya se reconectó con otro socket, no registrar cierre
+          if (activeChoferSockets.get(cId) !== socket.id) return;
+          activeChoferSockets.delete(cId);
+
+          try {
+            const chofer = await prisma.chofer.findUnique({
+              where: { id: cId },
+              include: {
+                user: { select: { id: true, email: true } },
+                vehiculo: { select: { patente: true } },
+                turnos: { where: { activo: true }, select: { id: true } },
+              },
+            });
+            if (!chofer) return;
+
+            const viajeActivo = await prisma.viaje.findFirst({
+              where: {
+                choferId: cId,
+                estado: { in: ['ACEPTADO', 'EN_CAMINO', 'EN_CURSO'] },
+              },
+              select: { id: true, estado: true, origen: true, destino: true },
+            });
+
+            const sigueEnTurno =
+              Boolean(chofer.isOnline) ||
+              (chofer.turnos && chofer.turnos.length > 0) ||
+              Boolean(viajeActivo);
+
+            if (!sigueEnTurno) return;
+
+            const nowMs = Date.now();
+            const lastAudit = lastAppCloseAuditAt.get(cId) || 0;
+            if (nowMs - lastAudit < APP_CLOSE_DEDUP_MS) return;
+            lastAppCloseAuditAt.set(cId, nowMs);
+
+            const payload = {
+              choferId: chofer.id,
+              numeroChofer: chofer.numeroChofer,
+              choferNombre: `${chofer.nombre} ${chofer.apellido}`.trim(),
+              patente: chofer.vehiculo?.patente || null,
+              remiseriaId: chofer.remiseriaId || rId,
+              enViaje: Boolean(viajeActivo),
+              viajeId: viajeActivo?.id || null,
+              viajeEstado: viajeActivo?.estado || null,
+              reason,
+              lat: lastKnownCoords?.lat ?? null,
+              lng: lastKnownCoords?.lng ?? null,
+              timestamp: new Date(nowMs).toISOString(),
+            };
+
+            if (chofer.user?.id) {
+              await prisma.appUsage.create({
+                data: {
+                  userId: chofer.user.id,
+                  userEmail: chofer.user.email || chofer.email || `${chofer.numeroChofer}@chofer.local`,
+                  action: 'CHOFER_APP_CERRADA_EN_TURNO',
+                  details: JSON.stringify(payload),
+                },
+              });
+            }
+
+            if (payload.remiseriaId) {
+              io?.to(payload.remiseriaId).emit('chofer_app_cerrada_alerta', payload);
+            }
+          } catch (err) {
+            console.warn('Error registrando desconexión inesperada de chofer:', err);
+          }
+        }, CHOFER_DISCONNECT_GRACE_MS);
+
+        pendingDisconnectTimers.set(cId, timer);
       }
     });
   });
@@ -437,6 +565,18 @@ export const limpiarGpsChofer = (choferId?: string | null, vehiculoId?: string |
 export const upsertLiveGps = (entry: LiveGpsEntry) => {
   if (entry.choferId) liveGpsByChoferMap.set(entry.choferId, entry);
   if (entry.vehiculoId) liveGpsByVehiculoMap.set(entry.vehiculoId, entry);
+};
+
+export const markChoferAppCloseLogged = (choferId?: string | null) => {
+  if (choferId) {
+    lastAppCloseAuditAt.set(choferId, Date.now());
+  }
+};
+
+export const wasChoferAppCloseRecentlyLogged = (choferId?: string | null): boolean => {
+  if (!choferId) return false;
+  const last = lastAppCloseAuditAt.get(choferId) || 0;
+  return Date.now() - last < APP_CLOSE_DEDUP_MS;
 };
 
 export const getLiveGpsSnapshot = () => {

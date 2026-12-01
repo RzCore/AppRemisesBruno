@@ -7,9 +7,10 @@ import { Sun, Moon, Monitor, Check } from 'lucide-react';
 interface ThemeToggleProps {
   className?: string;
   variant?: 'header' | 'inline';
+  monochrome?: boolean;
 }
 
-export default function ThemeToggle({ className = '', variant = 'header' }: ThemeToggleProps) {
+export default function ThemeToggle({ className = '', variant = 'header', monochrome = false }: ThemeToggleProps) {
   const { themeMode, resolvedTheme, isDark, setThemeMode } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -86,7 +87,11 @@ export default function ThemeToggle({ className = '', variant = 'header' }: Them
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="p-2 rounded-xl text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors flex items-center justify-center relative"
+        className={`p-2 rounded-xl transition-colors flex items-center justify-center relative ${
+          monochrome
+            ? 'text-slate-400 hover:text-slate-100 hover:bg-white/10'
+            : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
+        }`}
         title={`Tema actual: ${
           themeMode === 'system'
             ? `Sistema (${resolvedTheme === 'dark' ? 'Oscuro' : 'Claro'})`
@@ -99,16 +104,18 @@ export default function ThemeToggle({ className = '', variant = 'header' }: Them
         {themeMode === 'system' ? (
           <div className="relative">
             <Monitor className="w-5 h-5" />
-            <span
-              className={`absolute -bottom-1 -right-1 w-2.5 h-2.5 rounded-full border border-white dark:border-slate-900 ${
-                isDark ? 'bg-amber-400' : 'bg-primary-500'
-              }`}
-            />
+            {!monochrome && (
+              <span
+                className={`absolute -bottom-1 -right-1 w-2.5 h-2.5 rounded-full border border-white dark:border-slate-900 ${
+                  isDark ? 'bg-amber-400' : 'bg-primary-500'
+                }`}
+              />
+            )}
           </div>
         ) : isDark ? (
-          <Moon className="w-5 h-5 text-amber-300" />
+          <Moon className={`w-5 h-5 ${monochrome ? '' : 'text-amber-300'}`} />
         ) : (
-          <Sun className="w-5 h-5 text-amber-500" />
+          <Sun className={`w-5 h-5 ${monochrome ? '' : 'text-amber-500'}`} />
         )}
       </button>
 

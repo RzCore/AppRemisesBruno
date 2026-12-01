@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../types';
-
+import { getIO, markChoferAppCloseLogged, wasChoferAppCloseRecentlyLogged } from '../lib/socket';
 
 export const trackAppUsage = async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -16,16 +16,43 @@ export const trackAppUsage = async (req: AuthenticatedRequest, res: Response) =>
       });
     }
 
+    const detailsObj =
+      details && typeof details === 'object'
+        ? details
+        : (() => {
+            try {
+              return typeof details === 'string' ? JSON.parse(details) : null;
+            } catch {
+              return null;
+            }
+          })();
+
+    if (action === 'CHOFER_APP_CERRADA_EN_TURNO' && detailsObj?.choferId) {
+      if (wasChoferAppCloseRecentlyLogged(String(detailsObj.choferId))) {
+        return res.json({ success: true, deduplicated: true });
+      }
+      markChoferAppCloseLogged(String(detailsObj.choferId));
+    }
+
     const usage = await prisma.appUsage.create({
       data: {
         userId,
         userEmail,
         action,
-        details: details ? JSON.stringify(details) : null,
+        details: details ? (typeof details === 'string' ? details : JSON.stringify(details)) : null,
         ipAddress: req.ip,
         userAgent: req.get('User-Agent') || null
       }
     });
+
+    if (action === 'CHOFER_APP_CERRADA_EN_TURNO' && detailsObj?.remiseriaId) {
+      try {
+        getIO().to(String(detailsObj.remiseriaId)).emit('chofer_app_cerrada_alerta', {
+          ...detailsObj,
+          timestamp: detailsObj.timestamp || new Date().toISOString(),
+        });
+      } catch {}
+    }
 
     res.json({
       success: true,

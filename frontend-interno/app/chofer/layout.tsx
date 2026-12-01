@@ -63,36 +63,27 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
   const remiseriaNombre = choferData?.remiseria?.nombreFantasia || 'Tu agencia de remises';
 
   return (
-    <div className="chofer-module min-h-screen bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-slate-100 flex flex-col overflow-x-hidden transition-colors duration-200">
-      <header className="fixed top-0 inset-x-0 z-40 bg-primary-600 dark:bg-slate-900 text-white px-3 py-2.5 shadow-md flex justify-between items-center gap-2 border-b border-primary-700 dark:border-slate-800 transition-colors">
+    <div className="chofer-module dark min-h-screen bg-[#060b16] text-slate-100 flex flex-col overflow-x-hidden transition-colors duration-200">
+      <header className="fixed top-0 inset-x-0 z-40 bg-[#060b16]/95 backdrop-blur-md text-slate-100 px-3 py-2.5 flex justify-between items-center gap-2 border-b border-white/10 transition-colors">
         <LogoBruno size={30} />
-        {/* Contenedor dinámico para el estado EN LÍNEA / PAUSAR / DESCONECTARSE en el navbar */}
+        {/* Contenedor dinámico para el estado en el navbar */}
         <div id="chofer-navbar-status" className="flex-1 min-w-0">
           {pathname !== '/chofer/app' && pathname !== '/app' && pathname !== '/' && (
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-900 border border-white/10 min-w-0">
                 <span
-                  className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                    isOnlineNavbar ? 'bg-emerald-400 animate-pulse' : 'bg-slate-400'
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    isOnlineNavbar ? 'bg-emerald-400' : 'bg-slate-500'
                   }`}
                 />
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold leading-tight truncate">
-                    {isOnlineNavbar ? 'EN LÍNEA' : 'FUERA DE LÍNEA'}
-                  </p>
-                  <p className="text-[10px] text-white/80 dark:text-slate-400 leading-tight truncate">
-                    {viajeActual
-                      ? 'Viaje en curso activo'
-                      : isOnlineNavbar
-                      ? 'Esperando solicitudes de viaje...'
-                      : 'Sin turno activo'}
-                  </p>
-                </div>
+                <span className="text-xs font-semibold text-slate-100 truncate">
+                  {viajeActual ? 'En viaje' : isOnlineNavbar ? 'En línea' : 'Fuera de línea'}
+                </span>
               </div>
               {viajeActual && (
                 <Link
                   href="/chofer/app"
-                  className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wide shrink-0 shadow-xs"
+                  className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold shrink-0 transition-colors"
                 >
                   Ir al viaje
                 </Link>
@@ -100,10 +91,10 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
             </div>
           )}
         </div>
-        <div className="flex items-center space-x-1.5 shrink-0">
-          <HelpGuideButton role="CHOFER" variant="header-dark" />
-          <ThemeToggle className="text-white hover:text-white" />
-          <LogoutButton className="text-white hover:text-red-200" />
+        <div className="flex items-center space-x-1 shrink-0">
+          <HelpGuideButton role="CHOFER" variant="header-dark" className="text-slate-400 hover:text-slate-100" />
+          <ThemeToggle monochrome className="text-slate-400" />
+          <LogoutButton className="text-slate-400 hover:text-slate-100 hover:bg-white/10" />
         </div>
       </header>
 

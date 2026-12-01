@@ -4140,4 +4140,82 @@ export const coordinatorDashboardController = {
       return res.status(500).json({ success: false, message: 'Error interno del servidor' });
     }
   },
+
+  async getAuditoriaAppChoferes(req: AuthenticatedRequest, res: Response) {
+    try {
+      const scope = await resolveRemiseriaScope(req);
+      if (!scope) {
+        return res.status(404).json({ success: false, message: 'No se encontró una remisería asociada' });
+      }
+
+      const dias = Math.min(30, Math.max(1, Number(req.query.dias) || 7));
+      const desde = new Date(Date.now() - dias * 24 * 60 * 60 * 1000);
+
+      const choferes = await prisma.chofer.findMany({
+        where: { remiseriaId: scope.remiseriaId },
+        select: {
+          id: true,
+          userId: true,
+          numeroChofer: true,
+          nombre: true,
+          apellido: true,
+          vehiculo: { select: { patente: true } },
+        },
+      });
+
+      const userIds = choferes.map((c) => c.userId).filter((id): id is string => Boolean(id));
+      const choferByUserId = new Map(choferes.filter((c) => c.userId).map((c) => [c.userId!, c]));
+
+      if (userIds.length === 0) {
+        return res.json({ success: true, data: [] });
+      }
+
+      const logs = await prisma.appUsage.findMany({
+        where: {
+          userId: { in: userIds },
+          createdAt: { gte: desde },
+          action: {
+            in: [
+              'CHOFER_APP_CERRADA_EN_TURNO',
+              'CHOFER_APP_SEGUNDO_PLANO_EN_TURNO',
+              'CHOFER_APP_REABIERTA_EN_TURNO',
+            ],
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      });
+
+      const data = logs.map((log) => {
+        let parsed: any = {};
+        try {
+          parsed = log.details ? JSON.parse(log.details) : {};
+        } catch {}
+        const chofer = choferByUserId.get(log.userId);
+        return {
+          id: log.id,
+          action: log.action,
+          createdAt: log.createdAt,
+          choferId: parsed.choferId || chofer?.id || null,
+          numeroChofer: parsed.numeroChofer || chofer?.numeroChofer || '',
+          choferNombre:
+            parsed.choferNombre ||
+            (chofer ? `${chofer.nombre} ${chofer.apellido}`.trim() : log.userEmail),
+          patente: parsed.patente || chofer?.vehiculo?.patente || null,
+          enViaje: Boolean(parsed.enViaje),
+          viajeId: parsed.viajeId || null,
+          viajeEstado: parsed.viajeEstado || null,
+          duracionSegundos: parsed.duracionSegundos ?? null,
+          reason: parsed.reason || null,
+          lat: parsed.lat ?? null,
+          lng: parsed.lng ?? null,
+        };
+      });
+
+      return res.json({ success: true, data });
+    } catch (error) {
+      console.error('Error obteniendo auditoría de app de choferes:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
 };

@@ -137,36 +137,36 @@ export default function ChoferSosButton({ className = '' }: { className?: string
       onContextMenu={(e) => e.preventDefault()}
       disabled={sending}
       aria-label="Botón SOS: mantener presionado 2 segundos para enviar alerta al coordinador"
-      className={`relative overflow-hidden select-none touch-none rounded-2xl border-2 transition-all shadow-lg active:scale-95 ${
+      className={`relative overflow-hidden select-none touch-none rounded-full border transition-all shadow-lg shadow-black/40 active:scale-95 ${
         sentCooldown
-          ? 'bg-emerald-700 border-emerald-300 text-white'
+          ? 'bg-emerald-900/90 border-emerald-400/60 text-emerald-100'
           : holding
-          ? 'bg-red-700 border-amber-300 text-white ring-4 ring-red-500/40 scale-[1.03]'
-          : 'bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-700 hover:to-rose-800 border-red-300/70 text-white'
+          ? 'bg-red-700 border-red-300 text-white ring-4 ring-red-500/35 scale-[1.03]'
+          : 'bg-red-950/90 hover:bg-red-900/95 border-red-500/55 text-red-100'
       } ${className}`}
     >
       {/* Progress fill bar */}
       {holding && (
         <span
-          className="absolute inset-y-0 left-0 bg-amber-400/35 transition-[width] duration-75 ease-linear pointer-events-none"
+          className="absolute inset-y-0 left-0 bg-red-500/45 transition-[width] duration-75 ease-linear pointer-events-none"
           style={{ width: `${progress}%` }}
         />
       )}
 
-      <span className="relative z-10 flex items-center justify-center gap-2 px-3.5 py-2.5">
-        <ShieldAlert className={`w-5 h-5 shrink-0 ${holding ? 'animate-bounce' : ''}`} />
+      <span className="relative z-10 flex items-center justify-center gap-2 px-3.5 py-2">
+        <ShieldAlert className={`w-4 h-4 text-red-300 shrink-0 ${holding ? 'animate-bounce' : ''}`} />
         <span className="flex flex-col text-left leading-tight">
-          <span className="text-xs font-black tracking-wide uppercase">
+          <span className="text-[11px] font-bold tracking-wide uppercase text-red-50">
             {sending
               ? 'Enviando SOS...'
               : sentCooldown
-              ? 'SOS Enviado ✓'
+              ? 'SOS Enviado'
               : holding
-              ? `Mantener... ${Math.ceil(((100 - progress) / 100) * 2)}s`
+              ? `Mantener ${Math.ceil(((100 - progress) / 100) * 2)}s`
               : 'SOS Emergencia'}
           </span>
-          <span className="text-[10px] font-semibold text-red-100">
-            {holding ? 'No sueltes hasta completar' : 'Mantener 2s para alertar'}
+          <span className="text-[9px] font-medium text-red-200/80">
+            {holding ? 'No sueltes' : 'Mantener 2s'}
           </span>
         </span>
       </span>

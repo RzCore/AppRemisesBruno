@@ -1929,6 +1929,20 @@ export const coordinadorDashboardService = {
     }
   },
 
+  getAuditoriaAppChoferes: async (dias = 7): Promise<ApiResponse<any[]>> => {
+    try {
+      const response = await api.get('/coordinator-dashboard/auditoria/app-choferes', {
+        params: { dias },
+      });
+      return response.data;
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al obtener auditoría de app de choferes',
+      };
+    }
+  },
+
   // 5. Configuración de tarifas especiales (Lluvia, Nocturna, Feriado)
   getConfiguracionTarifas: async (): Promise<ApiResponse<any>> => {
     try {

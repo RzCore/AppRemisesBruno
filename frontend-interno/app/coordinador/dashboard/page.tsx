@@ -217,6 +217,7 @@ export default function CoordinadorDashboard() {
   const [selectedHistorialViaje, setSelectedHistorialViaje] = useState<any>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [auditoriaData, setAuditoriaData] = useState<any>(null);
+  const [auditoriaAppChoferes, setAuditoriaAppChoferes] = useState<any[]>([]);
   const [loadingAuditoria, setLoadingAuditoria] = useState(false);
   const [filtroCanceladoPor, setFiltroCanceladoPor] = useState<'TODOS' | 'CLIENTE' | 'CHOFER' | 'COORDINADOR'>('TODOS');
 
@@ -761,6 +762,22 @@ export default function CoordinadorDashboard() {
       if (!data?.cotizacionId) return;
       if (data.estado === 'COTIZADA' || data.estado === 'CANCELADA') {
         setCotizacionesLargaDistancia((prev) => prev.filter((c) => c.id !== data.cotizacionId));
+      }
+    });
+
+    socket.on('chofer_app_cerrada_alerta', (data: any) => {
+      const movil = data?.numeroChofer ? `Móvil #${data.numeroChofer}` : 'Chofer';
+      const nombre = data?.choferNombre ? ` (${data.choferNombre})` : '';
+      const estadoTxt = data?.enViaje ? 'EN VIAJE ACTIVO' : 'con turno abierto';
+      toast(
+        `⚠️ ${movil}${nombre} cerró/desconectó la app ${estadoTxt}.`,
+        {
+          duration: 9000,
+          style: { background: '#7f1d1d', color: '#fff', fontWeight: 'bold' },
+        }
+      );
+      if (activeTab === 'historial' && subTabHistorial === 'auditoria') {
+        cargarAuditoriaCancelaciones();
       }
     });
 
@@ -2068,15 +2085,21 @@ export default function CoordinadorDashboard() {
     }
   };
 
-  // 4. Auditoría de cancelaciones y vista imprimible
+  // 4. Auditoría de cancelaciones y cierres de app de choferes
   const cargarAuditoriaCancelaciones = async () => {
     setLoadingAuditoria(true);
     try {
-      const res = await coordinadorDashboardService.getAuditoriaCancelaciones({
-        canceladoPor: filtroCanceladoPor !== 'TODOS' ? filtroCanceladoPor : undefined
-      });
+      const [res, resApp] = await Promise.all([
+        coordinadorDashboardService.getAuditoriaCancelaciones({
+          canceladoPor: filtroCanceladoPor !== 'TODOS' ? filtroCanceladoPor : undefined
+        }),
+        coordinadorDashboardService.getAuditoriaAppChoferes(7),
+      ]);
       if (res && res.success && res.data) {
         setAuditoriaData(res.data);
+      }
+      if (resApp && resApp.success && Array.isArray(resApp.data)) {
+        setAuditoriaAppChoferes(resApp.data);
       }
     } catch (err) {
       console.error('Error cargando auditoría:', err);
@@ -4162,6 +4185,96 @@ export default function CoordinadorDashboard() {
                           </table>
                         </div>
                         {renderPagination(filteredAuditoriaViajes.length)}
+                      </div>
+                    </div>
+
+                    {/* Auditoría Antifraude: Cierres y Segundo Plano de App Choferes */}
+                    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                      <div className="p-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between gap-2">
+                        <div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-gray-800 flex items-center gap-1.5">
+                            <ShieldAlert className="h-4 w-4 text-rose-600" />
+                            <span>Registro de Cierres y Segundo Plano — App Choferes (Últimos 7 días)</span>
+                          </h4>
+                          <p className="text-[11px] text-gray-500 mt-0.5">
+                            Se registra automáticamente cuando un chofer cierra o minimiza la app teniendo turno abierto o un viaje activo.
+                          </p>
+                        </div>
+                        <span className="text-xs font-bold text-gray-600 bg-white px-2.5 py-1 rounded-lg border border-gray-200">
+                          {auditoriaAppChoferes.length} eventos
+                        </span>
+                      </div>
+                      <div className="overflow-auto max-h-72">
+                        <table className="w-full text-left text-xs divide-y divide-gray-200">
+                          <thead className="bg-gray-50 text-gray-500 uppercase font-semibold sticky top-0 z-10">
+                            <tr>
+                              <th className="px-3 py-2">Fecha/Hora</th>
+                              <th className="px-3 py-2">Chofer / Móvil</th>
+                              <th className="px-3 py-2">Evento</th>
+                              <th className="px-3 py-2">Contexto</th>
+                              <th className="px-3 py-2 text-right">Detalle</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-100">
+                            {auditoriaAppChoferes.length === 0 ? (
+                              <tr>
+                                <td colSpan={5} className="py-6 text-center text-gray-400">
+                                  No se registraron cierres de app durante turnos activos en los últimos 7 días.
+                                </td>
+                              </tr>
+                            ) : (
+                              auditoriaAppChoferes.map((ev: any) => (
+                                <tr key={ev.id} className="hover:bg-gray-50">
+                                  <td className="px-3 py-2 whitespace-nowrap text-gray-600">
+                                    {new Date(ev.createdAt).toLocaleString('es-AR', {
+                                      day: '2-digit',
+                                      month: '2-digit',
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                      second: '2-digit',
+                                    })}
+                                  </td>
+                                  <td className="px-3 py-2 font-semibold text-gray-900">
+                                    {ev.numeroChofer ? `#${ev.numeroChofer} ` : ''}
+                                    {ev.choferNombre}
+                                    {ev.patente ? <span className="text-gray-400 font-normal ml-1">({ev.patente})</span> : null}
+                                  </td>
+                                  <td className="px-3 py-2 whitespace-nowrap">
+                                    <span
+                                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                        ev.action === 'CHOFER_APP_CERRADA_EN_TURNO'
+                                          ? 'bg-rose-100 text-rose-800'
+                                          : ev.action === 'CHOFER_APP_SEGUNDO_PLANO_EN_TURNO'
+                                          ? 'bg-amber-100 text-amber-800'
+                                          : 'bg-emerald-100 text-emerald-800'
+                                      }`}
+                                    >
+                                      {ev.action === 'CHOFER_APP_CERRADA_EN_TURNO'
+                                        ? 'Cerró la App'
+                                        : ev.action === 'CHOFER_APP_SEGUNDO_PLANO_EN_TURNO'
+                                        ? 'Minimizó (>15s)'
+                                        : 'Volvió a abrir'}
+                                    </span>
+                                  </td>
+                                  <td className="px-3 py-2 whitespace-nowrap">
+                                    {ev.enViaje ? (
+                                      <span className="px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold">
+                                        En Viaje ({ev.viajeEstado || 'ACTIVO'})
+                                      </span>
+                                    ) : (
+                                      <span className="text-gray-500">En turno (libre)</span>
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-2 text-right text-gray-600">
+                                    {ev.duracionSegundos !== null && ev.duracionSegundos !== undefined
+                                      ? `${ev.duracionSegundos}s fuera`
+                                      : ev.reason || 'Sin desconexión previa'}
+                                  </td>
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
+                        </table>
                       </div>
                     </div>
                   </div>

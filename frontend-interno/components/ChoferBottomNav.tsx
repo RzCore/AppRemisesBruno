@@ -54,7 +54,7 @@ export default function ChoferBottomNav() {
   ];
 
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-slate-900 border-t border-gray-200 dark:border-slate-800 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] transition-colors">
+    <nav className="fixed bottom-0 inset-x-0 z-40 bg-[#060b16]/95 backdrop-blur-md border-t border-white/10 shadow-[0_-4px_16px_rgba(0,0,0,0.35)] transition-colors">
       <div className="flex justify-around items-center h-16 max-w-2xl mx-auto">
         {navItems.map((item) => {
           const isActive = pathname === item.href || (item.href !== '/chofer/app' && pathname?.startsWith(item.href));
@@ -64,17 +64,17 @@ export default function ChoferBottomNav() {
               href={item.href}
               className={`relative flex flex-col items-center justify-center w-full h-full transition-colors ${
                 isActive 
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold' 
-                  : 'text-gray-500 dark:text-slate-400 hover:text-primary-600 dark:hover:text-primary-400'
+                  ? 'text-emerald-400 font-semibold' 
+                  : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <div className="relative">
                 {item.icon}
                 {item.badge && (
-                  <span className="absolute -top-0.5 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900 animate-ping" />
+                  <span className="absolute -top-0.5 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#060b16] animate-ping" />
                 )}
               </div>
-              <span className="text-xs mt-1">{item.name}</span>
+              <span className="text-[11px] mt-1">{item.name}</span>
             </Link>
           );
         })}
