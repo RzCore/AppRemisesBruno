@@ -1791,6 +1791,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
 
     let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
     const removeWatcherById = (id: string | null) => {
       if (!id) return;
@@ -1798,57 +1799,84 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (bgWatcherIdRef.current === id) {
         bgWatcherIdRef.current = null;
       }
-      bgPlugin.removeWatcher({ id }).catch(() => {});
+      try {
+        Promise.resolve(bgPlugin.removeWatcher({ id })).catch(() => {});
+      } catch {}
     };
 
-    bgPlugin
-      .addWatcher(
-        {
-          backgroundTitle: 'Remises Bruno · Turno activo',
-          backgroundMessage: 'Ubicación activa en segundo plano para viajes y mapa.',
-          requestPermissions: true,
-          stale: false,
-          distanceFilter: 5,
-        },
-        (location: any, error: any) => {
-          if (cancelled) return;
-          if (error) {
-            if (error.code === 'NOT_AUTHORIZED') {
-              toast.error(
-                'Habilitá el permiso de ubicación "Permitir todo el tiempo" para mantener el mapa activo en segundo plano.',
-                { id: 'cap-bg-gps-perm', duration: 8000 }
+    const startNativeWatcher = (attempt = 0) => {
+      if (cancelled) return;
+      try {
+        // Nota: en Android via window.Capacitor.Plugins, addWatcher usa nativeCallback
+        // y retorna el callbackId (string) en lugar de Promise. Promise.resolve normaliza ambos casos.
+        const rawResult = bgPlugin.addWatcher(
+          {
+            backgroundTitle: 'Remises Bruno · Turno activo',
+            backgroundMessage: 'Ubicación activa en segundo plano para viajes y mapa.',
+            requestPermissions: true,
+            stale: false,
+            distanceFilter: 5,
+          },
+          (location: any, error: any) => {
+            if (cancelled) return;
+            if (error) {
+              if (error.code === 'NOT_AUTHORIZED') {
+                toast.error(
+                  'Habilitá el permiso de ubicación "Permitir todo el tiempo" para mantener el mapa activo en segundo plano.',
+                  { id: 'cap-bg-gps-perm', duration: 8000 }
+                );
+                return;
+              }
+              if (
+                attempt < 2 &&
+                typeof error.message === 'string' &&
+                error.message.toLowerCase().includes('service not running')
+              ) {
+                if (bgWatcherIdRef.current) {
+                  removeWatcherById(bgWatcherIdRef.current);
+                }
+                retryTimer = setTimeout(() => startNativeWatcher(attempt + 1), 1500);
+              }
+              return;
+            }
+            if (
+              location &&
+              Number.isFinite(location.latitude) &&
+              Number.isFinite(location.longitude)
+            ) {
+              procesarCoordenadaGps(
+                location.latitude,
+                location.longitude,
+                location.accuracy ?? null,
+                location.speed ?? null
               );
             }
-            return;
           }
-          if (
-            location &&
-            Number.isFinite(location.latitude) &&
-            Number.isFinite(location.longitude)
-          ) {
-            procesarCoordenadaGps(
-              location.latitude,
-              location.longitude,
-              location.accuracy ?? null,
-              location.speed ?? null
-            );
-          }
-        }
-      )
-      .then((watcherId: string) => {
-        if (cancelled) {
-          removeWatcherById(watcherId);
-          return;
-        }
-        bgWatcherIdRef.current = watcherId;
-        bgWatcherActiveRef.current = true;
-      })
-      .catch((err: any) => {
-        console.warn('No se pudo iniciar BackgroundGeolocation nativo:', err);
-      });
+        );
+
+        Promise.resolve(rawResult)
+          .then((watcherId: any) => {
+            if (typeof watcherId !== 'string' || !watcherId) return;
+            if (cancelled) {
+              removeWatcherById(watcherId);
+              return;
+            }
+            bgWatcherIdRef.current = watcherId;
+            bgWatcherActiveRef.current = true;
+          })
+          .catch((err: any) => {
+            console.warn('No se pudo iniciar BackgroundGeolocation nativo:', err);
+          });
+      } catch (err) {
+        console.warn('Error al invocar BackgroundGeolocation.addWatcher:', err);
+      }
+    };
+
+    startNativeWatcher(0);
 
     return () => {
       cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
       removeWatcherById(bgWatcherIdRef.current);
     };
   }, [getCapacitorRuntime, user?.id, user?.rol, isActive, procesarCoordenadaGps]);
