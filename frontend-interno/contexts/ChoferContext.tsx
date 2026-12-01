@@ -291,6 +291,9 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const socketRef = useRef<Socket | null>(null);
   const lastGpsEmitRef = useRef<number>(0);
+  const lastHttpGpsEmitRef = useRef<number>(0);
+  const bgWatcherIdRef = useRef<string | null>(null);
+  const bgWatcherActiveRef = useRef<boolean>(false);
   const sincronizarEstadoRef = useRef<((forzarActivo?: boolean) => Promise<void>) | null>(null);
 
   useEffect(() => {
@@ -618,28 +621,92 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } catch {}
   }, []);
 
-  const emitirUbicacionGps = useCallback((lat: number, lon: number, estadoOverride?: string) => {
-    const chofer = choferDataRef.current || userRef.current?.chofer;
-    if (!chofer || !socketRef.current?.connected) return;
-
-    const estadoFinal =
-      estadoOverride ||
-      (viajeActualRef.current
-        ? 'en_viaje'
-        : isActiveRef.current
-        ? 'disponible'
-        : 'fuera_servicio');
-
-    socketRef.current.emit('actualizar_gps', {
-      choferId: chofer.id,
-      vehiculoId: chofer.vehiculoId || null,
-      remiseriaId: chofer.remiseriaId,
-      choferNombre: `${chofer.nombre || ''} ${chofer.apellido || ''}`.trim(),
-      lat,
-      lng: lon,
-      estado: estadoFinal,
-    });
+  const getCapacitorRuntime = useCallback(() => {
+    if (typeof window === 'undefined') return null;
+    const cap = (window as any).Capacitor;
+    if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform()) {
+      return null;
+    }
+    return cap;
   }, []);
+
+  const enviarUbicacionHttpNativa = useCallback(
+    async (lat: number, lon: number, estado: string) => {
+      if (typeof window === 'undefined') return;
+      const token =
+        sessionStorage.getItem('interno_accessToken') ||
+        localStorage.getItem('interno_accessToken');
+      if (!token) return;
+
+      const url = `${getApiBaseUrl()}/choferes/ubicacion`;
+      const payload = { lat, lng: lon, estado };
+      const headers = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      };
+
+      try {
+        const cap = getCapacitorRuntime();
+        const capHttp = cap?.Plugins?.CapacitorHttp;
+        if (capHttp && typeof capHttp.post === 'function') {
+          await capHttp.post({ url, headers, data: payload });
+          return;
+        }
+        await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+          keepalive: true,
+        });
+      } catch {
+        // Silencioso en microcortes de 4G en segundo plano
+      }
+    },
+    [getCapacitorRuntime]
+  );
+
+  const emitirUbicacionGps = useCallback(
+    (lat: number, lon: number, estadoOverride?: string) => {
+      const chofer = choferDataRef.current || userRef.current?.chofer;
+      if (!chofer) return;
+
+      const estadoFinal =
+        estadoOverride ||
+        (viajeActualRef.current
+          ? 'en_viaje'
+          : isActiveRef.current
+          ? 'disponible'
+          : 'fuera_servicio');
+
+      const socketConectado = Boolean(socketRef.current?.connected);
+      if (socketConectado && socketRef.current) {
+        socketRef.current.emit('actualizar_gps', {
+          choferId: chofer.id,
+          vehiculoId: chofer.vehiculoId || null,
+          remiseriaId: chofer.remiseriaId,
+          choferNombre: `${chofer.nombre || ''} ${chofer.apellido || ''}`.trim(),
+          lat,
+          lng: lon,
+          estado: estadoFinal,
+        });
+      }
+
+      // En APK nativo o cuando el socket duerme en segundo plano, respaldar por HTTP nativo
+      const cap = getCapacitorRuntime();
+      const ahora = Date.now();
+      const enSegundoPlano = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+      const necesitaHttp =
+        Boolean(cap) &&
+        isActiveRef.current &&
+        (!socketConectado || enSegundoPlano || ahora - lastHttpGpsEmitRef.current >= 15000);
+
+      if (necesitaHttp && ahora - lastHttpGpsEmitRef.current >= 3000) {
+        lastHttpGpsEmitRef.current = ahora;
+        void enviarUbicacionHttpNativa(lat, lon, estadoFinal);
+      }
+    },
+    [getCapacitorRuntime, enviarUbicacionHttpNativa]
+  );
 
   const refrescarYEnviarGpsActual = useCallback(() => {
     if (typeof window === 'undefined' || !('geolocation' in navigator)) return;
@@ -1027,7 +1094,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           if (backgroundTimerRef.current) clearTimeout(backgroundTimerRef.current);
           backgroundTimerRef.current = setTimeout(() => {
             if (document.visibilityState === 'hidden' && isActiveRef.current) {
-              if (viajeActualRef.current?.estado === 'EN_CURSO') {
+              if (!bgWatcherActiveRef.current && viajeActualRef.current?.estado === 'EN_CURSO') {
                 tripDistanceInterruptedRef.current = true;
               }
               sendAppEventKeepalive('CHOFER_APP_SEGUNDO_PLANO_EN_TURNO');
@@ -1046,7 +1113,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const secs = Math.round((Date.now() - hiddenAtRef.current) / 1000);
           hiddenAtRef.current = null;
           if (secs >= 10) {
-            if (viajeActualRef.current?.estado === 'EN_CURSO') {
+            if (!bgWatcherActiveRef.current && viajeActualRef.current?.estado === 'EN_CURSO') {
               tripDistanceInterruptedRef.current = true;
             }
             sendAppEventKeepalive('CHOFER_APP_REABIERTA_EN_TURNO', { duracionSegundos: secs });
@@ -1463,219 +1530,234 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   ]);
 
   // ==========================================
-  // GPS WATCHPOSITION + ODOMETRY + AUTO-ARRIVAL (~400m / ~100m) + WAIT-IN-MOTION
+  // GPS WATCHPOSITION + BACKGROUND GEOLOCATION + ODOMETRY + AUTO-ARRIVAL + WAIT-IN-MOTION
   // ==========================================
+  const procesarCoordenadaGps = useCallback(
+    (
+      lat: number,
+      lon: number,
+      accuracy?: number | null,
+      speedMsInput?: number | null
+    ) => {
+      setLatestCoords({ lat, lon });
+
+      if (lastCoordsRef.current && isActiveRef.current) {
+        const [prevLat, prevLon] = lastCoordsRef.current;
+        const deltaKm = calcularDistanciaKm(prevLat, prevLon, lat, lon);
+
+        if (deltaKm >= 0.015 && deltaKm <= 2.5) {
+          const viaje = viajeActualRef.current;
+          const esConPasajero = viaje && viaje.estado === 'EN_CURSO';
+
+          if (esConPasajero) {
+            setKmConPasajero((prev) => Number((prev + deltaKm).toFixed(2)));
+            pendingDeltaRef.current.con += deltaKm;
+            tripDistanceRef.current.con += deltaKm;
+            if (viaje?.id) {
+              try {
+                localStorage.setItem(
+                  `chofer_trip_dist_${viaje.id}`,
+                  JSON.stringify({
+                    con: tripDistanceRef.current.con,
+                    sin: tripDistanceRef.current.sin,
+                    interrupted: tripDistanceInterruptedRef.current,
+                  })
+                );
+              } catch {}
+            }
+          } else {
+            setKmSinPasajero((prev) => Number((prev + deltaKm).toFixed(2)));
+            pendingDeltaRef.current.sin += deltaKm;
+            tripDistanceRef.current.sin += deltaKm;
+          }
+
+          setKmTotalConectado((prev) => Number((prev + deltaKm).toFixed(2)));
+        }
+      }
+
+      lastCoordsRef.current = [lat, lon];
+
+      const gpsConfiable = accuracy == null || accuracy <= 100;
+      const activeTrip = viajeActualRef.current;
+
+      // === AUTO-ARRIVAL PROXIMITY ALERTS (~400m & ~100m) ===
+      if (activeTrip && activeTrip.estado === 'ACEPTADO' && gpsConfiable) {
+        const origCoords = extractCoordsFromLocation(activeTrip.origen, activeTrip.origenDetallado);
+        if (origCoords) {
+          const distKm = calcularDistanciaKm(lat, lon, origCoords.lat, origCoords.lng);
+          const tripId = activeTrip.id;
+
+          if (distKm <= 0.1) {
+            if (!autoEnPuertaSentIdsRef.current.has(tripId)) {
+              autoEnPuertaSentIdsRef.current.add(tripId);
+              autoLlegandoSentIdsRef.current.add(tripId);
+              choferService
+                .actualizarEstadoViaje(tripId, 'EN_CAMINO')
+                .then((res) => {
+                  if (res.success && res.data) {
+                    acceptedAtRef.current = Date.now();
+                    previousViajeIdRef.current = res.data.id;
+                    viajeActualRef.current = res.data;
+                    setViajeActual(res.data);
+                    setAvisoLlegandoEnviado(true);
+                    toast.success(
+                      '📍 Llegaste a la puerta (~100m): avisamos automáticamente al pasajero.',
+                      { duration: 5000 }
+                    );
+                  } else {
+                    autoEnPuertaSentIdsRef.current.delete(tripId);
+                  }
+                })
+                .catch(() => {
+                  autoEnPuertaSentIdsRef.current.delete(tripId);
+                });
+            }
+          } else if (distKm <= 0.4) {
+            if (
+              !autoLlegandoSentIdsRef.current.has(tripId) &&
+              !activeTrip.avisoLlegandoEnviado &&
+              !avisoLlegandoEnviadoRef.current
+            ) {
+              autoLlegandoSentIdsRef.current.add(tripId);
+              choferService
+                .avisarLlegando(tripId)
+                .then((res) => {
+                  if (res.success) {
+                    setAvisoLlegandoEnviado(true);
+                    avisoLlegandoEnviadoRef.current = true;
+                    toast.success(
+                      '🚕 A ~400m del origen: avisamos automáticamente que estás llegando.',
+                      { duration: 5000 }
+                    );
+                  } else {
+                    autoLlegandoSentIdsRef.current.delete(tripId);
+                  }
+                })
+                .catch(() => {
+                  autoLlegandoSentIdsRef.current.delete(tripId);
+                });
+            }
+          }
+        }
+      }
+
+      // === WAIT IN MOTION ALERT + AUTO-PAUSE ===
+      const viajeEnEspera = viajeActualRef.current;
+      if (viajeEnEspera && viajeEnEspera.enEspera && gpsConfiable) {
+        if (!esperaAnchorCoordsRef.current) {
+          esperaAnchorCoordsRef.current = [lat, lon];
+        } else {
+          const [anchorLat, anchorLon] = esperaAnchorCoordsRef.current;
+          const distDesdeEsperaM = Math.round(
+            calcularDistanciaKm(anchorLat, anchorLon, lat, lon) * 1000
+          );
+          const speedMs =
+            typeof speedMsInput === 'number' && !Number.isNaN(speedMsInput) && speedMsInput >= 0
+              ? speedMsInput
+              : null;
+          const speedKmh = speedMs !== null ? Math.round(speedMs * 3.6) : null;
+          const ahoraMs = Date.now();
+
+          if (distDesdeEsperaM < 5000) {
+            if (speedKmh !== null && speedKmh >= 12 && distDesdeEsperaM >= 30) {
+              if (!esperaMovingStartAtRef.current) esperaMovingStartAtRef.current = ahoraMs;
+            } else {
+              esperaMovingStartAtRef.current = null;
+            }
+            const velocidadSostenida =
+              esperaMovingStartAtRef.current !== null &&
+              ahoraMs - esperaMovingStartAtRef.current >= 5000;
+
+            if (distDesdeEsperaM >= 200 && !esperaAutoPausingRef.current) {
+              esperaAutoPausingRef.current = true;
+              reproducirAlertaEsperaMovimiento(true);
+              choferService
+                .controlarEspera(viajeEnEspera.id, 'PAUSAR')
+                .then((res) => {
+                  if (res.success && res.data) {
+                    setViajeActual((prev) =>
+                      prev && prev.id === viajeEnEspera.id
+                        ? {
+                            ...prev,
+                            enEspera: res.data.enEspera,
+                            inicioEsperaActual: res.data.inicioEsperaActual,
+                            tiempoEsperaSegundos: res.data.tiempoEsperaSegundos,
+                            costoEspera: res.data.costoEspera,
+                            precio: res.data.precioTotal || prev.precio,
+                          }
+                        : prev
+                    );
+                    setAlertaEsperaMovimiento(null);
+                    esperaAnchorCoordsRef.current = null;
+                    toast(
+                      `Espera pausada automáticamente: el auto avanzó ${distDesdeEsperaM} m.`,
+                      { icon: '⏸️', duration: 8000, id: 'espera-auto-pausa' }
+                    );
+                  } else {
+                    esperaAutoPausingRef.current = false;
+                  }
+                })
+                .catch(() => {
+                  esperaAutoPausingRef.current = false;
+                });
+            } else if (distDesdeEsperaM >= 80 || velocidadSostenida) {
+              setAlertaEsperaMovimiento({
+                distanciaMetros: distDesdeEsperaM,
+                velocidadKmh: speedKmh,
+              });
+              if (ahoraMs - esperaLastAlertAtRef.current >= 15000) {
+                esperaLastAlertAtRef.current = ahoraMs;
+                reproducirAlertaEsperaMovimiento(false);
+                toast(
+                  `¡Tenés la ESPERA activa y el auto está circulando (${distDesdeEsperaM} m)!`,
+                  { icon: '⚠️', duration: 6000, id: 'espera-en-movimiento' }
+                );
+              }
+            }
+          }
+        }
+      }
+
+      // === PARADA VIRTUAL AUTO-ENROLL ===
+      if (
+        isActiveRef.current &&
+        !viajeActualRef.current &&
+        !enPausaRef.current &&
+        !actionLoadingRef.current &&
+        Date.now() - acceptedAtRef.current > 10000
+      ) {
+        if (!paradaVirtualRef.current.enParadaVirtual) {
+          paradaVirtualRef.current.enParadaVirtual = true;
+          choferService.anotarseParadaVirtual(choferIdRef.current).catch(() => {});
+        }
+      }
+
+      // === EMIT LIVE GPS TO COORDINATOR ===
+      const ahora = Date.now();
+      if (isActiveRef.current && ahora - lastGpsEmitRef.current >= 3000) {
+        lastGpsEmitRef.current = ahora;
+        emitirUbicacionGps(lat, lon);
+      }
+    },
+    [emitirUbicacionGps, reproducirAlertaEsperaMovimiento]
+  );
+
   useEffect(() => {
     if (typeof window === 'undefined' || !('geolocation' in navigator)) return;
     if (!user || user.rol !== 'CHOFER') return;
 
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-        setLatestCoords({ lat, lon });
-
-        if (lastCoordsRef.current && isActiveRef.current) {
-          const [prevLat, prevLon] = lastCoordsRef.current;
-          const deltaKm = calcularDistanciaKm(prevLat, prevLon, lat, lon);
-
-          if (deltaKm >= 0.015 && deltaKm <= 2.5) {
-            const viaje = viajeActualRef.current;
-            const esConPasajero = viaje && viaje.estado === 'EN_CURSO';
-
-            if (esConPasajero) {
-              setKmConPasajero((prev) => Number((prev + deltaKm).toFixed(2)));
-              pendingDeltaRef.current.con += deltaKm;
-              tripDistanceRef.current.con += deltaKm;
-              if (viaje?.id) {
-                try {
-                  localStorage.setItem(
-                    `chofer_trip_dist_${viaje.id}`,
-                    JSON.stringify({
-                      con: tripDistanceRef.current.con,
-                      sin: tripDistanceRef.current.sin,
-                      interrupted: tripDistanceInterruptedRef.current,
-                    })
-                  );
-                } catch {}
-              }
-            } else {
-              setKmSinPasajero((prev) => Number((prev + deltaKm).toFixed(2)));
-              pendingDeltaRef.current.sin += deltaKm;
-              tripDistanceRef.current.sin += deltaKm;
-            }
-
-            setKmTotalConectado((prev) => Number((prev + deltaKm).toFixed(2)));
-          }
-        }
-
-        lastCoordsRef.current = [lat, lon];
-
-        const gpsConfiable = pos.coords.accuracy == null || pos.coords.accuracy <= 100;
-        const activeTrip = viajeActualRef.current;
-
-        // === AUTO-ARRIVAL PROXIMITY ALERTS (~400m & ~100m) ===
-        if (activeTrip && activeTrip.estado === 'ACEPTADO' && gpsConfiable) {
-          const origCoords = extractCoordsFromLocation(activeTrip.origen, activeTrip.origenDetallado);
-          if (origCoords) {
-            const distKm = calcularDistanciaKm(lat, lon, origCoords.lat, origCoords.lng);
-            const tripId = activeTrip.id;
-
-            if (distKm <= 0.1) {
-              if (!autoEnPuertaSentIdsRef.current.has(tripId)) {
-                autoEnPuertaSentIdsRef.current.add(tripId);
-                autoLlegandoSentIdsRef.current.add(tripId);
-                choferService
-                  .actualizarEstadoViaje(tripId, 'EN_CAMINO')
-                  .then((res) => {
-                    if (res.success && res.data) {
-                      acceptedAtRef.current = Date.now();
-                      previousViajeIdRef.current = res.data.id;
-                      viajeActualRef.current = res.data;
-                      setViajeActual(res.data);
-                      setAvisoLlegandoEnviado(true);
-                      toast.success(
-                        '📍 Llegaste a la puerta (~100m): avisamos automáticamente al pasajero.',
-                        { duration: 5000 }
-                      );
-                    } else {
-                      autoEnPuertaSentIdsRef.current.delete(tripId);
-                    }
-                  })
-                  .catch(() => {
-                    autoEnPuertaSentIdsRef.current.delete(tripId);
-                  });
-              }
-            } else if (distKm <= 0.4) {
-              if (
-                !autoLlegandoSentIdsRef.current.has(tripId) &&
-                !activeTrip.avisoLlegandoEnviado &&
-                !avisoLlegandoEnviadoRef.current
-              ) {
-                autoLlegandoSentIdsRef.current.add(tripId);
-                choferService
-                  .avisarLlegando(tripId)
-                  .then((res) => {
-                    if (res.success) {
-                      setAvisoLlegandoEnviado(true);
-                      avisoLlegandoEnviadoRef.current = true;
-                      toast.success(
-                        '🚕 A ~400m del origen: avisamos automáticamente que estás llegando.',
-                        { duration: 5000 }
-                      );
-                    } else {
-                      autoLlegandoSentIdsRef.current.delete(tripId);
-                    }
-                  })
-                  .catch(() => {
-                    autoLlegandoSentIdsRef.current.delete(tripId);
-                  });
-              }
-            }
-          }
-        }
-
-        // === WAIT IN MOTION ALERT + AUTO-PAUSE ===
-        const viajeEnEspera = viajeActualRef.current;
-        if (viajeEnEspera && viajeEnEspera.enEspera && gpsConfiable) {
-          if (!esperaAnchorCoordsRef.current) {
-            esperaAnchorCoordsRef.current = [lat, lon];
-          } else {
-            const [anchorLat, anchorLon] = esperaAnchorCoordsRef.current;
-            const distDesdeEsperaM = Math.round(
-              calcularDistanciaKm(anchorLat, anchorLon, lat, lon) * 1000
-            );
-            const speedMs =
-              typeof pos.coords.speed === 'number' &&
-              !Number.isNaN(pos.coords.speed) &&
-              pos.coords.speed >= 0
-                ? pos.coords.speed
-                : null;
-            const speedKmh = speedMs !== null ? Math.round(speedMs * 3.6) : null;
-            const ahoraMs = Date.now();
-
-            if (distDesdeEsperaM < 5000) {
-              if (speedKmh !== null && speedKmh >= 12 && distDesdeEsperaM >= 30) {
-                if (!esperaMovingStartAtRef.current) esperaMovingStartAtRef.current = ahoraMs;
-              } else {
-                esperaMovingStartAtRef.current = null;
-              }
-              const velocidadSostenida =
-                esperaMovingStartAtRef.current !== null &&
-                ahoraMs - esperaMovingStartAtRef.current >= 5000;
-
-              if (distDesdeEsperaM >= 200 && !esperaAutoPausingRef.current) {
-                esperaAutoPausingRef.current = true;
-                reproducirAlertaEsperaMovimiento(true);
-                choferService
-                  .controlarEspera(viajeEnEspera.id, 'PAUSAR')
-                  .then((res) => {
-                    if (res.success && res.data) {
-                      setViajeActual((prev) =>
-                        prev && prev.id === viajeEnEspera.id
-                          ? {
-                              ...prev,
-                              enEspera: res.data.enEspera,
-                              inicioEsperaActual: res.data.inicioEsperaActual,
-                              tiempoEsperaSegundos: res.data.tiempoEsperaSegundos,
-                              costoEspera: res.data.costoEspera,
-                              precio: res.data.precioTotal || prev.precio,
-                            }
-                          : prev
-                      );
-                      setAlertaEsperaMovimiento(null);
-                      esperaAnchorCoordsRef.current = null;
-                      toast(
-                        `Espera pausada automáticamente: el auto avanzó ${distDesdeEsperaM} m.`,
-                        { icon: '⏸️', duration: 8000, id: 'espera-auto-pausa' }
-                      );
-                    } else {
-                      esperaAutoPausingRef.current = false;
-                    }
-                  })
-                  .catch(() => {
-                    esperaAutoPausingRef.current = false;
-                  });
-              } else if (distDesdeEsperaM >= 80 || velocidadSostenida) {
-                setAlertaEsperaMovimiento({
-                  distanciaMetros: distDesdeEsperaM,
-                  velocidadKmh: speedKmh,
-                });
-                if (ahoraMs - esperaLastAlertAtRef.current >= 15000) {
-                  esperaLastAlertAtRef.current = ahoraMs;
-                  reproducirAlertaEsperaMovimiento(false);
-                  toast(
-                    `¡Tenés la ESPERA activa y el auto está circulando (${distDesdeEsperaM} m)!`,
-                    { icon: '⚠️', duration: 6000, id: 'espera-en-movimiento' }
-                  );
-                }
-              }
-            }
-          }
-        }
-
-        // === PARADA VIRTUAL AUTO-ENROLL ===
-        if (
-          isActiveRef.current &&
-          !viajeActualRef.current &&
-          !enPausaRef.current &&
-          !actionLoadingRef.current &&
-          Date.now() - acceptedAtRef.current > 10000
-        ) {
-          if (!paradaVirtualRef.current.enParadaVirtual) {
-            paradaVirtualRef.current.enParadaVirtual = true;
-            choferService.anotarseParadaVirtual(choferIdRef.current).catch(() => {});
-          }
-        }
-
-        // === EMIT LIVE GPS TO COORDINATOR ===
-        const ahora = Date.now();
-        if (isActiveRef.current && ahora - lastGpsEmitRef.current >= 3000) {
-          lastGpsEmitRef.current = ahora;
-          emitirUbicacionGps(lat, lon);
-        }
+        if (bgWatcherActiveRef.current) return;
+        procesarCoordenadaGps(
+          pos.coords.latitude,
+          pos.coords.longitude,
+          pos.coords.accuracy,
+          pos.coords.speed
+        );
       },
       (err) => {
+        if (bgWatcherActiveRef.current) return;
         console.warn('GPS chofer aviso:', err.message);
         if (err.code === 1) {
           toast.error(
@@ -1690,7 +1772,86 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => {
       navigator.geolocation.clearWatch(watchId);
     };
-  }, [user?.id, user?.rol, emitirUbicacionGps, reproducirAlertaEsperaMovimiento]);
+  }, [user?.id, user?.rol, procesarCoordenadaGps]);
+
+  useEffect(() => {
+    const cap = getCapacitorRuntime();
+    if (!cap || !user || user.rol !== 'CHOFER' || !isActive) {
+      return;
+    }
+
+    const bgPlugin =
+      cap.Plugins?.BackgroundGeolocation ||
+      (typeof cap.registerPlugin === 'function'
+        ? cap.registerPlugin('BackgroundGeolocation')
+        : null);
+
+    if (!bgPlugin || typeof bgPlugin.addWatcher !== 'function') {
+      return;
+    }
+
+    let cancelled = false;
+
+    const removeWatcherById = (id: string | null) => {
+      if (!id) return;
+      bgWatcherActiveRef.current = false;
+      if (bgWatcherIdRef.current === id) {
+        bgWatcherIdRef.current = null;
+      }
+      bgPlugin.removeWatcher({ id }).catch(() => {});
+    };
+
+    bgPlugin
+      .addWatcher(
+        {
+          backgroundTitle: 'Remises Bruno · Turno activo',
+          backgroundMessage: 'Ubicación activa en segundo plano para viajes y mapa.',
+          requestPermissions: true,
+          stale: false,
+          distanceFilter: 5,
+        },
+        (location: any, error: any) => {
+          if (cancelled) return;
+          if (error) {
+            if (error.code === 'NOT_AUTHORIZED') {
+              toast.error(
+                'Habilitá el permiso de ubicación "Permitir todo el tiempo" para mantener el mapa activo en segundo plano.',
+                { id: 'cap-bg-gps-perm', duration: 8000 }
+              );
+            }
+            return;
+          }
+          if (
+            location &&
+            Number.isFinite(location.latitude) &&
+            Number.isFinite(location.longitude)
+          ) {
+            procesarCoordenadaGps(
+              location.latitude,
+              location.longitude,
+              location.accuracy ?? null,
+              location.speed ?? null
+            );
+          }
+        }
+      )
+      .then((watcherId: string) => {
+        if (cancelled) {
+          removeWatcherById(watcherId);
+          return;
+        }
+        bgWatcherIdRef.current = watcherId;
+        bgWatcherActiveRef.current = true;
+      })
+      .catch((err: any) => {
+        console.warn('No se pudo iniciar BackgroundGeolocation nativo:', err);
+      });
+
+    return () => {
+      cancelled = true;
+      removeWatcherById(bgWatcherIdRef.current);
+    };
+  }, [getCapacitorRuntime, user?.id, user?.rol, isActive, procesarCoordenadaGps]);
 
   // Reset wait anchor when wait toggles off
   useEffect(() => {

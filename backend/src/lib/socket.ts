@@ -105,6 +105,235 @@ export const corsOriginValidator = (
   return callback(new Error('Bloqueado por CORS: ' + origin));
 };
 
+export interface ProcesarGpsInput {
+  vehiculoId?: string;
+  choferId?: string;
+  lat: number;
+  lng: number;
+  remiseriaId: string;
+  choferNombre?: string;
+  estado?: string;
+  socketId?: string;
+  onMetaResolved?: (meta: {
+    choferId?: string;
+    remiseriaId?: string;
+    vehiculoId?: string;
+  }) => void;
+}
+
+export interface ProcesarGpsResult {
+  ok: boolean;
+  skipped?: boolean;
+  reason?: string;
+  snapshot?: LiveGpsEntry;
+}
+
+/**
+ * Procesa una actualización de ubicación GPS de un chofer o vehículo,
+ * actualiza la caché de estado, el snapshot en tiempo real, la persistencia
+ * throttled en DB y emite el evento `vehiculo_movido` por Socket.IO.
+ * Compartido entre el evento socket `actualizar_gps` y `POST /api/choferes/ubicacion`.
+ */
+export async function procesarActualizacionGpsChofer({
+  vehiculoId,
+  choferId,
+  lat,
+  lng,
+  remiseriaId,
+  choferNombre,
+  estado,
+  socketId,
+  onMetaResolved,
+}: ProcesarGpsInput): Promise<ProcesarGpsResult> {
+  if (
+    (!vehiculoId && !choferId) ||
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    (lat === 0 && lng === 0) ||
+    !remiseriaId
+  ) {
+    return { ok: false, skipped: true, reason: 'invalid_payload' };
+  }
+
+  const ahora = Date.now();
+  let vId = vehiculoId;
+  let nombre = choferNombre;
+  let patente = 'Auto Propio';
+  let estadoVehiculo = estado || 'disponible';
+
+  // 1. Obtener metadata del chofer (con caché en memoria de 25 segundos para no saturar DB)
+  if (choferId) {
+    try {
+      let cached = choferMetaCache.get(choferId);
+      if (!cached || ahora - cached.updatedAt > 25000) {
+        const choferActual = await prisma.chofer.findUnique({
+          where: { id: choferId },
+          include: {
+            vehiculo: true,
+            remiseria: true,
+            turnos: {
+              where: { activo: true },
+              select: { id: true },
+            },
+          },
+        });
+
+        if (choferActual) {
+          const viajeActivo = await prisma.viaje.findFirst({
+            where: {
+              choferId,
+              OR: [
+                { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
+                { estado: 'ACEPTADO', artEmpresaId: null },
+              ],
+            },
+            select: { id: true },
+          });
+
+          let enPausa = false;
+          if (choferActual.observaciones && choferActual.observaciones.startsWith('{')) {
+            try {
+              enPausa = Boolean(JSON.parse(choferActual.observaciones)?.enPausa);
+            } catch {
+              enPausa = false;
+            }
+          }
+
+          cached = {
+            nombre: `${choferActual.nombre} ${choferActual.apellido}${choferActual.esFranquero ? ' (Franquero)' : ''}`.trim(),
+            vId: choferActual.vehiculoId || undefined,
+            patente: choferActual.vehiculo?.patente || 'Auto Propio',
+            enParadaVirtual: Boolean(choferActual.enParadaVirtual),
+            baseLat: choferActual.remiseria?.latitud ?? -34.901138,
+            baseLng: choferActual.remiseria?.longitud ?? -60.013778,
+            isOnline: Boolean(choferActual.isOnline),
+            turnoActivo: Boolean(choferActual.turnos && choferActual.turnos.length > 0),
+            enPausa,
+            viajeActivo: Boolean(viajeActivo),
+            updatedAt: ahora,
+          };
+          choferMetaCache.set(choferId, cached);
+        }
+      }
+
+      if (cached) {
+        // Si el chofer está desconectado (sin turno activo ni viaje en curso), no mostrarlo en el mapa
+        if (!cached.isOnline && !cached.turnoActivo && !cached.viajeActivo) {
+          return { ok: false, skipped: true, reason: 'offline' };
+        }
+
+        if (!nombre) nombre = cached.nombre;
+        if (!vId && cached.vId) vId = cached.vId;
+        if (cached.patente) patente = cached.patente;
+
+        if (cached.viajeActivo) {
+          estadoVehiculo = 'en_viaje';
+          if (cached.enParadaVirtual) {
+            cached.enParadaVirtual = false;
+            // Desacoplado: actualizar en segundo plano
+            prisma.chofer
+              .update({
+                where: { id: choferId },
+                data: { enParadaVirtual: false, paradaVirtualIngreso: null },
+              })
+              .catch(() => {});
+          }
+        } else if (cached.enPausa) {
+          estadoVehiculo = 'en_pausa';
+        } else if (cached.isOnline && estadoVehiculo === 'disponible') {
+          const distMetros = calcularDistanciaMetros(lat, lng, cached.baseLat, cached.baseLng);
+          if (!cached.enParadaVirtual) {
+            cached.enParadaVirtual = true;
+            prisma.chofer
+              .update({
+                where: { id: choferId },
+                data: { enParadaVirtual: true, paradaVirtualIngreso: new Date() },
+              })
+              .catch(() => {});
+            io?.to(remiseriaId).emit('parada_virtual_actualizada', {
+              choferId,
+              accion: 'INGRESO_AUTOMATICO',
+              distanciaMetros: Math.round(distMetros),
+            });
+          }
+        }
+      }
+    } catch (errChofer) {
+      console.error('Aviso al buscar chofer por id en GPS:', errChofer);
+    }
+  }
+
+  // 2. Actualizar snapshot GPS en memoria (para getVehiculosTiempoReal, incluyendo Auto Propio)
+  const isoNow = new Date(ahora).toISOString();
+  const existingSnapshot = choferId ? liveGpsByChoferMap.get(choferId) : undefined;
+  const resolvedSocketId = socketId || existingSnapshot?.socketId || 'http-bg';
+  const snapshotEntry: LiveGpsEntry = {
+    choferId,
+    vehiculoId: vId,
+    remiseriaId,
+    lat,
+    lng,
+    estado: estadoVehiculo,
+    ultimaActualizacion: isoNow,
+    socketId: resolvedSocketId,
+  };
+
+  if (choferId) {
+    if (socketId && socketId !== 'http-bg') {
+      activeChoferSockets.set(choferId, socketId);
+    }
+    const pending = pendingDisconnectTimers.get(choferId);
+    if (pending) {
+      clearTimeout(pending);
+      pendingDisconnectTimers.delete(choferId);
+    }
+    liveGpsByChoferMap.set(choferId, snapshotEntry);
+  }
+  if (vId) {
+    liveGpsByVehiculoMap.set(vId, snapshotEntry);
+  }
+
+  if (onMetaResolved) {
+    onMetaResolved({ choferId, remiseriaId, vehiculoId: vId });
+  }
+
+  // 3. Persistencia en base de datos: Throttling a 25 segundos por vehículo
+  // En lugar de escribir en disco cada 3 segundos, se persiste cada 25s, reduciendo 90% el I/O
+  if (vId) {
+    const ultimoUpdate = lastDbUpdateByVehiculo.get(vId) || 0;
+    if (ahora - ultimoUpdate > 25000) {
+      lastDbUpdateByVehiculo.set(vId, ahora);
+      prisma.vehiculo
+        .update({
+          where: { id: vId },
+          data: {
+            latitud: lat,
+            longitud: lng,
+            ultimaUbicacion: new Date(),
+          },
+        })
+        .catch(() => {
+          // Silencioso para no romper el ciclo de sockets
+        });
+    }
+  }
+
+  // 4. Transmisión en tiempo real SIEMPRE (cero delay para el mapa y los clientes)
+  io?.to(remiseriaId).emit('vehiculo_movido', {
+    id: vId || choferId,
+    choferId: choferId,
+    vehiculoId: vId,
+    patente: patente,
+    chofer: nombre || 'Chofer',
+    estado: estadoVehiculo,
+    ubicacion: { lat, lng },
+    ultimaActualizacion: isoNow,
+    direccionActual: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+  });
+
+  return { ok: true, snapshot: snapshotEntry };
+}
+
 export const initSocket = (server: HttpServer): Server => {
   io = new Server(server, {
     cors: {
@@ -177,174 +406,21 @@ export const initSocket = (server: HttpServer): Server => {
       estado?: string;
     }) => {
       try {
-        if ((!vehiculoId && !choferId) || !lat || !lng || !remiseriaId) {
-          return;
-        }
-
-        const ahora = Date.now();
-        let vId = vehiculoId;
-        let nombre = choferNombre;
-        let patente = 'Auto Propio';
-        let estadoVehiculo = estado || 'disponible';
-
-        // 1. Obtener metadata del chofer (con caché en memoria de 25 segundos para no saturar DB)
-        if (choferId) {
-          try {
-            let cached = choferMetaCache.get(choferId);
-            if (!cached || ahora - cached.updatedAt > 25000) {
-              const choferActual = await prisma.chofer.findUnique({
-                where: { id: choferId },
-                include: {
-                  vehiculo: true,
-                  remiseria: true,
-                  turnos: {
-                    where: { activo: true },
-                    select: { id: true }
-                  }
-                }
-              });
-
-              if (choferActual) {
-                const viajeActivo = await prisma.viaje.findFirst({
-                  where: {
-                    choferId,
-                    OR: [
-                      { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-                      { estado: 'ACEPTADO', artEmpresaId: null }
-                    ]
-                  },
-                  select: { id: true }
-                });
-
-                let enPausa = false;
-                if (choferActual.observaciones && choferActual.observaciones.startsWith('{')) {
-                  try {
-                    enPausa = Boolean(JSON.parse(choferActual.observaciones)?.enPausa);
-                  } catch {
-                    enPausa = false;
-                  }
-                }
-
-                cached = {
-                  nombre: `${choferActual.nombre} ${choferActual.apellido}${choferActual.esFranquero ? ' (Franquero)' : ''}`.trim(),
-                  vId: choferActual.vehiculoId || undefined,
-                  patente: choferActual.vehiculo?.patente || 'Auto Propio',
-                  enParadaVirtual: Boolean(choferActual.enParadaVirtual),
-                  baseLat: choferActual.remiseria?.latitud ?? -34.901138,
-                  baseLng: choferActual.remiseria?.longitud ?? -60.013778,
-                  isOnline: Boolean(choferActual.isOnline),
-                  turnoActivo: Boolean(choferActual.turnos && choferActual.turnos.length > 0),
-                  enPausa,
-                  viajeActivo: Boolean(viajeActivo),
-                  updatedAt: ahora
-                };
-                choferMetaCache.set(choferId, cached);
-              }
-            }
-
-            if (cached) {
-              // Si el chofer está desconectado (sin turno activo ni viaje en curso), no mostrarlo en el mapa
-              if (!cached.isOnline && !cached.turnoActivo && !cached.viajeActivo) {
-                return;
-              }
-
-              if (!nombre) nombre = cached.nombre;
-              if (!vId && cached.vId) vId = cached.vId;
-              if (cached.patente) patente = cached.patente;
-
-              if (cached.viajeActivo) {
-                estadoVehiculo = 'en_viaje';
-                if (cached.enParadaVirtual) {
-                  cached.enParadaVirtual = false;
-                  // Desacoplado: actualizar en segundo plano
-                  prisma.chofer.update({
-                    where: { id: choferId },
-                    data: { enParadaVirtual: false, paradaVirtualIngreso: null }
-                  }).catch(() => {});
-                }
-              } else if (cached.enPausa) {
-                estadoVehiculo = 'en_pausa';
-              } else if (cached.isOnline && estadoVehiculo === 'disponible') {
-                const distMetros = calcularDistanciaMetros(lat, lng, cached.baseLat, cached.baseLng);
-                if (!cached.enParadaVirtual) {
-                  cached.enParadaVirtual = true;
-                  prisma.chofer.update({
-                    where: { id: choferId },
-                    data: { enParadaVirtual: true, paradaVirtualIngreso: new Date() }
-                  }).catch(() => {});
-                  io?.to(remiseriaId).emit('parada_virtual_actualizada', {
-                    choferId,
-                    accion: 'INGRESO_AUTOMATICO',
-                    distanciaMetros: Math.round(distMetros)
-                  });
-                }
-              }
-            }
-          } catch (errChofer) {
-            console.error('Aviso al buscar chofer por id en socket:', errChofer);
-          }
-        }
-
-        // 2. Actualizar snapshot GPS en memoria (para getVehiculosTiempoReal, incluyendo Auto Propio)
-        const isoNow = new Date(ahora).toISOString();
-        const snapshotEntry: LiveGpsEntry = {
+        await procesarActualizacionGpsChofer({
+          vehiculoId,
           choferId,
-          vehiculoId: vId,
-          remiseriaId,
           lat,
           lng,
-          estado: estadoVehiculo,
-          ultimaActualizacion: isoNow,
+          remiseriaId,
+          choferNombre,
+          estado,
           socketId: socket.id,
-        };
-        if (choferId) {
-          socket.data.choferId = choferId;
-          socket.data.remiseriaId = remiseriaId;
-          activeChoferSockets.set(choferId, socket.id);
-          const pending = pendingDisconnectTimers.get(choferId);
-          if (pending) {
-            clearTimeout(pending);
-            pendingDisconnectTimers.delete(choferId);
-          }
-          liveGpsByChoferMap.set(choferId, snapshotEntry);
-        }
-        if (vId) {
-          socket.data.vehiculoId = vId;
-          liveGpsByVehiculoMap.set(vId, snapshotEntry);
-        }
-
-        // 3. Persistencia en base de datos: Throttling a 25 segundos por vehículo
-        // En lugar de escribir en disco cada 3 segundos, se persiste cada 25s, reduciendo 90% el I/O
-        if (vId) {
-          const ultimoUpdate = lastDbUpdateByVehiculo.get(vId) || 0;
-          if (ahora - ultimoUpdate > 25000) {
-            lastDbUpdateByVehiculo.set(vId, ahora);
-            prisma.vehiculo.update({
-              where: { id: vId },
-              data: {
-                latitud: lat,
-                longitud: lng,
-                ultimaUbicacion: new Date()
-              }
-            }).catch(() => {
-              // Silencioso para no romper el ciclo de sockets
-            });
-          }
-        }
-
-        // 4. Transmisión en tiempo real SIEMPRE (cero delay para el mapa y los clientes)
-        io?.to(remiseriaId).emit('vehiculo_movido', {
-          id: vId || choferId,
-          choferId: choferId,
-          vehiculoId: vId,
-          patente: patente,
-          chofer: nombre || 'Chofer',
-          estado: estadoVehiculo,
-          ubicacion: { lat, lng },
-          ultimaActualizacion: isoNow,
-          direccionActual: `${lat.toFixed(5)}, ${lng.toFixed(5)}`
+          onMetaResolved: (meta) => {
+            if (meta.choferId) socket.data.choferId = meta.choferId;
+            if (meta.remiseriaId) socket.data.remiseriaId = meta.remiseriaId;
+            if (meta.vehiculoId) socket.data.vehiculoId = meta.vehiculoId;
+          },
         });
-
       } catch (error) {
         console.error('❌ Error al actualizar ubicación GPS en socket:', error);
       }

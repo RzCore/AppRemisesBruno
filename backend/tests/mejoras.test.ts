@@ -2851,3 +2851,98 @@ test('R3/2.7 liquidacionController.getResumenCoordinador filtra desde getStartOf
     }
   );
 });
+
+test('APK/GPS choferController.actualizarUbicacion valida coordenadas y actualiza el snapshot GPS en tiempo real', async () => {
+  const choferTestId = 'chofer-bg-gps-test';
+  const vehiculoTestId = 'veh-bg-gps-test';
+  const remiTestId = 'remiseria-bg-test';
+
+  limpiarGpsChofer(choferTestId, vehiculoTestId);
+
+  try {
+    // 1. Coordenadas inválidas deben devolver 400
+    const resInvalid = createMockRes();
+    await withPatches(
+      [
+        [
+          prisma.chofer,
+          'findUnique',
+          async () => ({
+            id: choferTestId,
+            remiseriaId: remiTestId,
+            vehiculoId: vehiculoTestId,
+            nombre: 'Carlos',
+            apellido: 'Gómez',
+            esFranquero: false,
+            isOnline: true,
+            observaciones: null,
+            vehiculo: { id: vehiculoTestId, patente: 'AB123CD' },
+            remiseria: { latitud: -34.9, longitud: -60.01 },
+            turnos: [{ id: 'turno-1' }],
+          }),
+        ],
+      ],
+      async () => {
+        await choferController.actualizarUbicacion(
+          createMockReq({
+            user: { id: 'u-bg', rol: 'CHOFER', chofer: { id: choferTestId } },
+            body: { lat: 0, lng: 0 },
+          }),
+          resInvalid as any
+        );
+      }
+    );
+    assert.equal(resInvalid.getStatus(), 400);
+
+    // 2. Coordenadas válidas con chofer online actualizan snapshot sin requerir socket activo
+    const resValid = createMockRes();
+    await withPatches(
+      [
+        [
+          prisma.chofer,
+          'findUnique',
+          async () => ({
+            id: choferTestId,
+            remiseriaId: remiTestId,
+            vehiculoId: vehiculoTestId,
+            nombre: 'Carlos',
+            apellido: 'Gómez',
+            esFranquero: false,
+            isOnline: true,
+            enParadaVirtual: false,
+            observaciones: null,
+            vehiculo: { id: vehiculoTestId, patente: 'AB123CD' },
+            remiseria: { latitud: -34.9, longitud: -60.01 },
+            turnos: [{ id: 'turno-1' }],
+          }),
+        ],
+        [prisma.viaje, 'findFirst', async () => null],
+        [prisma.chofer, 'update', async () => ({ id: choferTestId })],
+        [prisma.vehiculo, 'update', async () => ({ id: vehiculoTestId })],
+      ],
+      async () => {
+        await choferController.actualizarUbicacion(
+          createMockReq({
+            user: { id: 'u-bg', rol: 'CHOFER', chofer: { id: choferTestId } },
+            body: { lat: -34.9012, lng: -60.0138 },
+          }),
+          resValid as any
+        );
+      }
+    );
+
+    assert.equal(resValid.getStatus(), 200);
+    const payload = resValid.getPayload();
+    assert.equal(payload?.success, true);
+    assert.equal(payload?.skipped, false);
+
+    const snapshot = getLiveGpsSnapshot();
+    const entry = snapshot.byChofer[choferTestId];
+    assert.ok(entry);
+    assert.equal(entry.lat, -34.9012);
+    assert.equal(entry.lng, -60.0138);
+    assert.equal(entry.vehiculoId, vehiculoTestId);
+  } finally {
+    limpiarGpsChofer(choferTestId, vehiculoTestId);
+  }
+});

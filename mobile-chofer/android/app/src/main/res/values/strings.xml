@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Remises Bruno Choferes</string>
+    <string name="title_activity_main">Remises Bruno Choferes</string>
+    <string name="package_name">com.brunoremises.chofer</string>
+    <string name="custom_url_scheme">com.brunoremises.chofer</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Ubicación en turno activo</string>
+    <string name="capacitor_background_geolocation_notification_color">#10B981</string>
+</resources>

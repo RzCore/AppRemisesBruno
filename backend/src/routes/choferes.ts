@@ -17,6 +17,7 @@ router.get('/mis-viajes', choferController.getMisViajes);
 router.get('/vehiculos-disponibles', choferController.getVehiculosDisponibles);
 router.patch('/mi-perfil', choferController.updateMiPerfil);
 router.patch('/online-status', choferController.updateOnlineStatus);
+router.post('/ubicacion', choferController.actualizarUbicacion);
 router.post('/viajes/:viajeId/aceptar', choferController.aceptarViaje);
 router.post('/viajes/:viajeId/rechazar', choferController.rechazarViaje);
 router.patch('/viajes/:viajeId/estado', choferController.actualizarEstadoViaje);

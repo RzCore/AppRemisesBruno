@@ -9,7 +9,7 @@ import {
   obtenerBloqueosActivosRemiseria,
   verificarBloqueoMutuoDb,
 } from '../lib/blockingUtils';
-import { limpiarGpsChofer } from '../lib/socket';
+import { limpiarGpsChofer, procesarActualizacionGpsChofer } from '../lib/socket';
 
 // ============================================================================
 // SISTEMA DE TABLAS (COLA FIFO) + DESPACHO POR PROXIMIDAD (A POCAS CUADRAS)
@@ -6474,6 +6474,96 @@ export const choferController = {
       });
     } catch (error) {
       console.error('Error cancelando reserva propia:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
+  /**
+   * Recibe coordenadas GPS por HTTP (usado principalmente por el Foreground Service
+   * nativo en Android cuando la app está minimizada o cerrada y el WebSocket duerme).
+   */
+  async actualizarUbicacion(req: AuthenticatedRequest, res: Response) {
+    try {
+      const choferIdFromUser = req.user?.chofer?.id;
+      const userId = req.user?.id;
+
+      let chofer = choferIdFromUser
+        ? await prisma.chofer.findUnique({
+            where: { id: choferIdFromUser },
+            select: {
+              id: true,
+              remiseriaId: true,
+              vehiculoId: true,
+              nombre: true,
+              apellido: true,
+              esFranquero: true,
+            },
+          })
+        : null;
+
+      if (!chofer && userId) {
+        chofer = await prisma.chofer.findFirst({
+          where: { userId },
+          select: {
+            id: true,
+            remiseriaId: true,
+            vehiculoId: true,
+            nombre: true,
+            apellido: true,
+            esFranquero: true,
+          },
+        });
+      }
+
+      if (!chofer) {
+        return res.status(401).json({
+          success: false,
+          message: 'Usuario no es un chofer',
+        });
+      }
+
+      const lat = Number(req.body?.lat);
+      const lng = Number(req.body?.lng);
+
+      if (
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng) ||
+        lat < -90 ||
+        lat > 90 ||
+        lng < -180 ||
+        lng > 180 ||
+        (lat === 0 && lng === 0)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Coordenadas GPS inválidas',
+        });
+      }
+
+      const nombreCompleto = `${chofer.nombre} ${chofer.apellido}${chofer.esFranquero ? ' (Franquero)' : ''}`.trim();
+      const result = await procesarActualizacionGpsChofer({
+        choferId: chofer.id,
+        vehiculoId: chofer.vehiculoId || undefined,
+        remiseriaId: chofer.remiseriaId,
+        choferNombre: nombreCompleto,
+        lat,
+        lng,
+        estado: typeof req.body?.estado === 'string' ? req.body.estado : undefined,
+        socketId: 'http-bg',
+      });
+
+      if (!result.skipped) {
+        choferHeartbeatMap.set(chofer.id, Date.now());
+      }
+
+      return res.json({
+        success: true,
+        skipped: Boolean(result.skipped),
+        reason: result.reason,
+        data: result.snapshot,
+      });
+    } catch (error) {
+      console.error('Error actualizando ubicación GPS por HTTP:', error);
       return res.status(500).json({ success: false, message: 'Error interno del servidor' });
     }
   },
