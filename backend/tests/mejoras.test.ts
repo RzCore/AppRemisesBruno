@@ -3053,3 +3053,94 @@ test('ESPERA/GRACIA choferController.controlarEspera bloquea espera antes de 3 m
     viajeEnCaminoAtMap.delete(viajeGraciaId);
   }
 });
+
+test('TABLA/FIFO getMiEstado incluye todos los choferes libres conectados y ordena por paradaVirtualIngreso aunque falte heartbeat reciente', async () => {
+  const { choferHeartbeatMap } = await import('../src/controllers/choferController');
+  const facundoId = 'ch-tabla-facundo';
+  const mariaId = 'ch-tabla-maria';
+  const now = Date.now();
+  const facundoIngreso = new Date(now - 10 * 60_000);
+  const mariaIngreso = new Date(now - 30_000);
+
+  // Facundo sin heartbeat reciente; Maria acaba de abrir la app / completar viaje
+  choferHeartbeatMap.delete(facundoId);
+  choferHeartbeatMap.delete(mariaId);
+
+  try {
+    const res = createMockRes();
+    await withPatches(
+      [
+        [
+          prisma.chofer,
+          'findUnique',
+          async () => ({
+            id: mariaId,
+            remiseriaId: 'remi-tabla-1',
+            estado: 'ACTIVO',
+            isOnline: true,
+            enParadaVirtual: true,
+            paradaVirtualIngreso: mariaIngreso,
+            observaciones: null,
+            rechazosConsecutivos: 0,
+            vehiculoId: 'veh-maria',
+            vehiculo: { id: 'veh-maria', patente: 'AA111AA' },
+            remiseria: { id: 'remi-tabla-1', latitud: -34.9, longitud: -60.01 },
+          }),
+        ],
+        [
+          prisma.chofer,
+          'findMany',
+          async () => [
+            {
+              id: mariaId,
+              nombre: 'Maria',
+              apellido: 'Lopez',
+              sexo: 'FEMENINO',
+              aceptaMascotas: true,
+              aceptaSillaRuedas: true,
+              isOnline: true,
+              enParadaVirtual: true,
+              paradaVirtualIngreso: mariaIngreso,
+              updatedAt: mariaIngreso,
+              observaciones: null,
+              vehiculo: { id: 'veh-maria', patente: 'AA111AA', latitud: -34.9, longitud: -60.01 },
+            },
+            {
+              id: facundoId,
+              nombre: 'Facundo',
+              apellido: 'Perez',
+              sexo: 'MASCULINO',
+              aceptaMascotas: true,
+              aceptaSillaRuedas: true,
+              isOnline: true,
+              enParadaVirtual: true,
+              paradaVirtualIngreso: facundoIngreso,
+              updatedAt: facundoIngreso,
+              observaciones: null,
+              vehiculo: { id: 'veh-facundo', patente: 'BB222BB', latitud: -34.9, longitud: -60.01 },
+            },
+          ],
+        ],
+        [prisma.viaje, 'findMany', async () => []],
+        [prisma.turnoChofer, 'findFirst', async () => null],
+        [prisma.bloqueoClienteChofer, 'findMany', async () => []],
+        [prisma.reserva, 'findMany', async () => []],
+      ],
+      async () => {
+        await choferController.getMiEstado(
+          createMockReq({ user: { id: 'u-maria', rol: 'CHOFER', chofer: { id: mariaId } } }),
+          res as any
+        );
+      }
+    );
+
+    assert.equal(res.getStatus(), 200);
+    const payload = res.getPayload();
+    assert.equal(payload?.success, true);
+    assert.equal(payload?.data?.totalEnTabla, 2);
+    assert.equal(payload?.data?.puestoEnTabla, 2);
+  } finally {
+    choferHeartbeatMap.delete(facundoId);
+    choferHeartbeatMap.delete(mariaId);
+  }
+});
