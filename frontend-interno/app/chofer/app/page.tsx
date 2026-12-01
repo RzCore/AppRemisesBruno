@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useChofer } from '@/contexts/ChoferContext';
 import { toast } from 'react-hot-toast';
 import {
+  buildGoogleMapsRouteWithStopUrl,
   buildGoogleMapsUrl,
   isSharedLocationText,
   resolveNavigationTarget,
@@ -331,21 +332,31 @@ export default function ChoferApp() {
   // 1. Lanzador Directo a GPS Externo (Google Maps / Waze)
   const abrirNavegadorExterno = (app: 'google' | 'waze', tipoObjetivo?: 'origen' | 'destino') => {
     if (!viajeActual) return;
-    const esBuscarPasajero =
-      tipoObjetivo === 'origen'
-        ? true
-        : tipoObjetivo === 'destino'
-        ? false
-        : viajeActual.estado === 'ACEPTADO' || viajeActual.estado === 'EN_CAMINO';
-    const direccionObjetivo = esBuscarPasajero ? viajeActual.origen : viajeActual.destino;
-    const detalleObjetivo = esBuscarPasajero ? viajeActual.origenDetallado : viajeActual.destinoDetallado;
+    const yendoABuscar = viajeActual.estado === 'ACEPTADO' || viajeActual.estado === 'EN_CAMINO';
 
     if (app === 'google') {
-      window.open(buildGoogleMapsUrl(direccionObjetivo, detalleObjetivo, 'dir'), '_blank', 'noopener,noreferrer');
-    } else {
-      const destinoParam = resolveNavigationTarget(direccionObjetivo, detalleObjetivo);
-      window.open(`https://waze.com/ul?q=${encodeURIComponent(destinoParam)}&navigate=yes`, '_blank', 'noopener,noreferrer');
+      if (!tipoObjetivo && yendoABuscar) {
+        const urlCompleta = buildGoogleMapsRouteWithStopUrl(
+          viajeActual.origen,
+          viajeActual.origenDetallado,
+          viajeActual.destino,
+          viajeActual.destinoDetallado
+        );
+        window.open(urlCompleta, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      const esOrigen = tipoObjetivo ? tipoObjetivo === 'origen' : yendoABuscar;
+      const dir = esOrigen ? viajeActual.origen : viajeActual.destino;
+      const det = esOrigen ? viajeActual.origenDetallado : viajeActual.destinoDetallado;
+      window.open(buildGoogleMapsUrl(dir, det, 'dir'), '_blank', 'noopener,noreferrer');
+      return;
     }
+
+    const esBuscarPasajero = tipoObjetivo ? tipoObjetivo === 'origen' : yendoABuscar;
+    const direccionObjetivo = esBuscarPasajero ? viajeActual.origen : viajeActual.destino;
+    const detalleObjetivo = esBuscarPasajero ? viajeActual.origenDetallado : viajeActual.destinoDetallado;
+    const destinoParam = resolveNavigationTarget(direccionObjetivo, detalleObjetivo);
+    window.open(`https://waze.com/ul?q=${encodeURIComponent(destinoParam)}&navigate=yes`, '_blank', 'noopener,noreferrer');
   };
 
   // 4. Arqueo y Cierre de Turno del Chofer

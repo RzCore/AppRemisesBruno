@@ -132,3 +132,29 @@ export function buildGoogleMapsUrl(
   }
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(query)}&travelmode=driving`;
 }
+
+/**
+ * Construye una URL de Google Maps con parada intermedia:
+ * Ubicación actual del chofer -> Origen (parada) -> Destino final.
+ * Si no hay destino definido (ej: "A indicar por el pasajero"), navega solo al origen.
+ */
+export function buildGoogleMapsRouteWithStopUrl(
+  waypointText?: string | null,
+  waypointDetallado?: string | null,
+  destText?: string | null,
+  destDetallado?: string | null
+): string {
+  const rawDest = (destText || '').trim();
+  if (!rawDest || /^a\s+indicar\s+por\s+el\s+pasajero$/i.test(rawDest)) {
+    return buildGoogleMapsUrl(waypointText, waypointDetallado, 'dir');
+  }
+
+  const stopQuery = resolveNavigationTarget(waypointText, waypointDetallado);
+  const destQuery = resolveNavigationTarget(destText, destDetallado);
+
+  if (!stopQuery || stopQuery === destQuery) {
+    return buildGoogleMapsUrl(destText, destDetallado, 'dir');
+  }
+
+  return `https://www.google.com/maps/dir/?api=1&waypoints=${encodeURIComponent(stopQuery)}&destination=${encodeURIComponent(destQuery)}&travelmode=driving`;
+}
