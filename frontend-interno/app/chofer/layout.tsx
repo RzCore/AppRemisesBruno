@@ -94,7 +94,6 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
         <div className="flex items-center space-x-1 shrink-0">
           <HelpGuideButton role="CHOFER" variant="header-dark" className="text-slate-400 hover:text-slate-100" />
           <ThemeToggle monochrome className="text-slate-400" />
-          <LogoutButton className="text-slate-400 hover:text-slate-100 hover:bg-white/10" />
         </div>
       </header>
 
@@ -264,13 +263,15 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
   );
 }
 
+const CHOFER_ALLOWED_ROLES = ['CHOFER'];
+
 export default function ChoferLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <ProtectedRoute allowedRoles={['CHOFER']}>
+    <ProtectedRoute allowedRoles={CHOFER_ALLOWED_ROLES}>
       <ThemeModuleProvider>
         <ChoferProvider>
           <ChoferLayoutInner>{children}</ChoferLayoutInner>

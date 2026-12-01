@@ -89,13 +89,16 @@ const CATEGORIAS_CONFIG: Record<
   },
 };
 
+let gastosPageCache: { choferId?: string; gastos: any[]; resumen: any } | null = null;
+
 export default function ChoferGastosPage() {
   const { user } = useAuth();
   const router = useRouter();
+  const cacheHit = Boolean(gastosPageCache && gastosPageCache.choferId === user?.chofer?.id);
 
-  const [gastos, setGastos] = useState<any[]>([]);
-  const [resumen, setResumen] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [gastos, setGastos] = useState<any[]>(() => (cacheHit ? gastosPageCache!.gastos : []));
+  const [resumen, setResumen] = useState<any>(() => (cacheHit ? gastosPageCache!.resumen : null));
+  const [loading, setLoading] = useState(!cacheHit);
   const [filtroTipo, setFiltroTipo] = useState<string>('TODOS');
   const [modalAbierto, setModalAbierto] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -113,11 +116,12 @@ export default function ChoferGastosPage() {
       router.push('/login');
       return;
     }
-    cargarDatos();
-  }, [user]);
+    cargarDatos(Boolean(gastosPageCache && gastosPageCache.choferId === user?.chofer?.id));
+  }, [user?.id, user?.chofer?.id]);
 
-  const cargarDatos = async () => {
-    setLoading(true);
+  const cargarDatos = async (silencioso?: boolean | unknown) => {
+    const isSilencioso = silencioso === true;
+    if (!isSilencioso) setLoading(true);
     try {
       const choferId = user?.chofer?.id;
       const [gastosRes, resumenRes] = await Promise.all([
@@ -125,15 +129,23 @@ export default function ChoferGastosPage() {
         choferService.getResumenFinanciero({ choferId }),
       ]);
 
+      const nextGastos = gastosRes.success && gastosRes.data ? gastosRes.data : [];
+      const nextResumen = resumenRes.success && resumenRes.data ? resumenRes.data : null;
+
       if (gastosRes.success && gastosRes.data) {
-        setGastos(gastosRes.data);
+        setGastos(nextGastos);
       }
       if (resumenRes.success && resumenRes.data) {
-        setResumen(resumenRes.data);
+        setResumen(nextResumen);
       }
+      gastosPageCache = {
+        choferId,
+        gastos: gastosRes.success && gastosRes.data ? nextGastos : gastos,
+        resumen: resumenRes.success && resumenRes.data ? nextResumen : resumen,
+      };
     } catch (error) {
       console.error('Error cargando gastos:', error);
-      toast.error('Error al cargar información de gastos');
+      if (!isSilencioso) toast.error('Error al cargar información de gastos');
     } finally {
       setLoading(false);
     }
@@ -512,15 +524,16 @@ export default function ChoferGastosPage() {
       {/* Modal / Dialog para Cargar Gasto */}
       {modalAbierto && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
-          <div className="bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl border border-transparent dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-4 shadow-2xl border border-transparent dark:border-slate-800 space-y-2.5 max-h-[95vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-primary-100 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 flex items-center justify-center font-bold">
+                <div className="w-7 h-7 rounded-lg bg-primary-100 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 flex items-center justify-center font-bold text-sm">
                   $
                 </div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">Cargar Nuevo Gasto</h3>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white">Cargar Nuevo Gasto</h3>
               </div>
               <button
+                type="button"
                 onClick={() => setModalAbierto(false)}
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 p-1 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800"
               >
@@ -528,25 +541,25 @@ export default function ChoferGastosPage() {
               </button>
             </div>
 
-            <form onSubmit={handleCrearGasto} className="space-y-4 text-sm">
+            <form onSubmit={handleCrearGasto} className="space-y-2.5 text-sm">
               {/* Selector de Categoría (Separando Nafta/Gasoil de GNC) */}
               <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-[11px] font-semibold text-gray-700 dark:text-slate-300 mb-1">
                   Tipo de Gasto
                 </label>
-                <div className="grid grid-cols-2 gap-2 mb-2">
+                <div className="grid grid-cols-2 gap-1.5 mb-1.5">
                   {/* Botón especial Nafta/Gasoil */}
                   <button
                     type="button"
                     onClick={() => setCategoriaSel('NAFTA_GASOIL')}
-                    className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs font-medium transition-all ${
+                    className={`flex items-center gap-2 p-2 rounded-xl border text-xs font-medium transition-all ${
                       categoriaSel === 'NAFTA_GASOIL'
                         ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 ring-2 ring-amber-500 font-semibold shadow-xs'
                         : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-700'
                     }`}
                   >
-                    <Fuel className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                    <div className="text-left">
+                    <Fuel className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <div className="text-left leading-tight">
                       <p className="font-bold">Nafta / Gasoil</p>
                       <p className="text-[10px] text-gray-400 dark:text-slate-400">En Litros (L)</p>
                     </div>
@@ -556,14 +569,14 @@ export default function ChoferGastosPage() {
                   <button
                     type="button"
                     onClick={() => setCategoriaSel('GNC')}
-                    className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs font-medium transition-all ${
+                    className={`flex items-center gap-2 p-2 rounded-xl border text-xs font-medium transition-all ${
                       categoriaSel === 'GNC'
                         ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 ring-2 ring-emerald-500 font-semibold shadow-xs'
                         : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-700'
                     }`}
                   >
-                    <Flame className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    <div className="text-left">
+                    <Flame className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <div className="text-left leading-tight">
                       <p className="font-bold">GNC (Gas)</p>
                       <p className="text-[10px] text-gray-400 dark:text-slate-400">En m³</p>
                     </div>
@@ -582,14 +595,14 @@ export default function ChoferGastosPage() {
                           key={t}
                           type="button"
                           onClick={() => setCategoriaSel(t)}
-                          className={`flex flex-col items-center justify-center p-2 rounded-xl border text-[11px] font-medium transition-all ${
+                          className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl border text-[11px] font-medium transition-all ${
                             selected
                               ? `${cfg.bg} dark:bg-slate-800 ${cfg.border} dark:border-slate-600 ${cfg.color} ring-2 ring-primary-500 font-semibold shadow-xs`
                               : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
                           }`}
                         >
-                          <Icon className="w-4 h-4 mb-1" />
-                          <span>{cfg.label}</span>
+                          <Icon className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{cfg.label}</span>
                         </button>
                       );
                     }
@@ -599,11 +612,11 @@ export default function ChoferGastosPage() {
 
               {/* Monto ($) */}
               <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-semibold text-gray-700 dark:text-slate-300 mb-1">
                   Monto ($ ARS) *
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-2.5 text-gray-400 dark:text-slate-400 font-bold">$</span>
+                  <span className="absolute left-3 top-2 text-gray-400 dark:text-slate-400 font-bold">$</span>
                   <input
                     type="number"
                     step="any"
@@ -611,7 +624,7 @@ export default function ChoferGastosPage() {
                     placeholder="Ej: 15000"
                     value={formMonto}
                     onChange={(e) => setFormMonto(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-hidden text-base font-bold text-gray-900 dark:text-white"
+                    className="w-full pl-7 pr-3 py-1.5 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-hidden text-base font-bold text-gray-900 dark:text-white"
                   />
                 </div>
               </div>
@@ -619,7 +632,7 @@ export default function ChoferGastosPage() {
               {/* Campo para Litros o Metros Cúbicos según sea Nafta o GNC */}
               {(categoriaSel === 'NAFTA_GASOIL' || categoriaSel === 'GNC') && (
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-slate-300 mb-1">
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-slate-300 mb-1">
                     {categoriaSel === 'GNC'
                       ? 'Metros Cúbicos (m³) cargados (opcional)'
                       : 'Litros (L) cargados (opcional)'}
@@ -630,69 +643,69 @@ export default function ChoferGastosPage() {
                     placeholder={categoriaSel === 'GNC' ? 'Ej: 14.5' : 'Ej: 30.0'}
                     value={formVolumen}
                     onChange={(e) => setFormVolumen(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-hidden text-sm"
+                    className="w-full px-3 py-1.5 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-hidden text-sm"
                   />
                 </div>
               )}
 
-              {/* Kilometraje del vehículo al momento del gasto */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-slate-300 mb-1">
-                  Odómetro en tablero (km opcional)
-                </label>
-                <input
-                  type="number"
-                  placeholder="Ej: 145200"
-                  value={formKm}
-                  onChange={(e) => setFormKm(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-hidden text-sm"
-                />
-              </div>
-
-              {/* Fecha */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-slate-300 mb-1">Fecha</label>
-                <input
-                  type="date"
-                  value={formFecha}
-                  onChange={(e) => setFormFecha(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-hidden text-sm"
-                />
+              {/* Odómetro + Fecha en 2 columnas para evitar scroll innecesario */}
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-slate-300 mb-1 truncate">
+                    Odómetro (km opc.)
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="Ej: 145200"
+                    value={formKm}
+                    onChange={(e) => setFormKm(e.target.value)}
+                    className="w-full px-2.5 py-1.5 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-hidden text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-slate-300 mb-1">Fecha</label>
+                  <input
+                    type="date"
+                    value={formFecha}
+                    onChange={(e) => setFormFecha(e.target.value)}
+                    className="w-full px-2.5 py-1.5 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-hidden text-sm"
+                  />
+                </div>
               </div>
 
               {/* Descripción */}
               <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-semibold text-gray-700 dark:text-slate-300 mb-1">
                   Descripción / Observaciones (opcional)
                 </label>
                 <textarea
-                  rows={2}
+                  rows={1}
                   placeholder={
                     categoriaSel === 'GNC'
                       ? 'Ej: Carga completa en YPF'
                       : categoriaSel === 'NAFTA_GASOIL'
                       ? 'Ej: Nafta Súper / Infinia / Diésel'
-                      : 'Ej: Cambio de pastillas de freno, filtro de aceite, etc.'
+                      : 'Ej: Cambio de pastillas de freno, filtro, etc.'
                   }
                   value={formDescripcion}
                   onChange={(e) => setFormDescripcion(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-hidden text-sm"
+                  className="w-full px-3 py-1.5 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-hidden text-sm resize-none"
                 />
               </div>
 
               {/* Botones de acción */}
-              <div className="flex gap-2 pt-2">
+              <div className="flex gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setModalAbierto(false)}
-                  className="flex-1 py-2.5 border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-slate-300 rounded-xl font-medium hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
+                  className="flex-1 py-2 border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-slate-300 rounded-xl font-medium hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold shadow-sm transition-all disabled:opacity-50"
+                  className="flex-1 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold shadow-sm transition-all disabled:opacity-50"
                 >
                   {submitting ? 'Guardando...' : 'Guardar Gasto'}
                 </button>

@@ -32,12 +32,15 @@ import toast from 'react-hot-toast';
 import { Vehiculo } from '@/types';
 import { evaluarDocumentacionClient, getDocumentoBadgeClasses } from '@/lib/documentacionUtils';
 
+let perfilResumenCache: { choferId?: string; resumen: any } | null = null;
+
 export default function ChoferPerfilPage() {
   const { user, updateUser, logout } = useAuth();
   const { choferData, disconnectSocketAndCleanup, sincronizarEstado, isActive, kmConPasajero, kmSinPasajero, kmTotalConectado } = useChofer();
   const router = useRouter();
-  const [resumen, setResumen] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
+  const cacheHit = Boolean(perfilResumenCache && perfilResumenCache.choferId === user?.chofer?.id);
+  const [resumen, setResumen] = useState<any>(() => (cacheHit ? perfilResumenCache!.resumen : null));
+  const [loading, setLoading] = useState(!cacheHit);
 
   // Preferencias del servicio: Mascotas y Silla de Ruedas
   const [aceptaMascotas, setAceptaMascotas] = useState<boolean>(() =>
@@ -194,12 +197,15 @@ export default function ChoferPerfilPage() {
 
   useEffect(() => {
     if (!user) return;
+    const choferId = user?.chofer?.id;
+    const tieneCache = Boolean(perfilResumenCache && perfilResumenCache.choferId === choferId);
     const load = async () => {
       try {
-        setLoading(true);
-        const res = await choferService.getResumenFinanciero({ choferId: user?.chofer?.id });
+        if (!tieneCache) setLoading(true);
+        const res = await choferService.getResumenFinanciero({ choferId });
         if (res.success && res.data) {
           setResumen(res.data);
+          perfilResumenCache = { choferId, resumen: res.data };
         }
       } catch (err) {
         console.error('Error cargando resumen en perfil:', err);
@@ -208,7 +214,7 @@ export default function ChoferPerfilPage() {
       }
     };
     load();
-  }, [user]);
+  }, [user?.id, user?.chofer?.id]);
 
   // Cargar lista de vehículos disponibles de la agencia
   const abrirModalVehiculo = async () => {
@@ -328,14 +334,6 @@ export default function ChoferPerfilPage() {
     <div className="p-4 space-y-4 max-w-lg mx-auto pb-28">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold text-gray-900 dark:text-white">Mi Perfil</h2>
-        <button
-          type="button"
-          onClick={handleSalir}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-sm active:scale-95 transition-all cursor-pointer"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Salir</span>
-        </button>
       </div>
 
       {/* Tarjeta de Perfil con Foto */}

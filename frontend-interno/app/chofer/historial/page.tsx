@@ -59,9 +59,18 @@ const toLocalYMD = (d: Date): string => {
   return `${year}-${month}-${day}`;
 };
 
+let historialPageCache: {
+  choferId?: string;
+  viajes: any[];
+  turnos: any[];
+  liquidaciones: any[];
+  pasajerosBloqueados: PasajeroBloqueadoChofer[];
+} | null = null;
+
 export default function ChoferHistorialPage() {
   const { user } = useAuth();
   const router = useRouter();
+  const cacheHit = Boolean(historialPageCache && historialPageCache.choferId === user?.chofer?.id);
 
   const [activeTab, setActiveTab] = useState<'viajes' | 'cierres'>('viajes');
   const [viewMode, setViewMode] = useState<'turnos' | 'lista'>('turnos');
@@ -74,16 +83,27 @@ export default function ChoferHistorialPage() {
   const [fechaHasta, setFechaHasta] = useState<string>('');
 
   // Datos
-  const [viajes, setViajes] = useState<any[]>([]);
-  const [turnos, setTurnos] = useState<any[]>([]);
-  const [loadingViajes, setLoadingViajes] = useState(false);
-  const [liquidaciones, setLiquidaciones] = useState<any[]>([]);
-  const [loadingCierres, setLoadingCierres] = useState(false);
-  const [pasajerosBloqueados, setPasajerosBloqueados] = useState<PasajeroBloqueadoChofer[]>([]);
+  const [viajes, setViajes] = useState<any[]>(() => (cacheHit ? historialPageCache!.viajes : []));
+  const [turnos, setTurnos] = useState<any[]>(() => (cacheHit ? historialPageCache!.turnos : []));
+  const [loadingViajes, setLoadingViajes] = useState(!cacheHit);
+  const [liquidaciones, setLiquidaciones] = useState<any[]>(() =>
+    cacheHit ? historialPageCache!.liquidaciones : []
+  );
+  const [loadingCierres, setLoadingCierres] = useState(!cacheHit);
+  const [pasajerosBloqueados, setPasajerosBloqueados] = useState<PasajeroBloqueadoChofer[]>(() =>
+    cacheHit ? historialPageCache!.pasajerosBloqueados : []
+  );
   const [bloqueoLoadingId, setBloqueoLoadingId] = useState<string | null>(null);
 
   // Estados de acordeón
-  const [expandedTurnos, setExpandedTurnos] = useState<Record<string, boolean>>({});
+  const [expandedTurnos, setExpandedTurnos] = useState<Record<string, boolean>>(() => {
+    if (!cacheHit || !historialPageCache!.turnos.length) return {};
+    const initial: Record<string, boolean> = {};
+    historialPageCache!.turnos.forEach((t: any, idx: number) => {
+      if (t.activo || idx === 0) initial[t.id] = true;
+    });
+    return initial;
+  });
   const [expandedLiq, setExpandedLiq] = useState<string | null>(null);
 
   useEffect(() => {
@@ -91,56 +111,86 @@ export default function ChoferHistorialPage() {
       router.push('/login');
       return;
     }
-    loadData();
-    loadCierres();
-  }, [user]);
+    const tieneCache = Boolean(historialPageCache && historialPageCache.choferId === user?.chofer?.id);
+    loadData(tieneCache);
+    loadCierres(tieneCache);
+  }, [user?.id, user?.chofer?.id]);
 
-  const loadData = async () => {
+  const loadData = async (silencioso?: boolean | unknown) => {
+    const isSilencioso = silencioso === true;
     try {
-      setLoadingViajes(true);
+      if (!isSilencioso) setLoadingViajes(true);
+      const choferId = user?.chofer?.id;
       const [viajesRes, turnosRes, bloqRes] = await Promise.all([
-        choferService.getMisViajes(user?.chofer?.id),
-        choferService.getMisTurnos(user?.chofer?.id),
+        choferService.getMisViajes(choferId),
+        choferService.getMisTurnos(choferId),
         choferExtraService.getPasajerosBloqueados(),
       ]);
 
+      const nextViajes = viajesRes.success && viajesRes.data ? viajesRes.data : viajes;
+      const nextBloq = bloqRes.success && Array.isArray(bloqRes.data) ? bloqRes.data : pasajerosBloqueados;
+      const nextTurnos = turnosRes.success && turnosRes.data ? turnosRes.data : turnos;
+
       if (viajesRes.success && viajesRes.data) {
-        setViajes(viajesRes.data);
+        setViajes(nextViajes);
       }
       if (bloqRes.success && Array.isArray(bloqRes.data)) {
-        setPasajerosBloqueados(bloqRes.data);
+        setPasajerosBloqueados(nextBloq);
       }
       if (turnosRes.success && turnosRes.data) {
-        setTurnos(turnosRes.data);
+        const turnosData = turnosRes.data;
+        setTurnos(turnosData);
         // Expandir por defecto el turno activo o el más reciente
-        const initialExpanded: Record<string, boolean> = {};
-        turnosRes.data.forEach((t: any, idx: number) => {
-          if (t.activo || idx === 0) {
-            initialExpanded[t.id] = true;
-          }
+        setExpandedTurnos((prev) => {
+          if (Object.keys(prev).length > 0) return prev;
+          const initialExpanded: Record<string, boolean> = {};
+          turnosData.forEach((t: any, idx: number) => {
+            if (t.activo || idx === 0) {
+              initialExpanded[t.id] = true;
+            }
+          });
+          return initialExpanded;
         });
-        setExpandedTurnos(initialExpanded);
       }
+
+      const prevCache = historialPageCache?.choferId === choferId ? historialPageCache : null;
+      historialPageCache = {
+        choferId,
+        viajes: nextViajes,
+        turnos: nextTurnos,
+        liquidaciones: prevCache ? prevCache.liquidaciones : liquidaciones,
+        pasajerosBloqueados: nextBloq,
+      };
     } catch (error) {
       console.error('Error cargando historial del chofer:', error);
-      toast.error('Error al cargar datos de viajes y turnos');
+      if (!isSilencioso) toast.error('Error al cargar datos de viajes y turnos');
     } finally {
       setLoadingViajes(false);
     }
   };
 
-  const loadCierres = async () => {
+  const loadCierres = async (silencioso?: boolean | unknown) => {
+    const isSilencioso = silencioso === true;
     try {
-      setLoadingCierres(true);
+      if (!isSilencioso) setLoadingCierres(true);
+      const choferId = user?.chofer?.id;
       const response = await coordinadorDashboardService.getHistorialChofer();
       if (response.success && response.data) {
         setLiquidaciones(response.data);
-      } else {
+        const prevCache = historialPageCache?.choferId === choferId ? historialPageCache : null;
+        historialPageCache = {
+          choferId,
+          viajes: prevCache ? prevCache.viajes : viajes,
+          turnos: prevCache ? prevCache.turnos : turnos,
+          liquidaciones: response.data,
+          pasajerosBloqueados: prevCache ? prevCache.pasajerosBloqueados : pasajerosBloqueados,
+        };
+      } else if (!isSilencioso) {
         toast.error('Error al cargar historial de cierres');
       }
     } catch (error) {
       console.error('Error loading driver closures:', error);
-      toast.error('Error al cargar cierres de caja');
+      if (!isSilencioso) toast.error('Error al cargar cierres de caja');
     } finally {
       setLoadingCierres(false);
     }
