@@ -123,6 +123,10 @@ model Remiseria {
   // Relación 1:N con Gastos de la Remisería (Operativos, Fijos, Sueldos)
   gastosRemiseria GastoRemiseria[]
 
+  // Relación 1:N con Bloqueos Cliente-Chofer y Cotizaciones Larga Distancia
+  bloqueosClienteChofer      BloqueoClienteChofer[]
+  cotizacionesLargaDistancia CotizacionLargaDistancia[]
+
   @@map("remiserias")
 }
 
@@ -224,6 +228,10 @@ model Cliente {
   // Relación 1:N con Deudas por Cancelación / Pasajero Ausente
   deudasCancelacion DeudaCancelacion[]
 
+  // Relación 1:N con Bloqueos Cliente-Chofer y Cotizaciones Larga Distancia
+  bloqueosClienteChofer      BloqueoClienteChofer[]
+  cotizacionesLargaDistancia CotizacionLargaDistancia[]
+
   @@map("clientes")
 }
 
@@ -309,6 +317,9 @@ model Chofer {
   // Deudas por cancelación/ausente que le corresponden a este chofer o que cobró para otro chofer
   deudasACobrar     DeudaCancelacion[] @relation("DeudaChoferAcreedor")
   deudasCobradas    DeudaCancelacion[] @relation("DeudaChoferCobrador")
+
+  // Relación 1:N con Bloqueos Cliente-Chofer
+  bloqueosClienteChofer BloqueoClienteChofer[]
 
   @@index([remiseriaId, estado, isOnline])
   @@index([remiseriaId, numeroChofer])
@@ -491,6 +502,9 @@ model Viaje {
   // Deuda por cancelación / pasajero ausente originada en este viaje
   deudaCancelacion       DeudaCancelacion? @relation("DeudaViajeOrigen")
 
+  // Rol de quien asignó manualmente el viaje ("DUENIO" | "COORDINADOR" | "ADMIN" | "SISTEMA")
+  asignadoPorRol         String?
+
   @@index([remiseriaId, estado])
   @@index([choferId, estado])
   @@index([clienteId])
@@ -543,6 +557,9 @@ model Reserva {
   artEmpresaId  String?
   artEmpresa    ArtEmpresa? @relation(fields: [artEmpresaId], references: [id], onDelete: SetNull)
   numeroSiniestro String?
+
+  // Tarifa cotizada preservada (ej. >= 20 km cotización coordinador o reserva propia chofer)
+  precioEstimado Float?
 
   @@map("reservas")
 }
@@ -940,5 +957,80 @@ model GastoRemiseria {
   @@index([remiseriaId, periodoMes])
   @@map("gastos_remiseria")
 }
+
+// ==============================================================================
+// BLOQUEOS BIDIRECCIONALES CLIENTE <-> CHOFER (R1 / R2)
+// ==============================================================================
+model BloqueoClienteChofer {
+  id              String   @id @default(cuid())
+  remiseriaId     String
+  choferId        String
+  clienteId       String?
+  clienteTelefono String?
+  bloqueadoPor    String   // "CLIENTE" | "CHOFER"
+  viajeOrigenId   String?
+  motivo          String?
+  activo          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  remiseria Remiseria @relation(fields: [remiseriaId], references: [id], onDelete: Cascade)
+  chofer    Chofer    @relation(fields: [choferId], references: [id], onDelete: Cascade)
+  cliente   Cliente?  @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+
+  @@index([remiseriaId, choferId, activo])
+  @@index([remiseriaId, clienteId, activo])
+  @@index([remiseriaId, clienteTelefono, activo])
+  @@map("bloqueos_cliente_chofer")
+}
+
+// ==============================================================================
+// COTIZACIONES DE LARGA DISTANCIA >= 20 KM (R5)
+// ==============================================================================
+model CotizacionLargaDistancia {
+  id                    String    @id @default(cuid())
+  remiseriaId           String
+  canal                 String    // "APP" | "WHATSAPP"
+  clienteId             String?
+  clienteNombre         String
+  clienteTelefono       String?
+  origen                String
+  destino               String
+  origenDetallado       String?
+  destinoDetallado      String?
+  paradas               String?
+  distanciaKm           Float
+  tiempoEstimado        Int?
+  metodoPago            String    @default("EFECTIVO")
+  preferenciaSexoChofer String    @default("INDISTINTO")
+  conMascota            Boolean   @default(false)
+  conSillaRuedas        Boolean   @default(false)
+  cantidadPasajeros     Int       @default(1)
+  observaciones         String?
+  esReserva             Boolean   @default(false)
+  tipoReserva           String?
+  fechaInicioReserva    DateTime?
+  horaInicioReserva     String?
+  fechaReservaTexto     String?
+  diasSemanaReserva     String?
+  estado                String    @default("PENDIENTE_PRECIO") // "PENDIENTE_PRECIO" | "COTIZADA" | "ACEPTADA" | "CANCELADA"
+  precioAsignado        Float?
+  notasCoordinador      String?
+  coordinadorId         String?
+  cotizadaEn            DateTime?
+  viajeId               String?
+  reservaId             String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  remiseria Remiseria @relation(fields: [remiseriaId], references: [id], onDelete: Cascade)
+  cliente   Cliente?  @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+
+  @@index([remiseriaId, estado, createdAt])
+  @@index([clienteId, estado])
+  @@index([clienteTelefono, estado])
+  @@map("cotizaciones_larga_distancia")
+}
+
 
  

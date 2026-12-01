@@ -82,8 +82,8 @@ export async function sendPasswordResetEmail(
 }
 
 export async function sendPasswordChangedEmail(to: string): Promise<void> {
-  // Evitar enviar a correos internos ficticios (@brunoremises.com.ar sin buzón o @cliente.)
-  if (!to || to.endsWith('@cliente.brunoremises.com.ar')) return;
+  // Evitar enviar a correos internos o sintéticos locales
+  if (!esEmailRealChofer(to)) return;
 
   try {
     const resend = getResendClient();
@@ -303,5 +303,105 @@ export async function sendCierreTurnoPropietarioEmail(
     }
   } catch (err) {
     console.error('No se pudo enviar email de cierre de turno al propietario:', err);
+  }
+}
+
+export function esEmailRealChofer(email?: string | null): boolean {
+  const emailNorm = String(email || '').trim().toLowerCase();
+  if (!emailNorm || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm)) return false;
+  if (/@bruno\.local$|@brunoremises\.com\.ar$|@cliente\.brunoremises\.local$|@cliente\.brunoremises\.com\.ar$/i.test(emailNorm)) {
+    return false;
+  }
+  return true;
+}
+
+export interface ViajeAsignadoEmailData {
+  choferNombre: string;
+  asignadoPorRol: string;
+  origen: string;
+  destino: string;
+  clienteNombre?: string | null;
+  clienteTelefono?: string | null;
+  fecha?: Date | string | null;
+  precio?: number | null;
+  esArt?: boolean;
+  horaSalidaChofer?: string | null;
+  horaTurno?: string | null;
+  observaciones?: string | null;
+}
+
+export async function sendViajeAsignadoEmail(
+  to: string,
+  data: ViajeAsignadoEmailData
+): Promise<boolean> {
+  if (!esEmailRealChofer(to)) return false;
+  const emailNorm = String(to).trim();
+
+  if (!process.env.RESEND_API_KEY) {
+    console.info(`[ViajeAsignadoEmail] RESEND_API_KEY no configurada. Destinatario: ${emailNorm}`);
+    return false;
+  }
+
+  const esDuenio = data.asignadoPorRol === 'DUENIO';
+  const origenTexto = esDuenio ? 'asignado por el dueño' : 'asignado por la coordinación';
+  const tituloRol = esDuenio ? 'Viaje asignado por el Dueño' : 'Viaje asignado por la Coordinación';
+  const fechaStr = data.fecha
+    ? new Date(data.fecha).toLocaleString('es-AR', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'Inmediato';
+
+  try {
+    const resend = getResendClient();
+    const { error } = await resend.emails.send({
+      from: getSender(),
+      to: [emailNorm],
+      subject: `🚖 ${tituloRol} — Remises Bruno`,
+      html: `
+        <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 32px 18px;">
+          <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-radius: 16px 16px 0 0; padding: 26px; text-align: center;">
+            <img src="https://www.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="68" height="68" style="display: block; margin: 0 auto 10px auto; border-radius: 14px; object-fit: cover;" />
+            <h1 style="margin: 0; color: #ffffff; font-size: 20px; font-weight: 700;">${tituloRol}</h1>
+            <p style="margin: 6px 0 0; color: #94a3b8; font-size: 13px;">Remises Bruno · Aviso de Despacho</p>
+          </div>
+
+          <div style="background: #ffffff; border-radius: 0 0 16px 16px; padding: 28px 24px; box-shadow: 0 4px 24px rgba(0,0,0,0.08);">
+            <p style="margin: 0 0 16px; color: #334155; font-size: 15px; line-height: 1.5;">
+              Hola <strong>${data.choferNombre}</strong>, tenés un nuevo viaje <strong>${origenTexto}</strong>${data.esArt ? ' (ART / Empresa)' : ''}.
+            </p>
+
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; font-size: 14px; color: #1e293b; line-height: 1.7;">
+              <div><strong>Pasajero:</strong> ${data.clienteNombre || 'Pasajero'}${data.clienteTelefono ? ` (${data.clienteTelefono})` : ''}</div>
+              <div><strong>Origen:</strong> ${data.origen}</div>
+              <div><strong>Destino:</strong> ${data.destino}</div>
+              <div><strong>Fecha / Hora:</strong> ${fechaStr} hs</div>
+              ${data.horaSalidaChofer ? `<div><strong>Salida Chofer:</strong> ${data.horaSalidaChofer} hs${data.horaTurno ? ` · Turno: ${data.horaTurno} hs` : ''}</div>` : ''}
+              ${typeof data.precio === 'number' && data.precio > 0 ? `<div><strong>Tarifa estimada:</strong> $${Number(data.precio).toLocaleString('es-AR')}</div>` : ''}
+              ${data.observaciones ? `<div><strong>Observaciones:</strong> ${data.observaciones}</div>` : ''}
+            </div>
+
+            <div style="text-align: center; margin-top: 24px;">
+              <a href="https://choferes.brunoremises.com.ar/chofer/app" style="display: inline-block; background: #2563eb; color: #ffffff; text-decoration: none; padding: 12px 26px; border-radius: 10px; font-weight: 700; font-size: 14px;">
+                Abrir App de Choferes
+              </a>
+            </div>
+          </div>
+        </div>
+      `,
+    });
+
+    if (error) {
+      console.error('Error enviando email de viaje asignado:', error);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('No se pudo enviar email de viaje asignado:', err);
+    return false;
   }
 }

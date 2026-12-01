@@ -1,9 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppTracking } from '@/hooks/useAppTracking';
-import { clienteService, coordinadorDashboardService, remiseriaService } from '@/lib/api';
+import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl } from '@/lib/api';
+import { subscribeToPushNotifications } from '@/lib/pushNotifications';
+import { io, Socket } from 'socket.io-client';
 import { 
   Calendar, 
   MapPin, 
@@ -13,7 +15,8 @@ import {
   Loader2, 
   Navigation, 
   Repeat,
-  AlertTriangle
+  Car,
+  Search
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -35,6 +38,19 @@ interface ReservaForm {
   cantidadPasajeros: number;
 }
 
+interface CotizacionReservaState {
+  precio: number | null;
+  distancia: string;
+  tiempo: string;
+  esOrigenRemoto: boolean;
+  tienePeajes: boolean;
+  requiereCotizacionCoordinador: boolean;
+  esLargaDistancia: boolean;
+  cotizacionId: string | null;
+  cotizacionEstado: 'PENDIENTE_PRECIO' | 'COTIZADA' | 'CANCELADA' | null;
+  notasCoordinador: string | null;
+}
+
 export default function NuevaReserva() {
   const { user } = useAuth();
   const router = useRouter();
@@ -48,6 +64,17 @@ export default function NuevaReserva() {
   const [isDestinoSelected, setIsDestinoSelected] = useState(false);
   const [origenCoords, setOrigenCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [destinoCoords, setDestinoCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [isCalculandoCotizacion, setIsCalculandoCotizacion] = useState(false);
+  const [cotizacionReserva, setCotizacionReserva] = useState<CotizacionReservaState | null>(null);
+  const [remiseriaIdActiva, setRemiseriaIdActiva] = useState<string | null>(null);
+
+  const cotizacionReservaRef = useRef<CotizacionReservaState | null>(null);
+  const socketRef = useRef<Socket | null>(null);
+  const notifiedCotizacionIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    cotizacionReservaRef.current = cotizacionReserva;
+  }, [cotizacionReserva]);
   
   const [formData, setFormData] = useState<ReservaForm>({
     origen: '',
@@ -63,14 +90,15 @@ export default function NuevaReserva() {
     cantidadPasajeros: 1
   });
 
+  const prefSexoUsuario = user?.cliente?.preferenciaSexoChofer;
   useEffect(() => {
-    if (user?.cliente?.preferenciaSexoChofer) {
+    if (prefSexoUsuario) {
       setFormData((prev) => ({
         ...prev,
-        preferenciaSexoChofer: user.cliente!.preferenciaSexoChofer as 'INDISTINTO' | 'FEMENINO' | 'MASCULINO',
+        preferenciaSexoChofer: prefSexoUsuario as 'INDISTINTO' | 'FEMENINO' | 'MASCULINO',
       }));
     }
-  }, [user?.cliente?.preferenciaSexoChofer]);
+  }, [prefSexoUsuario]);
 
   const [estadoAgencia, setEstadoAgencia] = useState<{
     abierta: boolean;
@@ -82,6 +110,9 @@ export default function NuevaReserva() {
   useEffect(() => {
     remiseriaService.getActiva().then((res) => {
       if (res.success && res.data) {
+        if (res.data.id) {
+          setRemiseriaIdActiva(res.data.id);
+        }
         if (res.data.estadoOperativo) {
           setEstadoAgencia(res.data.estadoOperativo);
         } else if (res.data.agenciaAbierta !== undefined) {
@@ -93,6 +124,140 @@ export default function NuevaReserva() {
       }
     }).catch(err => console.warn('Error obteniendo estado de remiseria:', err));
   }, []);
+
+  const resolvedRemiseriaId = user?.cliente?.remiseriaId || remiseriaIdActiva || null;
+  const resolvedRemiseriaIdRef = useRef<string | null>(resolvedRemiseriaId);
+
+  useEffect(() => {
+    resolvedRemiseriaIdRef.current = resolvedRemiseriaId;
+    if (resolvedRemiseriaId && socketRef.current?.connected) {
+      socketRef.current.emit('join_room', { remiseriaId: resolvedRemiseriaId });
+    }
+  }, [resolvedRemiseriaId]);
+
+  const aplicarCotizacionRespondida = (data: {
+    cotizacionId?: string;
+    id?: string;
+    estado?: string;
+    precioAsignado?: number | null;
+    notasCoordinador?: string | null;
+  }) => {
+    const targetId = data?.cotizacionId || data?.id;
+    const current = cotizacionReservaRef.current;
+    if (!targetId || !current?.cotizacionId || current.cotizacionId !== targetId) {
+      return;
+    }
+
+    if (data.estado === 'COTIZADA' && typeof data.precioAsignado === 'number' && data.precioAsignado > 0) {
+      setCotizacionReserva((prev) =>
+        prev && prev.cotizacionId === targetId
+          ? {
+              ...prev,
+              precio: data.precioAsignado ?? null,
+              cotizacionEstado: 'COTIZADA',
+              notasCoordinador: data.notasCoordinador ?? prev.notasCoordinador ?? null,
+            }
+          : prev
+      );
+
+      if (!notifiedCotizacionIdsRef.current.has(targetId)) {
+        notifiedCotizacionIdsRef.current.add(targetId);
+        toast.success(
+          `¡Precio confirmado para tu reserva! Tarifa: $${Number(data.precioAsignado).toLocaleString('es-AR')}`,
+          { duration: 7000, icon: '💰' }
+        );
+      }
+    } else if (data.estado === 'CANCELADA') {
+      setCotizacionReserva((prev) =>
+        prev && prev.cotizacionId === targetId
+          ? {
+              ...prev,
+              cotizacionEstado: 'CANCELADA',
+              notasCoordinador: data.notasCoordinador ?? prev.notasCoordinador ?? null,
+            }
+          : prev
+      );
+
+      const cancelKey = `${targetId}-cancel`;
+      if (!notifiedCotizacionIdsRef.current.has(cancelKey)) {
+        notifiedCotizacionIdsRef.current.add(cancelKey);
+        toast.error('La cotización de larga distancia fue cancelada por la coordinación.', {
+          duration: 6000,
+        });
+      }
+    }
+  };
+
+  const aplicarCotizacionRespondidaRef = useRef(aplicarCotizacionRespondida);
+  useEffect(() => {
+    aplicarCotizacionRespondidaRef.current = aplicarCotizacionRespondida;
+  });
+
+  useEffect(() => {
+    const socket = io(getSocketUrl(), {
+      transports: ['websocket', 'polling'],
+      withCredentials: true,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1500,
+      reconnectionDelayMax: 10000,
+      timeout: 15000,
+    });
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      if (resolvedRemiseriaIdRef.current) {
+        socket.emit('join_room', { remiseriaId: resolvedRemiseriaIdRef.current });
+      }
+    });
+
+    socket.on('cotizacion_larga_distancia_respondida', (data: any) => {
+      aplicarCotizacionRespondidaRef.current(data);
+    });
+
+    return () => {
+      socketRef.current = null;
+      socket.disconnect();
+    };
+  }, []);
+
+  // Polling de respaldo cada 5s cuando hay una cotización >= 20 km pendiente de precio
+  useEffect(() => {
+    if (!user?.cliente?.id) return;
+    const cotId = cotizacionReserva?.cotizacionId;
+    if (!cotizacionReserva?.requiereCotizacionCoordinador || !cotId) return;
+    if (
+      cotizacionReserva.cotizacionEstado === 'COTIZADA' ||
+      cotizacionReserva.cotizacionEstado === 'CANCELADA'
+    ) {
+      return;
+    }
+
+    const consultarCotizacion = async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      try {
+        const res = await clienteService.getCotizacionLargaDistancia(cotId);
+        if (res.success && res.data) {
+          aplicarCotizacionRespondidaRef.current({
+            cotizacionId: res.data.id,
+            estado: res.data.estado,
+            precioAsignado: res.data.precioAsignado,
+            notasCoordinador: res.data.notasCoordinador,
+          });
+        }
+      } catch {
+        // Ignorar fallos transitorios en polling de respaldo
+      }
+    };
+
+    const interval = setInterval(consultarCotizacion, 5000);
+    return () => clearInterval(interval);
+  }, [
+    user?.cliente?.id,
+    cotizacionReserva?.requiereCotizacionCoordinador,
+    cotizacionReserva?.cotizacionId,
+    cotizacionReserva?.cotizacionEstado,
+  ]);
 
   useEffect(() => {
     if (isOrigenSelected || !formData.origen || formData.origen.length < 3) {
@@ -135,6 +300,7 @@ export default function NuevaReserva() {
     setOrigenCoords({ lat: parseFloat(item.lat), lon: parseFloat(item.lon) });
     setIsOrigenSelected(true);
     setOrigenSuggestions([]);
+    setCotizacionReserva(null);
   };
 
   const handleSelectDestino = (item: any) => {
@@ -142,7 +308,94 @@ export default function NuevaReserva() {
     setDestinoCoords({ lat: parseFloat(item.lat), lon: parseFloat(item.lon) });
     setIsDestinoSelected(true);
     setDestinoSuggestions([]);
+    setCotizacionReserva(null);
   };
+
+  const calcularCotizacionReserva = async (silencioso = false) => {
+    if (!formData.origen.trim() || !formData.destino.trim()) {
+      if (!silencioso) {
+        toast.error('Por favor ingresá origen y destino para cotizar');
+      }
+      return;
+    }
+
+    setIsCalculandoCotizacion(true);
+    try {
+      const res = await clienteService.calcularPrecio(
+        formData.origen,
+        formData.destino,
+        origenCoords?.lat,
+        origenCoords?.lon,
+        destinoCoords?.lat,
+        destinoCoords?.lon,
+        undefined,
+        user?.cliente?.id
+      );
+
+      if (res.success && res.data) {
+        const data = res.data;
+        if (typeof data.latOrigen === 'number' && typeof data.lonOrigen === 'number' && !origenCoords) {
+          setOrigenCoords({ lat: data.latOrigen, lon: data.lonOrigen });
+          setIsOrigenSelected(true);
+        }
+        if (typeof data.latDestino === 'number' && typeof data.lonDestino === 'number' && !destinoCoords) {
+          setDestinoCoords({ lat: data.latDestino, lon: data.lonDestino });
+          setIsDestinoSelected(true);
+        }
+
+        const requiereCotizacion = Boolean(data.requiereCotizacionCoordinador);
+        if (
+          requiereCotizacion &&
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          Notification.permission === 'granted'
+        ) {
+          subscribeToPushNotifications().catch(() => {});
+        }
+
+        setCotizacionReserva({
+          precio: requiereCotizacion ? null : data.precioEstimado,
+          distancia: data.distanciaViaje
+            ? `${data.distanciaViaje} km`
+            : data.distancia
+              ? `${data.distancia} km`
+              : 'Calculada',
+          tiempo: data.tiempoEstimado ? `${data.tiempoEstimado} min` : '10-15 min',
+          esOrigenRemoto: Boolean(data.esOrigenRemoto),
+          tienePeajes: Boolean(data.tienePeajes),
+          requiereCotizacionCoordinador: requiereCotizacion,
+          esLargaDistancia: Boolean(data.esLargaDistancia ?? requiereCotizacion),
+          cotizacionId: data.cotizacionId || null,
+          cotizacionEstado: requiereCotizacion ? 'PENDIENTE_PRECIO' : null,
+          notasCoordinador: null,
+        });
+      } else if (!silencioso) {
+        setCotizacionReserva(null);
+        toast.error(
+          res.message ||
+            'No pudimos ubicar esa dirección en el mapa. Seleccioná una opción de la lista o verificá que esté bien escrita.',
+          { duration: 6000 }
+        );
+      }
+    } catch {
+      if (!silencioso) {
+        toast.error('Error al cotizar la ruta de la reserva');
+      }
+    } finally {
+      setIsCalculandoCotizacion(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isOrigenSelected || !origenCoords || !isDestinoSelected || !destinoCoords) return;
+
+    const timer = setTimeout(() => {
+      calcularCotizacionReserva(true);
+    }, 250);
+
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOrigenSelected, origenCoords, isDestinoSelected, destinoCoords]);
 
   const diasSemana = [
     { value: 'LUNES', label: 'Lunes' },
@@ -252,6 +505,7 @@ export default function NuevaReserva() {
           setOrigenCoords({ lat: latitude, lon: longitude });
           setIsOrigenSelected(true);
           setOrigenSuggestions([]);
+          setCotizacionReserva(null);
           toast.success(`📍 Ubicación real obtenida: ${direccionFormateada}`, { id: toastId, duration: 4000 });
         } catch (error) {
           console.error('Error al obtener dirección:', error);
@@ -261,6 +515,7 @@ export default function NuevaReserva() {
           setOrigenCoords({ lat: latitude, lon: longitude });
           setIsOrigenSelected(true);
           setOrigenSuggestions([]);
+          setCotizacionReserva(null);
           toast.success('📍 Ubicación GPS obtenida', { id: toastId });
         }
       },
@@ -322,6 +577,22 @@ export default function NuevaReserva() {
       }
     }
 
+    if (cotizacionReserva?.requiereCotizacionCoordinador) {
+      if (cotizacionReserva.cotizacionEstado === 'CANCELADA') {
+        toast.error('La cotización fue cancelada. Cambiá la ruta o volvé a cotizar para continuar.');
+        return false;
+      }
+      if (
+        !cotizacionReserva.cotizacionId ||
+        cotizacionReserva.cotizacionEstado !== 'COTIZADA' ||
+        typeof cotizacionReserva.precio !== 'number' ||
+        cotizacionReserva.precio <= 0
+      ) {
+        toast.error('Aguardá a que el coordinador confirme el precio de tu reserva de larga distancia.');
+        return false;
+      }
+    }
+
     return true;
   };
 
@@ -340,10 +611,15 @@ export default function NuevaReserva() {
         diasSemana: formData.tipoReserva === 'periodica' ? formData.diasSemana : undefined,
         horaFin: formData.horaFin || undefined,
         observaciones: formData.observaciones || undefined,
+        latitudOrigen: origenCoords?.lat,
+        longitudOrigen: origenCoords?.lon,
+        latitudDestino: destinoCoords?.lat,
+        longitudDestino: destinoCoords?.lon,
         preferenciaSexoChofer: formData.preferenciaSexoChofer,
         conMascota: formData.conMascota,
         conSillaRuedas: formData.conSillaRuedas,
-        cantidadPasajeros: formData.cantidadPasajeros
+        cantidadPasajeros: formData.cantidadPasajeros,
+        cotizacionId: cotizacionReserva?.cotizacionId || undefined,
       };
 
       const res = await clienteService.crearReserva(datosReserva);
@@ -352,7 +628,20 @@ export default function NuevaReserva() {
         toast.success('Reserva creada exitosamente');
         router.push('/cliente/viajes');
       } else {
-        toast.error(res.message || 'Error al crear reserva');
+        if (
+          res.code === 'REQUIERE_COTIZACION_COORDINADOR' ||
+          res.code === 'COTIZACION_RUTA_NO_COINCIDE'
+        ) {
+          toast.error(
+            res.message ||
+              'Este viaje de 20 km o más requiere cotización previa del coordinador.',
+            { duration: 6000 }
+          );
+          setCotizacionReserva(null);
+          calcularCotizacionReserva(false);
+        } else {
+          toast.error(res.message || 'Error al crear reserva');
+        }
       }
     } catch (error) {
       toast.error('Error al crear reserva');
@@ -443,6 +732,7 @@ export default function NuevaReserva() {
                       setFormData(prev => ({ ...prev, origen: e.target.value }));
                       setIsOrigenSelected(false);
                       setOrigenCoords(null);
+                      setCotizacionReserva(null);
                     }}
                     className="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500"
                   />
@@ -485,6 +775,7 @@ export default function NuevaReserva() {
                       setFormData(prev => ({ ...prev, destino: e.target.value }));
                       setIsDestinoSelected(false);
                       setDestinoCoords(null);
+                      setCotizacionReserva(null);
                     }}
                     className="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500"
                   />
@@ -506,6 +797,152 @@ export default function NuevaReserva() {
                 </div>
               </div>
             </div>
+
+            {/* Cotización de ruta y flujo >= 20 km */}
+            {formData.origen.trim().length >= 3 && formData.destino.trim().length >= 3 && (
+              <div className="space-y-3">
+                {!cotizacionReserva && !isCalculandoCotizacion && (
+                  <button
+                    type="button"
+                    onClick={() => calcularCotizacionReserva(false)}
+                    className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Search className="h-4 w-4 text-blue-600 dark:text-primary-400" />
+                    <span>Cotizar ruta estimada</span>
+                  </button>
+                )}
+
+                {isCalculandoCotizacion && (
+                  <div className="p-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/60 flex items-center gap-3 text-xs text-gray-700 dark:text-slate-300">
+                    <Loader2 className="h-4 w-4 animate-spin text-blue-600 dark:text-primary-400 shrink-0" />
+                    <span>Calculando distancia y tarifa de la reserva...</span>
+                  </div>
+                )}
+
+                {cotizacionReserva && !isCalculandoCotizacion && (() => {
+                  const vehiculosNec = Math.min(3, Math.ceil(formData.cantidadPasajeros / 4));
+                  const esperandoCotizacionManual = Boolean(
+                    cotizacionReserva.requiereCotizacionCoordinador &&
+                      (typeof cotizacionReserva.precio !== 'number' ||
+                        cotizacionReserva.precio <= 0 ||
+                        cotizacionReserva.cotizacionEstado === 'PENDIENTE_PRECIO')
+                  );
+                  const cotizacionCancelada = Boolean(
+                    cotizacionReserva.requiereCotizacionCoordinador &&
+                      cotizacionReserva.cotizacionEstado === 'CANCELADA'
+                  );
+                  const cotizacionConfirmada = Boolean(
+                    cotizacionReserva.requiereCotizacionCoordinador &&
+                      !esperandoCotizacionManual &&
+                      !cotizacionCancelada &&
+                      typeof cotizacionReserva.precio === 'number' &&
+                      cotizacionReserva.precio > 0
+                  );
+
+                  return (
+                    <div className="p-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 space-y-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="p-2 rounded-xl bg-blue-50 dark:bg-primary-950/60 text-blue-600 dark:text-primary-400 shrink-0">
+                            <Car className="h-5 w-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-gray-900 dark:text-white">
+                              {cotizacionReserva.requiereCotizacionCoordinador
+                                ? `🛣️ Reserva de Larga Distancia (${cotizacionReserva.distancia})`
+                                : 'Tarifa estimada de reserva'}
+                            </p>
+                            <p className="text-xs text-gray-500 dark:text-slate-400">
+                              {cotizacionReserva.tiempo} • {cotizacionReserva.distancia}
+                            </p>
+                            {cotizacionReserva.esOrigenRemoto && (
+                              <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400 mt-0.5">
+                                Incluye traslado desde Chivilcoy
+                              </p>
+                            )}
+                            {cotizacionReserva.tienePeajes && (
+                              <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
+                                🛣️ Este recorrido incluye peajes (se abonan aparte)
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          {esperandoCotizacionManual ? (
+                            <>
+                              <span className="text-sm font-black text-amber-700 dark:text-amber-300 block">
+                                A confirmar
+                              </span>
+                              <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 block">
+                                Cotizando...
+                              </span>
+                            </>
+                          ) : cotizacionCancelada ? (
+                            <span className="text-sm font-black text-rose-600 dark:text-rose-400 block">
+                              Cancelada
+                            </span>
+                          ) : typeof cotizacionReserva.precio === 'number' && cotizacionReserva.precio > 0 ? (
+                            <>
+                              <span className="text-xl font-black text-gray-900 dark:text-white">
+                                ${(Number(cotizacionReserva.precio) * vehiculosNec).toLocaleString('es-AR')}
+                              </span>
+                              {vehiculosNec > 1 ? (
+                                <span className="text-[11px] font-bold text-blue-600 dark:text-primary-400 block">
+                                  {vehiculosNec} autos × ${Number(cotizacionReserva.precio).toLocaleString('es-AR')} c/u
+                                </span>
+                              ) : cotizacionConfirmada ? (
+                                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 block">
+                                  ✓ Precio confirmado por coordinación
+                                </span>
+                              ) : (
+                                <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 block">
+                                  Valor estimativo
+                                </span>
+                              )}
+                            </>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      {esperandoCotizacionManual && (
+                        <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl flex items-start gap-3">
+                          <div className="animate-spin rounded-full h-4 w-4 border-2 border-amber-600 border-t-transparent shrink-0 mt-0.5" />
+                          <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                            <p className="font-bold">El coordinador está cotizando tu viaje...</p>
+                            <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                              Como es un viaje de 20 km o más, la central confirmará la tarifa exacta. Te avisaremos en pantalla apenas ingrese el importe para que puedas confirmar tu reserva.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {cotizacionConfirmada && cotizacionReserva.notasCoordinador && (
+                        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs text-emerald-900 dark:text-emerald-200">
+                          <span className="font-bold">Nota del coordinador:</span> {cotizacionReserva.notasCoordinador}
+                        </div>
+                      )}
+
+                      {cotizacionCancelada && (
+                        <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-xl text-xs text-rose-900 dark:text-rose-200 space-y-2">
+                          <p className="font-bold">Solicitud de cotización cancelada</p>
+                          <p className="text-[11px] text-rose-800 dark:text-rose-300">
+                            {cotizacionReserva.notasCoordinador || 'La coordinación canceló esta consulta. Podés cambiar la ruta, volver a cotizar o comunicarte a nuestros teléfonos fijos.'}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => calcularCotizacionReserva(false)}
+                            className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors"
+                          >
+                            Volver a cotizar
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
 
             {/* Fecha y Hora */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -780,7 +1217,13 @@ export default function NuevaReserva() {
               </Link>
               <button
                 onClick={crearReserva}
-                disabled={isLoading}
+                disabled={
+                  isLoading ||
+                  Boolean(
+                    cotizacionReserva?.requiereCotizacionCoordinador &&
+                      cotizacionReserva.cotizacionEstado === 'PENDIENTE_PRECIO'
+                  )
+                }
                 className="flex-1 bg-blue-600 dark:bg-primary-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-blue-700 dark:hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
               >
                 {isLoading ? (
@@ -788,7 +1231,14 @@ export default function NuevaReserva() {
                 ) : (
                   <Calendar className="h-5 w-5" />
                 )}
-                <span>{isLoading ? 'Creando...' : 'Crear Reserva'}</span>
+                <span>
+                  {isLoading
+                    ? 'Creando...'
+                    : cotizacionReserva?.requiereCotizacionCoordinador &&
+                        cotizacionReserva.cotizacionEstado === 'PENDIENTE_PRECIO'
+                      ? 'Esperando cotización...'
+                      : 'Crear Reserva'}
+                </span>
               </button>
             </div>
           </div>

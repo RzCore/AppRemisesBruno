@@ -86,22 +86,3 @@ export function buildGoogleMapsUrl(
   }
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(query)}&travelmode=driving`;
 }
-
-/**
- * Detecta si un mensaje de chat contiene un enlace de Google Maps o coordenadas GPS compartidas.
- */
-export function extractGoogleMapsUrlFromChatText(texto?: string | null): string | null {
-  if (!texto || typeof texto !== 'string') return null;
-
-  const urlMatch = texto.match(/https?:\/\/(?:www\.)?(?:google\.com\/maps[^\s]*|maps\.google\.com[^\s]*|maps\.app\.goo\.gl\/[^\s]*|goo\.gl\/maps\/[^\s]*)/i);
-  if (urlMatch) {
-    return urlMatch[0];
-  }
-
-  const coords = extractCoordsFromLocation(texto, null);
-  if (coords) {
-    return `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`;
-  }
-
-  return null;
-}

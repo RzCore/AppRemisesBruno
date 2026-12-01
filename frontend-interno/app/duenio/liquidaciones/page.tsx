@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDuenioData, DUENIO_CACHE_KEYS } from '@/contexts/DuenioDataContext';
 import { coordinadorDashboardService, vehiculoService, choferService } from '@/lib/api';
-import { Chofer, LiquidacionPendienteResumen } from '@/types';
+import { Chofer, LiquidacionPendienteResumen, AlertasPendientesDuenioResponse } from '@/types';
 import {
   FileText,
   User,
@@ -23,7 +23,10 @@ import {
   CreditCard,
   UserCheck,
   Edit2,
-  Eye
+  Eye,
+  AlertTriangle,
+  ChevronRight,
+  Coins
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -83,6 +86,11 @@ export default function HistorialLiquidacionesPage() {
   const [notasRecepcion, setNotasRecepcion] = useState('');
   const [submittingRecepcion, setSubmittingRecepcion] = useState(false);
 
+  // Alertas pendientes de choferes sin cerrar y comisiones pendientes
+  const [alertasPendientes, setAlertasPendientes] = useState<AlertasPendientesDuenioResponse | null>(null);
+  // Modal de detalle de cierres por coordinador
+  const [selectedCoordModalKey, setSelectedCoordModalKey] = useState<string | null>(null);
+
   // Filtros Tab 2: Liquidación a Propietarios de Autos
   const [selectedPropietario, setSelectedPropietario] = useState<string>('');
   const [selectedVehiculoIds, setSelectedVehiculoIds] = useState<string[]>([]);
@@ -103,13 +111,18 @@ export default function HistorialLiquidacionesPage() {
       }
       setLoading(false);
       if (!cLiq!.isStale && cVeh && !cVeh.isStale && cChof && !cChof.isStale) {
+        coordinadorDashboardService.getAlertasPendientesDuenio().then((alertasRes) => {
+          if (alertasRes.success && alertasRes.data) {
+            setAlertasPendientes(alertasRes.data);
+          }
+        }).catch(() => {});
         return;
       }
     }
 
     try {
       if (!hasWarm && !force) setLoading(true);
-      const [liqRes, vehRes, chofRes] = await Promise.all([
+      const [liqRes, vehRes, chofRes, alertasRes] = await Promise.all([
         fetchResource(
           DUENIO_CACHE_KEYS.LIQUIDACIONES_HISTORIAL,
           () => coordinadorDashboardService.getHistorialDuenio(),
@@ -125,6 +138,7 @@ export default function HistorialLiquidacionesPage() {
           () => choferService.getAll(),
           { staleTimeMs: 60_000, force }
         ),
+        coordinadorDashboardService.getAlertasPendientesDuenio(),
       ]);
 
       if (liqRes.success && liqRes.data) {
@@ -139,6 +153,10 @@ export default function HistorialLiquidacionesPage() {
 
       if (chofRes.success && chofRes.data) {
         setChoferesList(chofRes.data.filter((c) => c.estado !== 'DADO_DE_BAJA'));
+      }
+
+      if (alertasRes.success && alertasRes.data) {
+        setAlertasPendientes(alertasRes.data);
       }
     } catch (error) {
       console.error('Error loading data:', error);
@@ -295,9 +313,11 @@ export default function HistorialLiquidacionesPage() {
     const map = new Map<
       string,
       {
+        key: string;
         nombre: string;
         esDuenio: boolean;
         cierres: number;
+        cierresPendientes: number;
         cobradoEfectivo: number;
         cobradoTransferencia: number;
         pagadoChoferesEfectivo: number;
@@ -313,9 +333,11 @@ export default function HistorialLiquidacionesPage() {
       const { key, nombre, esDuenio } = getCoordinadorInfoLiq(liq);
       if (!map.has(key)) {
         map.set(key, {
+          key,
           nombre,
           esDuenio,
           cierres: 0,
+          cierresPendientes: 0,
           cobradoEfectivo: 0,
           cobradoTransferencia: 0,
           pagadoChoferesEfectivo: 0,
@@ -329,6 +351,9 @@ export default function HistorialLiquidacionesPage() {
 
       const acc = map.get(key)!;
       acc.cierres += 1;
+      if (!liq.dineroRecibido && !esDuenio) {
+        acc.cierresPendientes += 1;
+      }
       acc.totalTransfAgencia += getTransferenciasLiq(liq).agencia;
       acc.totalCuentaCorriente += getCuentaCorrienteLiq(liq);
 
@@ -380,6 +405,51 @@ export default function HistorialLiquidacionesPage() {
     () => calcularResumenPorCoordinador(filteredLiquidaciones),
     [filteredLiquidaciones]
   );
+
+  // Totales de Comisiones Pendientes de Cobrar calculados sobre TODAS las liquidaciones sin filtrar
+  // para que los filtros de tabla nunca oculten ni alteren este indicador clave del Dueño.
+  const totalComisionesPendientesCobrar = useMemo(() => {
+    if (liquidaciones.length > 0) {
+      return liquidaciones
+        .filter((l) => !l.dineroRecibido)
+        .reduce((sum, l) => sum + (Number(l.comisionAgencia) || 0), 0);
+    }
+    return alertasPendientes?.totalComisionesPendientesCobrar ?? 0;
+  }, [liquidaciones, alertasPendientes]);
+
+  const cantidadCierresPendientesCobrar = useMemo(() => {
+    if (liquidaciones.length > 0) {
+      return liquidaciones.filter((l) => !l.dineroRecibido).length;
+    }
+    return alertasPendientes?.cantidadCierresPendientesRendicion ?? 0;
+  }, [liquidaciones, alertasPendientes]);
+
+  const selectedCoordModalData = useMemo(() => {
+    if (!selectedCoordModalKey) return null;
+    const summary = resumenPorCoordinador.find((c) => c.key === selectedCoordModalKey) || null;
+    const closures = filteredLiquidaciones.filter(
+      (liq) => getCoordinadorInfoLiq(liq).key === selectedCoordModalKey
+    );
+    if (!summary && closures.length === 0) return null;
+    return {
+      summary: summary || {
+        key: selectedCoordModalKey,
+        nombre: closures[0] ? getCoordinadorInfoLiq(closures[0]).nombre : 'Coordinador',
+        esDuenio: closures[0] ? getCoordinadorInfoLiq(closures[0]).esDuenio : false,
+        cierres: closures.length,
+        cierresPendientes: 0,
+        cobradoEfectivo: 0,
+        cobradoTransferencia: 0,
+        pagadoChoferesEfectivo: 0,
+        netoEfectivoTotal: 0,
+        pendienteEntregarEfectivo: 0,
+        yaEntregadoEfectivo: 0,
+        totalTransfAgencia: 0,
+        totalCuentaCorriente: 0,
+      },
+      closures,
+    };
+  }, [selectedCoordModalKey, resumenPorCoordinador, filteredLiquidaciones]);
 
   const totalGananciaPropietarioChoferes = filteredLiquidaciones.reduce(
     (sum, l) => sum + (l.gananciaPropietario || 0),
@@ -1419,6 +1489,11 @@ export default function HistorialLiquidacionesPage() {
           )
         );
         setRecepcionModalLiq(null);
+        coordinadorDashboardService.getAlertasPendientesDuenio().then((alertasRes) => {
+          if (alertasRes.success && alertasRes.data) {
+            setAlertasPendientes(alertasRes.data);
+          }
+        }).catch(() => {});
       } else {
         toast.error(res.message || 'No se pudo actualizar la recepción');
       }
@@ -1567,8 +1642,61 @@ export default function HistorialLiquidacionesPage() {
       {/* ========================================================= */}
       {activeTab === 'choferes' && (
         <div className="space-y-6 animate-in fade-in duration-200 print:hidden">
-          {/* Tarjetas Informativas Choferes (incluye Transferencias a Cuenta Agencia y Cuenta Corriente) */}
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+          {/* Alerta de choferes con cierres anteriores sin arreglar con el coordinador */}
+          {alertasPendientes && alertasPendientes.choferesSinCerrar.length > 0 && (
+            <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-amber-950">
+                      Choferes con cierres anteriores sin cerrar con el coordinador ({alertasPendientes.choferesSinCerrar.length})
+                    </h3>
+                    <p className="text-xs text-amber-800">
+                      Hay conductores con viajes completados de días previos que aún no realizaron su cierre de caja.
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {alertasPendientes.choferesSinCerrar.map((ch) => (
+                  <div
+                    key={ch.choferId}
+                    className="bg-white rounded-xl border border-amber-200 p-3 flex items-center justify-between gap-2 shadow-2xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-slate-900 truncate">
+                        {ch.nombre} {ch.apellido} <span className="text-amber-700">#{ch.numeroChofer}</span>
+                      </p>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        <strong>{ch.viajesAnterioresCount}</strong> {ch.viajesAnterioresCount === 1 ? 'viaje anterior' : 'viajes anteriores'} sin cerrar
+                        {ch.viajesSinCerrarCount > ch.viajesAnterioresCount ? ` (${ch.viajesSinCerrarCount} total)` : ''}
+                      </p>
+                      <p className="text-[10px] text-slate-500">
+                        Desde: {new Date(ch.fechaViajeMasAntiguo).toLocaleDateString('es-AR')} • Pendiente:{' '}
+                        <strong className="text-amber-800">${Number(ch.totalPendiente || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</strong>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('cierre');
+                        handleSelectChoferCierre(ch.choferId);
+                      }}
+                      className="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                    >
+                      Hacer Cierre
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Tarjetas Informativas Choferes (incluye Comisiones Pendientes de Cobrar, Transf. Agencia y Cta. Cte.) */}
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-4">
             <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs">
               <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
                 Total Recaudado
@@ -1587,6 +1715,20 @@ export default function HistorialLiquidacionesPage() {
                 ${totalAgenciaChoferes.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
               <span className="text-[10px] text-emerald-600 mt-1 block">20% local • 15% ≥20km</span>
+            </div>
+
+            <div className="bg-amber-50/70 p-4 sm:p-5 rounded-2xl border-2 border-amber-300 shadow-xs">
+              <span className="text-[11px] font-extrabold text-amber-900 uppercase tracking-wider flex items-center gap-1">
+                <Coins className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                Comisiones Pendientes de Cobrar
+              </span>
+              <span className="text-xl sm:text-2xl font-black text-amber-800 block mt-1">
+                ${totalComisionesPendientesCobrar.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+              </span>
+              <span className="text-[10px] font-bold text-amber-700 mt-1 block">
+                {cantidadCierresPendientesCobrar}{' '}
+                {cantidadCierresPendientesCobrar === 1 ? 'cierre pendiente' : 'cierres pendientes'} (sin filtro)
+              </span>
             </div>
 
             <div className="bg-white p-4 sm:p-5 rounded-2xl border border-blue-200 shadow-xs bg-blue-50/30">
@@ -1646,7 +1788,7 @@ export default function HistorialLiquidacionesPage() {
                     Rendición por Coordinador — Plata a Entregar al Dueño
                   </h3>
                   <p className="text-[11px] text-teal-700">
-                    Desglose del efectivo cobrado por cada coordinador menos lo pagado en caja a choferes.
+                    Desglose del efectivo cobrado por cada coordinador menos lo pagado en caja a choferes. Tocá cualquier coordinador para ver sus cierres.
                   </p>
                 </div>
               </div>
@@ -1656,6 +1798,7 @@ export default function HistorialLiquidacionesPage() {
                     <tr>
                       <th className="px-4 py-2.5 text-left font-semibold text-slate-600">Coordinador</th>
                       <th className="px-3 py-2.5 text-center font-semibold text-slate-600">Cierres</th>
+                      <th className="px-3 py-2.5 text-center font-semibold text-amber-800 bg-amber-50/40">Pendientes de rendir</th>
                       <th className="px-3 py-2.5 text-right font-semibold text-slate-600">Cobrado Efec.</th>
                       <th className="px-3 py-2.5 text-right font-semibold text-slate-600">Pagó a Choferes</th>
                       <th className="px-3 py-2.5 text-right font-semibold text-blue-700 bg-blue-50/40">Transf. Agencia</th>
@@ -1665,13 +1808,34 @@ export default function HistorialLiquidacionesPage() {
                       <th className="px-4 py-2.5 text-right font-extrabold text-amber-800 bg-amber-50/70">
                         Debe Entregar al Dueño
                       </th>
+                      <th className="px-3 py-2.5 text-center font-semibold text-slate-500">Detalle</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
                     {resumenPorCoordinador.map((c) => (
-                      <tr key={c.nombre} className="hover:bg-slate-50/60">
-                        <td className="px-4 py-2.5 font-bold text-slate-900">{c.nombre}</td>
+                      <tr
+                        key={c.key}
+                        onClick={() => setSelectedCoordModalKey(c.key)}
+                        className="hover:bg-teal-50/50 cursor-pointer transition-colors group"
+                        title={`Ver cierres de ${c.nombre}`}
+                      >
+                        <td className="px-4 py-2.5 font-bold text-slate-900 group-hover:text-teal-900">{c.nombre}</td>
                         <td className="px-3 py-2.5 text-center text-slate-600">{c.cierres}</td>
+                        <td className="px-3 py-2.5 text-center bg-amber-50/20">
+                          {c.esDuenio ? (
+                            <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
+                              Directo Dueño
+                            </span>
+                          ) : c.cierresPendientes > 0 ? (
+                            <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">
+                              {c.cierresPendientes} {c.cierresPendientes === 1 ? 'pendiente' : 'pendientes'} de {c.cierres}
+                            </span>
+                          ) : (
+                            <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
+                              0 pendientes ✓
+                            </span>
+                          )}
+                        </td>
                         <td className="px-3 py-2.5 text-right text-slate-800">
                           ${c.cobradoEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
                         </td>
@@ -1702,6 +1866,12 @@ export default function HistorialLiquidacionesPage() {
                           {c.esDuenio
                             ? 'Directo Dueño'
                             : `$${c.pendienteEntregarEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`}
+                        </td>
+                        <td className="px-3 py-2.5 text-center">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-bold group-hover:bg-teal-600 group-hover:text-white transition-colors">
+                            Ver cierres
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </span>
                         </td>
                       </tr>
                     ))}
@@ -3097,6 +3267,181 @@ export default function HistorialLiquidacionesPage() {
                 )}
               </div>
             ) : null}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DE CIERRES POR COORDINADOR (PRESIONANDO FILA EN RENDICIÓN POR COORDINADOR) */}
+      {selectedCoordModalData && (
+        <div className="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 print:hidden">
+          <div className="bg-white rounded-2xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-teal-100 bg-teal-50/70 flex items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-teal-700 text-white">
+                    Rendición de Coordinador
+                  </span>
+                  {!selectedCoordModalData.summary.esDuenio && (
+                    <span
+                      className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${
+                        selectedCoordModalData.summary.cierresPendientes > 0
+                          ? 'bg-amber-100 text-amber-800 border-amber-300'
+                          : 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                      }`}
+                    >
+                      {selectedCoordModalData.summary.cierresPendientes} pendientes de rendir de {selectedCoordModalData.summary.cierres}
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-base sm:text-lg font-extrabold text-slate-900 mt-1">
+                  Cierres de {selectedCoordModalData.summary.nombre}
+                </h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Podés inspeccionar los viajes de cada cierre y marcar la recepción del dinero directamente desde acá.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedCoordModalKey(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white/70"
+                title="Cerrar"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
+              {/* Resumen financiero del coordinador */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
+                  <span className="text-amber-800 font-semibold block">Debe Entregar al Dueño</span>
+                  <span className="text-base font-black text-amber-900">
+                    {selectedCoordModalData.summary.esDuenio
+                      ? 'Directo Dueño'
+                      : `$${selectedCoordModalData.summary.pendienteEntregarEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <span className="text-emerald-700 font-semibold block">Ya Entregado</span>
+                  <span className="text-base font-black text-emerald-800">
+                    ${selectedCoordModalData.summary.yaEntregadoEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200">
+                  <span className="text-blue-700 font-semibold block">Transf. Agencia</span>
+                  <span className="text-base font-black text-blue-800">
+                    ${selectedCoordModalData.summary.totalTransfAgencia.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-purple-50 border border-purple-200">
+                  <span className="text-purple-700 font-semibold block">Cta. Cte.</span>
+                  <span className="text-base font-black text-purple-800">
+                    ${selectedCoordModalData.summary.totalCuentaCorriente.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-slate-600 font-semibold block">Total Cierres</span>
+                  <span className="text-base font-black text-slate-900">
+                    {selectedCoordModalData.closures.length}
+                  </span>
+                </div>
+              </div>
+
+              {/* Listado de cierres del coordinador */}
+              {selectedCoordModalData.closures.length === 0 ? (
+                <p className="text-sm text-slate-500 text-center py-8">
+                  No hay cierres para este coordinador con los filtros actuales.
+                </p>
+              ) : (
+                <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                  <table className="min-w-full divide-y divide-slate-200 text-xs">
+                    <thead className="bg-slate-50">
+                      <tr>
+                        <th className="px-3 py-2.5 text-left font-semibold text-slate-500">Fecha / Hora</th>
+                        <th className="px-3 py-2.5 text-left font-semibold text-slate-500">Chofer</th>
+                        <th className="px-3 py-2.5 text-right font-semibold text-slate-500">Recaudado</th>
+                        <th className="px-3 py-2.5 text-right font-semibold text-slate-500">Agencia</th>
+                        <th className="px-3 py-2.5 text-right font-semibold text-slate-500">Saldo Neto</th>
+                        <th className="px-3 py-2.5 text-center font-semibold text-slate-500">Estado</th>
+                        <th className="px-3 py-2.5 text-right font-semibold text-slate-500">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {selectedCoordModalData.closures.map((liq: any) => {
+                        const estFin = getEstadoFinancieroLiq(liq);
+                        return (
+                          <tr key={liq.id} className={`${estFin.rowClass} transition-colors`}>
+                            <td className="px-3 py-2.5 whitespace-nowrap">
+                              <span className="font-semibold text-slate-900 block">
+                                {new Date(liq.fecha).toLocaleDateString('es-AR')}
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                {new Date(liq.fecha).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} hs
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 whitespace-nowrap font-bold text-slate-900">
+                              {liq.chofer?.nombre} {liq.chofer?.apellido}
+                              {liq.chofer?.numeroChofer ? (
+                                <span className="ml-1 text-[10px] font-medium text-slate-500">#{liq.chofer.numeroChofer}</span>
+                              ) : null}
+                            </td>
+                            <td className="px-3 py-2.5 whitespace-nowrap text-right font-bold text-slate-900">
+                              ${Number(liq.totalRecaudado || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                            </td>
+                            <td className="px-3 py-2.5 whitespace-nowrap text-right font-bold text-emerald-700">
+                              ${Number(liq.comisionAgencia || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                            </td>
+                            <td className="px-3 py-2.5 whitespace-nowrap text-right font-bold text-slate-800">
+                              {Number(liq.saldoAFavorChofer || 0) > 0
+                                ? `-$${Number(liq.saldoAFavorChofer).toLocaleString('es-AR', { minimumFractionDigits: 2 })}`
+                                : `$${Number(liq.saldoNeto || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}`}
+                            </td>
+                            <td className="px-3 py-2.5 whitespace-nowrap text-center">
+                              <span className={`inline-flex px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${estFin.badgeClass}`}>
+                                {liq.dineroRecibido ? 'Recibido' : 'Pendiente'} • {estFin.label}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 whitespace-nowrap text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDetalleViajesFiltro('TODOS');
+                                    setDetalleViajesModalLiq(liq);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold inline-flex items-center gap-1"
+                                >
+                                  <Eye className="w-3 h-3" />
+                                  Ver viajes ({liq.viajes?.length || 0})
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openRecepcionModal(liq)}
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 ${
+                                    liq.dineroRecibido
+                                      ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                                      : estFin.tipo === 'PAGAR_CHOFER'
+                                      ? 'bg-red-600 hover:bg-red-700 text-white'
+                                      : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                  }`}
+                                >
+                                  <CheckCircle className="w-3 h-3" />
+                                  {liq.dineroRecibido
+                                    ? 'Editar'
+                                    : estFin.tipo === 'PAGAR_CHOFER'
+                                    ? 'Marcar Pagado'
+                                    : 'Marcar Recibido'}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

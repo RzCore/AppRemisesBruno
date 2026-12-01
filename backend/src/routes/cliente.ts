@@ -22,9 +22,13 @@ import {
   agregarParadaEnCurso,
   enviarMensajeChat,
   enviarAlertaSOS,
-  getViajeTracking
+  getViajeTracking,
+  getChoferesBloqueados,
+  bloquearChofer,
+  desbloquearChofer,
+  getCotizacionLargaDistancia
 } from '../controllers/clienteController';
-import { authenticateToken } from '../middleware/auth';
+import { authenticateToken, requireRoles } from '../middleware/auth';
 
 const router = express.Router();
 
@@ -56,5 +60,13 @@ router.post('/viajes/:id/chat', authenticateToken, enviarMensajeChat);
 router.post('/viajes/:id/sos', authenticateToken, enviarAlertaSOS);
 router.patch('/reservas/:id/cancelar', authenticateToken, cancelarReserva);
 router.get('/ubicacion-actual', authenticateToken, getUbicacionActual);
+
+// R1: Bloqueo de choferes por parte del cliente
+router.get('/choferes-bloqueados', authenticateToken, requireRoles('CLIENTE'), getChoferesBloqueados);
+router.post('/choferes-bloqueados', authenticateToken, requireRoles('CLIENTE'), bloquearChofer);
+router.delete('/choferes-bloqueados/:choferId', authenticateToken, requireRoles('CLIENTE'), desbloquearChofer);
+
+// R5: Consultar cotización de larga distancia (>= 20 km)
+router.get('/cotizaciones-larga-distancia/:id', authenticateToken, requireRoles('CLIENTE'), getCotizacionLargaDistancia);
 
 export default router;

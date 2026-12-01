@@ -35,7 +35,9 @@ import {
   CrearViajeArtData,
   GastoRemiseria,
   CreateGastoRemiseriaData,
-  GastosRemiseriaResponse
+  GastosRemiseriaResponse,
+  AlertasPendientesDuenioResponse,
+  CotizacionLargaDistancia
 } from '@/types';
 
 export const getApiBaseUrl = (): string => {
@@ -833,18 +835,6 @@ export const choferService = {
     }
   },
 
-  enviarMensajeChat: async (viajeId: string, texto: string): Promise<ApiResponse<any>> => {
-    try {
-      const response = await api.post(`/choferes/viajes/${viajeId}/chat`, { texto });
-      return handleApiResponse<any>(response);
-    } catch (error: any) {
-      return {
-        success: false,
-        message: error.response?.data?.message || error.response?.data?.error || 'Error al enviar mensaje',
-      };
-    }
-  },
-
   getVehiculosDisponibles: async (): Promise<ApiResponse<Vehiculo[]>> => {
     try {
       const response = await api.get('/choferes/vehiculos-disponibles');
@@ -1538,6 +1528,7 @@ export const coordinadorDashboardService = {
     } catch (error: any) {
       return {
         success: false,
+        code: error.response?.data?.code,
         message: error.response?.data?.message || 'Error al crear viaje',
       };
     }
@@ -1545,7 +1536,7 @@ export const coordinadorDashboardService = {
 
   asignarViaje: async (
     viajeId: string,
-    data: { choferId: string; vehiculoId?: string }
+    data: { choferId: string; vehiculoId?: string; forzarBloqueo?: boolean }
   ): Promise<ApiResponse<any>> => {
     try {
       const response = await api.patch(`/coordinator-dashboard/viajes/${viajeId}/asignar`, data);
@@ -1553,6 +1544,7 @@ export const coordinadorDashboardService = {
     } catch (error: any) {
       return {
         success: false,
+        code: error.response?.data?.code,
         message: error.response?.data?.message || 'Error al asignar el viaje',
       };
     }
@@ -1642,6 +1634,7 @@ export const coordinadorDashboardService = {
     } catch (error: any) {
       return {
         success: false,
+        code: error.response?.data?.code,
         message: error.response?.data?.message || 'Error al crear reserva',
       };
     }
@@ -1654,6 +1647,7 @@ export const coordinadorDashboardService = {
     } catch (error: any) {
       return {
         success: false,
+        code: error.response?.data?.code,
         message: error.response?.data?.message || 'Error al actualizar reserva',
       };
     }
@@ -1901,19 +1895,21 @@ export const coordinadorDashboardService = {
     } catch (error: any) {
       return {
         success: false,
+        code: error.response?.data?.code,
         message: error.response?.data?.message || 'Error al crear viaje express',
       };
     }
   },
 
   // 3. Reasignación rápida de móvil en caliente (1 clic)
-  reasignarViaje: async (id: string, data: { nuevoChoferId: string; nuevoVehiculoId?: string; motivo?: string }): Promise<ApiResponse<any>> => {
+  reasignarViaje: async (id: string, data: { nuevoChoferId: string; nuevoVehiculoId?: string; motivo?: string; forzarBloqueo?: boolean }): Promise<ApiResponse<any>> => {
     try {
       const response = await api.patch(`/coordinator-dashboard/viajes/${id}/reasignar`, data);
       return response.data;
     } catch (error: any) {
       return {
         success: false,
+        code: error.response?.data?.code,
         message: error.response?.data?.message || 'Error al reasignar el viaje',
       };
     }
@@ -1992,6 +1988,62 @@ export const coordinadorDashboardService = {
       return {
         success: false,
         message: error.response?.data?.message || 'Error al actualizar estado de la central',
+      };
+    }
+  },
+
+  // 7. Alertas pendientes de liquidaciones y cierres para el Dueño
+  getAlertasPendientesDuenio: async (): Promise<ApiResponse<AlertasPendientesDuenioResponse>> => {
+    try {
+      const response = await api.get('/coordinator-dashboard/liquidaciones/duenio/alertas-pendientes');
+      return handleApiResponse<AlertasPendientesDuenioResponse>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al consultar alertas pendientes',
+      };
+    }
+  },
+
+  // 8. Cotizaciones de Larga Distancia (>= 20 km)
+  getCotizacionesLargaDistanciaPendientes: async (): Promise<ApiResponse<CotizacionLargaDistancia[]>> => {
+    try {
+      const response = await api.get('/coordinator-dashboard/cotizaciones-larga-distancia/pendientes');
+      return handleApiResponse<CotizacionLargaDistancia[]>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al obtener cotizaciones de larga distancia',
+      };
+    }
+  },
+
+  responderCotizacionLargaDistancia: async (
+    id: string,
+    payload: { precio: number; notasCoordinador?: string }
+  ): Promise<ApiResponse<CotizacionLargaDistancia>> => {
+    try {
+      const response = await api.post(`/coordinator-dashboard/cotizaciones-larga-distancia/${id}/responder`, payload);
+      return handleApiResponse<CotizacionLargaDistancia>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al guardar y notificar cotización',
+      };
+    }
+  },
+
+  cancelarCotizacionLargaDistancia: async (
+    id: string,
+    payload?: { motivo?: string }
+  ): Promise<ApiResponse<CotizacionLargaDistancia>> => {
+    try {
+      const response = await api.post(`/coordinator-dashboard/cotizaciones-larga-distancia/${id}/cancelar`, payload || {});
+      return handleApiResponse<CotizacionLargaDistancia>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al cancelar cotización',
       };
     }
   },
@@ -2190,19 +2242,6 @@ export const clienteService = {
       return {
         success: false,
         message: formatEmergencyError(error, 'agregar la parada', true),
-      };
-    }
-  },
-
-  // Chat rápido / mensajería predefinida
-  enviarMensajeChat: async (viajeId: string, texto: string): Promise<ApiResponse<any>> => {
-    try {
-      const response = await api.post(`/cliente/viajes/${viajeId}/chat`, { texto });
-      return handleApiResponse<any>(response);
-    } catch (error: any) {
-      return {
-        success: false,
-        message: formatEmergencyError(error, 'enviar el mensaje', false),
       };
     }
   },

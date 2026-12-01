@@ -3,6 +3,13 @@ import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../types';
 import bcrypt from 'bcryptjs';
 import { evaluarDocumentacionChoferYVehiculo, emitirAlertaDocumentacionSiCorresponde } from '../services/documentacionService';
+import {
+  esParBloqueado,
+  normalizarTelefonoBloqueo,
+  obtenerBloqueosActivosRemiseria,
+  verificarBloqueoMutuoDb,
+} from '../lib/blockingUtils';
+import { limpiarGpsChofer } from '../lib/socket';
 
 // ============================================================================
 // SISTEMA DE TABLAS (COLA FIFO) + DESPACHO POR PROXIMIDAD (A POCAS CUADRAS)
@@ -954,6 +961,7 @@ export const choferController = {
 
       // Limpiar heartbeat y ofertas activas apuntando a este chofer para que pasen de inmediato al siguiente
       choferHeartbeatMap.delete(chofer.id);
+      limpiarGpsChofer(chofer.id, chofer.vehiculoId);
       for (const st of ofertasViajesMap.values()) {
         if (st.choferOfertadoId === chofer.id) {
           st.choferOfertadoId = '';
@@ -1387,6 +1395,7 @@ export const choferController = {
         choferHeartbeatMap.set(choferId, Date.now());
       } else {
         choferHeartbeatMap.delete(choferId);
+        limpiarGpsChofer(choferId, updatedChofer.vehiculoId);
         for (const st of ofertasViajesMap.values()) {
           if (st.choferOfertadoId === choferId) {
             st.choferOfertadoId = '';
@@ -1550,7 +1559,7 @@ export const choferController = {
       }
 
       // Ejecutar en paralelo las consultas de estado del chofer y de la flota
-      const [viajesActivosChofer, viajesEnCursoRemiseria, choferesOnlineRemiseria, turnoActivo] =
+      const [viajesActivosChofer, viajesEnCursoRemiseria, choferesOnlineRemiseria, turnoActivo, bloqueosActivos, reservasPropias] =
         await Promise.all([
           prisma.viaje.findMany({
             where: {
@@ -1637,6 +1646,15 @@ export const choferController = {
             orderBy: {
               fechaInicio: 'desc',
             },
+          }),
+          obtenerBloqueosActivosRemiseria(chofer.remiseriaId),
+          prisma.reserva.findMany({
+            where: {
+              choferId: chofer.id,
+              estado: 'ACTIVA',
+              artEmpresaId: null,
+            },
+            orderBy: { fechaInicio: 'asc' },
           }),
         ]);
 
@@ -1735,25 +1753,30 @@ export const choferController = {
       const puedeRecibirOfertaNormal = !viajeActual && !enPausa && chofer.isOnline;
       const puedeRecibirOfertaEncadenada =
         Boolean(viajeActual && viajeActual.estado === 'EN_CURSO' && !viajeEnColaEncadenado && !enPausa && chofer.isOnline);
+      const puedeVerAsignadoDirectoOffline = !viajeActual && !chofer.isOnline;
 
-      if (puedeRecibirOfertaNormal || puedeRecibirOfertaEncadenada) {
+      if (puedeRecibirOfertaNormal || puedeRecibirOfertaEncadenada || puedeVerAsignadoDirectoOffline) {
         const candidatosViajes = await prisma.viaje.findMany({
           where: {
             estado: 'PENDIENTE',
             // Los viajes de ART son programados y de asignación manual; nunca entran al despacho automático
             artEmpresaId: null,
-            OR: [
-              // 1. Asignado específicamente a este chofer
-              { choferId: chofer.id },
-              // 2. O pedido pendiente sin chofer asignado
-              {
-                choferId: null,
-                OR: [
-                  { remiseriaId: chofer.remiseriaId },
-                  { clienteId: { not: null } },
-                ],
-              },
-            ],
+            ...(puedeVerAsignadoDirectoOffline
+              ? { choferId: chofer.id }
+              : {
+                  OR: [
+                    // 1. Asignado específicamente a este chofer
+                    { choferId: chofer.id },
+                    // 2. O pedido pendiente sin chofer asignado
+                    {
+                      choferId: null,
+                      OR: [
+                        { remiseriaId: chofer.remiseriaId },
+                        { clienteId: { not: null } },
+                      ],
+                    },
+                  ],
+                }),
           },
           include: {
             cliente: {
@@ -1796,11 +1819,13 @@ export const choferController = {
           return Boolean(parsearCoordenadasOrigen(destStr));
         });
 
-        // Limpiar ofertas en memoria de viajes que ya no están en PENDIENTE
-        const idsPendientesSet = new Set(candidatosViajes.map((cv) => cv.id));
-        for (const key of ofertasViajesMap.keys()) {
-          if (!idsPendientesSet.has(key)) {
-            ofertasViajesMap.delete(key);
+        // Limpiar ofertas en memoria de viajes que ya no están en PENDIENTE (solo cuando se consultaron todos los pendientes)
+        if (!puedeVerAsignadoDirectoOffline) {
+          const idsPendientesSet = new Set(candidatosViajes.map((cv) => cv.id));
+          for (const key of ofertasViajesMap.keys()) {
+            if (!idsPendientesSet.has(key)) {
+              ofertasViajesMap.delete(key);
+            }
           }
         }
 
@@ -1809,7 +1834,7 @@ export const choferController = {
         const choferesConOfertaActiva = new Set<string>();
 
         for (const v of candidatosViajes) {
-          // Si fue asignado explícitamente a este chofer, mostrarlo directo (sin datos completos hasta aceptar)
+          // Si fue asignado explícitamente a este chofer, mostrarlo directo (incluso estando desconectado)
           if (v.choferId === chofer.id) {
             viajesDisponibles.push({
               id: v.id,
@@ -1824,6 +1849,7 @@ export const choferController = {
               cantidadVehiculos: v.cantidadVehiculos ?? 1,
               vehiculoNumero: v.vehiculoNumero ?? 1,
               grupoViajeId: v.grupoViajeId ?? null,
+              asignadoPorRol: v.asignadoPorRol ?? null,
               motivoOferta: viajeActual ? 'ENCADENADO' : 'ASIGNADO_DIRECTO',
               puestoTabla: puestoEnTabla || 1,
               esEncadenado: Boolean(viajeActual),
@@ -1831,9 +1857,15 @@ export const choferController = {
             continue;
           }
 
-          // Filtrar por preferencia de sexo del chofer, mascota y silla de ruedas
+          if (puedeVerAsignadoDirectoOffline) continue;
+
+          // Filtrar por preferencia de sexo del chofer, mascota, silla de ruedas y bloqueo mutuo
           const prefSexoViaje = (v.preferenciaSexoChofer || 'INDISTINTO').toUpperCase();
+          const telViajeCliente = v.clienteTelefono || v.cliente?.telefono || null;
           const cumpleFiltrosChofer = (c: (typeof choferesOnlineRemiseria)[number]) => {
+            if (esParBloqueado(bloqueosActivos, c.id, v.clienteId, telViajeCliente)) {
+              return false;
+            }
             if (
               (prefSexoViaje === 'FEMENINO' || prefSexoViaje === 'MASCULINO') &&
               (c.sexo || 'MASCULINO').toUpperCase() !== prefSexoViaje
@@ -2063,6 +2095,7 @@ export const choferController = {
             puedeRecibirOfertaNormal &&
             !viajeEnColaTabla &&
             state.choferOfertadoId &&
+            !esParBloqueado(bloqueosActivos, chofer.id, v.clienteId, telViajeCliente) &&
             (prefSexoViaje === 'INDISTINTO' ||
               (chofer.sexo || 'MASCULINO').toUpperCase() === prefSexoViaje) &&
             (!v.conMascota || chofer.aceptaMascotas) &&
@@ -2136,6 +2169,7 @@ export const choferController = {
           viajesDisponibles,
           viajeEnColaTabla,
           viajesProgramados,
+          reservasPropias,
           turnoActivo,
           enPausa,
           motivoPausa,
@@ -2354,6 +2388,21 @@ export const choferController = {
         });
       }
 
+      if (viaje.choferId !== chofer.id) {
+        const bloqueoExistente = await verificarBloqueoMutuoDb({
+          remiseriaId: viaje.remiseriaId,
+          choferId: chofer.id,
+          clienteId: viaje.clienteId,
+          clienteTelefono: viaje.clienteTelefono,
+        });
+        if (bloqueoExistente) {
+          return res.status(403).json({
+            success: false,
+            message: 'No podés aceptar este viaje porque existe un bloqueo activo entre pasajero y chofer.',
+          });
+        }
+      }
+
       // Verificar si el chofer está aceptando un viaje encadenado (Back-to-Back mientras está EN_CURSO)
       // y garantizar como máximo 1 viaje encadenado en cola.
       const viajesActivosDelChofer = await prisma.viaje.findMany({
@@ -2485,11 +2534,30 @@ export const choferController = {
       await prisma.chofer.update({
         where: { id: chofer.id },
         data: {
+          ...(!chofer.isOnline ? { isOnline: true } : {}),
           enParadaVirtual: false,
           paradaVirtualIngreso: null,
           rechazosConsecutivos: 0,
         },
       });
+
+      // Si el chofer aceptó un viaje asignado directamente mientras estaba desconectado,
+      // asegurar que entre en servicio limpiamente con un TurnoChofer activo.
+      if (!chofer.isOnline) {
+        choferHeartbeatMap.set(chofer.id, Date.now());
+        const turnoExistente = await prisma.turnoChofer.findFirst({
+          where: { choferId: chofer.id, activo: true },
+        });
+        if (!turnoExistente) {
+          await prisma.turnoChofer.create({
+            data: {
+              choferId: chofer.id,
+              vehiculoId: chofer.vehiculoId || viaje.vehiculoId || null,
+              activo: true,
+            },
+          });
+        }
+      }
 
       const veh = viajeActualizado.vehiculo || viajeActualizado.chofer?.vehiculo;
       const nombreChofer = `${chofer.nombre} ${chofer.apellido}`.trim();
@@ -2511,6 +2579,7 @@ export const choferController = {
           io.to(viaje.remiseriaId).emit('viaje_estado_actualizado', {
             viajeId: viajeActualizado.id,
             estado: 'ACEPTADO',
+            asignadoPorRol: viajeActualizado.asignadoPorRol ?? null,
             choferFinalizandoViajeAnterior: esViajeEncadenado,
             mensaje: esViajeEncadenado
               ? `¡Tu viaje fue aceptado por ${nombreChofer}! Está finalizando un viaje cercano y enseguida va hacia vos. Auto: ${autoDescripcion}`
@@ -3478,80 +3547,12 @@ export const choferController = {
     }
   },
 
-  // Enviar mensaje de chat desde la app del chofer
-  async enviarMensajeChat(req: AuthenticatedRequest, res: Response) {
-    try {
-      const { viajeId } = req.params;
-      const { texto } = req.body;
-
-      if (!texto || !texto.trim()) {
-        return res.status(400).json({ success: false, message: 'El mensaje no puede estar vacío' });
-      }
-
-      const viaje = await prisma.viaje.findUnique({
-        where: { id: viajeId },
-        include: { chofer: true },
-      });
-
-      if (!viaje) {
-        return res.status(404).json({ success: false, message: 'Viaje no encontrado' });
-      }
-
-      if (!['PENDIENTE', 'ACEPTADO', 'EN_CAMINO'].includes(viaje.estado)) {
-        return res.status(400).json({
-          success: false,
-          message: 'El chat solo está disponible antes de iniciar el viaje.',
-        });
-      }
-
-      let historial: any[] = [];
-      if (viaje.mensajesChat) {
-        try {
-          historial = JSON.parse(viaje.mensajesChat);
-          if (!Array.isArray(historial)) historial = [];
-        } catch {
-          historial = [];
-        }
-      }
-
-      const nombreChofer = viaje.chofer
-        ? `${viaje.chofer.nombre} ${viaje.chofer.apellido || ''}`.trim()
-        : 'Chofer';
-      const nuevoMensaje = {
-        id: `msg-${Date.now()}`,
-        remitente: 'CHOFER',
-        remitenteNombre: nombreChofer,
-        texto: texto.trim(),
-        timestamp: new Date().toISOString(),
-      };
-
-      historial.push(nuevoMensaje);
-
-      await prisma.viaje.update({
-        where: { id: viajeId },
-        data: {
-          mensajesChat: JSON.stringify(historial),
-        },
-      });
-
-      try {
-        const { getIO } = await import('../lib/socket');
-        const ioInstance = getIO();
-        ioInstance.to(viaje.remiseriaId).emit('mensaje_chat_recibido', {
-          viajeId,
-          mensaje: nuevoMensaje,
-        });
-      } catch (errSocket) {}
-
-      res.json({
-        success: true,
-        data: nuevoMensaje,
-        message: 'Mensaje enviado',
-      });
-    } catch (error) {
-      console.error('Error al enviar chat del chofer:', error);
-      res.status(500).json({ success: false, message: 'Error interno del servidor' });
-    }
+  // Enviar mensaje de chat desde la app del chofer (Deshabilitado en R1 -> HTTP 410 Gone)
+  async enviarMensajeChat(_req: AuthenticatedRequest, res: Response) {
+    return res.status(410).json({
+      success: false,
+      message: 'El chat interno entre pasajero y chofer fue deshabilitado.',
+    });
   },
 
   // Obtener historial de viajes del chofer
@@ -4004,6 +4005,7 @@ export const choferController = {
       }
 
       choferHeartbeatMap.delete(choferId);
+      limpiarGpsChofer(choferId, choferInfo?.vehiculoId);
       try {
         const { invalidarChoferCache } = await import('../lib/socket');
         invalidarChoferCache(choferId);
@@ -4935,7 +4937,9 @@ export const choferController = {
         vtoLicencia,
         vtoVtv,
         vtoSeguro,
-        vtoMatafuego
+        vtoMatafuego,
+        aceptaMascotas,
+        aceptaSillaRuedas
       } = req.body;
 
       let choferId = reqChofer?.id;
@@ -4989,6 +4993,14 @@ export const choferController = {
 
       if (fotoUrl !== undefined) {
         dataToUpdate.fotoUrl = fotoUrl;
+      }
+
+      if (aceptaMascotas !== undefined) {
+        dataToUpdate.aceptaMascotas = Boolean(aceptaMascotas);
+      }
+
+      if (aceptaSillaRuedas !== undefined) {
+        dataToUpdate.aceptaSillaRuedas = Boolean(aceptaSillaRuedas);
       }
 
       // Helper para parsear fecha evitando desfasajes de zona horaria
@@ -5706,6 +5718,762 @@ export const choferController = {
       });
     } catch (error) {
       console.error('Error al crear viaje de calle:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
+  // ==========================================================================
+  // R2: BLOQUEO DE PASAJEROS POR EL CHOFER
+  // ==========================================================================
+
+  async getPasajerosBloqueados(req: AuthenticatedRequest, res: Response) {
+    try {
+      let choferId = req.user?.chofer?.id;
+      if (!choferId && req.user?.id) {
+        const ch = await prisma.chofer.findFirst({ where: { userId: req.user.id }, select: { id: true } });
+        choferId = ch?.id;
+      }
+      if (!choferId) {
+        return res.status(401).json({ success: false, message: 'Chofer no autenticado' });
+      }
+
+      const bloqueos = await prisma.bloqueoClienteChofer.findMany({
+        where: {
+          choferId,
+          bloqueadoPor: 'CHOFER',
+          activo: true,
+        },
+        select: {
+          id: true,
+          clienteId: true,
+          clienteTelefono: true,
+          motivo: true,
+          viajeOrigenId: true,
+          createdAt: true,
+          cliente: {
+            select: {
+              nombre: true,
+              apellido: true,
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      return res.json({ success: true, data: bloqueos });
+    } catch (error) {
+      console.error('Error listando pasajeros bloqueados:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
+  async bloquearPasajero(req: AuthenticatedRequest, res: Response) {
+    try {
+      let choferId = req.user?.chofer?.id;
+      let remiseriaId = req.user?.chofer?.remiseriaId;
+      if (!choferId && req.user?.id) {
+        const ch = await prisma.chofer.findFirst({
+          where: { userId: req.user.id },
+          select: { id: true, remiseriaId: true },
+        });
+        choferId = ch?.id;
+        remiseriaId = ch?.remiseriaId;
+      }
+      if (!choferId || !remiseriaId) {
+        return res.status(401).json({ success: false, message: 'Chofer no autenticado' });
+      }
+
+      const { viajeOrigenId, clienteId: bodyClienteId, clienteTelefono: bodyTelefono, motivo } = req.body || {};
+      let clienteId: string | null = bodyClienteId ? String(bodyClienteId) : null;
+      let clienteTelefono: string | null = normalizarTelefonoBloqueo(bodyTelefono);
+
+      if (viajeOrigenId && (!clienteId || !clienteTelefono)) {
+        const viaje = await prisma.viaje.findUnique({
+          where: { id: String(viajeOrigenId) },
+          select: {
+            clienteId: true,
+            clienteTelefono: true,
+            cliente: { select: { telefono: true } },
+          },
+        });
+        if (viaje) {
+          if (!clienteId && viaje.clienteId) clienteId = viaje.clienteId;
+          if (!clienteTelefono) {
+            clienteTelefono = normalizarTelefonoBloqueo(viaje.clienteTelefono || viaje.cliente?.telefono);
+          }
+        }
+      }
+
+      if (!clienteId && !clienteTelefono) {
+        return res.status(400).json({
+          success: false,
+          message: 'Se requiere identificar al pasajero (clienteId o teléfono) para bloquearlo.',
+        });
+      }
+
+      const orFilters: any[] = [];
+      if (clienteId) orFilters.push({ clienteId });
+      if (clienteTelefono) orFilters.push({ clienteTelefono });
+
+      const existente = await prisma.bloqueoClienteChofer.findFirst({
+        where: {
+          remiseriaId,
+          choferId,
+          bloqueadoPor: 'CHOFER',
+          OR: orFilters,
+        },
+      });
+
+      const bloqueo = existente
+        ? await prisma.bloqueoClienteChofer.update({
+            where: { id: existente.id },
+            data: {
+              activo: true,
+              clienteId: clienteId || existente.clienteId,
+              clienteTelefono: clienteTelefono || existente.clienteTelefono,
+              viajeOrigenId: viajeOrigenId ? String(viajeOrigenId) : existente.viajeOrigenId,
+              motivo: motivo ? String(motivo).trim() : existente.motivo,
+            },
+            include: {
+              cliente: { select: { nombre: true, apellido: true } },
+            },
+          })
+        : await prisma.bloqueoClienteChofer.create({
+            data: {
+              remiseriaId,
+              choferId,
+              clienteId,
+              clienteTelefono,
+              bloqueadoPor: 'CHOFER',
+              viajeOrigenId: viajeOrigenId ? String(viajeOrigenId) : null,
+              motivo: motivo ? String(motivo).trim() : null,
+              activo: true,
+            },
+            include: {
+              cliente: { select: { nombre: true, apellido: true } },
+            },
+          });
+
+      return res.status(201).json({
+        success: true,
+        data: bloqueo,
+        message: 'Pasajero bloqueado. No volverás a recibir viajes suyos.',
+      });
+    } catch (error) {
+      console.error('Error bloqueando pasajero:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
+  async desbloquearPasajero(req: AuthenticatedRequest, res: Response) {
+    try {
+      let choferId = req.user?.chofer?.id;
+      if (!choferId && req.user?.id) {
+        const ch = await prisma.chofer.findFirst({ where: { userId: req.user.id }, select: { id: true } });
+        choferId = ch?.id;
+      }
+      if (!choferId) {
+        return res.status(401).json({ success: false, message: 'Chofer no autenticado' });
+      }
+
+      const { id } = req.params;
+      const bloqueo = await prisma.bloqueoClienteChofer.findUnique({ where: { id } });
+      if (!bloqueo || bloqueo.choferId !== choferId || bloqueo.bloqueadoPor !== 'CHOFER') {
+        return res.status(404).json({ success: false, message: 'Bloqueo no encontrado' });
+      }
+
+      await prisma.bloqueoClienteChofer.update({
+        where: { id },
+        data: { activo: false },
+      });
+
+      return res.json({
+        success: true,
+        data: { removed: true },
+        message: 'Pasajero desbloqueado correctamente.',
+      });
+    } catch (error) {
+      console.error('Error desbloqueando pasajero:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
+  // ==========================================================================
+  // R2 / R4: ALERTA SOS DISPARADA POR CHOFER -> PANEL DEL COORDINADOR
+  // ==========================================================================
+
+  async enviarAlertaSosChofer(req: AuthenticatedRequest, res: Response) {
+    try {
+      let choferId = req.user?.chofer?.id;
+      if (!choferId && req.user?.id) {
+        const ch = await prisma.chofer.findFirst({ where: { userId: req.user.id }, select: { id: true } });
+        choferId = ch?.id;
+      }
+      if (!choferId) {
+        return res.status(401).json({ success: false, message: 'Chofer no autenticado' });
+      }
+
+      const chofer = await prisma.chofer.findUnique({
+        where: { id: choferId },
+        include: { vehiculo: true },
+      });
+      if (!chofer) {
+        return res.status(404).json({ success: false, message: 'Chofer no encontrado' });
+      }
+
+      const { viajeId, lat, lon, mensaje } = req.body || {};
+
+      let viajeActivo = null;
+      if (viajeId) {
+        viajeActivo = await prisma.viaje.findUnique({
+          where: { id: String(viajeId) },
+          select: { id: true, clienteNombre: true, clienteTelefono: true },
+        });
+      } else {
+        viajeActivo = await prisma.viaje.findFirst({
+          where: {
+            choferId: chofer.id,
+            OR: [
+              { estado: { in: ['EN_CURSO', 'EN_CAMINO'] } },
+              { estado: 'ACEPTADO', artEmpresaId: null },
+            ],
+          },
+          select: { id: true, clienteNombre: true, clienteTelefono: true },
+          orderBy: { updatedAt: 'desc' },
+        });
+      }
+
+      const latNum = lat !== undefined && lat !== null ? Number(lat) : chofer.vehiculo?.latitud ?? null;
+      const lonNum = lon !== undefined && lon !== null ? Number(lon) : chofer.vehiculo?.longitud ?? null;
+      const coords =
+        latNum !== null && lonNum !== null && !isNaN(latNum) && !isNaN(lonNum)
+          ? { lat: latNum, lon: lonNum }
+          : undefined;
+
+      const timestamp = new Date().toISOString();
+      const choferNombre = `${chofer.nombre} ${chofer.apellido}`.trim();
+      const vehiculoDesc = chofer.vehiculo
+        ? `${chofer.vehiculo.marca} ${chofer.vehiculo.modelo} (${chofer.vehiculo.patente})`
+        : 'Auto Propio';
+
+      const payload = {
+        id: `sos-ch-${Date.now()}`,
+        tipoEmisor: 'CHOFER' as const,
+        choferId: chofer.id,
+        choferNombre,
+        numeroChofer: chofer.numeroChofer,
+        telefono: chofer.telefono,
+        vehiculo: vehiculoDesc,
+        patente: chofer.vehiculo?.patente || 'Auto Propio',
+        viajeId: viajeActivo?.id || null,
+        clienteNombre: viajeActivo?.clienteNombre || undefined,
+        clienteTelefono: viajeActivo?.clienteTelefono || undefined,
+        coords,
+        mensaje: mensaje ? String(mensaje).trim() : 'Alerta SOS disparada por el chofer',
+        timestamp,
+      };
+
+      try {
+        const { getIO } = await import('../lib/socket');
+        const io = getIO();
+        io.to(chofer.remiseriaId).emit('alerta_sos_recibida', payload);
+      } catch {}
+
+      try {
+        await prisma.appUsage.create({
+          data: {
+            userId: req.user?.id || chofer.userId || chofer.id,
+            userEmail: req.user?.email || chofer.email || 'chofer@remisesbruno.com',
+            action: 'ALERTA_SOS_CHOFER',
+            details: JSON.stringify(payload),
+            ipAddress: req.ip,
+            userAgent: req.get('User-Agent') || null,
+          },
+        });
+      } catch {}
+
+      return res.json({
+        success: true,
+        data: { emitido: true, timestamp },
+        message: 'Alerta SOS enviada a la central',
+      });
+    } catch (error) {
+      console.error('Error al emitir alerta SOS de chofer:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
+  // ==========================================================================
+  // R2: COTIZACIÓN Y PEDIDOS PROPIOS DEL CHOFER (INMEDIATO Y RESERVA PROPIA)
+  // ==========================================================================
+
+  async calcularPrecioChofer(req: AuthenticatedRequest, res: Response) {
+    try {
+      if (!req.user || req.user.rol !== 'CHOFER') {
+        return res.status(403).json({
+          success: false,
+          message: 'Acceso denegado: solo los choferes pueden usar este calculador.',
+        });
+      }
+      const { origen, destino, latitudOrigen, longitudOrigen, latitudDestino, longitudDestino } = req.body || {};
+      if (!origen || !destino) {
+        return res.status(400).json({
+          success: false,
+          message: 'Origen y destino son requeridos',
+        });
+      }
+
+      const { calcularPrecioViaje, DireccionNoEncontradaError } = await import('./clienteController');
+      try {
+        const cotizacion = await calcularPrecioViaje(
+          String(origen),
+          String(destino),
+          latitudOrigen !== undefined ? parseFloat(latitudOrigen) : undefined,
+          longitudOrigen !== undefined ? parseFloat(longitudOrigen) : undefined,
+          latitudDestino !== undefined ? parseFloat(latitudDestino) : undefined,
+          longitudDestino !== undefined ? parseFloat(longitudDestino) : undefined
+        );
+
+        return res.json({
+          success: true,
+          data: {
+            precioEstimado: cotizacion.precio,
+            distancia: cotizacion.distanciaKm,
+            distanciaViaje: cotizacion.distanciaViajeKm,
+            tiempoEstimado: cotizacion.tiempoEstimado,
+          },
+        });
+      } catch (err: any) {
+        if (err instanceof DireccionNoEncontradaError) {
+          return res.status(400).json({ success: false, message: err.message });
+        }
+        throw err;
+      }
+    } catch (error) {
+      console.error('Error calculando precio para chofer:', error);
+      return res.status(500).json({ success: false, message: 'Error al calcular tarifa del viaje' });
+    }
+  },
+
+  async crearPedidoPropio(req: AuthenticatedRequest, res: Response) {
+    try {
+      let choferId = req.user?.chofer?.id;
+      if (!choferId && req.user?.id) {
+        const ch = await prisma.chofer.findFirst({ where: { userId: req.user.id }, select: { id: true } });
+        choferId = ch?.id;
+      }
+      if (!choferId) {
+        return res.status(401).json({ success: false, message: 'Chofer no autenticado' });
+      }
+
+      const chofer = await prisma.chofer.findUnique({
+        where: { id: choferId },
+        include: { vehiculo: true, remiseria: true },
+      });
+      if (!chofer) {
+        return res.status(404).json({ success: false, message: 'Chofer no encontrado' });
+      }
+
+      const viajeExistente = await prisma.viaje.findFirst({
+        where: {
+          choferId: chofer.id,
+          OR: [
+            { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
+            { estado: 'ACEPTADO', artEmpresaId: null },
+          ],
+        },
+        select: { id: true },
+      });
+      if (viajeExistente) {
+        return res.status(409).json({
+          success: false,
+          message: 'Ya tenés un viaje activo. Finalizalo antes de cargar otro pedido propio.',
+        });
+      }
+
+      const {
+        origen,
+        destino,
+        origenDetallado,
+        destinoDetallado,
+        clienteNombre,
+        clienteTelefono,
+        metodoPago,
+        precio,
+        observaciones,
+        yaAbordo,
+      } = req.body || {};
+
+      if (!origen || !String(origen).trim()) {
+        return res.status(400).json({ success: false, message: 'El origen es requerido' });
+      }
+
+      const destinoStr = destino && String(destino).trim() ? String(destino).trim() : null;
+      const bajadaBandera = Number(chofer.remiseria?.bajadaBandera || 3500);
+      let precioFinal =
+        precio !== undefined && precio !== null && !isNaN(Number(precio)) && Number(precio) > 0
+          ? Math.round(Number(precio) / 100) * 100
+          : bajadaBandera;
+      let distanciaKm = 0;
+
+      if ((precio === undefined || precio === null || Number(precio) <= 0) && destinoStr) {
+        try {
+          const { calcularPrecioViaje } = await import('./clienteController');
+          let latO: number | undefined;
+          let lonO: number | undefined;
+          let latD: number | undefined;
+          let lonD: number | undefined;
+          if (origenDetallado && String(origenDetallado).includes(',')) {
+            const p = String(origenDetallado).split(',');
+            latO = parseFloat(p[0]);
+            lonO = parseFloat(p[1]);
+          }
+          if (destinoDetallado && String(destinoDetallado).includes(',')) {
+            const p = String(destinoDetallado).split(',');
+            latD = parseFloat(p[0]);
+            lonD = parseFloat(p[1]);
+          }
+          const cot = await calcularPrecioViaje(String(origen).trim(), destinoStr, latO, lonO, latD, lonD);
+          if (cot.precio > 0) precioFinal = cot.precio;
+          distanciaKm = cot.distanciaKm || 0;
+        } catch {
+          // Mantener bajadaBandera como fallback si geocodificación falla
+        }
+      }
+
+      const estadoInicial = Boolean(yaAbordo) ? 'EN_CURSO' : 'ACEPTADO';
+      const metodoPagoFinal = metodoPago === 'TRANSFERENCIA' ? 'TRANSFERENCIA' : 'EFECTIVO';
+      const notaBase = '[Pedido propio chofer]';
+      const obsFinal = observaciones && String(observaciones).trim()
+        ? `${notaBase} ${String(observaciones).trim()}`
+        : notaBase;
+
+      const nuevoViaje = await prisma.viaje.create({
+        data: {
+          remiseriaId: chofer.remiseriaId,
+          choferId: chofer.id,
+          vehiculoId: chofer.vehiculoId || null,
+          clienteNombre: clienteNombre && String(clienteNombre).trim() ? String(clienteNombre).trim() : 'Pasajero propio',
+          clienteTelefono: clienteTelefono && String(clienteTelefono).trim() ? String(clienteTelefono).trim() : null,
+          origen: String(origen).trim(),
+          destino: destinoStr || 'A indicar por el pasajero',
+          origenDetallado: origenDetallado || null,
+          destinoDetallado: destinoDetallado || null,
+          distanciaKmConPasajero: distanciaKm,
+          fecha: new Date(),
+          estado: estadoInicial,
+          precio: precioFinal,
+          metodoPago: metodoPagoFinal,
+          esViajeCalle: !destinoStr,
+          observaciones: obsFinal,
+          asignadoPorRol: 'CHOFER',
+        },
+        include: {
+          chofer: true,
+          vehiculo: true,
+          remiseria: true,
+          cliente: true,
+        },
+      });
+
+      await prisma.chofer.update({
+        where: { id: chofer.id },
+        data: {
+          isOnline: true,
+          enParadaVirtual: false,
+          paradaVirtualIngreso: null,
+        },
+      });
+      choferHeartbeatMap.set(chofer.id, Date.now());
+
+      const turnoExistente = await prisma.turnoChofer.findFirst({
+        where: { choferId: chofer.id, activo: true },
+      });
+      if (!turnoExistente) {
+        await prisma.turnoChofer.create({
+          data: {
+            choferId: chofer.id,
+            vehiculoId: chofer.vehiculoId || null,
+            activo: true,
+          },
+        });
+      }
+
+      try {
+        const { getIO, invalidarChoferCache } = await import('../lib/socket');
+        invalidarChoferCache(chofer.id);
+        const io = getIO();
+        io.to(chofer.remiseriaId).emit('nuevo_viaje_recibido', nuevoViaje);
+        io.to(chofer.remiseriaId).emit('viaje_estado_actualizado', {
+          viajeId: nuevoViaje.id,
+          estado: estadoInicial,
+          asignadoPorRol: 'CHOFER',
+          viaje: nuevoViaje,
+        });
+        io.to(chofer.remiseriaId).emit('vehiculo_movido', {
+          id: chofer.vehiculoId || chofer.id,
+          choferId: chofer.id,
+          vehiculoId: chofer.vehiculoId,
+          patente: chofer.vehiculo?.patente || 'Auto Propio',
+          chofer: `${chofer.nombre} ${chofer.apellido}`.trim(),
+          estado: 'en_viaje',
+          viajeId: nuevoViaje.id,
+          ultimaActualizacion: new Date().toISOString(),
+        });
+      } catch {}
+
+      return res.status(201).json({
+        success: true,
+        data: nuevoViaje,
+        message: 'Pedido propio cargado correctamente.',
+      });
+    } catch (error) {
+      console.error('Error al crear pedido propio:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
+  async crearReservaPropia(req: AuthenticatedRequest, res: Response) {
+    try {
+      let choferId = req.user?.chofer?.id;
+      if (!choferId && req.user?.id) {
+        const ch = await prisma.chofer.findFirst({ where: { userId: req.user.id }, select: { id: true } });
+        choferId = ch?.id;
+      }
+      if (!choferId) {
+        return res.status(401).json({ success: false, message: 'Chofer no autenticado' });
+      }
+
+      const chofer = await prisma.chofer.findUnique({
+        where: { id: choferId },
+        select: { id: true, remiseriaId: true, vehiculoId: true },
+      });
+      if (!chofer) {
+        return res.status(404).json({ success: false, message: 'Chofer no encontrado' });
+      }
+
+      const {
+        origen,
+        destino,
+        fechaInicio,
+        horaInicio,
+        clienteNombre,
+        clienteTelefono,
+        observaciones,
+        precioEstimado,
+      } = req.body || {};
+
+      if (!origen || !destino || !fechaInicio || !horaInicio) {
+        return res.status(400).json({
+          success: false,
+          message: 'Origen, destino, fecha y hora son requeridos para la reserva.',
+        });
+      }
+
+      const fechaInicioDate =
+        typeof fechaInicio === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(fechaInicio)
+          ? new Date(`${fechaInicio}T${horaInicio || '12:00'}:00-03:00`)
+          : new Date(fechaInicio);
+
+      if (isNaN(fechaInicioDate.getTime())) {
+        return res.status(400).json({ success: false, message: 'Fecha de reserva inválida' });
+      }
+
+      const obsFinal = observaciones && String(observaciones).trim()
+        ? `[Reserva propia chofer] ${String(observaciones).trim()}`
+        : '[Reserva propia chofer]';
+
+      const reserva = await prisma.reserva.create({
+        data: {
+          remiseriaId: chofer.remiseriaId,
+          choferId: chofer.id,
+          vehiculoId: chofer.vehiculoId || null,
+          clienteNombre: clienteNombre && String(clienteNombre).trim() ? String(clienteNombre).trim() : 'Pasajero propio',
+          clienteTelefono: clienteTelefono && String(clienteTelefono).trim() ? String(clienteTelefono).trim() : '',
+          origen: String(origen).trim(),
+          destino: String(destino).trim(),
+          fechaInicio: fechaInicioDate,
+          horaInicio: String(horaInicio).trim(),
+          tipo: 'UNICA',
+          estado: 'ACTIVA',
+          precioEstimado:
+            precioEstimado !== undefined && precioEstimado !== null && !isNaN(Number(precioEstimado)) && Number(precioEstimado) > 0
+              ? Number(precioEstimado)
+              : null,
+          observaciones: obsFinal,
+        },
+      });
+
+      try {
+        const { getIO } = await import('../lib/socket');
+        getIO().to(chofer.remiseriaId).emit('nueva_reserva_recibida', reserva);
+      } catch {}
+
+      return res.status(201).json({
+        success: true,
+        data: reserva,
+        message: 'Reserva propia agendada correctamente.',
+      });
+    } catch (error) {
+      console.error('Error al crear reserva propia:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
+  async iniciarReservaPropia(req: AuthenticatedRequest, res: Response) {
+    try {
+      let choferId = req.user?.chofer?.id;
+      if (!choferId && req.user?.id) {
+        const ch = await prisma.chofer.findFirst({ where: { userId: req.user.id }, select: { id: true } });
+        choferId = ch?.id;
+      }
+      if (!choferId) {
+        return res.status(401).json({ success: false, message: 'Chofer no autenticado' });
+      }
+
+      const { id } = req.params;
+      const reserva = await prisma.reserva.findUnique({ where: { id } });
+      if (!reserva || reserva.choferId !== choferId) {
+        return res.status(404).json({ success: false, message: 'Reserva propia no encontrada' });
+      }
+      if (reserva.estado !== 'ACTIVA') {
+        return res.status(400).json({ success: false, message: 'La reserva ya fue iniciada o cancelada' });
+      }
+
+      const viajeExistente = await prisma.viaje.findFirst({
+        where: {
+          choferId,
+          OR: [
+            { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
+            { estado: 'ACEPTADO', artEmpresaId: null },
+          ],
+        },
+        select: { id: true },
+      });
+      if (viajeExistente) {
+        return res.status(409).json({
+          success: false,
+          message: 'Ya tenés un viaje activo. Finalizalo antes de iniciar esta reserva.',
+        });
+      }
+
+      const chofer = await prisma.chofer.findUnique({
+        where: { id: choferId },
+        include: { vehiculo: true, remiseria: true },
+      });
+      if (!chofer) {
+        return res.status(404).json({ success: false, message: 'Chofer no encontrado' });
+      }
+
+      const precioViaje =
+        typeof reserva.precioEstimado === 'number' && reserva.precioEstimado > 0
+          ? reserva.precioEstimado
+          : Number(chofer.remiseria?.bajadaBandera || 3500);
+
+      const nuevoViaje = await prisma.$transaction(async (tx) => {
+        const v = await tx.viaje.create({
+          data: {
+            remiseriaId: reserva.remiseriaId,
+            choferId: chofer.id,
+            vehiculoId: reserva.vehiculoId || chofer.vehiculoId || null,
+            clienteId: reserva.clienteId || null,
+            clienteNombre: reserva.clienteNombre,
+            clienteTelefono: reserva.clienteTelefono || null,
+            clienteEmail: reserva.clienteEmail || null,
+            origen: reserva.origen,
+            destino: reserva.destino,
+            fecha: new Date(),
+            estado: 'ACEPTADO',
+            prioridad: 'ALTA',
+            precio: precioViaje,
+            preferenciaSexoChofer: reserva.preferenciaSexoChofer || 'INDISTINTO',
+            conMascota: Boolean(reserva.conMascota),
+            conSillaRuedas: Boolean(reserva.conSillaRuedas),
+            observaciones: reserva.observaciones || '[Reserva propia chofer]',
+            asignadoPorRol: 'CHOFER',
+          },
+          include: {
+            chofer: true,
+            vehiculo: true,
+            remiseria: true,
+            cliente: true,
+          },
+        });
+
+        await tx.reserva.update({
+          where: { id: reserva.id },
+          data: { estado: 'COMPLETADA' },
+        });
+
+        return v;
+      });
+
+      await prisma.chofer.update({
+        where: { id: chofer.id },
+        data: {
+          isOnline: true,
+          enParadaVirtual: false,
+          paradaVirtualIngreso: null,
+        },
+      });
+      choferHeartbeatMap.set(chofer.id, Date.now());
+
+      try {
+        const { getIO, invalidarChoferCache } = await import('../lib/socket');
+        invalidarChoferCache(chofer.id);
+        const io = getIO();
+        io.to(reserva.remiseriaId).emit('nuevo_viaje_recibido', nuevoViaje);
+        io.to(reserva.remiseriaId).emit('viaje_estado_actualizado', {
+          viajeId: nuevoViaje.id,
+          estado: 'ACEPTADO',
+          asignadoPorRol: 'CHOFER',
+          viaje: nuevoViaje,
+        });
+      } catch {}
+
+      return res.status(201).json({
+        success: true,
+        data: nuevoViaje,
+        message: 'Reserva propia iniciada.',
+      });
+    } catch (error) {
+      console.error('Error al iniciar reserva propia:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
+  async cancelarReservaPropia(req: AuthenticatedRequest, res: Response) {
+    try {
+      let choferId = req.user?.chofer?.id;
+      if (!choferId && req.user?.id) {
+        const ch = await prisma.chofer.findFirst({ where: { userId: req.user.id }, select: { id: true } });
+        choferId = ch?.id;
+      }
+      if (!choferId) {
+        return res.status(401).json({ success: false, message: 'Chofer no autenticado' });
+      }
+
+      const { id } = req.params;
+      const reserva = await prisma.reserva.findUnique({ where: { id } });
+      if (!reserva || reserva.choferId !== choferId) {
+        return res.status(404).json({ success: false, message: 'Reserva propia no encontrada' });
+      }
+      if (reserva.estado !== 'ACTIVA') {
+        return res.status(400).json({ success: false, message: 'La reserva ya no está activa' });
+      }
+
+      const cancelada = await prisma.reserva.update({
+        where: { id },
+        data: { estado: 'CANCELADA' },
+      });
+
+      return res.json({
+        success: true,
+        data: cancelada,
+        message: 'Reserva propia cancelada.',
+      });
+    } catch (error) {
+      console.error('Error cancelando reserva propia:', error);
       return res.status(500).json({ success: false, message: 'Error interno del servidor' });
     }
   },

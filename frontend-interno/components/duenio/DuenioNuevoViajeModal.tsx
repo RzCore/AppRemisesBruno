@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Loader2, MapPin, Car, User, Phone, Calculator, Send, Building2, CreditCard } from 'lucide-react';
+import { X, Loader2, MapPin, Car, User, Phone, Calculator, Send, Building2, CreditCard, AlertTriangle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { coordinadorDashboardService } from '@/lib/api';
 
@@ -79,6 +79,7 @@ export default function DuenioNuevoViajeModal({
   const [choferId, setChoferId] = useState('');
   const [observaciones, setObservaciones] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [bloqueoWarning, setBloqueoWarning] = useState<string | null>(null);
   const precioEditadoManualRef = useRef(false);
 
   const activeRemiseriaId = selectedRemiseriaId || remiseriaId || remiserias[0]?.id || undefined;
@@ -86,6 +87,7 @@ export default function DuenioNuevoViajeModal({
   useEffect(() => {
     if (open) {
       setSelectedRemiseriaId(remiseriaId || remiserias[0]?.id || '');
+      setBloqueoWarning(null);
     }
   }, [open, remiseriaId, remiserias]);
 
@@ -150,6 +152,7 @@ export default function DuenioNuevoViajeModal({
     setHora(new Date().toTimeString().slice(0, 5));
     setChoferId('');
     setObservaciones('');
+    setBloqueoWarning(null);
     precioEditadoManualRef.current = false;
   };
 
@@ -190,14 +193,14 @@ export default function DuenioNuevoViajeModal({
 
   if (!open) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const enviarCreacionViaje = async (forzarBloqueo = false) => {
     if (!clienteNombre.trim()) {
       toast.error('Ingresá el nombre del pasajero');
       return;
     }
-    if (soloNumeros(clienteTelefono).length < 8) {
-      toast.error('Ingresá un teléfono válido (al menos 8 dígitos)');
+    const telefonoLimpio = soloNumeros(clienteTelefono);
+    if (telefonoLimpio.length > 0 && telefonoLimpio.length < 8) {
+      toast.error('Si ingresás un teléfono, debe tener al menos 8 dígitos');
       return;
     }
     if (!origen.trim() || !destino.trim()) {
@@ -220,6 +223,7 @@ export default function DuenioNuevoViajeModal({
     }
 
     setEnviando(true);
+    setBloqueoWarning(null);
     try {
       const res = await coordinadorDashboardService.createViaje({
         origen: origen.trim(),
@@ -227,27 +231,45 @@ export default function DuenioNuevoViajeModal({
         precio: precio || '0',
         fecha: fechaIso,
         clienteNombre: clienteNombre.trim(),
-        clienteTelefono: soloNumeros(clienteTelefono),
+        clienteTelefono: telefonoLimpio || undefined,
         clienteId: clienteId || undefined,
         metodoPago,
         prioridad: 'NORMAL',
         observaciones: observaciones.trim() || undefined,
         choferId: choferId || undefined,
+        forzarBloqueo: forzarBloqueo || undefined,
         remiseriaId: activeRemiseriaId,
         origenDetallado: origenCoords ? `${origenCoords.lat},${origenCoords.lon}` : undefined,
         destinoDetallado: destinoCoords ? `${destinoCoords.lat},${destinoCoords.lon}` : undefined,
       });
 
       if (res.success) {
-        toast.success(
-          choferId
-            ? '🚖 Viaje creado y enviado al chofer seleccionado'
-            : '✅ Viaje creado — el sistema lo asignará automáticamente',
-          { duration: 5000 }
-        );
+        const notif = res.notificacionChofer || (res.data as any)?.notificacionChofer;
+        const canalesActivos: string[] = [];
+        if (notif?.canales?.push) canalesActivos.push('Push');
+        if (notif?.canales?.whatsapp) canalesActivos.push('WhatsApp');
+        if (notif?.canales?.email) canalesActivos.push('Email');
+
+        if (choferId) {
+          const suffix =
+            canalesActivos.length > 0
+              ? ` · Aviso "asignado por el dueño" enviado por ${canalesActivos.join(', ')}`
+              : notif?.isOnline === false
+              ? ' · Aviso automático disparado al chofer desconectado'
+              : '';
+          toast.success(`🚖 Viaje creado y asignado por el dueño${suffix}`, { duration: 6000 });
+        } else {
+          toast.success('✅ Viaje creado — el sistema lo asignará automáticamente', { duration: 5000 });
+        }
         resetForm();
         onCreated?.();
         onClose();
+      } else if (res.code === 'BLOQUEO_MUTUO_EXISTENTE') {
+        const msg =
+          res.message ||
+          'Existe un bloqueo mutuo entre el pasajero y el chofer seleccionado.';
+        setBloqueoWarning(msg);
+        toast.error(msg, { duration: 6000 });
       } else {
         toast.error(res.message || 'No se pudo crear el viaje');
       }
@@ -256,6 +278,11 @@ export default function DuenioNuevoViajeModal({
     } finally {
       setEnviando(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await enviarCreacionViaje(false);
   };
 
   const renderSugerencias = (
@@ -382,7 +409,9 @@ export default function DuenioNuevoViajeModal({
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Teléfono *</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Teléfono <span className="text-[11px] font-normal text-slate-400">(opcional)</span>
+              </label>
               <div className="relative">
                 <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
@@ -394,8 +423,9 @@ export default function DuenioNuevoViajeModal({
                   onChange={(e) => {
                     setClienteTelefono(soloNumeros(e.target.value).slice(0, 15));
                     setClienteId(null);
+                    setBloqueoWarning(null);
                   }}
-                  placeholder="2346551234"
+                  placeholder="Opcional (ej. 2346551234)"
                   className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-sm"
                 />
                 {clienteFocus === 'telefono' && renderClienteSugerencias()}
@@ -559,7 +589,10 @@ export default function DuenioNuevoViajeModal({
             <label className="block text-xs font-semibold text-slate-700 mb-1">🚖 Asignar Chofer (Opcional)</label>
             <select
               value={choferId}
-              onChange={(e) => setChoferId(e.target.value)}
+              onChange={(e) => {
+                setChoferId(e.target.value);
+                setBloqueoWarning(null);
+              }}
               className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white"
             >
               <option value="">Asignación automática del sistema</option>
@@ -575,9 +608,37 @@ export default function DuenioNuevoViajeModal({
               Si no elegís ningún chofer, el sistema lo asigna automáticamente al móvil óptimo (Tabla / Cercanía).
             </p>
             {choferId && !choferesOrdenados.find((c) => c.id === choferId)?.isOnline && (
-              <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-1.5">
-                ⚠️ Este chofer no está conectado ahora: verá el viaje recién cuando abra la app.
+              <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-1.5 font-medium">
+                📢 Este chofer está desconectado: se le enviará un aviso automático (Push / WhatsApp / Email) del viaje &ldquo;asignado por el dueño&rdquo;.
               </p>
+            )}
+            {bloqueoWarning && (
+              <div className="mt-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 space-y-2">
+                <div className="flex items-start gap-2 text-xs font-semibold">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{bloqueoWarning}</span>
+                </div>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChoferId('');
+                      setBloqueoWarning(null);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
+                  >
+                    Elegir otro chofer
+                  </button>
+                  <button
+                    type="button"
+                    disabled={enviando}
+                    onClick={() => enviarCreacionViaje(true)}
+                    className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold disabled:opacity-50"
+                  >
+                    Forzar asignación igualmente
+                  </button>
+                </div>
+              </div>
             )}
           </div>
 

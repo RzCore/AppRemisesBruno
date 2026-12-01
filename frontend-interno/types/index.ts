@@ -372,6 +372,7 @@ export interface Viaje {
   kmChoferInicial?: number | null;
   pagaChoferInicial?: number | null;
   cierreFacturacionArtId?: string | null;
+  asignadoPorRol?: 'DUENIO' | 'COORDINADOR' | 'ADMIN' | 'SISTEMA' | string | null;
   remiseria?: Remiseria;
   chofer?: Chofer;
   vehiculo?: Vehiculo;
@@ -471,6 +472,8 @@ export interface ApiResponse<T = any> {
   data?: T;
   message?: string;
   error?: string;
+  code?: string;
+  notificacionChofer?: NotificacionChoferResultado;
 }
 
 export interface AuthResponse {
@@ -1068,4 +1071,82 @@ export interface GastosRemiseriaResponse {
   resumen: GastoRemiseriaResumen;
 }
 
- 
+export interface NotificacionChoferResultado {
+  isOnline: boolean;
+  canales: {
+    push: boolean;
+    whatsapp: boolean;
+    email: boolean;
+  };
+}
+
+export interface ChoferSinCerrarAlerta {
+  choferId: string;
+  nombre: string;
+  apellido: string;
+  numeroChofer: string;
+  viajesSinCerrarCount: number;
+  viajesAnterioresCount: number;
+  fechaViajeMasAntiguo: string;
+  totalPendiente: number;
+}
+
+export interface AlertasPendientesDuenioResponse {
+  choferesSinCerrar: ChoferSinCerrarAlerta[];
+  totalComisionesPendientesCobrar: number;
+  cantidadCierresPendientesRendicion: number;
+}
+
+export interface AlertaSosPayload {
+  id?: string;
+  tipoEmisor: 'CHOFER' | 'CLIENTE';
+  viajeId?: string | null;
+  choferId?: string | null;
+  choferNombre?: string;
+  numeroChofer?: string;
+  telefono?: string;
+  clienteNombre?: string;
+  clienteTelefono?: string;
+  vehiculo?: string;
+  patente?: string;
+  coords?: { lat: number; lon: number };
+  mensaje?: string;
+  timestamp: string;
+}
+
+export interface CotizacionLargaDistancia {
+  id: string;
+  remiseriaId: string;
+  canal: 'APP' | 'WHATSAPP';
+  clienteId?: string | null;
+  clienteNombre: string;
+  clienteTelefono?: string | null;
+  origen: string;
+  destino: string;
+  origenDetallado?: string | null;
+  destinoDetallado?: string | null;
+  paradas?: string | null;
+  distanciaKm: number;
+  tiempoEstimado?: number | null;
+  metodoPago: string;
+  preferenciaSexoChofer: string;
+  conMascota: boolean;
+  conSillaRuedas: boolean;
+  cantidadPasajeros: number;
+  observaciones?: string | null;
+  esReserva: boolean;
+  tipoReserva?: string | null;
+  fechaInicioReserva?: string | null;
+  horaInicioReserva?: string | null;
+  fechaReservaTexto?: string | null;
+  diasSemanaReserva?: string | null;
+  estado: 'PENDIENTE_PRECIO' | 'COTIZADA' | 'ACEPTADA' | 'CANCELADA';
+  precioAsignado?: number | null;
+  notasCoordinador?: string | null;
+  coordinadorId?: string | null;
+  cotizadaEn?: string | null;
+  viajeId?: string | null;
+  reservaId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}

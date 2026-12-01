@@ -32,36 +32,24 @@ Este documento detalla el diagnóstico exhaustivo de funcionalidades pendientes,
 ## 1. Módulo Clientes / Pasajeros (PWA)
 *Subdominio: `clientes.brunoremises.com.ar` | Rutas: `/cliente/app`, `/cliente/viajes`, `/cliente/reserva`, `/cliente/perfil`*
 
-### ✅ Estado Actual
+### ✅ Estado Actual y Funcionalidades Completadas
 - Registro y login de clientes con validación.
-- Pedido de viajes en tiempo real con cálculo de distancia y tarifa estimada.
-- Mapa interactivo con ruta y visualización del móvil asignado.
-- Alerta acústica/háptica de "Chofer en la puerta".
-- Gestión de direcciones favoritas (Casa, Trabajo, Gym, etc.).
-- Historial de viajes realizados y sistema de reservas programadas.
+- Pedido de viajes en tiempo real y reservas programadas con cálculo de distancia, tarifa estimada y flujo de cotización manual para viajes de larga distancia (`>= 20 km`).
+- Mapa interactivo con ruta y visualización del móvil asignado en tiempo real.
+- Alerta acústica/háptica de "Chofer en la puerta" y aviso automático "Estoy llegando".
+- Gestión de direcciones favoritas (Casa, Trabajo, Gym, etc.) y preferencias (mascota, silla de ruedas, preferencia de chofer, bloqueo mutuo desde historial).
+- Historial de viajes realizados, reservas programadas y botón prominente de reserva desde la pantalla principal.
+- **Sistema de Calificación y Reseñas (1 a 5 estrellas):** Modal post-viaje con calificación al chofer y vehículo, tags rápidos y comentarios opcionales.
+- **Cancelación de Viaje con Motivo:** Selector de motivos desde estados activos con notificación al chofer y central, y verificación de proximidad.
+- **Compartir Viaje en Tiempo Real (Seguridad Pasajero):** Enlace público temporal con token (`/track/<token>`) para compartir seguimiento en vivo.
+- **Botón de Emergencia / SOS:** Acceso rápido desde el viaje activo con alerta inmediata a coordinación y teléfonos de la central.
+- **Múltiples Paradas Intermedias:** Soporte para agregar paradas intermedias antes y durante el viaje con recálculo dinámico de tarifa.
+- **Selección de Método de Pago y Detalle de Cambio:** Soporte para Efectivo (con campo *"¿Con cuánto abona?"*), Transferencia y Cuenta Corriente.
+- *(Nota: el chat interno entre pasajero y chofer fue removido intencionalmente del producto; la comunicación directa se realiza mediante llamada telefónica al chofer asignado o a los teléfonos fijos de la central).*
 
-### 🔴 Funcionalidades Faltantes
-1. **Sistema de Calificación y Reseñas (1 a 5 estrellas):**
-   - Modal al completarse el viaje para calificar al chofer y al estado del vehículo.
-   - Tags predefinidos: *"Manejo prudente"*, *"Auto limpio"*, *"Puntual"*, *"Aire acondicionado"*.
-   - Comentarios opcionales para control de calidad.
-2. **Cancelación de Viaje con Motivo:**
-   - Botón de cancelación mientras el viaje está en estado `PENDIENTE` o `EN_CAMINO`.
-   - Selector de motivos: *"El chofer demora demasiado"*, *"Cambio de planes"*, *"Pedí por error"*.
-   - Notificación sonora inmediata al chofer y al coordinador.
-3. **Compartir Viaje en Tiempo Real (Seguridad Pasajero):**
-   - Generación de enlace público temporal protegido por token (`brunoremises.com.ar/track/<token>`).
-   - Envío directo por WhatsApp a familiares para ver en vivo el auto avanzando hacia el destino.
-4. **Botón de Emergencia / SOS:**
-   - Acceso rápido a llamada directa al 911 o a la central de la remisería con envío de coordenadas actuales.
-5. **Chat Rápido / Mensajería Predefinida con el Chofer:**
-   - Mensajes rápidos de 1 toque: *"Ya bajo"*, *"Estoy en la puerta"*, *"Esperame 2 minutos"*, *"No veo el auto"*.
-6. **Múltiples Paradas Intermedias:**
-   - Posibilidad de agregar una parada previa al destino final con recálculo dinámico de tarifa.
-7. **Selección de Método de Pago y Detalle de Cambio:**
-   - Elegir entre Efectivo o Transferencia. Si es efectivo: *"¿Con cuánto abona?"* para que el chofer prepare cambio.
-8. **Subir a un Móvil en la Calle (Escanear QR Remis / Vincular Viaje Espontáneo):**
-   - Si el pasajero toma un remis en la calle o parada que ya tiene disponible, puede abrir su app y escanear el QR del móvil (o ingresar el número de móvil) para vincular el viaje a su cuenta, manteniendo su historial, puntos y método de pago.
+### 🔴 Funcionalidades Faltantes / Opcionales Futuras
+1. **Subir a un Móvil en la Calle (Escanear QR Remis / Vincular Viaje Espontáneo):**
+   - Si el pasajero toma un remis en la calle o parada que ya tiene disponible, abrir su app y escanear el QR del móvil (o ingresar el número de móvil) para vincular el viaje a su cuenta.
 
 ---
 
@@ -114,23 +102,23 @@ Este documento detalla el diagnóstico exhaustivo de funcionalidades pendientes,
 ---
 
 ## 4. Módulo Bot de WhatsApp (Meta Cloud API)
-*Arquitectura documentada en `IMPLEMENTACION_BOT_WHATSAPP.md` | Estado: Pendiente de Codificación*
+*Implementado en `backend/src/services/whatsappBotService.ts`, `backend/src/services/whatsappService.ts` y `backend/src/routes/whatsapp.ts` | Estado: Implementado*
+
+### ✅ Funcionalidades Implementadas
+1. **Endpoints de Webhook de Meta:**
+   - `GET /api/webhook/whatsapp`: Verificación del Challenge Token (`WHATSAPP_VERIFY_TOKEN`).
+   - `POST /api/webhook/whatsapp`: Procesamiento asíncrono de eventos y mensajes entrantes (texto, botones interactivos, ubicación y audio transcrito con Groq).
+2. **Servicio Emisor (Meta Graph API Client):**
+   - Envío de mensajes de texto, botones de respuesta rápida y listas interactivas mediante `whatsappService`.
+3. **Máquina de Estados Conversacional (FSM):**
+   - Flujo completo para pedir móvil inmediato, programar reservas, consultar tarifas (incluyendo cotización manual para viajes `>= 20 km`), ver viaje en curso y cancelar pedidos/cotizaciones.
+4. **Geolocalización por Pin de WhatsApp:**
+   - Lectura de ubicación compartida (`location.latitude`, `location.longitude`), geocodificación inversa y creación del viaje.
+5. **Notificaciones Automáticas al Pasajero:**
+   - Envío automático de mensajes por WhatsApp al asignar móvil, al acercarse / llegar a puerta, al finalizar viaje o al responder cotizaciones.
 
 ### 🔴 Funcionalidades Faltantes
-1. **Endpoints de Webhook de Meta:**
-   - `GET /api/webhook/whatsapp`: Verificación del Challenge Token de Meta.
-   - `POST /api/webhook/whatsapp`: Procesamiento asíncrono de eventos y mensajes entrantes.
-2. **Servicio Emisor (Meta Graph API Client):**
-   - Envío de mensajes de texto, plantillas interactivas, botones de respuesta rápida (*Quick Replies*) y listas desplegables.
-3. **Máquina de Estados Conversacional (FSM):**
-   - Manejo de flujo según estado del usuario:
-     - *No registrado:* Invitación a registrarse (enlace a web o registro guiado paso a paso en chat).
-     - *Registrado:* Menú principal (*Pedir auto ahora*, *Consultar tarifa*, *Mi viaje en curso*, *Hablar con operador*).
-4. **Geolocalización por Pin de WhatsApp:**
-   - Lectura del mensaje de ubicación de WhatsApp (`location.latitude`, `location.longitude`), geocodificación inversa para obtener la calle/altura y creación del `Viaje`.
-5. **Notificaciones Push Automáticas al Pasajero:**
-   - Envío de WhatsApp automático cuando el chofer acepta: *"🚖 Tu auto está en camino: Fiat Cronos blanco, Patente AF123BC, Chofer: Carlos"*.
-   - Mensaje cuando el auto está en la puerta: *"🔔 Tu remis acaba de llegar a tu puerta"*.
+*Las funcionalidades principales del Bot de WhatsApp ya se encuentran implementadas y operativas (requieren credenciales `WHATSAPP_*` y `GROQ_API_KEY` en entorno productivo).*
 
 ---
 
@@ -158,13 +146,16 @@ Este documento detalla el diagnóstico exhaustivo de funcionalidades pendientes,
 
 ## 6. Transversal: Conectividad, Notificaciones PWA y Resiliencia
 
-### 🔴 Tareas Técnicas Clave
-1. **Web Push Notifications (Service Worker):**
-   - Configuración de claves VAPID en backend para poder enviar notificaciones push del sistema operativo incluso con la pestaña del navegador cerrada o la pantalla bloqueada (crucial para choferes y clientes).
-2. **Indicador de Pérdida de Conexión (Offline Banner):**
-   - Si se corta la red 4G en una zona de baja señal, mostrar cartel de aviso: *"Sin conexión a internet. Reintentando..."*, evitando que el chofer piense que el sistema se congeló.
-3. **Limpieza y Reintento de Sockets:**
-   - Heartbeat periódico para verificar que el chofer sigue transmitiendo GPS cada 5-10 segundos.
+### ✅ Estado Actual / Implementado
+1. **Web Push Notifications (Service Worker + VAPID):**
+   - Implementado en `backend/src/services/pushNotificationService.ts` y en los clientes PWA (`frontend-clientes/lib/pushNotifications.ts` y `frontend-interno/lib/pushNotifications.ts`).
+   - Las claves VAPID (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_EMAIL`) se configuran exclusivamente por variables de entorno (ver `backend/.env.example`), sin claves hardcodeadas en el código fuente.
+2. **Resiliencia de Conectividad y GPS en Segundo Plano:**
+   - Detección de conectividad `online`/`offline` en la app de choferes (`ChoferContext.tsx`) con buffer de odometría offline y sincronización al reconectar.
+   - Heartbeat periódico de choferes, caché en memoria y actualización en vivo vía Socket.IO (`actualizar_gps` / `vehiculo_movido`).
+
+### 🔴 Tareas Técnicas Pendientes / Opcionales
+- Monitoreo continuo de métricas de reconexión y entrega push en producción al configurar las credenciales VAPID definitivas en el servidor.
 
 ---
 

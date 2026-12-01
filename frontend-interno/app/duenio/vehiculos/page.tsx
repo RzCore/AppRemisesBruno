@@ -1452,7 +1452,7 @@ export default function VehiculosPage() {
                     {formData.observaciones && (
                       <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70 text-xs">
                         <span className="text-[10px] text-slate-400 font-bold uppercase block">Notas</span>
-                        <p className="text-slate-700 italic mt-0.5">"{formData.observaciones}"</p>
+                        <p className="text-slate-700 italic mt-0.5">&ldquo;{formData.observaciones}&rdquo;</p>
                       </div>
                     )}
                   </div>

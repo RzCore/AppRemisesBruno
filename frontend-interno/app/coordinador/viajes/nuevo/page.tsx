@@ -115,7 +115,10 @@ export default function NuevoViaje() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (formData.dniCliente.length < 7 || formData.dniCliente.length > 8) {
+    if (
+      formData.dniCliente.length > 0 &&
+      (formData.dniCliente.length < 7 || formData.dniCliente.length > 8)
+    ) {
       toast.error('El DNI debe tener 7 u 8 dígitos numéricos');
       return;
     }
@@ -123,7 +126,7 @@ export default function NuevoViaje() {
       toast.error('El nombre del cliente solo puede contener letras');
       return;
     }
-    if (formData.telefonoCliente.length < 8) {
+    if (formData.telefonoCliente.trim().length > 0 && formData.telefonoCliente.trim().length < 8) {
       toast.error('Ingrese un teléfono válido (al menos 8 dígitos numéricos)');
       return;
     }
@@ -131,7 +134,7 @@ export default function NuevoViaje() {
     setIsLoading(true);
 
     try {
-      const res = await coordinadorDashboardService.createViaje({
+      const payload = {
         origen: formData.direccionOrigen,
         destino: formData.direccionDestino,
         precio: '0',
@@ -140,12 +143,26 @@ export default function NuevoViaje() {
             ? new Date().toISOString()
             : new Date(formData.fechaHora).toISOString(),
         clienteNombre: formData.nombreCliente.trim(),
-        clienteTelefono: formData.telefonoCliente.trim(),
+        clienteTelefono: formData.telefonoCliente.trim() || '',
         clienteId: clienteIdEncontrado || null,
         prioridad: formData.prioridad.toUpperCase(),
         observaciones: formData.observaciones,
         choferId: formData.choferId || undefined
-      });
+      };
+
+      let res = await coordinadorDashboardService.createViaje(payload);
+
+      if (res && !res.success && res.code === 'BLOQUEO_MUTUO_EXISTENTE') {
+        const confirmar = window.confirm(
+          `${res.message || 'Existe un bloqueo mutuo entre este chofer y el pasajero.'}\n\n¿Querés forzar la asignación de todas formas?`
+        );
+        if (confirmar) {
+          res = await coordinadorDashboardService.createViaje({
+            ...payload,
+            forzarBloqueo: true
+          });
+        }
+      }
 
       if (res.success) {
         toast.success(
@@ -220,14 +237,13 @@ export default function NuevoViaje() {
               {/* DNI del Cliente */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  DNI del Cliente *
+                  DNI del Cliente (opcional)
                 </label>
                 <div className="flex gap-2">
                   <input
                     type="tel"
                     inputMode="numeric"
                     pattern="[0-9]*"
-                    required
                     value={formData.dniCliente}
                     onChange={(e) => handleInputChange('dniCliente', e.target.value)}
                     className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -285,7 +301,7 @@ export default function NuevoViaje() {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Teléfono *
+                    Teléfono (opcional)
                   </label>
                   <div className="relative">
                     <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
@@ -294,7 +310,6 @@ export default function NuevoViaje() {
                       inputMode="numeric"
                       pattern="[0-9]*"
                       maxLength={15}
-                      required
                       value={formData.telefonoCliente}
                       onChange={(e) => handleInputChange('telefonoCliente', e.target.value)}
                       disabled={clienteEncontrado}

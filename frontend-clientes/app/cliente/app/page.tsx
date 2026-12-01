@@ -33,7 +33,6 @@ import {
   ShieldAlert,
   Share2,
   Plus,
-  Send,
   X,
   Check,
   Banknote,
@@ -41,7 +40,6 @@ import {
   AlertTriangle,
   Copy,
   ExternalLink,
-  MessageCircle,
   Key,
   ShieldCheck,
   Users
@@ -145,28 +143,6 @@ function reproducirAlertaCancelacion() {
   } catch {}
 }
 
-// Alerta sonora de nuevo mensaje en chat
-function reproducirAlertaMensaje() {
-  try {
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-    if (AudioContextClass) {
-      const ctx = new AudioContextClass();
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(750, now);
-      osc.frequency.setValueAtTime(950, now + 0.08);
-      gain.gain.setValueAtTime(0.25, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.22);
-    }
-  } catch {}
-}
-
 const PREDEFINED_TAGS = [
   'Manejo prudente',
   'Auto limpio',
@@ -174,13 +150,6 @@ const PREDEFINED_TAGS = [
   'Aire acondicionado',
   'Excelente atención',
   'Buena música',
-];
-
-const PREDEFINED_QUICK_MESSAGES = [
-  'Ya bajo',
-  'Estoy en la puerta',
-  'Esperame 2 minutos',
-  'No veo el auto',
 ];
 
 const MOTIVOS_CANCELACION = [
@@ -270,11 +239,8 @@ export default function ClienteApp() {
   const [isSosModalOpen, setIsSosModalOpen] = useState(false);
   const [isSendingSos, setIsSendingSos] = useState(false);
 
-  // Chat Rápido
-  const [isChatOpen, setIsChatOpen] = useState(false);
-  const [chatInput, setChatInput] = useState('');
-  const [mensajesChat, setMensajesChat] = useState<any[]>([]);
-  const [isSendingChat, setIsSendingChat] = useState(false);
+  // Remisería activa para room de Socket.IO
+  const [remiseriaIdActiva, setRemiseriaIdActiva] = useState<string | null>(null);
 
   // Agregar parada intermedia en curso
   const [isAddStopModalOpen, setIsAddStopModalOpen] = useState(false);
@@ -390,9 +356,24 @@ export default function ClienteApp() {
   const activeViajeRef = useRef<any>(null);
   const activeViajesRef = useRef<any[]>([]);
   const socketRef = useRef<Socket | null>(null);
+  const presupuestoRef = useRef<any>(null);
+  const notifiedCotizacionIdsRef = useRef<Set<string>>(new Set());
   const notificacionesLlegadaRef = useRef<Set<string>>(new Set());
   const notificacionesLlegandoRef = useRef<Set<string>>(new Set());
   const [choferLlegandoAviso, setChoferLlegandoAviso] = useState<boolean>(false);
+
+  const resolvedRemiseriaId = user?.cliente?.remiseriaId || activeViaje?.remiseriaId || remiseriaIdActiva || null;
+  const resolvedRemiseriaIdRef = useRef<string | null>(resolvedRemiseriaId);
+  useEffect(() => {
+    resolvedRemiseriaIdRef.current = resolvedRemiseriaId;
+    if (resolvedRemiseriaId && socketRef.current?.connected) {
+      socketRef.current.emit('join_room', { remiseriaId: resolvedRemiseriaId });
+    }
+  }, [resolvedRemiseriaId]);
+
+  useEffect(() => {
+    presupuestoRef.current = presupuesto;
+  }, [presupuesto]);
 
   useEffect(() => {
     activeViajesRef.current = activeViajes;
@@ -400,17 +381,66 @@ export default function ClienteApp() {
 
   useEffect(() => {
     activeViajeRef.current = activeViaje;
-    if (activeViaje?.mensajesChat) {
-      try {
-        const list = typeof activeViaje.mensajesChat === 'string'
-          ? JSON.parse(activeViaje.mensajesChat)
-          : activeViaje.mensajesChat;
-        if (Array.isArray(list)) setMensajesChat(list);
-      } catch {}
-    } else {
-      setMensajesChat([]);
-    }
   }, [activeViaje]);
+
+  const aplicarCotizacionRespondida = (data: {
+    cotizacionId?: string;
+    id?: string;
+    estado?: string;
+    precioAsignado?: number | null;
+    notasCoordinador?: string | null;
+  }) => {
+    const targetId = data?.cotizacionId || data?.id;
+    const currentPresupuesto = presupuestoRef.current;
+    if (!targetId || !currentPresupuesto?.cotizacionId || currentPresupuesto.cotizacionId !== targetId) {
+      return;
+    }
+
+    if (data.estado === 'COTIZADA' && typeof data.precioAsignado === 'number' && data.precioAsignado > 0) {
+      setPresupuesto((prev: any) =>
+        prev && prev.cotizacionId === targetId
+          ? {
+              ...prev,
+              precio: data.precioAsignado,
+              cotizacionEstado: 'COTIZADA',
+              notasCoordinador: data.notasCoordinador ?? prev.notasCoordinador ?? null,
+            }
+          : prev
+      );
+
+      if (!notifiedCotizacionIdsRef.current.has(targetId)) {
+        notifiedCotizacionIdsRef.current.add(targetId);
+        reproducirAlertaLlegando();
+        toast.success(
+          `¡Precio confirmado! Tu viaje sale $${Number(data.precioAsignado).toLocaleString('es-AR')}`,
+          { duration: 7000, icon: '💰' }
+        );
+      }
+    } else if (data.estado === 'CANCELADA') {
+      setPresupuesto((prev: any) =>
+        prev && prev.cotizacionId === targetId
+          ? {
+              ...prev,
+              cotizacionEstado: 'CANCELADA',
+              notasCoordinador: data.notasCoordinador ?? prev.notasCoordinador ?? null,
+            }
+          : prev
+      );
+
+      const cancelKey = `${targetId}-cancel`;
+      if (!notifiedCotizacionIdsRef.current.has(cancelKey)) {
+        notifiedCotizacionIdsRef.current.add(cancelKey);
+        toast.error('La cotización de larga distancia fue cancelada por la coordinación.', {
+          duration: 6000,
+        });
+      }
+    }
+  };
+
+  const aplicarCotizacionRespondidaRef = useRef(aplicarCotizacionRespondida);
+  useEffect(() => {
+    aplicarCotizacionRespondidaRef.current = aplicarCotizacionRespondida;
+  });
 
   const notificarLlegadaChofer = (viajeInfo?: any) => {
     const viajeTarget = viajeInfo || activeViajeRef.current;
@@ -500,7 +530,7 @@ export default function ClienteApp() {
     }
   };
 
-  // Conexión WebSocket para notificaciones inmediatas y chat en tiempo real
+  // Conexión WebSocket para notificaciones inmediatas en tiempo real
   useEffect(() => {
     const socketUrl = getSocketUrl();
     const socket: Socket = io(socketUrl, {
@@ -515,7 +545,10 @@ export default function ClienteApp() {
     socketRef.current = socket;
 
     socket.on('connect', () => {
-      const remId = user?.cliente?.remiseriaId || activeViajeRef.current?.remiseriaId;
+      const remId =
+        resolvedRemiseriaIdRef.current ||
+        userRef.current?.cliente?.remiseriaId ||
+        activeViajeRef.current?.remiseriaId;
       if (remId) {
         socket.emit('join_room', { remiseriaId: remId });
       }
@@ -537,6 +570,12 @@ export default function ClienteApp() {
     // Cargar estado operativo de la remisería
     remiseriaService.getActiva().then((res) => {
       if (res.success && res.data) {
+        if (res.data.id) {
+          setRemiseriaIdActiva(res.data.id);
+          if (socket.connected) {
+            socket.emit('join_room', { remiseriaId: res.data.id });
+          }
+        }
         if (res.data.estadoOperativo) {
           setEstadoAgencia(res.data.estadoOperativo);
         } else if (res.data.agenciaAbierta !== undefined) {
@@ -736,15 +775,9 @@ export default function ClienteApp() {
       }
     });
 
-    // Escucha mensajes de chat del chofer
-    socket.on('mensaje_chat_recibido', (data: any) => {
-      if (activeViajeRef.current && data.viajeId === activeViajeRef.current.id) {
-        reproducirAlertaMensaje();
-        setMensajesChat((prev) => [...prev, data.mensaje]);
-        if (data.mensaje.remitente === 'CHOFER') {
-          toast(`Mensaje del chofer: "${data.mensaje.texto}"`, { icon: '💬', duration: 5000 });
-        }
-      }
+    // Escucha respuesta del coordinador para viajes >= 20 km
+    socket.on('cotizacion_larga_distancia_respondida', (data: any) => {
+      aplicarCotizacionRespondidaRef.current(data);
     });
 
     // Escucha actualización de espera (botón de espera del chofer)
@@ -778,7 +811,44 @@ export default function ClienteApp() {
       socketRef.current = null;
       socket.disconnect();
     };
-  }, [user?.cliente?.remiseriaId, activeViaje?.remiseriaId]);
+  }, []);
+
+  // Polling de respaldo cada 5s cuando hay una cotización >= 20 km pendiente de precio
+  useEffect(() => {
+    if (estadoViaje !== 'IDLE') return;
+    if (!user?.cliente?.id) return;
+    const cotId = presupuesto?.cotizacionId;
+    if (!presupuesto?.requiereCotizacionCoordinador || !cotId) return;
+    if (presupuesto?.cotizacionEstado === 'COTIZADA' || presupuesto?.cotizacionEstado === 'CANCELADA') {
+      return;
+    }
+
+    const consultarCotizacion = async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      try {
+        const res = await clienteService.getCotizacionLargaDistancia(cotId);
+        if (res.success && res.data) {
+          aplicarCotizacionRespondidaRef.current({
+            cotizacionId: res.data.id,
+            estado: res.data.estado,
+            precioAsignado: res.data.precioAsignado,
+            notasCoordinador: res.data.notasCoordinador,
+          });
+        }
+      } catch {
+        // Ignorar fallos transitorios en polling de respaldo
+      }
+    };
+
+    const interval = setInterval(consultarCotizacion, 5000);
+    return () => clearInterval(interval);
+  }, [
+    estadoViaje,
+    user?.cliente?.id,
+    presupuesto?.requiereCotizacionCoordinador,
+    presupuesto?.cotizacionId,
+    presupuesto?.cotizacionEstado,
+  ]);
 
   const [disponibilidad, setDisponibilidad] = useState<{
     hayAutosDisponibles: boolean;
@@ -1020,7 +1090,6 @@ export default function ClienteApp() {
     setObservaciones('');
     setPagaCon('');
     setCantidadPasajeros(1);
-    setMensajesChat([]);
     setChoferLlegandoAviso(false);
     notificacionesLlegadaRef.current.clear();
     notificacionesLlegandoRef.current.clear();
@@ -1113,6 +1182,37 @@ export default function ClienteApp() {
     setPresupuesto(null);
   };
 
+  const construirPresupuestoDesdeCalculo = (data: any) => {
+    const requiereCotizacion = Boolean(data.requiereCotizacionCoordinador);
+    if (
+      requiereCotizacion &&
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      Notification.permission === 'granted'
+    ) {
+      subscribeToPushNotifications().catch(() => {});
+    }
+
+    return {
+      precio: requiereCotizacion ? null : data.precioEstimado,
+      distancia: data.distanciaViaje
+        ? `${data.distanciaViaje} km`
+        : data.distancia
+          ? `${data.distancia} km`
+          : 'Calculada',
+      tiempo: data.tiempoEstimado ? `${data.tiempoEstimado} min` : '10-15 min',
+      esTarifaDiferenciada: data.esTarifaDiferenciada,
+      esOrigenRemoto: Boolean(data.esOrigenRemoto),
+      kmAproximacion: Number(data.kmAproximacion || 0),
+      tienePeajes: Boolean(data.tienePeajes),
+      requiereCotizacionCoordinador: requiereCotizacion,
+      esLargaDistancia: Boolean(data.esLargaDistancia ?? requiereCotizacion),
+      cotizacionId: data.cotizacionId || null,
+      cotizacionEstado: requiereCotizacion ? 'PENDIENTE_PRECIO' : null,
+      notasCoordinador: null,
+    };
+  };
+
   const recalcularConParadas = async (paradasList: any[]) => {
     if (!origen || !destino) return;
     setIsCalculando(true);
@@ -1134,19 +1234,7 @@ export default function ClienteApp() {
       );
 
       if (res.success && res.data) {
-        setPresupuesto({
-          precio: res.data.precioEstimado,
-          distancia: res.data.distanciaViaje
-            ? `${res.data.distanciaViaje} km`
-            : res.data.distancia
-              ? `${res.data.distancia} km`
-              : 'Calculada',
-          tiempo: res.data.tiempoEstimado ? `${res.data.tiempoEstimado} min` : '10-15 min',
-          esTarifaDiferenciada: res.data.esTarifaDiferenciada,
-          esOrigenRemoto: Boolean(res.data.esOrigenRemoto),
-          kmAproximacion: Number(res.data.kmAproximacion || 0),
-          tienePeajes: Boolean(res.data.tienePeajes),
-        });
+        setPresupuesto(construirPresupuestoDesdeCalculo(res.data));
       }
     } catch {
       // ignore
@@ -1350,19 +1438,7 @@ export default function ClienteApp() {
           setDestinoCoords({ lat: res.data.latDestino, lon: res.data.lonDestino });
           setIsDestinoSelected(true);
         }
-        setPresupuesto({
-          precio: res.data.precioEstimado,
-          distancia: res.data.distanciaViaje
-            ? `${res.data.distanciaViaje} km`
-            : res.data.distancia
-              ? `${res.data.distancia} km`
-              : 'Calculada',
-          tiempo: res.data.tiempoEstimado ? `${res.data.tiempoEstimado} min` : '10-15 min',
-          esTarifaDiferenciada: res.data.esTarifaDiferenciada,
-          esOrigenRemoto: Boolean(res.data.esOrigenRemoto),
-          kmAproximacion: Number(res.data.kmAproximacion || 0),
-          tienePeajes: Boolean(res.data.tienePeajes),
-        });
+        setPresupuesto(construirPresupuestoDesdeCalculo(res.data));
       } else {
         setPresupuesto(null);
         toast.error(
@@ -1404,6 +1480,17 @@ export default function ClienteApp() {
       return;
     }
 
+    if (
+      presupuesto.requiereCotizacionCoordinador &&
+      (!presupuesto.cotizacionId ||
+        presupuesto.cotizacionEstado !== 'COTIZADA' ||
+        typeof presupuesto.precio !== 'number' ||
+        presupuesto.precio <= 0)
+    ) {
+      toast.error('Aguardá a que el coordinador confirme el precio de tu viaje de larga distancia.');
+      return;
+    }
+
     setIsRequesting(true);
     setEstadoViaje('BUSCANDO');
     
@@ -1432,7 +1519,8 @@ export default function ClienteApp() {
         preferenciaSexoChofer,
         conMascota,
         conSillaRuedas,
-        cantidadPasajeros
+        cantidadPasajeros,
+        cotizacionId: presupuesto.cotizacionId || undefined,
       };
 
       const res = await clienteService.solicitarViaje(payload);
@@ -1562,26 +1650,6 @@ export default function ClienteApp() {
     }
   };
 
-  // Enviar mensaje en Chat Rápido
-  const handleEnviarMensaje = async (textoAEnviar?: string) => {
-    const texto = textoAEnviar || chatInput;
-    if (!texto.trim() || !activeViaje) return;
-    setIsSendingChat(true);
-    try {
-      const res = await clienteService.enviarMensajeChat(activeViaje.id, texto.trim());
-      if (res.success && res.data) {
-        setMensajesChat((prev) => [...prev, res.data]);
-        setChatInput('');
-      } else {
-        toast.error(res.message || 'Error al enviar mensaje');
-      }
-    } catch {
-      toast.error('Error de red al enviar mensaje');
-    } finally {
-      setIsSendingChat(false);
-    }
-  };
-
   // Emitir alerta SOS
   const handleEmitirAlertaSos = async () => {
     if (!activeViaje) return;
@@ -1644,7 +1712,7 @@ export default function ClienteApp() {
 
   // Cálculo dinámico de vuelto
   const calcularVuelto = () => {
-    if (!presupuesto || metodoPago !== 'EFECTIVO' || !pagaCon) return null;
+    if (!presupuesto || typeof presupuesto.precio !== 'number' || metodoPago !== 'EFECTIVO' || !pagaCon) return null;
     const monto = parseFloat(pagaCon);
     if (isNaN(monto) || monto <= presupuesto.precio) return null;
     return (monto - presupuesto.precio).toLocaleString('es-AR');
@@ -1964,6 +2032,30 @@ export default function ClienteApp() {
             </div>
           </div>
 
+          {/* Botón prominente para programar una Reserva anticipada */}
+          <Link
+            href="/cliente/reserva"
+            className="mt-3 w-full bg-white dark:bg-slate-900 hover:bg-emerald-50/70 dark:hover:bg-slate-800 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl px-4 py-3 shadow-sm flex items-center justify-between gap-3 transition-all active:scale-[0.99] group"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Calendar className="w-5 h-5" />
+              </div>
+              <div className="text-left min-w-0">
+                <p className="text-xs font-extrabold text-gray-900 dark:text-white">
+                  Reservar para más tarde
+                </p>
+                <p className="text-[11px] text-gray-500 dark:text-slate-400 truncate">
+                  Programá un viaje único o periódico con fecha y hora
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 group-hover:bg-emerald-700 text-white text-xs font-bold shrink-0 transition-colors">
+              <span>Reservar</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </Link>
+
           {/* Disponibilidad */}
           {disponibilidad && (
             <div className="mt-3 space-y-2 relative z-0">
@@ -2050,7 +2142,26 @@ export default function ClienteApp() {
         )}
 
         {/* Caso 3: Paso 2 — Pantalla limpia de Confirmación de Viaje (sin scroll innecesario) */}
-        {estadoViaje === 'IDLE' && estadoAgencia.abierta && presupuesto && !isCalculando && (
+        {estadoViaje === 'IDLE' && estadoAgencia.abierta && presupuesto && !isCalculando && (() => {
+          const esperandoCotizacionManual = Boolean(
+            presupuesto.requiereCotizacionCoordinador &&
+              (typeof presupuesto.precio !== 'number' ||
+                presupuesto.precio <= 0 ||
+                presupuesto.cotizacionEstado === 'PENDIENTE_PRECIO')
+          );
+          const cotizacionCancelada = Boolean(
+            presupuesto.requiereCotizacionCoordinador &&
+              presupuesto.cotizacionEstado === 'CANCELADA'
+          );
+          const cotizacionConfirmada = Boolean(
+            presupuesto.requiereCotizacionCoordinador &&
+              !esperandoCotizacionManual &&
+              !cotizacionCancelada &&
+              typeof presupuesto.precio === 'number' &&
+              presupuesto.precio > 0
+          );
+
+          return (
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-200/80 dark:border-slate-800 overflow-hidden transition-colors">
             {/* Cabecera compacta con botón Volver + Resumen de Ruta */}
             <div className="bg-slate-50 dark:bg-slate-800/70 px-4 py-3 border-b border-gray-100 dark:border-slate-800 space-y-2">
@@ -2111,7 +2222,11 @@ export default function ClienteApp() {
                     <Car className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-gray-900 dark:text-white text-sm">Remís de la Agencia</h3>
+                    <h3 className="font-bold text-gray-900 dark:text-white text-sm">
+                      {presupuesto.requiereCotizacionCoordinador
+                        ? `🛣️ Viaje de Larga Distancia (${presupuesto.distancia})`
+                        : 'Remís de la Agencia'}
+                    </h3>
                     <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
                       <Clock className="w-3.5 h-3.5" />
                       {presupuesto.tiempo} • {presupuesto.distancia}
@@ -2129,22 +2244,73 @@ export default function ClienteApp() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <span className="text-2xl font-black text-gray-950 dark:text-white">
-                    ${(Number(presupuesto.precio) * cantidadVehiculosNecesarios).toLocaleString('es-AR')}
-                  </span>
-                  {cantidadVehiculosNecesarios > 1 ? (
-                    <span className="text-[10px] font-bold text-primary-600 dark:text-primary-400 block">
-                      {cantidadVehiculosNecesarios} autos × ${Number(presupuesto.precio).toLocaleString('es-AR')} c/u
+                  {esperandoCotizacionManual ? (
+                    <>
+                      <span className="text-sm font-black text-amber-700 dark:text-amber-300 block">
+                        A confirmar
+                      </span>
+                      <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 block">
+                        Cotizando...
+                      </span>
+                    </>
+                  ) : cotizacionCancelada ? (
+                    <span className="text-sm font-black text-rose-600 dark:text-rose-400 block">
+                      Cancelada
                     </span>
-                  ) : metodoPago === 'CUENTA_CORRIENTE' && (presupuesto.esTarifaDiferenciada || user?.cliente?.tipoTarifa === 'PERSONALIZADA') ? (
-                    <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 block">⭐ Tarifa Especial Cta. Cte.</span>
                   ) : (
-                    <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 block" title="El importe final puede variar por desvíos, paradas o espera">
-                      Valor estimativo
-                    </span>
+                    <>
+                      <span className="text-2xl font-black text-gray-950 dark:text-white">
+                        ${(Number(presupuesto.precio) * cantidadVehiculosNecesarios).toLocaleString('es-AR')}
+                      </span>
+                      {cantidadVehiculosNecesarios > 1 ? (
+                        <span className="text-[10px] font-bold text-primary-600 dark:text-primary-400 block">
+                          {cantidadVehiculosNecesarios} autos × ${Number(presupuesto.precio).toLocaleString('es-AR')} c/u
+                        </span>
+                      ) : cotizacionConfirmada ? (
+                        <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 block">
+                          ✓ Precio confirmado por coordinación
+                        </span>
+                      ) : metodoPago === 'CUENTA_CORRIENTE' && (presupuesto.esTarifaDiferenciada || user?.cliente?.tipoTarifa === 'PERSONALIZADA') ? (
+                        <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 block">⭐ Tarifa Especial Cta. Cte.</span>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 block" title="El importe final puede variar por desvíos, paradas o espera">
+                          Valor estimativo
+                        </span>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
+
+              {/* Aviso de Cotización Manual en curso (>= 20 km) */}
+              {esperandoCotizacionManual && (
+                <div className="p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl flex items-start gap-3">
+                  <div className="animate-spin rounded-full h-4 w-4 border-2 border-amber-600 border-t-transparent shrink-0 mt-0.5" />
+                  <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                    <p className="font-bold">
+                      El coordinador está cotizando tu viaje...
+                    </p>
+                    <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                      Como es un viaje de 20 km o más, la central confirmará la tarifa exacta. Te avisaremos en pantalla apenas ingrese el importe para que puedas pedir tu auto.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {cotizacionConfirmada && presupuesto.notasCoordinador && (
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs text-emerald-900 dark:text-emerald-200">
+                  <span className="font-bold">Nota del coordinador:</span> {presupuesto.notasCoordinador}
+                </div>
+              )}
+
+              {cotizacionCancelada && (
+                <div className="p-3.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-xl text-xs text-rose-900 dark:text-rose-200 space-y-1">
+                  <p className="font-bold">Solicitud de cotización cancelada</p>
+                  <p className="text-[11px] text-rose-800 dark:text-rose-300">
+                    {presupuesto.notasCoordinador || 'La coordinación canceló esta consulta. Podés cambiar la ruta o comunicarte a nuestros teléfonos fijos.'}
+                  </p>
+                </div>
+              )}
 
               {/* CANTIDAD DE PASAJEROS (1-4: 1 auto, 5-8: 2 autos, 9-12: 3 autos máx.) */}
               <div className="space-y-2 pb-2.5 border-b border-gray-100 dark:border-slate-800">
@@ -2201,7 +2367,10 @@ export default function ClienteApp() {
 
                 {cantidadVehiculosNecesarios > 1 && (
                   <p className="text-[11px] font-semibold text-blue-800 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/50 rounded-lg px-2.5 py-1.5">
-                    🚕 Se enviarán <strong>{cantidadVehiculosNecesarios} vehículos</strong> al mismo origen (máx. 4 personas por auto). Cada chofer cobra su viaje individual (${Number(presupuesto.precio).toLocaleString('es-AR')} c/u).
+                    🚕 Se enviarán <strong>{cantidadVehiculosNecesarios} vehículos</strong> al mismo origen (máx. 4 personas por auto).
+                    {typeof presupuesto.precio === 'number' && presupuesto.precio > 0
+                      ? ` Cada chofer cobra su viaje individual ($${Number(presupuesto.precio).toLocaleString('es-AR')} c/u).`
+                      : ''}
                   </p>
                 )}
 
@@ -2222,7 +2391,7 @@ export default function ClienteApp() {
                     type="button"
                     onClick={() => {
                       setMetodoPago('EFECTIVO');
-                      if (user?.cliente?.tipoTarifa === 'PERSONALIZADA') {
+                      if (!presupuesto?.requiereCotizacionCoordinador && user?.cliente?.tipoTarifa === 'PERSONALIZADA') {
                         calcularPrecio('EFECTIVO');
                       }
                     }}
@@ -2239,7 +2408,7 @@ export default function ClienteApp() {
                     type="button"
                     onClick={() => {
                       setMetodoPago('TRANSFERENCIA');
-                      if (user?.cliente?.tipoTarifa === 'PERSONALIZADA') {
+                      if (!presupuesto?.requiereCotizacionCoordinador && user?.cliente?.tipoTarifa === 'PERSONALIZADA') {
                         calcularPrecio('TRANSFERENCIA');
                       }
                     }}
@@ -2257,7 +2426,9 @@ export default function ClienteApp() {
                       type="button"
                       onClick={() => {
                         setMetodoPago('CUENTA_CORRIENTE');
-                        calcularPrecio('CUENTA_CORRIENTE');
+                        if (!presupuesto?.requiereCotizacionCoordinador) {
+                          calcularPrecio('CUENTA_CORRIENTE');
+                        }
                       }}
                       className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                         metodoPago === 'CUENTA_CORRIENTE'
@@ -2301,17 +2472,19 @@ export default function ClienteApp() {
                     </div>
 
                     <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setPagaCon(String(presupuesto.precio))}
-                        className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-colors ${
-                          pagaCon === String(presupuesto.precio)
-                            ? 'bg-emerald-600 text-white border-emerald-600'
-                            : 'bg-white dark:bg-slate-900 border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        Exacto (${presupuesto.precio})
-                      </button>
+                      {typeof presupuesto.precio === 'number' && presupuesto.precio > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setPagaCon(String(presupuesto.precio))}
+                          className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-colors ${
+                            pagaCon === String(presupuesto.precio)
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-white dark:bg-slate-900 border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                          }`}
+                        >
+                          Exacto (${presupuesto.precio})
+                        </button>
+                      )}
                       {[5000, 10000, 20000].map((monto) => (
                         <button
                           key={monto}
@@ -2514,9 +2687,9 @@ export default function ClienteApp() {
 
               <button 
                 onClick={pedirAuto}
-                disabled={isRequesting || !estadoAgencia.abierta}
+                disabled={isRequesting || !estadoAgencia.abierta || esperandoCotizacionManual || cotizacionCancelada}
                 className={`w-full font-bold rounded-xl py-4 shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 text-sm ${
-                  !estadoAgencia.abierta
+                  !estadoAgencia.abierta || esperandoCotizacionManual || cotizacionCancelada
                     ? 'bg-slate-400 dark:bg-slate-700 text-white cursor-not-allowed shadow-none'
                     : 'bg-primary-600 hover:bg-primary-700 text-white shadow-primary-500/25'
                 }`}
@@ -2525,6 +2698,16 @@ export default function ClienteApp() {
                   <>
                     <Clock className="w-4 h-4" />
                     <span>AGENCIA CERRADA POR HORARIO ESPECIAL</span>
+                  </>
+                ) : esperandoCotizacionManual ? (
+                  <>
+                    <Clock className="w-4 h-4 animate-pulse" />
+                    <span>ESPERANDO COTIZACIÓN DEL COORDINADOR...</span>
+                  </>
+                ) : cotizacionCancelada ? (
+                  <>
+                    <X className="w-4 h-4" />
+                    <span>COTIZACIÓN CANCELADA</span>
                   </>
                 ) : isRequesting ? (
                   <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
@@ -2541,7 +2724,8 @@ export default function ClienteApp() {
               </button>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* Selector de Vehículos Activos (cuando el pasajero pidió 2 o 3 vehículos) */}
         {estadoViaje !== 'IDLE' && activeViajes.length > 1 && (
@@ -2970,7 +3154,7 @@ export default function ClienteApp() {
               )}
 
               {/* Botones de acción y comunicación */}
-              <div className={`grid ${estadoViaje !== 'EN_CURSO' ? 'grid-cols-4' : 'grid-cols-3'} gap-2`}>
+              <div className="grid grid-cols-3 gap-2">
                 {/* 1. Llamar al chofer */}
                 {activeViaje.chofer?.telefono ? (
                   <a 
@@ -2988,25 +3172,7 @@ export default function ClienteApp() {
                   </div>
                 )}
 
-                {/* 2. Chat rápido con el chofer (solo disponible hasta que se inicia el viaje) */}
-                {estadoViaje !== 'EN_CURSO' && (
-                  <button
-                    type="button"
-                    onClick={() => setIsChatOpen(true)}
-                    className="relative py-2.5 bg-gray-50 dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700 border border-gray-200 dark:border-slate-700 font-bold text-gray-700 dark:text-slate-200 text-xs rounded-xl flex flex-col items-center justify-center gap-1 transition-colors"
-                    title="Mensajería rápida"
-                  >
-                    <MessageCircle className="w-4 h-4 text-blue-600" />
-                    <span className="text-[10px]">Chat</span>
-                    {mensajesChat.length > 0 && (
-                      <span className="absolute -top-1 -right-1 w-4 h-4 bg-blue-600 text-white rounded-full text-[9px] font-black flex items-center justify-center">
-                        {mensajesChat.length}
-                      </span>
-                    )}
-                  </button>
-                )}
-
-                {/* 3. Compartir viaje en tiempo real */}
+                {/* 2. Compartir viaje en tiempo real */}
                 <button
                   type="button"
                   onClick={() => setIsShareModalOpen(true)}
@@ -3017,7 +3183,7 @@ export default function ClienteApp() {
                   <span className="text-[10px]">Compartir</span>
                 </button>
 
-                {/* 4. Botón SOS de Emergencia */}
+                {/* 3. Botón SOS de Emergencia */}
                 <button
                   type="button"
                   onClick={() => setIsSosModalOpen(true)}
@@ -3409,157 +3575,7 @@ export default function ClienteApp() {
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 5: CHAT RÁPIDO CON EL CHOFER (solo disponible hasta que se inicia el viaje) */}
-      {/* ======================================================== */}
-      {isChatOpen && activeViaje && estadoViaje !== 'EN_CURSO' && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full h-[32rem] flex flex-col border border-gray-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-scale-up">
-            
-            {/* Header del Chat */}
-            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 border-b border-gray-200 dark:border-slate-700 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold text-xs">
-                  {activeViaje.chofer?.nombre?.charAt(0) || 'C'}
-                </div>
-                <div>
-                  <h4 className="font-bold text-xs text-slate-900 dark:text-white">
-                    {activeViaje.chofer?.nombre || 'Chofer Asignado'}
-                  </h4>
-                  <p className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                    En línea
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsChatOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Mensajes rápidos de 1 toque */}
-            <div className="p-2 bg-gray-50 dark:bg-slate-800/40 border-b border-gray-100 dark:border-slate-800 flex gap-1.5 overflow-x-auto no-scrollbar">
-              {PREDEFINED_QUICK_MESSAGES.map((msg) => (
-                <button
-                  key={msg}
-                  type="button"
-                  onClick={() => handleEnviarMensaje(msg)}
-                  disabled={isSendingChat}
-                  className="px-2.5 py-1 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-[11px] font-bold text-slate-700 dark:text-slate-200 shrink-0 hover:bg-gray-100 active:scale-95 transition-transform"
-                >
-                  {msg}
-                </button>
-              ))}
-            </div>
-
-            {/* Feed de Mensajes */}
-            <div className="flex-1 p-3 overflow-y-auto space-y-2">
-              {mensajesChat.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-slate-400 text-center p-4">
-                  <MessageCircle className="w-8 h-8 opacity-40 mb-1" />
-                  <p className="text-xs">No hay mensajes previos</p>
-                  <p className="text-[10px] mt-0.5">Usa los mensajes rápidos arriba o escribe un mensaje al chofer</p>
-                </div>
-              ) : (
-                mensajesChat.map((m, idx) => {
-                  const isMe = m.remitente === 'CLIENTE';
-                  const mapsMatch = typeof m.texto === 'string'
-                    ? m.texto.match(/https?:\/\/(?:www\.)?(?:google\.com\/maps[^\s]*|maps\.google\.com[^\s]*|maps\.app\.goo\.gl\/[^\s]*)/i)
-                    : null;
-                  return (
-                    <div
-                      key={idx}
-                      className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
-                    >
-                      <span className="text-[9px] text-slate-400 mb-0.5 px-1">{m.remitenteNombre}</span>
-                      <div
-                        className={`max-w-[75%] px-3 py-2 rounded-2xl text-xs font-medium break-words ${
-                          isMe
-                            ? 'bg-primary-600 text-white rounded-br-xs shadow-xs'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-xs'
-                        }`}
-                      >
-                        <p>{m.texto}</p>
-                        {mapsMatch && (
-                          <a
-                            href={mapsMatch[0]}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={`mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold ${
-                              isMe
-                                ? 'bg-white/20 text-white hover:bg-white/30'
-                                : 'bg-blue-600 text-white hover:bg-blue-700'
-                            }`}
-                          >
-                            📍 Abrir en Google Maps
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            {/* Input para mensaje personalizado */}
-            <div className="p-2.5 border-t border-gray-200 dark:border-slate-800 flex gap-1.5">
-              <button
-                type="button"
-                title="Compartir mi ubicación actual en Google Maps"
-                disabled={isSendingChat}
-                onClick={() => {
-                  if (!navigator.geolocation) {
-                    toast.error('Tu navegador no soporta ubicación GPS');
-                    return;
-                  }
-                  const tid = toast.loading('Obteniendo tu ubicación...');
-                  navigator.geolocation.getCurrentPosition(
-                    (pos) => {
-                      toast.dismiss(tid);
-                      const { latitude, longitude } = pos.coords;
-                      handleEnviarMensaje(
-                        `📍 Mi ubicación actual: https://www.google.com/maps?q=${latitude.toFixed(6)},${longitude.toFixed(6)}`
-                      );
-                    },
-                    () => {
-                      toast.dismiss(tid);
-                      toast.error('No se pudo obtener tu ubicación GPS');
-                    },
-                    { enableHighAccuracy: true, timeout: 10000 }
-                  );
-                }}
-                className="p-2.5 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-xl shadow-xs shrink-0"
-              >
-                <MapPin className="w-4 h-4" />
-              </button>
-              <input
-                type="text"
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleEnviarMensaje();
-                }}
-                placeholder="Escribe un mensaje..."
-                className="flex-1 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:ring-1 focus:ring-primary-500"
-              />
-              <button
-                type="button"
-                onClick={() => handleEnviarMensaje()}
-                disabled={isSendingChat || !chatInput.trim()}
-                className="p-2.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-xl shadow-xs"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
-
-      {/* ======================================================== */}
-      {/* MODAL 6: AGREGAR PARADA INTERMEDIA EN CURSO */}
+      {/* MODAL 5: AGREGAR PARADA INTERMEDIA EN CURSO */}
       {/* ======================================================== */}
       {isAddStopModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">

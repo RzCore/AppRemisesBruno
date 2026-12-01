@@ -3,7 +3,7 @@ import { whatsappService } from './whatsappService';
 import { pushNotificationService } from './pushNotificationService';
 import { transcriptionService } from './transcriptionService';
 import { checkAgenciaEstado } from './agencyScheduleService';
-import { calcularAjusteOrigenRemoto } from '../lib/pricingUtils';
+import { calcularAjusteOrigenRemoto, UMBRAL_LARGA_DISTANCIA_KM } from '../lib/pricingUtils';
 import crypto from 'crypto';
 
 // ==============================================================================
@@ -21,6 +21,7 @@ type EstadoConversacion =
   | 'CONFIRMANDO_AUDIO_ORIGEN'
   | 'ESPERANDO_DESTINO'
   | 'CONFIRMANDO_AUDIO_DESTINO'
+  | 'ESPERANDO_COTIZACION_COORDINADOR'
   | 'CONFIRMANDO_COTIZACION'
   | 'CONFIGURANDO_PREFERENCIAS'
   | 'CONFIRMANDO_CANCELACION_VIAJE'
@@ -47,6 +48,8 @@ interface SesionClienteWhatsApp {
   destinoLon?: number;
   distanciaKm?: number;
   precioEstimado?: number;
+  cotizacionId?: string;
+  notasCoordinador?: string;
   notaOrigenRemoto?: string;
   preferenciaSexoChofer?: 'INDISTINTO' | 'FEMENINO' | 'MASCULINO';
   conMascota?: boolean;
@@ -108,6 +111,7 @@ async function enviarResumenCotizacionWhatsApp(cleanFrom: string, sesion: Sesion
   const precioEstimado = sesion.precioEstimado || 3500;
   const notaOrigenRemoto = sesion.notaOrigenRemoto || '';
   const prefsTexto = formatearLineasPreferencias(sesion);
+  const notaCoordTexto = sesion.notasCoordinador ? `📝 *Nota de la central:* ${sesion.notasCoordinador}\n` : '';
 
   if (sesion.esReserva && sesion.fechaHoraTexto) {
     const resumenReserva =
@@ -119,7 +123,8 @@ async function enviarResumenCotizacionWhatsApp(cleanFrom: string, sesion: Sesion
       `📏 *Distancia:* ~${dist} km\n` +
       notaOrigenRemoto +
       prefsTexto +
-      `💵 *Precio estimado:* *$${precioEstimado.toLocaleString('es-AR')}* _(Efectivo)_\n` +
+      notaCoordTexto +
+      `💵 *Precio ${sesion.cotizacionId ? 'cotizado por central' : 'estimado'}:* *$${precioEstimado.toLocaleString('es-AR')}* _(Efectivo)_\n` +
       `━━━━━━━━━━━━━━━━━━━\n` +
       `¿Confirmás la reserva?`;
 
@@ -143,7 +148,8 @@ async function enviarResumenCotizacionWhatsApp(cleanFrom: string, sesion: Sesion
     `📏 *Distancia:* ~${dist} km\n` +
     notaOrigenRemoto +
     prefsTexto +
-    `💵 *Precio estimado:* *$${precioEstimado.toLocaleString('es-AR')}* _(Efectivo)_\n` +
+    notaCoordTexto +
+    `💵 *Precio ${sesion.cotizacionId ? 'cotizado por central' : 'estimado'}:* *$${precioEstimado.toLocaleString('es-AR')}* _(Efectivo)_\n` +
     `━━━━━━━━━━━━━━━━━━━\n` +
     `¿Deseas solicitar el móvil ahora?`;
 
@@ -161,6 +167,96 @@ async function enviarResumenCotizacionWhatsApp(cleanFrom: string, sesion: Sesion
 
 // Almacenamiento en memoria de sesiones activas (expiran a los 30 minutos de inactividad)
 const sesionesMap = new Map<string, SesionClienteWhatsApp>();
+
+async function solicitarCotizacionLargaDistanciaWhatsApp(params: {
+  cleanFrom: string;
+  sesion: SesionClienteWhatsApp;
+  cliente: any;
+  remiseriaId: string;
+  nombreMostrado: string;
+  distViajeKm: number;
+  distFacturableKm: number;
+  notaOrigenRemoto: string;
+}) {
+  const { cleanFrom, sesion, cliente, remiseriaId, nombreMostrado, distFacturableKm, notaOrigenRemoto } = params;
+  const origenDetallado =
+    sesion.origenLat && sesion.origenLon ? `${sesion.origenLat},${sesion.origenLon}` : null;
+  const destinoDetallado =
+    sesion.destinoLat && sesion.destinoLon ? `${sesion.destinoLat},${sesion.destinoLon}` : null;
+
+  const cotizacion = await prisma.cotizacionLargaDistancia.create({
+    data: {
+      remiseriaId,
+      canal: 'WHATSAPP',
+      clienteId: cliente?.id || null,
+      clienteNombre: nombreMostrado || sesion.nombre || 'Pasajero WhatsApp',
+      clienteTelefono: cleanFrom,
+      origen: sesion.origen || 'Origen solicitado por WhatsApp',
+      destino: sesion.destino || 'Destino solicitado por WhatsApp',
+      origenDetallado,
+      destinoDetallado,
+      distanciaKm: distFacturableKm,
+      tiempoEstimado: Math.max(20, Math.round(distFacturableKm * 1.1)),
+      metodoPago: 'EFECTIVO',
+      preferenciaSexoChofer:
+        sesion.preferenciaSexoChofer ||
+        (cliente?.preferenciaSexoChofer as string) ||
+        'INDISTINTO',
+      conMascota: Boolean(sesion.conMascota),
+      conSillaRuedas: Boolean(sesion.conSillaRuedas),
+      cantidadPasajeros: 1,
+      esReserva: Boolean(sesion.esReserva),
+      tipoReserva: sesion.tipoReserva || null,
+      fechaInicioReserva: sesion.fechaHoraReserva || null,
+      horaInicioReserva: sesion.horaInicioStr || null,
+      fechaReservaTexto: sesion.fechaHoraTexto || null,
+      diasSemanaReserva:
+        sesion.diasSemanaReserva && sesion.diasSemanaReserva.length > 0
+          ? JSON.stringify(sesion.diasSemanaReserva)
+          : null,
+      estado: 'PENDIENTE_PRECIO',
+    },
+  });
+
+  sesion.estado = 'ESPERANDO_COTIZACION_COORDINADOR';
+  sesion.cotizacionId = cotizacion.id;
+  sesion.distanciaKm = distFacturableKm;
+  sesion.precioEstimado = undefined;
+  sesion.notasCoordinador = undefined;
+  sesion.notaOrigenRemoto = notaOrigenRemoto;
+
+  try {
+    const { getIO } = await import('../lib/socket');
+    const io = getIO();
+    io.to(remiseriaId).emit('cotizacion_larga_distancia_solicitada', cotizacion);
+  } catch (sErr) {
+    console.warn('Socket aviso cotización larga distancia WhatsApp:', sErr);
+  }
+
+  const textoEspera =
+    `🛣️ *Viaje de Larga Distancia (~${distFacturableKm} km)*\n` +
+    `━━━━━━━━━━━━━━━━━━━\n` +
+    (sesion.esReserva && sesion.fechaHoraTexto
+      ? `🗓️ *Reserva:* ${sesion.fechaHoraTexto}\n`
+      : '') +
+    `🟢 *Origen:* ${sesion.origen}\n` +
+    `🔴 *Destino:* ${sesion.destino}\n` +
+    notaOrigenRemoto +
+    `━━━━━━━━━━━━━━━━━━━\n` +
+    `⏳ *Estamos cotizando tu viaje con nuestra central.*\n` +
+    `Como supera los ${UMBRAL_LARGA_DISTANCIA_KM} km, nuestro coordinador revisará el recorrido y te enviaremos el importe exacto por aquí en unos instantes.\n\n` +
+    `_No se asignará ningún móvil hasta que recibas el precio y lo confirmes._`;
+
+  return await whatsappService.enviarBotones(
+    cleanFrom,
+    textoEspera,
+    [
+      { id: 'BTN_CANCELAR', title: '❌ Cancelar Solicitud' },
+      { id: 'BTN_OPERADOR', title: '📞 Hablar Central' },
+    ],
+    'Cotización en Curso'
+  );
+}
 
 // Almacenamiento en memoria de pausas para atención humana directa con el coordinador (10 min con cronómetro)
 const pausasHumanasMap = new Map<string, { hasta: Date; nombre?: string; timerId?: NodeJS.Timeout }>();
@@ -1416,6 +1512,8 @@ export const whatsappBotService = {
                 preferenciaSexoChofer: 'INDISTINTO',
                 conMascota: viajePend.conMascota,
                 conSillaRuedas: viajePend.conSillaRuedas,
+                clienteId: viajePend.clienteId,
+                clienteTelefono: viajePend.clienteTelefono,
               }
             ).catch(() => {});
           } catch {}
@@ -1522,6 +1620,80 @@ export const whatsappBotService = {
       sesion.estado !== 'CONFIRMANDO_CANCELACION_RESERVA' &&
       (actionId === 'BTN_CANCELAR' || textoLower === 'cancelar' || textoLower === 'salir')
     ) {
+      // Si tenía una cotización de larga distancia activa en esta sesión (o en BD tras expirar TTL/reinicio), marcarla CANCELADA
+      try {
+        let targetCotId: string | null = sesion.cotizacionId || null;
+        let targetRemiseriaId: string = remiseriaId;
+        let targetClienteId: string | null = cliente?.id || null;
+        let targetOrigen: string | undefined = sesion.origen;
+        let targetDestino: string | undefined = sesion.destino;
+        let targetDistanciaKm: number | undefined = sesion.distanciaKm;
+
+        if (!targetCotId) {
+          const orFilter: any[] = [{ clienteTelefono: cleanFrom }];
+          if (cleanFrom.length >= 8) {
+            orFilter.push({ clienteTelefono: { contains: cleanFrom.slice(-8) } });
+          }
+          if (cliente?.id) {
+            orFilter.push({ clienteId: cliente.id });
+          }
+
+          let cotActiva = await prisma.cotizacionLargaDistancia.findFirst({
+            where: {
+              canal: 'WHATSAPP',
+              estado: 'COTIZADA',
+              OR: orFilter,
+            },
+            orderBy: { cotizadaEn: 'desc' },
+          });
+
+          if (!cotActiva) {
+            cotActiva = await prisma.cotizacionLargaDistancia.findFirst({
+              where: {
+                canal: 'WHATSAPP',
+                estado: 'PENDIENTE_PRECIO',
+                OR: orFilter,
+              },
+              orderBy: { createdAt: 'desc' },
+            });
+          }
+
+          if (cotActiva) {
+            targetCotId = cotActiva.id;
+            targetRemiseriaId = cotActiva.remiseriaId || remiseriaId;
+            targetClienteId = cotActiva.clienteId || cliente?.id || null;
+            targetOrigen = cotActiva.origen;
+            targetDestino = cotActiva.destino;
+            targetDistanciaKm = cotActiva.distanciaKm;
+          }
+        }
+
+        if (targetCotId) {
+          const cotCancelada = await prisma.cotizacionLargaDistancia.updateMany({
+            where: {
+              id: targetCotId,
+              estado: { in: ['PENDIENTE_PRECIO', 'COTIZADA'] },
+            },
+            data: { estado: 'CANCELADA' },
+          });
+          if (cotCancelada.count > 0 && targetRemiseriaId) {
+            const { getIO } = await import('../lib/socket');
+            getIO().to(targetRemiseriaId).emit('cotizacion_larga_distancia_respondida', {
+              cotizacionId: targetCotId,
+              remiseriaId: targetRemiseriaId,
+              clienteId: targetClienteId,
+              canal: 'WHATSAPP',
+              estado: 'CANCELADA',
+              precioAsignado: null,
+              notasCoordinador: 'Cancelada por el cliente desde WhatsApp',
+              origen: targetOrigen,
+              destino: targetDestino,
+              distanciaKm: targetDistanciaKm,
+            });
+          }
+        }
+      } catch {}
+
       // Si el usuario está en IDLE (no está armando una cotización) y escribe "cancelar",
       // verificar primero si tiene un pedido o reserva activa en curso para cancelarla realmente en central
       if (sesion.estado === 'IDLE' && actionId !== 'BTN_CANCELAR' && textoLower === 'cancelar') {
@@ -1797,6 +1969,72 @@ export const whatsappBotService = {
           cleanFrom,
           `🗓️ *Reserva para:* ${parseResult.fechaTexto}\n\n📍 *¿Dónde te pasamos a buscar?*\nPodés escribir la dirección o mandar otro audio diciendo el lugar:`
         );
+      }
+    }
+
+    // ==============================================================================
+    // 3b. RESILIENCIA ANTE REINICIO / TTL PARA COTIZACIÓN >= 20 KM YA RESPONDIDA
+    // ==============================================================================
+    if (
+      sesion.estado === 'IDLE' &&
+      (actionId === 'BTN_CONFIRMAR' ||
+        actionId === 'BTN_CONFIRMAR_RESERVA' ||
+        actionId === 'BTN_PREFERENCIAS' ||
+        textoLower === 'si' ||
+        textoLower === 'sí' ||
+        textoLower.includes('confirmar') ||
+        textoLower.includes('confirmo'))
+    ) {
+      const dosHorasAtras = new Date(Date.now() - 2 * 60 * 60 * 1000);
+      const cotCotizada = await prisma.cotizacionLargaDistancia.findFirst({
+        where: {
+          canal: 'WHATSAPP',
+          estado: 'COTIZADA',
+          cotizadaEn: { gte: dosHorasAtras },
+          OR: [
+            { clienteTelefono: cleanFrom },
+            ...(cleanFrom.length >= 8 ? [{ clienteTelefono: { contains: cleanFrom.slice(-8) } }] : []),
+            ...(cliente?.id ? [{ clienteId: cliente.id }] : []),
+          ],
+        },
+        orderBy: { cotizadaEn: 'desc' },
+      });
+
+      if (cotCotizada && cotCotizada.precioAsignado && cotCotizada.precioAsignado > 0) {
+        sesion.estado = 'CONFIRMANDO_COTIZACION';
+        sesion.cotizacionId = cotCotizada.id;
+        sesion.origen = cotCotizada.origen;
+        sesion.destino = cotCotizada.destino;
+        if (cotCotizada.origenDetallado?.includes(',')) {
+          const [latO, lonO] = cotCotizada.origenDetallado.split(',').map(Number);
+          if (!isNaN(latO) && !isNaN(lonO)) {
+            sesion.origenLat = latO;
+            sesion.origenLon = lonO;
+          }
+        }
+        if (cotCotizada.destinoDetallado?.includes(',')) {
+          const [latD, lonD] = cotCotizada.destinoDetallado.split(',').map(Number);
+          if (!isNaN(latD) && !isNaN(lonD)) {
+            sesion.destinoLat = latD;
+            sesion.destinoLon = lonD;
+          }
+        }
+        sesion.distanciaKm = cotCotizada.distanciaKm;
+        sesion.precioEstimado = cotCotizada.precioAsignado;
+        sesion.notasCoordinador = cotCotizada.notasCoordinador || undefined;
+        sesion.esReserva = cotCotizada.esReserva;
+        sesion.tipoReserva = (cotCotizada.tipoReserva as 'UNICA' | 'PERIODICA' | undefined) || undefined;
+        sesion.fechaHoraReserva = cotCotizada.fechaInicioReserva || undefined;
+        sesion.horaInicioStr = cotCotizada.horaInicioReserva || undefined;
+        sesion.fechaHoraTexto = cotCotizada.fechaReservaTexto || undefined;
+        if (cotCotizada.diasSemanaReserva) {
+          try {
+            sesion.diasSemanaReserva = JSON.parse(cotCotizada.diasSemanaReserva);
+          } catch {}
+        }
+        sesion.preferenciaSexoChofer = (cotCotizada.preferenciaSexoChofer as any) || sesion.preferenciaSexoChofer;
+        sesion.conMascota = cotCotizada.conMascota;
+        sesion.conSillaRuedas = cotCotizada.conSillaRuedas;
       }
     }
 
@@ -2138,6 +2376,22 @@ export const whatsappBotService = {
           baseLon: remiseria?.longitud,
         });
         const distFacturable = ajusteRemoto.distanciaFacturableKm;
+        const notaOrigenRemoto = ajusteRemoto.esOrigenRemoto
+          ? `🚗 _Incluye traslado del móvil desde base (Chivilcoy)_\n`
+          : '';
+
+        if (dist >= UMBRAL_LARGA_DISTANCIA_KM || distFacturable >= UMBRAL_LARGA_DISTANCIA_KM) {
+          return await solicitarCotizacionLargaDistanciaWhatsApp({
+            cleanFrom,
+            sesion,
+            cliente,
+            remiseriaId,
+            nombreMostrado,
+            distViajeKm: dist,
+            distFacturableKm: distFacturable,
+            notaOrigenRemoto,
+          });
+        }
 
         // Cálculo de precio según tarifario vigente de la remisería
         const kmAdicionales = Math.max(0, distFacturable - 1);
@@ -2146,12 +2400,9 @@ export const whatsappBotService = {
 
         sesion.distanciaKm = distFacturable;
         sesion.precioEstimado = precioEstimado;
+        sesion.cotizacionId = undefined;
+        sesion.notasCoordinador = undefined;
         sesion.estado = 'CONFIRMANDO_COTIZACION';
-
-        const notaOrigenRemoto = ajusteRemoto.esOrigenRemoto
-          ? `🚗 _Incluye traslado del móvil desde base (Chivilcoy)_\n`
-          : '';
-
         sesion.notaOrigenRemoto = notaOrigenRemoto;
         return await enviarResumenCotizacionWhatsApp(cleanFrom, sesion);
       }
@@ -2216,6 +2467,22 @@ export const whatsappBotService = {
             baseLon: remiseria?.longitud,
           });
           const distFacturable2 = ajusteRemoto2.distanciaFacturableKm;
+          const notaOrigenRemoto2 = ajusteRemoto2.esOrigenRemoto
+            ? `🚗 _Incluye traslado del móvil desde base (Chivilcoy)_\n`
+            : '';
+
+          if (dist >= UMBRAL_LARGA_DISTANCIA_KM || distFacturable2 >= UMBRAL_LARGA_DISTANCIA_KM) {
+            return await solicitarCotizacionLargaDistanciaWhatsApp({
+              cleanFrom,
+              sesion,
+              cliente,
+              remiseriaId,
+              nombreMostrado,
+              distViajeKm: dist,
+              distFacturableKm: distFacturable2,
+              notaOrigenRemoto: notaOrigenRemoto2,
+            });
+          }
 
           const kmAdicionales = Math.max(0, distFacturable2 - 1);
           const precioGpsPuro = bajadaBandera + kmAdicionales * valorKm;
@@ -2223,12 +2490,9 @@ export const whatsappBotService = {
 
           sesion.distanciaKm = distFacturable2;
           sesion.precioEstimado = precioEstimado;
+          sesion.cotizacionId = undefined;
+          sesion.notasCoordinador = undefined;
           sesion.estado = 'CONFIRMANDO_COTIZACION';
-
-          const notaOrigenRemoto2 = ajusteRemoto2.esOrigenRemoto
-            ? `🚗 _Incluye traslado del móvil desde base (Chivilcoy)_\n`
-            : '';
-
           sesion.notaOrigenRemoto = notaOrigenRemoto2;
           return await enviarResumenCotizacionWhatsApp(cleanFrom, sesion);
         } else if (esNegativo) {
@@ -2271,6 +2535,22 @@ export const whatsappBotService = {
             baseLon: remiseria?.longitud,
           });
           const distFacturable3 = ajusteRemoto3.distanciaFacturableKm;
+          const notaOrigenRemoto3 = ajusteRemoto3.esOrigenRemoto
+            ? `🚗 _Incluye traslado del móvil desde base (Chivilcoy)_\n`
+            : '';
+
+          if (dist >= UMBRAL_LARGA_DISTANCIA_KM || distFacturable3 >= UMBRAL_LARGA_DISTANCIA_KM) {
+            return await solicitarCotizacionLargaDistanciaWhatsApp({
+              cleanFrom,
+              sesion,
+              cliente,
+              remiseriaId,
+              nombreMostrado,
+              distViajeKm: dist,
+              distFacturableKm: distFacturable3,
+              notaOrigenRemoto: notaOrigenRemoto3,
+            });
+          }
 
           const kmAdicionales = Math.max(0, distFacturable3 - 1);
           const precioGpsPuro = bajadaBandera + kmAdicionales * valorKm;
@@ -2278,12 +2558,9 @@ export const whatsappBotService = {
 
           sesion.distanciaKm = distFacturable3;
           sesion.precioEstimado = precioEstimado;
+          sesion.cotizacionId = undefined;
+          sesion.notasCoordinador = undefined;
           sesion.estado = 'CONFIRMANDO_COTIZACION';
-
-          const notaOrigenRemoto3 = ajusteRemoto3.esOrigenRemoto
-            ? `🚗 _Incluye traslado del móvil desde base (Chivilcoy)_\n`
-            : '';
-
           sesion.notaOrigenRemoto = notaOrigenRemoto3;
           return await enviarResumenCotizacionWhatsApp(cleanFrom, sesion);
         } else {
@@ -2296,6 +2573,17 @@ export const whatsappBotService = {
             ]
           );
         }
+      }
+
+      case 'ESPERANDO_COTIZACION_COORDINADOR': {
+        return await whatsappService.enviarBotones(
+          cleanFrom,
+          `⏳ *Nuestro coordinador está cotizando tu viaje de larga distancia* (~${sesion.distanciaKm || 20} km).\n\nEn cuanto confirme el importe te lo enviaremos por acá para que puedas confirmarlo o cancelarlo.`,
+          [
+            { id: 'BTN_CANCELAR', title: '❌ Cancelar Solicitud' },
+            { id: 'BTN_OPERADOR', title: '📞 Hablar Central' },
+          ]
+        );
       }
 
       case 'CONFIRMANDO_COTIZACION': {
@@ -2517,10 +2805,23 @@ export const whatsappBotService = {
           conMascota: Boolean(sesion.conMascota),
           conSillaRuedas: Boolean(sesion.conSillaRuedas),
           observaciones: `Reserva ${esPeriodica ? 'periódica ' : ''}programada por WhatsApp Bot (${fechaTexto}). Est: $${precio.toLocaleString('es-AR')}`,
+          precioEstimado: sesion.precioEstimado ?? null,
           remiseriaId,
           clienteId: clienteExistente?.id || null,
         },
       });
+
+      if (sesion.cotizacionId) {
+        await prisma.cotizacionLargaDistancia
+          .update({
+            where: { id: sesion.cotizacionId },
+            data: {
+              estado: 'ACEPTADA',
+              reservaId: reserva.id,
+            },
+          })
+          .catch(() => {});
+      }
 
       // Resetear estado de la sesión
       resetSesion(cleanFrom);
@@ -2644,6 +2945,7 @@ export const whatsappBotService = {
           remiseriaId,
           origenDetallado,
           destinoDetallado,
+          distanciaKmConPasajero: sesion.distanciaKm ?? null,
           trackingToken,
           codigoPin,
           metodoPago: 'EFECTIVO',
@@ -2655,6 +2957,18 @@ export const whatsappBotService = {
           remiseria: true,
         },
       });
+
+      if (sesion.cotizacionId) {
+        await prisma.cotizacionLargaDistancia
+          .update({
+            where: { id: sesion.cotizacionId },
+            data: {
+              estado: 'ACEPTADA',
+              viajeId: viaje.id,
+            },
+          })
+          .catch(() => {});
+      }
 
       // Resetear estado de la sesión
       resetSesion(cleanFrom);
@@ -2690,6 +3004,8 @@ export const whatsappBotService = {
             preferenciaSexoChofer: prefSexoFinal,
             conMascota: conMascotaFinal,
             conSillaRuedas: conSillaRuedasFinal,
+            clienteId: clienteExistente?.id || null,
+            clienteTelefono: cleanFrom,
           }
         ).catch(() => {});
       } catch {}
@@ -3598,6 +3914,78 @@ export const whatsappBotService = {
       console.warn('Aviso enviando saludo de cumpleaños por WhatsApp:', err);
       return false;
     }
+  },
+
+  /**
+   * Notifica al cliente por WhatsApp cuando el coordinador responde una cotización de larga distancia (>= 20 km)
+   */
+  async notificarPrecioCotizacionLargaDistancia(cotizacion: {
+    id: string;
+    clienteTelefono?: string | null;
+    clienteNombre?: string | null;
+    origen: string;
+    destino: string;
+    origenDetallado?: string | null;
+    destinoDetallado?: string | null;
+    distanciaKm: number;
+    precioAsignado?: number | null;
+    notasCoordinador?: string | null;
+    esReserva?: boolean;
+    tipoReserva?: string | null;
+    fechaInicioReserva?: Date | null;
+    horaInicioReserva?: string | null;
+    fechaReservaTexto?: string | null;
+    diasSemanaReserva?: string | null;
+    preferenciaSexoChofer?: string | null;
+    conMascota?: boolean;
+    conSillaRuedas?: boolean;
+  }) {
+    if (!cotizacion.clienteTelefono || !cotizacion.precioAsignado || cotizacion.precioAsignado <= 0) {
+      return false;
+    }
+
+    const cleanFrom = whatsappService.formatearNumero(cotizacion.clienteTelefono);
+    const sesion = getSesion(cleanFrom);
+    sesion.estado = 'CONFIRMANDO_COTIZACION';
+    sesion.cotizacionId = cotizacion.id;
+    sesion.nombre = cotizacion.clienteNombre || sesion.nombre || 'Pasajero';
+    sesion.origen = cotizacion.origen;
+    sesion.destino = cotizacion.destino;
+    if (cotizacion.origenDetallado?.includes(',')) {
+      const [latO, lonO] = cotizacion.origenDetallado.split(',').map(Number);
+      if (!isNaN(latO) && !isNaN(lonO)) {
+        sesion.origenLat = latO;
+        sesion.origenLon = lonO;
+      }
+    }
+    if (cotizacion.destinoDetallado?.includes(',')) {
+      const [latD, lonD] = cotizacion.destinoDetallado.split(',').map(Number);
+      if (!isNaN(latD) && !isNaN(lonD)) {
+        sesion.destinoLat = latD;
+        sesion.destinoLon = lonD;
+      }
+    }
+    sesion.distanciaKm = cotizacion.distanciaKm;
+    sesion.precioEstimado = cotizacion.precioAsignado;
+    sesion.notasCoordinador = cotizacion.notasCoordinador || undefined;
+    sesion.esReserva = Boolean(cotizacion.esReserva);
+    sesion.tipoReserva = (cotizacion.tipoReserva as 'UNICA' | 'PERIODICA' | undefined) || undefined;
+    sesion.fechaHoraReserva = cotizacion.fechaInicioReserva || undefined;
+    sesion.horaInicioStr = cotizacion.horaInicioReserva || undefined;
+    sesion.fechaHoraTexto = cotizacion.fechaReservaTexto || undefined;
+    if (cotizacion.diasSemanaReserva) {
+      try {
+        sesion.diasSemanaReserva = JSON.parse(cotizacion.diasSemanaReserva);
+      } catch {}
+    }
+    if (cotizacion.preferenciaSexoChofer) {
+      sesion.preferenciaSexoChofer = cotizacion.preferenciaSexoChofer as any;
+    }
+    sesion.conMascota = Boolean(cotizacion.conMascota);
+    sesion.conSillaRuedas = Boolean(cotizacion.conSillaRuedas);
+
+    await enviarResumenCotizacionWhatsApp(cleanFrom, sesion);
+    return true;
   },
 
   /**

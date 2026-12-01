@@ -7,7 +7,7 @@ import dotenv from 'dotenv';
 import { validationResult } from 'express-validator';
 import http from 'http';
 import zlib from 'zlib';
-import { initSocket } from './lib/socket';
+import { initSocket, corsOriginValidator } from './lib/socket';
 import { prisma } from './lib/prisma';
 import { iniciarServicioRecordatorioART } from './services/artReminderService';
 import { iniciarServicioReservasAutomaticas } from './services/reservaSchedulerService';
@@ -84,19 +84,7 @@ app.use((req, res, next) => {
 
 // Configuración de CORS
 app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin) return callback(null, true);
-    if (
-      process.env.NODE_ENV !== 'production' ||
-      /^https:\/\/([a-z0-9-]+\.)?brunoremises\.com\.ar$/i.test(origin) ||
-      /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin) ||
-      /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:[0-9]+)?$/i.test(origin) ||
-      (process.env.FRONTEND_URL && origin === process.env.FRONTEND_URL)
-    ) {
-      return callback(null, true);
-    }
-    return callback(new Error('Bloqueado por CORS: ' + origin));
-  },
+  origin: corsOriginValidator,
   credentials: true
 }));
 

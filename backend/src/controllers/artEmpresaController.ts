@@ -4,6 +4,7 @@ import { AuthenticatedRequest } from '../types';
 import { redondearKmArt } from '../lib/pricingUtils';
 import { encryptPortalPassword, sincronizarPortalArt } from '../services/felevalSyncService';
 import { getDuenioRemiseriasInfo } from '../lib/duenioLookupCache';
+import { enviarAvisoViajeAsignadoOffline } from '../services/driverAssignmentNotificationService';
 
 async function resolveRemiseriaId(req: AuthenticatedRequest): Promise<string | null> {
   const userId = req.user?.id;
@@ -741,12 +742,15 @@ export const artEmpresaController = {
         }
       }
 
+      const rolAsignador = req.user?.rol || 'DUENIO';
+
       const viajeModificado = await prisma.viaje.update({
         where: { id: viajeId },
         data: {
           artEmpresaId: artEmpresaId || null,
           numeroSiniestro: numeroSiniestro !== undefined ? numeroSiniestro : viaje.numeroSiniestro,
-          precio: precioActualizado
+          precio: precioActualizado,
+          ...(artEmpresaId && viaje.choferId ? { asignadoPorRol: rolAsignador } : {})
         },
         include: {
           artEmpresa: true,
@@ -755,9 +759,19 @@ export const artEmpresaController = {
         }
       });
 
+      let notificacionChofer = null;
+      if (artEmpresaId && viajeModificado.choferId && viajeModificado.chofer && (!viajeModificado.chofer.isOnline || rolAsignador === 'DUENIO')) {
+        notificacionChofer = await enviarAvisoViajeAsignadoOffline({
+          chofer: viajeModificado.chofer,
+          viaje: viajeModificado,
+          asignadoPorRol: rolAsignador,
+        });
+      }
+
       return res.json({
         success: true,
         data: viajeModificado,
+        notificacionChofer,
         message: artEmpresaId 
           ? `Viaje asignado a ART exitosamente` 
           : 'Asignación de ART removida del viaje'
@@ -911,6 +925,7 @@ export const artEmpresaController = {
       const parsedPrecio = parseFloat(precio) || 0;
       const parsedPrecioArt = parseFloat(precioArt) || 0;
       const parsedDistancia = redondearKmArt(parseFloat(distanciaKm) || 0);
+      const rolAsignador = req.user?.rol || 'DUENIO';
 
       const nuevoViaje = await prisma.viaje.create({
         data: {
@@ -933,7 +948,8 @@ export const artEmpresaController = {
           observaciones: observaciones ? String(observaciones).trim() : null,
           prioridad: 'ALTA',
           estado: 'ACEPTADO', // Directamente aceptado y asignado por el dueño
-          motivoReasignacion: 'ASIGNADO_POR_DUENIO'
+          motivoReasignacion: rolAsignador === 'DUENIO' ? 'ASIGNADO_POR_DUENIO' : 'ASIGNADO_POR_COORDINACION',
+          asignadoPorRol: rolAsignador
         },
         include: {
           artEmpresa: true,
@@ -954,6 +970,7 @@ export const artEmpresaController = {
           io.to(remiseriaId).emit('viaje_programado_art_asignado', {
             choferId,
             viajeId: nuevoViaje.id,
+            asignadoPorRol: rolAsignador,
             artNombre: nuevoViaje.artEmpresa?.nombre,
             numeroSiniestro: nuevoViaje.numeroSiniestro,
             clienteNombre: nuevoViaje.clienteNombre,
@@ -986,8 +1003,12 @@ export const artEmpresaController = {
           io.to(remiseriaId).emit('viaje_estado_actualizado', {
             viajeId: nuevoViaje.id,
             estado: 'ACEPTADO',
+            asignadoPorRol: rolAsignador,
             esProgramadoArt: true,
-            mensaje: `Viaje ART asignado por el Dueño a ${nuevoViaje.chofer?.nombre || 'Chofer'} (Salida ${nuevoViaje.horaSalidaChofer} hs / Turno ${nuevoViaje.horaTurno || ''} hs)`,
+            mensaje:
+              rolAsignador === 'DUENIO'
+                ? `Viaje ART asignado por el dueño a ${nuevoViaje.chofer?.nombre || 'Chofer'} (Salida ${nuevoViaje.horaSalidaChofer} hs / Turno ${nuevoViaje.horaTurno || ''} hs)`
+                : `Viaje ART asignado por la coordinación a ${nuevoViaje.chofer?.nombre || 'Chofer'} (Salida ${nuevoViaje.horaSalidaChofer} hs / Turno ${nuevoViaje.horaTurno || ''} hs)`,
             viaje: nuevoViaje
           });
         }
@@ -995,9 +1016,16 @@ export const artEmpresaController = {
         console.error('Error al emitir sockets de viaje ART:', sockErr);
       }
 
+      const notificacionChofer = await enviarAvisoViajeAsignadoOffline({
+        chofer,
+        viaje: nuevoViaje,
+        asignadoPorRol: rolAsignador,
+      });
+
       return res.status(201).json({
         success: true,
         data: nuevoViaje,
+        notificacionChofer,
         message: `Viaje de ART para ${nuevoViaje.clienteNombre} asignado exitosamente a ${chofer.nombre} ${chofer.apellido}`
       });
     } catch (error) {
@@ -1101,6 +1129,7 @@ export const artEmpresaController = {
       const choferAnteriorId = viaje.choferId;
       const vehiculoIdFinal = nuevoChofer.vehiculoId || viaje.vehiculoId;
       const motivoFinal = motivo || 'Avería / rotura de vehículo antes de salir';
+      const rolReasignador = req.user?.rol || 'DUENIO';
 
       const viajeActualizado = await prisma.viaje.update({
         where: { id: viajeId },
@@ -1109,6 +1138,7 @@ export const artEmpresaController = {
           choferId: nuevoChoferId,
           vehiculoId: vehiculoIdFinal,
           motivoReasignacion: motivoFinal,
+          asignadoPorRol: rolReasignador,
           ...(horaSalidaChofer ? { horaSalidaChofer: String(horaSalidaChofer).trim() } : {}),
           estado: 'ACEPTADO'
         },
@@ -1138,6 +1168,7 @@ export const artEmpresaController = {
           io.to(viaje.remiseriaId).emit('viaje_programado_art_asignado', {
             choferId: nuevoChoferId,
             viajeId: viajeActualizado.id,
+            asignadoPorRol: rolReasignador,
             artNombre: viajeActualizado.artEmpresa?.nombre,
             numeroSiniestro: viajeActualizado.numeroSiniestro,
             clienteNombre: viajeActualizado.clienteNombre,
@@ -1155,6 +1186,7 @@ export const artEmpresaController = {
           io.to(viaje.remiseriaId).emit('viaje_estado_actualizado', {
             viajeId,
             estado: 'ACEPTADO',
+            asignadoPorRol: rolReasignador,
             mensaje: `Viaje ART reasignado a ${nuevoChofer.nombre} ${nuevoChofer.apellido}`,
             viaje: viajeActualizado
           });
@@ -1163,9 +1195,16 @@ export const artEmpresaController = {
         console.error('Error al emitir sockets en reasignación:', sockErr);
       }
 
+      const notificacionChofer = await enviarAvisoViajeAsignadoOffline({
+        chofer: nuevoChofer,
+        viaje: viajeActualizado,
+        asignadoPorRol: rolReasignador,
+      });
+
       return res.json({
         success: true,
         data: viajeActualizado,
+        notificacionChofer,
         message: `Viaje reasignado con éxito a ${nuevoChofer.nombre} ${nuevoChofer.apellido}`
       });
     } catch (error) {

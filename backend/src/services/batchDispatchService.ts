@@ -1,5 +1,6 @@
 import { prisma } from '../lib/prisma';
 import { getIO } from '../lib/socket';
+import { esParBloqueado, obtenerBloqueosActivosRemiseria } from '../lib/blockingUtils';
 
 export interface BatchMatch {
   viajeId: string;
@@ -178,6 +179,8 @@ export const batchDispatchService = {
   async calcularLoteOptimo(remiseriaId: string): Promise<BatchOptimizationResult> {
     const ahora = new Date();
 
+    const bloqueosActivos = await obtenerBloqueosActivosRemiseria(remiseriaId);
+
     // 1. Obtener viajes pendientes normales de la remisería (excluir viajes programados de ART)
     const viajesPendientes = await prisma.viaje.findMany({
       where: {
@@ -319,7 +322,14 @@ export const batchDispatchService = {
           const origenCoords = parsearCoordenadas(viaje.origenDetallado);
           const prefSexo = (viaje.preferenciaSexoChofer || 'INDISTINTO').toUpperCase();
           const sexoChofer = (chofer.sexo || 'MASCULINO').toUpperCase();
+          const parBloqueado = esParBloqueado(
+            bloqueosActivos,
+            chofer.id,
+            viaje.clienteId,
+            viaje.clienteTelefono || viaje.cliente?.telefono
+          );
           const cumpleRequisitos =
+            !parBloqueado &&
             (prefSexo === 'INDISTINTO' || prefSexo === sexoChofer) &&
             (!viaje.conMascota || Boolean(chofer.aceptaMascotas)) &&
             (!viaje.conSillaRuedas || Boolean(chofer.aceptaSillaRuedas));
@@ -595,7 +605,13 @@ export const batchDispatchService = {
           prefSexo === 'INDISTINTO' || prefSexo === sexoChofer;
         const cumpleMascota = !viaje.conMascota || Boolean(chofer.aceptaMascotas);
         const cumpleSillaRuedas = !viaje.conSillaRuedas || Boolean(chofer.aceptaSillaRuedas);
-        const cumpleRequisitos = cumplePreferenciaSexo && cumpleMascota && cumpleSillaRuedas;
+        const parBloqueado = esParBloqueado(
+          bloqueosActivos,
+          chofer.id,
+          viaje.clienteId,
+          viaje.clienteTelefono || viaje.cliente?.telefono
+        );
+        const cumpleRequisitos = !parBloqueado && cumplePreferenciaSexo && cumpleMascota && cumpleSillaRuedas;
 
         // Costo = ETA - (bonus espera pasajero) - (bonus desempate chofer: Criterio A fila + Criterio B recaudación + Criterio C parada)
         // Si no cumple algún requisito, asignar costo prohibitivo (1e9) para que el algoritmo Húngaro nunca lo empareje
@@ -766,7 +782,8 @@ export const batchDispatchService = {
         data: {
           choferId: chofer.id,
           vehiculoId: finalVehiculoId,
-          estado: 'PENDIENTE'
+          estado: 'PENDIENTE',
+          asignadoPorRol: coordinadorUserId ? 'COORDINADOR' : 'SISTEMA'
         },
         include: {
           cliente: {

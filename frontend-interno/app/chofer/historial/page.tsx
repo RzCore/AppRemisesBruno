@@ -4,10 +4,11 @@ import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { coordinadorDashboardService, choferService } from '@/lib/api';
+import { choferExtraService } from '@/lib/choferApi';
+import { PasajeroBloqueadoChofer } from '@/types/chofer';
 import {
   DollarSign,
   Calendar,
-  Fuel,
   FileText,
   User,
   Clock,
@@ -26,8 +27,27 @@ import {
   ChevronLeft,
   ChevronRight,
   Filter,
+  Ban,
+  ShieldCheck,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+
+const normalizarTel = (tel?: string | null): string | null => {
+  if (!tel) return null;
+  const digits = String(tel).replace(/\D/g, '');
+  return digits.length >= 6 ? digits : null;
+};
+
+const telefonosCoinciden = (a?: string | null, b?: string | null): boolean => {
+  const na = normalizarTel(a);
+  const nb = normalizarTel(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  if (na.length >= 8 && nb.length >= 8) {
+    return na.slice(-8) === nb.slice(-8);
+  }
+  return false;
+};
 
 type DateFilterType = 'TODOS' | 'HOY' | 'AYER' | 'SEMANA' | 'FECHA_EXACTA' | 'PERIODO';
 
@@ -59,6 +79,8 @@ export default function ChoferHistorialPage() {
   const [loadingViajes, setLoadingViajes] = useState(false);
   const [liquidaciones, setLiquidaciones] = useState<any[]>([]);
   const [loadingCierres, setLoadingCierres] = useState(false);
+  const [pasajerosBloqueados, setPasajerosBloqueados] = useState<PasajeroBloqueadoChofer[]>([]);
+  const [bloqueoLoadingId, setBloqueoLoadingId] = useState<string | null>(null);
 
   // Estados de acordeón
   const [expandedTurnos, setExpandedTurnos] = useState<Record<string, boolean>>({});
@@ -76,13 +98,17 @@ export default function ChoferHistorialPage() {
   const loadData = async () => {
     try {
       setLoadingViajes(true);
-      const [viajesRes, turnosRes] = await Promise.all([
+      const [viajesRes, turnosRes, bloqRes] = await Promise.all([
         choferService.getMisViajes(user?.chofer?.id),
         choferService.getMisTurnos(user?.chofer?.id),
+        choferExtraService.getPasajerosBloqueados(),
       ]);
 
       if (viajesRes.success && viajesRes.data) {
         setViajes(viajesRes.data);
+      }
+      if (bloqRes.success && Array.isArray(bloqRes.data)) {
+        setPasajerosBloqueados(bloqRes.data);
       }
       if (turnosRes.success && turnosRes.data) {
         setTurnos(turnosRes.data);
@@ -467,11 +493,79 @@ export default function ChoferHistorialPage() {
     });
   }, [liquidaciones, filterType, fechaExacta, fechaDesde, fechaHasta, searchTerm]);
 
+  const buscarBloqueoDeViaje = (v: any): PasajeroBloqueadoChofer | undefined => {
+    const cid = v.clienteId || v.cliente?.id || null;
+    const ctel = v.clienteTelefono || v.cliente?.telefono || null;
+    return pasajerosBloqueados.find((b) => {
+      if (cid && b.clienteId && b.clienteId === cid) return true;
+      if (ctel && b.clienteTelefono && telefonosCoinciden(ctel, b.clienteTelefono)) return true;
+      return false;
+    });
+  };
+
+  const handleToggleBloqueoPasajero = async (v: any) => {
+    const cid = v.clienteId || v.cliente?.id || undefined;
+    const ctel = v.clienteTelefono || v.cliente?.telefono || undefined;
+    if (!cid && !ctel) return;
+
+    const bloqueoExistente = buscarBloqueoDeViaje(v);
+    const nombre =
+      v.clienteNombre ||
+      (v.cliente ? `${v.cliente.nombre} ${v.cliente.apellido || ''}`.trim() : 'este pasajero');
+
+    if (bloqueoExistente) {
+      if (!window.confirm(`¿Querés desbloquear a ${nombre} para volver a aceptar sus viajes?`)) {
+        return;
+      }
+      setBloqueoLoadingId(v.id);
+      try {
+        const res = await choferExtraService.desbloquearPasajero(bloqueoExistente.id);
+        if (res.success) {
+          setPasajerosBloqueados((prev) => prev.filter((b) => b.id !== bloqueoExistente.id));
+          toast.success(`Pasajero desbloqueado (${nombre})`);
+        } else {
+          toast.error(res.message || 'No se pudo desbloquear al pasajero');
+        }
+      } finally {
+        setBloqueoLoadingId(null);
+      }
+    } else {
+      if (
+        !window.confirm(
+          `¿Confirmás que no querés volver a ir a buscar a ${nombre}? El sistema evitará asignarte viajes de este pasajero.`
+        )
+      ) {
+        return;
+      }
+      setBloqueoLoadingId(v.id);
+      try {
+        const res = await choferExtraService.bloquearPasajero({
+          viajeOrigenId: v.id,
+          clienteId: cid,
+          clienteTelefono: ctel,
+        });
+        if (res.success && res.data) {
+          setPasajerosBloqueados((prev) => [res.data!, ...prev]);
+          toast.success(`Bloqueado: no volverás a recibir viajes de ${nombre}`);
+        } else {
+          toast.error(res.message || 'No se pudo bloquear al pasajero');
+        }
+      } finally {
+        setBloqueoLoadingId(null);
+      }
+    }
+  };
+
   // Renderizar tarjeta individual de viaje
   const renderViajeCard = (v: any) => {
     const clienteLabel =
       v.clienteNombre ||
       (v.cliente ? `${v.cliente.nombre} ${v.cliente.apellido || ''}`.trim() : null);
+    const puedeBloquear = Boolean(
+      v.clienteId || v.cliente?.id || v.clienteTelefono || v.cliente?.telefono
+    );
+    const bloqueoActivo = puedeBloquear ? buscarBloqueoDeViaje(v) : undefined;
+    const telMostrado = v.clienteTelefono || v.cliente?.telefono;
 
     return (
       <div
@@ -552,6 +646,36 @@ export default function ChoferHistorialPage() {
                   {v.distanciaKmSinPasajero} km s/ pasajero
                 </span>
               )}
+            </div>
+          )}
+
+          {puedeBloquear && (
+            <div className="pt-1.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              <span className="text-[10px] text-gray-400 dark:text-slate-500 truncate">
+                {telMostrado ? `Tel: ${telMostrado}` : 'Pasajero registrado'}
+              </span>
+              <button
+                type="button"
+                disabled={bloqueoLoadingId === v.id}
+                onClick={() => handleToggleBloqueoPasajero(v)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+                  bloqueoActivo
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100'
+                    : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 hover:bg-rose-100'
+                }`}
+              >
+                {bloqueoActivo ? (
+                  <>
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Pasajero bloqueado (Desbloquear)</span>
+                  </>
+                ) : (
+                  <>
+                    <Ban className="w-3.5 h-3.5" />
+                    <span>No ir a buscar más</span>
+                  </>
+                )}
+              </button>
             </div>
           )}
         </div>

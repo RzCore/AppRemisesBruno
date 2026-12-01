@@ -57,14 +57,14 @@ const CLIENTE_STEPS: HelpStep[] = [
     ]
   },
   {
-    title: '4. Chat, cancelación y teléfonos de la central',
-    summary: 'Comunicate rápido con tu chofer o llamá directo a Remises Bruno.',
+    title: '4. Teléfonos de la central y cancelación',
+    summary: 'Llamá directo a Remises Bruno o cancelá tu pedido si cambiaste de planes.',
     icon: PhoneCall,
     colorClass: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400',
     details: [
-      'Durante un viaje asignado podés escribirle al chofer desde el chat integrado.',
-      'Si necesitás cancelar, hacelo cuanto antes para evitar cargos cuando el móvil ya está llegando.',
-      'En cualquier momento podés tocar "Teléfonos" arriba para llamar a la base (2346-427637 / 2346-433000).'
+      'Si necesitás cancelar tu viaje, hacelo cuanto antes desde la pantalla del viaje para evitar cargos cuando el móvil ya está llegando.',
+      'Cuando tenés un móvil asignado, podés llamar directo al chofer desde el botón de teléfono en la tarjeta del viaje.',
+      'En cualquier momento podés tocar "Teléfonos" arriba para llamar a la central (2346-427637 / 2346-433000).'
     ]
   },
   {

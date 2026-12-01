@@ -4,11 +4,11 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import { useAuth } from '@/contexts/AuthContext';
+import { useChofer } from '@/contexts/ChoferContext';
 import { toast } from 'react-hot-toast';
 import {
   buildGoogleMapsUrl,
   extractCoordsFromLocation,
-  extractGoogleMapsUrlFromChatText,
   isSharedLocationText,
 } from '@/lib/mapsLinkUtils';
 import {
@@ -22,48 +22,33 @@ import {
   Phone,
   Gauge,
   Clock,
-  Sparkles,
   X,
-  TrendingUp,
   Banknote,
   CreditCard,
   Check,
   Coffee,
   Play,
-  Pause,
-  Utensils,
-  MessageSquare,
-  Send,
   Plus,
   Compass,
   Star,
-  Sun,
   ShieldAlert,
-  Wifi,
   WifiOff,
   FileText,
   RotateCcw,
   ListOrdered,
-  Share2,
   ChevronDown,
   ChevronUp,
   Key,
   Delete,
-  ShieldCheck,
-  Bell,
   BellRing,
   Calendar,
+  Power,
+  Trash2,
 } from 'lucide-react';
-import { choferService, coordinadorDashboardService, pushService, getSocketUrl } from '@/lib/api';
-import {
-  subscribeToPushNotifications,
-  getCurrentPushSubscription,
-  getNotificationPermissionState,
-  isPushNotificationSupported,
-  forceAppCacheRefresh,
-} from '@/lib/pushNotifications';
-import { ResumenDocumentacion } from '@/types';
-import { io, Socket } from 'socket.io-client';
+import { choferService, coordinadorDashboardService } from '@/lib/api';
+import { choferExtraService } from '@/lib/choferApi';
+import { subscribeToPushNotifications } from '@/lib/pushNotifications';
+import ChoferPedidoPropioModal from '@/components/chofer/ChoferPedidoPropioModal';
 
 const ChoferRouteMap = dynamic(() => import('@/components/ChoferRouteMap'), {
   ssr: false,
@@ -74,58 +59,69 @@ const ChoferRouteMap = dynamic(() => import('@/components/ChoferRouteMap'), {
   ),
 });
 
-// Fórmula de Haversine para calcular distancia en kilómetros entre dos coordenadas GPS
-function calcularDistanciaKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371; // Radio de la Tierra en km
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
-
 export default function ChoferApp() {
   const { user } = useAuth();
+  const {
+    isActive,
+    setIsActiveState,
+    estadoInicializado,
+    isOffline,
+    viajeActual,
+    setViajeActualState: setViajeActual,
+    alertaViaje,
+    setAlertaViaje,
+    viajesProgramados,
+    reservasPropias,
+    alertaViajeArtProgramado,
+    setAlertaViajeArtProgramado,
+    alertaRecordatorioSalidaArt,
+    setAlertaRecordatorioSalidaArt,
+    documentacionResumen,
+    kmConPasajero,
+    kmSinPasajero,
+    kmTotalConectado,
+    enPausa,
+    setEnPausa,
+    motivoPausa,
+    setMotivoPausa,
+    setRechazosConsecutivos,
+    paradaVirtualEstado,
+    setParadaVirtualEstado,
+    viajeEnColaTabla,
+    viajeEnColaEncadenado,
+    setViajeEnColaEncadenado,
+    avisoLlegandoEnviado,
+    setAvisoLlegandoEnviado,
+    alertaEsperaMovimiento,
+    actionLoading,
+    setActionLoading,
+    actionLoadingRef,
+    acceptedAtRef,
+    previousViajeIdRef,
+    choferIdRef,
+    lastCoordsRef,
+    pendingDeltaRef,
+    tripDistanceRef,
+    viajeActualRef,
+    recordatoriosSalidaNotificadosRef,
+    isPushSubscribed,
+    subscribingPush,
+    handleActivarNotificaciones,
+    sincronizarEstado,
+    emitirUbicacionGps,
+    iniciarViajeArt,
+  } = useChofer();
 
-  const [isActive, setIsActive] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      const saved = localStorage.getItem('chofer_isActive');
-      return saved ? Boolean(JSON.parse(saved)) : false;
-    } catch {
-      return false;
-    }
-  });
-  const [estadoInicializado, setEstadoInicializado] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return localStorage.getItem('chofer_isActive') !== null;
-    } catch {
-      return false;
-    }
-  });
-  const [viajeActual, setViajeActual] = useState<any>(null);
-  const [alertaViaje, setAlertaViaje] = useState<any>(null);
-  const [viajesProgramados, setViajesProgramados] = useState<any[]>([]);
-  const [alertaViajeArtProgramado, setAlertaViajeArtProgramado] = useState<any | null>(null);
-  const [alertaRecordatorioSalidaArt, setAlertaRecordatorioSalidaArt] = useState<any | null>(null);
   const [viajesArtExpandidos, setViajesArtExpandidos] = useState(false);
   const [modalDetalleArt, setModalDetalleArt] = useState<any | null>(null);
-  const recordatoriosSalidaNotificadosRef = useRef<{ [viajeId: string]: number }>({});
-  const [viajesRechazados, setViajesRechazados] = useState<string[]>([]);
-  const [actionLoading, setActionLoading] = useState(false);
-  const [avisoLlegandoEnviado, setAvisoLlegandoEnviado] = useState(false);
   const [viajeExpandido, setViajeExpandido] = useState(false);
   const [navbarSlot, setNavbarSlot] = useState<HTMLElement | null>(null);
-
-  // Control y alertas de documentación (Seguro, VTV, Matafuego, Carnet)
-  const [documentacionResumen, setDocumentacionResumen] = useState<ResumenDocumentacion | null>(null);
   const [alertasDocExpandidas, setAlertasDocExpandidas] = useState(false);
+
+  // Modal de Pedidos Propios / Reservas Propias
+  const [modalPedidoPropioOpen, setModalPedidoPropioOpen] = useState(false);
+  const [pedidoPropioInitialMode, setPedidoPropioInitialMode] = useState<'INMEDIATO' | 'RESERVA'>('INMEDIATO');
+  const [reservaPropiaActionId, setReservaPropiaActionId] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -134,26 +130,10 @@ export default function ChoferApp() {
   }, []);
 
   useEffect(() => {
-    setAvisoLlegandoEnviado(false);
     setViajeExpandido(false);
-  }, [viajeActual?.id]);
-
-  useEffect(() => {
-    setViajeExpandido(false);
-    if (viajeActual?.estado === 'EN_CURSO') {
-      setIsChatChoferOpen(false);
-    }
-  }, [viajeActual?.estado]);
-
-  // Turno y Odometría
-  const [turnoActivo, setTurnoActivo] = useState<any>(null);
-  const [kmConPasajero, setKmConPasajero] = useState(0);
-  const [kmSinPasajero, setKmSinPasajero] = useState(0);
-  const [kmTotalConectado, setKmTotalConectado] = useState(0);
+  }, [viajeActual?.id, viajeActual?.estado]);
 
   // Pausa temporal de turno (Almuerzo / Baño / Combustible)
-  const [enPausa, setEnPausa] = useState(false);
-  const [motivoPausa, setMotivoPausa] = useState('Descanso');
   const [isPausaModalOpen, setIsPausaModalOpen] = useState(false);
   const [pausandoTurno, setPausandoTurno] = useState(false);
 
@@ -166,13 +146,9 @@ export default function ChoferApp() {
   const [observacionesPeajeChofer, setObservacionesPeajeChofer] = useState('');
   const [mostrarPeajesManual, setMostrarPeajesManual] = useState(false);
 
-  // Control de rechazos consecutivos (sanción al 2do rechazo seguido)
-  const [rechazosConsecutivos, setRechazosConsecutivos] = useState<number>(0);
-  const [modalConfirmarRechazoOpen, setModalConfirmarRechazoOpen] = useState<boolean>(false);
-
-  // Gastos de cierre de turno (por si olvidó cargar combustible/GNC u otros gastos)
+  // Gastos de cierre de turno — GNC seleccionado por defecto
   const [cierreCombustibleMonto, setCierreCombustibleMonto] = useState<string>('');
-  const [cierreCombustibleSubtipo, setCierreCombustibleSubtipo] = useState<'NAFTA_GASOIL' | 'GNC'>('NAFTA_GASOIL');
+  const [cierreCombustibleSubtipo, setCierreCombustibleSubtipo] = useState<'NAFTA_GASOIL' | 'GNC'>('GNC');
   const [cierreOtrosGastosMonto, setCierreOtrosGastosMonto] = useState<string>('');
   const [cierreOtrosGastosDesc, setCierreOtrosGastosDesc] = useState<string>('');
 
@@ -185,87 +161,11 @@ export default function ChoferApp() {
   const [isSearchingParadaChofer, setIsSearchingParadaChofer] = useState(false);
   const [isAddingStopChofer, setIsAddingStopChofer] = useState(false);
 
-  // Chat con el Pasajero
-  const [isChatChoferOpen, setIsChatChoferOpen] = useState(false);
-  const [chatChoferInput, setChatChoferInput] = useState('');
-  const [chatMensajesChofer, setChatMensajesChofer] = useState<any[]>([]);
-  const [isSendingChatChofer, setIsSendingChatChofer] = useState(false);
-
   // Modal de validación de código PIN de 4 dígitos (estilo Uber)
   const [isModalPinOpen, setIsModalPinOpen] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [validatingPin, setValidatingPin] = useState(false);
   const [pinError, setPinError] = useState('');
-
-  // Estado de notificaciones Push (pantalla bloqueada / segundo plano)
-  const [pushStatus, setPushStatus] = useState<'granted' | 'default' | 'denied' | 'unsupported'>('default');
-  const [isPushSubscribed, setIsPushSubscribed] = useState(false);
-  const [subscribingPush, setSubscribingPush] = useState(false);
-  const [probandoPush, setProbandoPush] = useState(false);
-  const [recargandoApp, setRecargandoApp] = useState(false);
-
-  const handleLimpiarYRecargar = async () => {
-    setRecargandoApp(true);
-    toast('Actualizando versión...', { icon: '🔄' });
-    await forceAppCacheRefresh();
-    window.location.reload();
-  };
-
-  useEffect(() => {
-    const checkPush = async () => {
-      if (!isPushNotificationSupported()) {
-        setPushStatus('unsupported');
-        return;
-      }
-      const perm = getNotificationPermissionState();
-      setPushStatus(perm === 'unsupported' ? 'unsupported' : perm);
-
-      const sub = await getCurrentPushSubscription();
-      setIsPushSubscribed(Boolean(sub));
-
-      // Si el chofer ya había dado permiso antes, asegurar que la suscripción esté activa en el backend
-      if (perm === 'granted') {
-        subscribeToPushNotifications().then((res) => {
-          if (res.success) setIsPushSubscribed(true);
-        });
-      }
-    };
-    checkPush();
-  }, []);
-
-  const handleActivarNotificaciones = async () => {
-    setSubscribingPush(true);
-    try {
-      const res = await subscribeToPushNotifications();
-      if (res.success) {
-        setIsPushSubscribed(true);
-        setPushStatus('granted');
-        toast.success('¡Listo! Recibirás avisos de viajes aunque tengas el celular bloqueado.', { icon: '🔔', duration: 5000 });
-      } else {
-        toast.error(res.message || 'No se pudieron activar las notificaciones');
-      }
-    } catch {
-      toast.error('Error al solicitar permiso de notificaciones');
-    } finally {
-      setSubscribingPush(false);
-    }
-  };
-
-  const handleProbarNotificacionPush = async () => {
-    setProbandoPush(true);
-    try {
-      const res = await pushService.enviarPrueba();
-      if (res.success) {
-        toast.success('¡Enviada! Bloqueá tu pantalla o minimizá la app para verla sonar.', { icon: '📱', duration: 5000 });
-      } else {
-        toast.error(res.message || 'Error al enviar prueba');
-      }
-    } catch {
-      toast.error('Error de conexión al enviar prueba');
-    } finally {
-      setProbandoPush(false);
-    }
-  };
 
   // Helpers para fechas y horarios de viajes de ART programados en cola de espera
   const getLocalDateOnly = (dateInput: any): string => {
@@ -343,55 +243,10 @@ export default function ChoferApp() {
     return minutosAhora >= minutosSalida - 10;
   };
 
-  // Solicitar permiso de notificaciones del sistema para avisos y alarmas de salida
-  useEffect(() => {
-    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission().catch(() => {});
-    }
-  }, []);
-
-  // Alarma sonora y vibración para el recordatorio de salida de viaje ART
-  const reproducirAlarmaSalidaArt = useCallback(() => {
-    try {
-      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-      if (AudioContextClass) {
-        const ctx = new AudioContextClass();
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-
-        osc.type = 'triangle';
-        // Secuencia de alerta estilo despertador / campanada
-        osc.frequency.setValueAtTime(659.25, now);
-        osc.frequency.setValueAtTime(880, now + 0.15);
-        osc.frequency.setValueAtTime(659.25, now + 0.3);
-        osc.frequency.setValueAtTime(880, now + 0.45);
-        osc.frequency.setValueAtTime(1046.5, now + 0.6);
-
-        gain.gain.setValueAtTime(0.5, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.85);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.85);
-      }
-    } catch {}
-
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      try {
-        navigator.vibrate([400, 200, 400, 200, 400]);
-      } catch {}
-    }
-  }, []);
-
   // Disparar alerta visual y sonora cuando llega la hora de salida de un viaje ART
   const dispararAlertaSalidaArt = useCallback((viaje: any) => {
     if (!viaje) return;
 
-    reproducirAlarmaSalidaArt();
-
-    // Notificación nativa del navegador / dispositivo móvil
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
       try {
         new Notification('⏰ ¡HORA DE SALIR! - Traslado ART', {
@@ -402,10 +257,8 @@ export default function ChoferApp() {
       } catch {}
     }
 
-    // Modal de recordatorio prominente en la app
     setAlertaRecordatorioSalidaArt(viaje);
 
-    // Toast en pantalla
     toast(
       `⏰ ¡HORA DE SALIR! (Traslado ART)\n🚗 Salida: ${viaje.horaSalidaChofer || ''} hs | 🏥 Turno: ${viaje.horaTurno || ''} hs\nPasajero: ${viaje.clienteNombre || ''}`,
       {
@@ -414,7 +267,7 @@ export default function ChoferApp() {
         style: { background: '#78350f', color: '#fef3c7', fontWeight: 'bold', border: '2px solid #f59e0b' }
       }
     );
-  }, [reproducirAlarmaSalidaArt]);
+  }, [setAlertaRecordatorioSalidaArt]);
 
   // Chequeo periódico cada 15 segundos para alertar al chofer en cuanto llega la hora de salida
   useEffect(() => {
@@ -437,12 +290,10 @@ export default function ChoferApp() {
 
         const minutosSalida = h * 60 + m;
 
-        // Si ya llegó la hora de salida acordada (o ventana de 45 minutos si no inició aún)
         if (minutosAhora >= minutosSalida && minutosAhora <= minutosSalida + 45) {
           const ultimoAviso = recordatoriosSalidaNotificadosRef.current[v.id] || 0;
           const ahoraMs = Date.now();
 
-          // Si nunca se notificó o ya se venció el período de snooze (5 min)
           if (ahoraMs >= ultimoAviso) {
             recordatoriosSalidaNotificadosRef.current[v.id] = ahoraMs + 5 * 60 * 1000;
             dispararAlertaSalidaArt(v);
@@ -454,7 +305,7 @@ export default function ChoferApp() {
     verificarHorariosSalida();
     const interval = setInterval(verificarHorariosSalida, 15000);
     return () => clearInterval(interval);
-  }, [viajesProgramados, dispararAlertaSalidaArt]);
+  }, [viajesProgramados, dispararAlertaSalidaArt, recordatoriosSalidaNotificadosRef]);
 
   // 1. Lanzador Directo a GPS Externo (Google Maps / Waze)
   const abrirNavegadorExterno = (app: 'google' | 'waze', tipoObjetivo?: 'origen' | 'destino') => {
@@ -477,105 +328,6 @@ export default function ChoferApp() {
       window.open(`https://waze.com/ul?q=${encodeURIComponent(destinoParam)}&navigate=yes`, '_blank', 'noopener,noreferrer');
     }
   };
-
-  // 2. Mantener Pantalla Encendida (Wake Lock API)
-  const [wakeLockActive, setWakeLockActive] = useState(false);
-  const wakeLockSentinelRef = useRef<any>(null);
-
-  const solicitarWakeLock = useCallback(async () => {
-    if (typeof window === 'undefined' || !('wakeLock' in navigator)) return;
-    try {
-      if (!wakeLockSentinelRef.current) {
-        const sentinel = await (navigator as any).wakeLock.request('screen');
-        sentinel.addEventListener('release', () => {
-          wakeLockSentinelRef.current = null;
-          setWakeLockActive(false);
-        });
-        wakeLockSentinelRef.current = sentinel;
-        setWakeLockActive(true);
-      }
-    } catch (err: any) {
-      console.warn('Wake Lock no disponible o denegado:', err?.message);
-      setWakeLockActive(false);
-    }
-  }, []);
-
-  const liberarWakeLock = useCallback(() => {
-    if (wakeLockSentinelRef.current) {
-      try {
-        wakeLockSentinelRef.current.release();
-      } catch {}
-      wakeLockSentinelRef.current = null;
-      setWakeLockActive(false);
-    }
-  }, []);
-
-  // Solicitar WakeLock automáticamente cuando esté activo
-  useEffect(() => {
-    if (isActive) {
-      solicitarWakeLock();
-    } else {
-      liberarWakeLock();
-    }
-  }, [isActive, solicitarWakeLock, liberarWakeLock]);
-
-  // Re-solicitar WakeLock y sincronizar viajes inmediatamente cuando la app vuelve a primer plano
-  useEffect(() => {
-    const handleResume = () => {
-      if (document.visibilityState === 'visible' && isActive) {
-        solicitarWakeLock();
-        sincronizarEstadoRef.current?.(true);
-      }
-    };
-    const handleFocus = () => {
-      if (isActive) {
-        sincronizarEstadoRef.current?.(true);
-      }
-    };
-    document.addEventListener('visibilitychange', handleResume);
-    window.addEventListener('focus', handleFocus);
-    return () => {
-      document.removeEventListener('visibilitychange', handleResume);
-      window.removeEventListener('focus', handleFocus);
-    };
-  }, [isActive, solicitarWakeLock]);
-
-  // 3. Resiliencia de GPS y Detección Offline
-  const [isOffline, setIsOffline] = useState(false);
-  const offlineKmBufferRef = useRef<{ con: number; sin: number }>({ con: 0, sin: 0 });
-
-  useEffect(() => {
-    const handleOnline = () => {
-      setIsOffline(false);
-      toast.success('Conexión a internet restablecida.');
-      const bCon = offlineKmBufferRef.current.con;
-      const bSin = offlineKmBufferRef.current.sin;
-      if (bCon > 0 || bSin > 0) {
-        choferService.actualizarKmTurno({
-          kmConPasajeroDelta: bCon,
-          kmSinPasajeroDelta: bSin,
-          choferId: user?.chofer?.id,
-        }).then(() => {
-          offlineKmBufferRef.current = { con: 0, sin: 0 };
-        }).catch(() => {});
-      }
-    };
-    const handleOffline = () => {
-      setIsOffline(true);
-      toast.error('Sin conexión a internet. Guardando recorrido en búfer local...', { id: 'offline-toast' });
-    };
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    if (typeof window !== 'undefined') {
-      setIsOffline(!navigator.onLine);
-    }
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, [user]);
 
   // 4. Arqueo y Cierre de Turno del Chofer
   const [modalArqueoCierreOpen, setModalArqueoCierreOpen] = useState(false);
@@ -640,98 +392,6 @@ export default function ChoferApp() {
     }
   };
 
-  // 6. Turnero / Parada Virtual de Base
-  const [paradaVirtualEstado, setParadaVirtualEstado] = useState<{
-    enParadaVirtual: boolean;
-    puesto: number | null;
-    totalEnCola: number;
-    cola: any[];
-  }>({
-    enParadaVirtual: false,
-    puesto: null,
-    totalEnCola: 0,
-    cola: [],
-  });
-  const [viajeEnColaTabla, setViajeEnColaTabla] = useState<{
-    viajeId: string;
-    puestoOfertado: number;
-    choferOfertadoNombre: string;
-    segundosRestantes: number;
-  } | null>(null);
-  const [viajeEnColaEncadenado, setViajeEnColaEncadenado] = useState<any>(null);
-  const [cargandoParadaVirtual, setCargandoParadaVirtual] = useState(false);
-
-  const cargarEstadoParadaVirtual = useCallback(async () => {
-    if (!user?.chofer?.id) return;
-    try {
-      const res = await choferService.getEstadoParadaVirtual(user.chofer.id);
-      if (res.success && res.data) {
-        setParadaVirtualEstado(res.data);
-      }
-    } catch (e) {
-      // ignore
-    }
-  }, [user?.chofer?.id]);
-
-  useEffect(() => {
-    if (isActive) {
-      cargarEstadoParadaVirtual();
-    }
-  }, [isActive, cargarEstadoParadaVirtual]);
-
-  const handleAnotarseParadaVirtual = async () => {
-    setCargandoParadaVirtual(true);
-    try {
-      const res = await choferService.anotarseParadaVirtual(user?.chofer?.id);
-      if (res.success && res.data) {
-        setParadaVirtualEstado(res.data);
-        toast.success(res.message || '¡Te anotaste en la Parada Base!');
-      } else {
-        toast.error(res.message || 'No se pudo ingresar a la parada');
-      }
-    } catch {
-      toast.error('Error al ingresar a la parada virtual');
-    } finally {
-      setCargandoParadaVirtual(false);
-    }
-  };
-
-  const handleSalirParadaVirtual = async () => {
-    setCargandoParadaVirtual(true);
-    try {
-      const res = await choferService.salirParadaVirtual(user?.chofer?.id);
-      if (res.success) {
-        setParadaVirtualEstado({
-          enParadaVirtual: false,
-          puesto: null,
-          totalEnCola: 0,
-          cola: [],
-        });
-        toast('Saliste de la parada virtual.');
-      } else {
-        toast.error(res.message || 'Error al salir de la parada');
-      }
-    } catch {
-      toast.error('Error al salir de la parada virtual');
-    } finally {
-      setCargandoParadaVirtual(false);
-    }
-  };
-
-  // Geofencing y Detección Automática de Parada Base (~100m a la redonda)
-  const [distanciaBaseMetros, setDistanciaBaseMetros] = useState<number | null>(null);
-  const remiseriaBaseCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
-  const paradaVirtualRef = useRef<{ enParadaVirtual: boolean }>({ enParadaVirtual: false });
-  const enPausaRef = useRef<boolean>(false);
-
-  useEffect(() => {
-    paradaVirtualRef.current.enParadaVirtual = paradaVirtualEstado.enParadaVirtual;
-  }, [paradaVirtualEstado.enParadaVirtual]);
-
-  useEffect(() => {
-    enPausaRef.current = enPausa;
-  }, [enPausa]);
-
   // 7. Viaje Espontáneo de Calle / Encadenado con Taxímetro Digital
   const [ultimoDestinoCompletado, setUltimoDestinoCompletado] = useState<string | null>(null);
   const [modalViajeCalleOpen, setModalViajeCalleOpen] = useState(false);
@@ -774,851 +434,46 @@ export default function ChoferApp() {
     }
   };
 
-  const lastAlertedIdRef = useRef<string | null>(null);
-  const previousViajeIdRef = useRef<string | null>(null);
-  const choferIdRef = useRef<string | undefined>(user?.chofer?.id);
-  const actionLoadingRef = useRef<boolean>(false);
-  const acceptedAtRef = useRef<number>(0);
-
-  // Referencias para tracking GPS
-  const lastCoordsRef = useRef<[number, number] | null>(null);
-  const pendingDeltaRef = useRef<{ con: number; sin: number }>({ con: 0, sin: 0 });
-  const tripDistanceRef = useRef<{ con: number; sin: number }>({ con: 0, sin: 0 });
-  const viajeActualRef = useRef<any>(null);
-  const isActiveRef = useRef<boolean>(false);
-
-  // Detección de movimiento con espera activa (alerta sonora + auto-pausa)
-  const esperaAnchorCoordsRef = useRef<[number, number] | null>(null);
-  const esperaLastAlertAtRef = useRef<number>(0);
-  const esperaMovingStartAtRef = useRef<number | null>(null);
-  const esperaAutoPausingRef = useRef<boolean>(false);
-  const [alertaEsperaMovimiento, setAlertaEsperaMovimiento] = useState<{
-    distanciaMetros: number;
-    velocidadKmh: number | null;
-  } | null>(null);
-
-  const reproducirAlertaEsperaMovimiento = useCallback((autoPausada = false) => {
+  const handleIniciarReservaPropia = async (reservaId: string) => {
+    if (viajeActual) {
+      toast.error('Finalizá tu viaje actual antes de iniciar la reserva.');
+      return;
+    }
+    setReservaPropiaActionId(reservaId);
     try {
-      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-      if (AudioContextClass) {
-        const ctx = new AudioContextClass();
-        const now = ctx.currentTime;
-        const tonos = autoPausada ? [880, 520] : [980, 740, 980];
-        tonos.forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = autoPausada ? 'sine' : 'triangle';
-          osc.frequency.setValueAtTime(freq, now + idx * 0.2);
-          gain.gain.setValueAtTime(0.32, now + idx * 0.2);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.2 + 0.17);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + idx * 0.2);
-          osc.stop(now + idx * 0.2 + 0.18);
-        });
-      }
-    } catch {}
-
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      try {
-        navigator.vibrate(autoPausada ? [400, 150, 400] : [250, 100, 250, 100, 350]);
-      } catch {}
-    }
-
-    if (
-      typeof window !== 'undefined' &&
-      'Notification' in window &&
-      Notification.permission === 'granted' &&
-      document.hidden
-    ) {
-      try {
-        new Notification(
-          autoPausada ? '⏸️ Espera pausada automáticamente' : '⚠️ Espera activa en movimiento',
-          {
-            body: autoPausada
-              ? 'Se pausó el reloj de espera porque el vehículo está circulando.'
-              : 'Tenés la espera activada y el auto está avanzando. Apagala para no cobrar de más.',
-            tag: autoPausada ? 'espera-auto-pausa' : 'espera-en-movimiento',
-          }
-        );
-      } catch {}
-    }
-  }, []);
-
-  useEffect(() => {
-    if (viajeActual?.enEspera) {
-      if (!esperaAnchorCoordsRef.current && lastCoordsRef.current) {
-        esperaAnchorCoordsRef.current = [...lastCoordsRef.current];
-      }
-      esperaAutoPausingRef.current = false;
-    } else {
-      esperaAnchorCoordsRef.current = null;
-      esperaLastAlertAtRef.current = 0;
-      esperaMovingStartAtRef.current = null;
-      esperaAutoPausingRef.current = false;
-      setAlertaEsperaMovimiento(null);
-    }
-  }, [viajeActual?.id, viajeActual?.enEspera]);
-
-  useEffect(() => {
-    if (user?.chofer?.id) {
-      choferIdRef.current = user.chofer.id;
-    }
-  }, [user?.chofer?.id]);
-
-  useEffect(() => {
-    actionLoadingRef.current = actionLoading;
-  }, [actionLoading]);
-
-  // Mantener refs sincronizadas para el watcher de GPS
-  useEffect(() => {
-    viajeActualRef.current = viajeActual;
-    if (viajeActual?.mensajesChat) {
-      try {
-        const msgs = typeof viajeActual.mensajesChat === 'string'
-          ? JSON.parse(viajeActual.mensajesChat)
-          : viajeActual.mensajesChat;
-        if (Array.isArray(msgs)) setChatMensajesChofer(msgs);
-      } catch {}
-    }
-  }, [viajeActual]);
-
-  useEffect(() => {
-    isActiveRef.current = isActive;
-  }, [isActive]);
-
-  const socketRef = useRef<Socket | null>(null);
-  const lastGpsEmitRef = useRef<number>(0);
-  const sincronizarEstadoRef = useRef<((forzarActivo?: boolean) => Promise<void>) | null>(null);
-
-  // Conexión WebSocket para reporte de GPS y despacho en tiempo real
-  useEffect(() => {
-    const remiseriaId = user?.chofer?.remiseriaId;
-    if (!remiseriaId) return;
-
-    const socketUrl = getSocketUrl();
-    const socket = io(socketUrl, {
-      transports: ['websocket', 'polling'],
-      withCredentials: true,
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 1500,
-      reconnectionDelayMax: 10000,
-      timeout: 15000,
-    });
-    socketRef.current = socket;
-
-    socket.on('connect', () => {
-      console.log('⚡ Chofer conectado a Sockets. Sala:', remiseriaId);
-      socket.emit('join_room', { remiseriaId });
-      if (isActiveRef.current || viajeActualRef.current) {
-        sincronizarEstadoRef.current?.(isActiveRef.current);
-      }
-    });
-
-    const handleNetworkOnline = () => {
-      if (!socket.connected) {
-        socket.connect();
-      }
-      if (isActiveRef.current || viajeActualRef.current) {
-        sincronizarEstadoRef.current?.(isActiveRef.current);
-      }
-    };
-    window.addEventListener('online', handleNetworkOnline);
-
-    // Sincronización inmediata al entrar un nuevo pedido a la remisería
-    socket.on('nuevo_viaje_recibido', () => {
-      if (isActiveRef.current && !viajeActualRef.current) {
-        sincronizarEstadoRef.current?.(true);
-      }
-    });
-
-    // Alerta sonora y visual inmediata si el cliente cancela el viaje
-    socket.on('viaje_cancelado', (data: any) => {
-      const cancelledId = data?.viajeId || data?.viaje?.id;
-      const myChoferId = user?.chofer?.id || choferIdRef.current;
-
-      // Si el viaje cancelado estaba como alerta entrante o en cola programada, quitarlo
-      if (cancelledId) {
-        setAlertaViaje((prev: any) => (prev?.id === cancelledId ? null : prev));
-        setViajesProgramados((prev) => prev.filter((v) => v.id !== cancelledId));
-      }
-
-      const eraMiViajeActual =
-        (viajeActualRef.current && cancelledId && viajeActualRef.current.id === cancelledId) ||
-        (myChoferId && data?.viaje?.choferId === myChoferId);
-
-      if (!eraMiViajeActual) return;
-
-      try {
-        const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-        if (AudioContextClass) {
-          const ctx = new AudioContextClass();
-          const now = ctx.currentTime;
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(440, now);
-          osc.frequency.setValueAtTime(880, now + 0.15);
-          osc.frequency.setValueAtTime(440, now + 0.3);
-          gain.gain.setValueAtTime(0.5, now);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.5);
-        }
-      } catch {}
-
-      toast(
-        `🚨 ¡VIAJE CANCELADO POR EL CLIENTE!\nMotivo: ${data.motivo || 'No especificado'}.\n${
-          data.debeAbonarMinimo
-            ? `⚠️ Cliente a menos de 10 cuadras: Corresponde cobrar viaje mínimo de $${data.costoCancelacion}`
-            : ''
-        }`,
-        {
-          duration: 10000,
-          style: { background: '#991b1b', color: '#fff', fontWeight: 'bold' },
-        }
-      );
-      setViajeActual(null);
-      tripDistanceRef.current = { con: 0, sin: 0 };
-    });
-
-    // Mensajes de chat en vivo con el pasajero
-    socket.on('mensaje_chat_recibido', (data: any) => {
-      if (viajeActualRef.current && data.viajeId === viajeActualRef.current.id) {
-        setChatMensajesChofer((prev) => [...prev, data.mensaje]);
-        if (data.mensaje.remitente === 'CLIENTE') {
-          toast(`💬 Mensaje del Pasajero: "${data.mensaje.texto}"`, { duration: 6000 });
-        }
-      }
-    });
-
-    // Actualización de tiempo de espera y recálculo de precio
-    socket.on('espera_actualizada', (data: any) => {
-      if (viajeActualRef.current && data.viajeId === viajeActualRef.current.id) {
-        setViajeActual((prev: any) => ({
-          ...prev,
-          enEspera: data.enEspera,
-          inicioEsperaActual: data.inicioEsperaActual,
-          tiempoEsperaSegundos: data.tiempoEsperaSegundos,
-          costoEspera: data.costoEspera,
-          precio: data.nuevoPrecio || prev?.precio,
-        }));
-      }
-    });
-
-    // Notificación de nueva parada agregada dinámicamente
-    socket.on('parada_agregada', (data: any) => {
-      if (viajeActualRef.current && data.viajeId === viajeActualRef.current.id) {
-        setViajeActual((prev: any) => ({
-          ...prev,
-          paradas: data.paradas,
-          precio: data.nuevoPrecio || prev?.precio,
-        }));
-        toast(`📍 Parada intermedia añadida: ${data.nuevaParada?.direccion || ''}`, {
-          icon: '📍',
-          duration: 5000,
-        });
-      }
-    });
-
-    // Notificación en vivo de parada virtual / turnero
-    socket.on('parada_virtual_actualizada', () => {
-      cargarEstadoParadaVirtual();
-    });
-
-    // Sincronización instantánea si se acepta o actualiza el estado del viaje
-    socket.on('viaje_estado_actualizado', (data: any) => {
-      const myChoferId = user?.chofer?.id || choferIdRef.current;
-      if (data?.viaje && myChoferId && data.viaje.choferId === myChoferId) {
-        // Si es un viaje de ART asignado pero que aún no inició salida (estado ACEPTADO),
-        // debe mantenerse/actualizarse en la cola de viajes programados, NO como viajeActual en curso
-        if ((data.viaje.artEmpresaId || data.esProgramadoArt) && data.estado === 'ACEPTADO') {
-          setViajesProgramados((prev) => {
-            const yaExiste = prev.some((v) => v.id === data.viaje.id);
-            if (yaExiste) {
-              return prev.map((v) => (v.id === data.viaje.id ? data.viaje : v));
-            }
-            return [data.viaje, ...prev];
-          });
-          return;
-        }
-
-        if (['ACEPTADO', 'EN_CAMINO', 'EN_CURSO'].includes(data.estado)) {
-          acceptedAtRef.current = Date.now();
-          previousViajeIdRef.current = data.viaje.id;
-          viajeActualRef.current = data.viaje;
-          setViajeActual(data.viaje);
-          setAlertaViaje(null);
-        }
-      }
-    });
-
-    // Escuchar desconexión forzada por la central (control de turno día/noche)
-    socket.on('chofer_desconectado_por_central', (data: any) => {
-      const myChoferId = user?.chofer?.id || choferIdRef.current;
-      if (myChoferId && data?.choferId === myChoferId) {
-        setIsActive(false);
-        setAlertaViaje(null);
-        setRechazosConsecutivos(0);
-        setParadaVirtualEstado((prev) => ({
-          ...prev,
-          enParadaVirtual: false,
-          puesto: null,
-        }));
-        try {
-          localStorage.setItem('chofer_isActive', JSON.stringify(false));
-          window.dispatchEvent(new CustomEvent('chofer_online_changed', { detail: { isOnline: false } }));
-        } catch {}
-        toast.error(
-          `⛔ ${data?.motivo || 'Fuiste desconectado por la central (fuera de tu turno).'}` ,
-          { duration: 8000 }
-        );
-      }
-    });
-
-    // Notificación en tiempo real de Viaje ART asignado por el Dueño
-    socket.on('viaje_programado_art_asignado', (data: any) => {
-      const myChoferId = user?.chofer?.id || choferIdRef.current;
-      if (myChoferId && data.choferId === myChoferId) {
-        try {
-          const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-          if (AudioContextClass) {
-            const ctx = new AudioContextClass();
-            const now = ctx.currentTime;
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(523.25, now);
-            osc.frequency.setValueAtTime(659.25, now + 0.15);
-            osc.frequency.setValueAtTime(783.99, now + 0.3);
-            gain.gain.setValueAtTime(0.4, now);
-            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.6);
-          }
-        } catch {}
-
-        setAlertaViajeArtProgramado(data);
-        const viajeData = data.viaje || {
-          id: data.viajeId,
-          ...data,
-          fecha: data.fecha || data.fechaStr
-        };
-        setViajesProgramados((prev) => {
-          const yaExiste = prev.some((v) => v.id === viajeData.id);
-          if (yaExiste) {
-            return prev.map((v) => (v.id === viajeData.id ? viajeData : v));
-          }
-          return [viajeData, ...prev];
-        });
-
-        toast(
-          `🏢 ¡NUEVO VIAJE ART EN COLA DE ESPERA!\n🚗 Salida: ${data.horaSalidaChofer} hs | 🏥 Turno: ${data.horaTurno} hs\nPasajero: ${data.clienteNombre}`,
-          {
-            duration: 9000,
-            icon: '🏢',
-            style: { background: '#065f46', color: '#fff', fontWeight: 'bold' }
-          }
-        );
-      }
-    });
-
-    // Recordatorio en tiempo real cuando llega el horario de salida programado de un viaje de ART
-    socket.on('alerta_hora_salida_art', (data: any) => {
-      const myChoferId = user?.chofer?.id || choferIdRef.current;
-      if (myChoferId && data.choferId === myChoferId) {
-        const viajeData = data.viaje || data;
-        const ultimoAviso = recordatoriosSalidaNotificadosRef.current[viajeData.id] || 0;
-        const ahoraMs = Date.now();
-        if (ahoraMs >= ultimoAviso) {
-          recordatoriosSalidaNotificadosRef.current[viajeData.id] = ahoraMs + 5 * 60 * 1000;
-          dispararAlertaSalidaArt(viajeData);
-        }
-      }
-    });
-
-    // Alerta en vivo de vencimiento de documentación (Seguro, VTV, Matafuego, Carnet)
-    socket.on('alerta_vencimiento_documentacion', (data: any) => {
-      const myChoferId = user?.chofer?.id || choferIdRef.current;
-      if (myChoferId && data.choferId === myChoferId && data.resumen) {
-        setDocumentacionResumen(data.resumen);
-        if (data.resumen.tieneAlertas) {
-          toast(
-            () => (
-              <div className="flex items-start gap-2.5">
-                <span className="text-xl shrink-0">⚠️</span>
-                <div>
-                  <p className="font-bold text-xs">Aviso de Documentación</p>
-                  <p className="text-[11px] opacity-90">
-                    {data.resumen.alertas[0]?.mensaje || 'Tenés documentación próxima a vencer o vencida.'}
-                  </p>
-                </div>
-              </div>
-            ),
-            { duration: 7000, style: { background: '#0f172a', color: '#fff', border: '1px solid #f59e0b' } }
-          );
-        }
-      }
-    });
-
-    return () => {
-      window.removeEventListener('online', handleNetworkOnline);
-      socket.disconnect();
-      socketRef.current = null;
-    };
-  }, [user?.chofer?.remiseriaId, dispararAlertaSalidaArt]);
-
-  // Función para emitir ubicación GPS al coordinador vía WebSocket
-  const emitirUbicacionGps = useCallback((lat: number, lon: number, estadoOverride?: string) => {
-    if (!user?.chofer || !socketRef.current?.connected) return;
-
-    const estadoFinal = estadoOverride || (
-      viajeActualRef.current
-        ? 'en_viaje'
-        : (isActiveRef.current ? 'disponible' : 'fuera_servicio')
-    );
-
-    socketRef.current.emit('actualizar_gps', {
-      choferId: user.chofer.id,
-      vehiculoId: user.chofer.vehiculoId || null,
-      remiseriaId: user.chofer.remiseriaId,
-      choferNombre: `${user.chofer.nombre || ''} ${user.chofer.apellido || ''}`.trim(),
-      lat,
-      lng: lon,
-      estado: estadoFinal,
-    });
-  }, [user?.chofer]);
-
-  // Cargar IDs de viajes rechazados en esta sesión
-  useEffect(() => {
-    try {
-      const savedRejected = sessionStorage.getItem('chofer_viajes_rechazados');
-      if (savedRejected) {
-        setViajesRechazados(JSON.parse(savedRejected));
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  const sincronizarEstado = useCallback(
-    async (forzarActivo?: boolean) => {
-      if (!user) return;
-      if (actionLoadingRef.current) return;
-      const res = await choferService.getMiEstado(user?.chofer?.id || choferIdRef.current);
-      if (!res.success || !res.data) return;
-      if (actionLoadingRef.current) return;
-
-      const { chofer, viajeActual: viajeEnCurso, viajesDisponibles, turnoActivo: turno, viajesProgramados: prog, documentacion } = res.data;
-      if (documentacion) {
-        setDocumentacionResumen(documentacion);
-      }
-      if (Array.isArray(prog)) {
-        setViajesProgramados(prog);
-      }
-      if (chofer?.id) {
-        choferIdRef.current = chofer.id;
-      }
-      if (chofer?.rechazosConsecutivos !== undefined) {
-        setRechazosConsecutivos(Number(chofer.rechazosConsecutivos || 0));
-      }
-
-      const activoActual = forzarActivo !== undefined ? forzarActivo : Boolean(chofer?.isOnline);
-
-      if (chofer?.remiseria?.latitud && chofer?.remiseria?.longitud) {
-        remiseriaBaseCoordsRef.current = {
-          lat: Number(chofer.remiseria.latitud),
-          lng: Number(chofer.remiseria.longitud),
-        };
-      }
-
-      const dataEstado = res.data;
-      setViajeEnColaTabla(dataEstado?.viajeEnColaTabla || null);
-      setViajeEnColaEncadenado(dataEstado?.viajeEnColaEncadenado || null);
-      if (chofer?.enParadaVirtual !== undefined || dataEstado?.puestoEnTabla !== undefined) {
-        setParadaVirtualEstado((prev) => ({
-          ...prev,
-          enParadaVirtual: Boolean(chofer?.enParadaVirtual ?? true),
-          puesto: dataEstado?.puestoEnTabla ?? prev.puesto,
-          totalEnCola: dataEstado?.totalEnTabla ?? prev.totalEnCola,
-        }));
-      }
-
-      if (turno) {
-        setTurnoActivo(turno);
-        setKmConPasajero(Number((turno.kmConPasajero || 0).toFixed(1)));
-        setKmSinPasajero(Number((turno.kmSinPasajero || 0).toFixed(1)));
-        setKmTotalConectado(Number((turno.kmTotalConectado || 0).toFixed(1)));
-      }
-
-      if (res.data.enPausa !== undefined) {
-        setEnPausa(Boolean(res.data.enPausa));
-        if (res.data.motivoPausa) setMotivoPausa(res.data.motivoPausa);
-      }
-
-      // Evitar que una respuesta en vuelo anterior o retrasada degrade el estado de un viaje activo
-      if (viajeActualRef.current) {
-        const jerarquia: Record<string, number> = {
-          'SOLICITADO': 1,
-          'ACEPTADO': 2,
-          'EN_CAMINO': 3,
-          'EN_CURSO': 4,
-          'COMPLETADO': 5,
-          'CANCELADO': 5,
-        };
-        const estadoActual = viajeActualRef.current.estado;
-        const estadoEntrante = viajeEnCurso?.estado;
-
-        // Si el estado entrante es nulo pero recién aceptamos/iniciamos viaje hace menos de 5 seg
-        if (!viajeEnCurso && Date.now() - acceptedAtRef.current < 5000) {
-          return;
-        }
-
-        // Si es el mismo viaje y la respuesta entrante tiene un estado anterior (ej: EN_CAMINO vs EN_CURSO)
-        if (
-          viajeEnCurso?.id === viajeActualRef.current.id &&
-          (jerarquia[estadoActual] || 0) > (jerarquia[estadoEntrante] || 0)
-        ) {
-          return;
-        }
-      }
-
-      // Si el chofer ya tenía un viaje en curso y desapareció
-      if (previousViajeIdRef.current && !viajeEnCurso) {
-        toast('El viaje actual fue finalizado o cancelado.', { icon: 'ℹ️' });
+      const res = await choferExtraService.iniciarReservaPropia(reservaId);
+      if (res.success && res.data) {
+        if (!isActive) setIsActiveState(true);
+        acceptedAtRef.current = Date.now();
+        previousViajeIdRef.current = res.data.id;
+        viajeActualRef.current = res.data;
         tripDistanceRef.current = { con: 0, sin: 0 };
-      }
-      // Si el coordinador le asignó un viaje directamente
-      if (!previousViajeIdRef.current && viajeEnCurso && lastAlertedIdRef.current !== viajeEnCurso.id) {
-        toast.success('¡Tienes un viaje asignado!');
-        tripDistanceRef.current = { con: 0, sin: 0 };
-      }
-
-      previousViajeIdRef.current = viajeEnCurso?.id || null;
-      viajeActualRef.current = viajeEnCurso || null;
-      setViajeActual(viajeEnCurso || null);
-
-      const puedeMostrarOfertaEncadenada =
-        Boolean(viajeEnCurso && viajeEnCurso.estado === 'EN_CURSO' && !dataEstado?.viajeEnColaEncadenado);
-
-      if (viajeEnCurso && !puedeMostrarOfertaEncadenada) {
-        setAlertaViaje(null);
-        return;
-      }
-
-      if (activoActual && Array.isArray(viajesDisponibles)) {
-        let rechazadosActuales = viajesRechazados;
-        try {
-          const saved = sessionStorage.getItem('chofer_viajes_rechazados');
-          if (saved) rechazadosActuales = JSON.parse(saved);
-        } catch {
-          // ignore
-        }
-
-        const siguienteViaje = viajesDisponibles.find(
-          (v: any) => !rechazadosActuales.includes(v.id)
-        );
-
-        if (siguienteViaje) {
-          setAlertaViaje(siguienteViaje);
-          if (lastAlertedIdRef.current !== siguienteViaje.id) {
-            lastAlertedIdRef.current = siguienteViaje.id;
-            toast(
-              siguienteViaje.motivoOferta === 'ENCADENADO' || siguienteViaje.esEncadenado
-                ? '🔗 ¡Próximo viaje cercano en cola disponible!'
-                : '¡Nueva solicitud de viaje disponible!',
-              { icon: '🚕', duration: 6000 }
-            );
-
-            // Alerta sonora y vibración inmediata para que el chofer note el viaje entrante
-            try {
-              const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-              if (AudioContextClass) {
-                const ctx = new AudioContextClass();
-                const now = ctx.currentTime;
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(880, now);
-                osc.frequency.setValueAtTime(1174.66, now + 0.14);
-                osc.frequency.setValueAtTime(880, now + 0.28);
-                osc.frequency.setValueAtTime(1174.66, now + 0.42);
-                gain.gain.setValueAtTime(0.45, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.65);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.65);
-              }
-            } catch {}
-
-            if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-              try {
-                navigator.vibrate([300, 150, 300, 150, 400]);
-              } catch {}
-            }
-
-            if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-              try {
-                new Notification('🚕 ¡Nuevo viaje disponible!', {
-                  body: `Turno #${siguienteViaje.puestoTabla || 1} en la Tabla. Tocá para aceptar el viaje.`,
-                  icon: '/pwa-192x192.png',
-                  tag: `oferta-viaje-${siguienteViaje.id}`,
-                });
-              } catch {}
-            }
-          }
-        } else {
-          setAlertaViaje(null);
-        }
+        setViajeActual(res.data);
+        toast.success('¡Reserva propia iniciada!');
+        await sincronizarEstado(true);
       } else {
-        setAlertaViaje(null);
+        toast.error(res.message || 'No se pudo iniciar la reserva');
       }
-    },
-    [user, viajesRechazados]
-  );
+    } finally {
+      setReservaPropiaActionId(null);
+    }
+  };
 
-  useEffect(() => {
-    sincronizarEstadoRef.current = sincronizarEstado;
-  }, [sincronizarEstado]);
-
-  // Inicializar estado real desde el backend al entrar a la pantalla
-  useEffect(() => {
-    if (!user) return;
-
-    const init = async () => {
-      try {
-        const savedLocal = localStorage.getItem('chofer_isActive');
-        const res = await choferService.getMiEstado(user?.chofer?.id);
-
-        if (res.success && res.data) {
-          const dbOnline = Boolean(res.data.chofer?.isOnline);
-          const localOnline = savedLocal !== null ? JSON.parse(savedLocal) : dbOnline;
-
-          if (localOnline && !dbOnline) {
-            await choferService.updateOnlineStatus(true, user?.chofer?.id);
-          }
-
-          const effectiveOnline = localOnline || dbOnline;
-          setIsActive(effectiveOnline);
-          localStorage.setItem('chofer_isActive', JSON.stringify(effectiveOnline));
-          window.dispatchEvent(new CustomEvent('chofer_online_changed', { detail: { isOnline: effectiveOnline } }));
-
-          if (res.data.documentacion) {
-            setDocumentacionResumen(res.data.documentacion);
-          }
-
-          await sincronizarEstado(effectiveOnline);
-        }
-      } finally {
-        setEstadoInicializado(true);
+  const handleCancelarReservaPropia = async (reservaId: string) => {
+    if (!window.confirm('¿Querés cancelar esta reserva propia?')) return;
+    setReservaPropiaActionId(reservaId);
+    try {
+      const res = await choferExtraService.cancelarReservaPropia(reservaId);
+      if (res.success) {
+        toast.success('Reserva propia cancelada');
+        await sincronizarEstado();
+      } else {
+        toast.error(res.message || 'No se pudo cancelar la reserva');
       }
-    };
-
-    init();
-  }, [user]);
-
-  // Polling de respaldo cada 8 segundos (los viajes y cambios llegan al instante vía Socket.IO)
-  // Se pausa si la pestaña está oculta y sincroniza al instante al volver a primer plano
-  useEffect(() => {
-    if (!user) return;
-    if (!isActive && !viajeActual) return;
-
-    const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      sincronizarEstado(isActive);
-    }, 8000);
-
-    return () => clearInterval(interval);
-  }, [user, isActive, viajeActual, sincronizarEstado]);
-
-  // ==========================================
-  // SEGUIMIENTO GPS Y ACUMULADOR DE ODOMETRÍA
-  // ==========================================
-  useEffect(() => {
-    if (typeof window === 'undefined' || !('geolocation' in navigator)) return;
-
-    const watchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-
-        if (lastCoordsRef.current && isActiveRef.current) {
-          const [prevLat, prevLon] = lastCoordsRef.current;
-          const deltaKm = calcularDistanciaKm(prevLat, prevLon, lat, lon);
-
-          // Filtrar ruido GPS: solo sumar si el movimiento es mayor a 15 metros y menor a 2.5 km por lectura
-          if (deltaKm >= 0.015 && deltaKm <= 2.5) {
-            const viaje = viajeActualRef.current;
-            const esConPasajero = viaje && viaje.estado === 'EN_CURSO';
-
-            if (esConPasajero) {
-              setKmConPasajero((prev) => Number((prev + deltaKm).toFixed(2)));
-              pendingDeltaRef.current.con += deltaKm;
-              tripDistanceRef.current.con += deltaKm;
-            } else {
-              setKmSinPasajero((prev) => Number((prev + deltaKm).toFixed(2)));
-              pendingDeltaRef.current.sin += deltaKm;
-              tripDistanceRef.current.sin += deltaKm;
-            }
-
-            setKmTotalConectado((prev) => Number((prev + deltaKm).toFixed(2)));
-          }
-        }
-
-        lastCoordsRef.current = [lat, lon];
-
-        // Control inteligente de ESPERA en movimiento: alerta sonora + auto-pausa si el auto circula
-        const viajeEnEspera = viajeActualRef.current;
-        const gpsConfiable = !pos.coords.accuracy || pos.coords.accuracy <= 100;
-        if (viajeEnEspera && viajeEnEspera.enEspera && gpsConfiable) {
-          if (!esperaAnchorCoordsRef.current) {
-            esperaAnchorCoordsRef.current = [lat, lon];
-          } else {
-            const [anchorLat, anchorLon] = esperaAnchorCoordsRef.current;
-            const distDesdeEsperaM = Math.round(calcularDistanciaKm(anchorLat, anchorLon, lat, lon) * 1000);
-            const speedMs =
-              typeof pos.coords.speed === 'number' && !Number.isNaN(pos.coords.speed) && pos.coords.speed >= 0
-                ? pos.coords.speed
-                : null;
-            const speedKmh = speedMs !== null ? Math.round(speedMs * 3.6) : null;
-            const ahoraMs = Date.now();
-
-            // Descartar saltos anómalos de antena (> 5 km de golpe)
-            if (distDesdeEsperaM < 5000) {
-              if (speedKmh !== null && speedKmh >= 12 && distDesdeEsperaM >= 30) {
-                if (!esperaMovingStartAtRef.current) esperaMovingStartAtRef.current = ahoraMs;
-              } else {
-                esperaMovingStartAtRef.current = null;
-              }
-              const velocidadSostenida =
-                esperaMovingStartAtRef.current !== null && ahoraMs - esperaMovingStartAtRef.current >= 5000;
-
-              // 1) Auto-pausa automática al superar 200 metros desde donde activó la espera
-              if (distDesdeEsperaM >= 200 && !esperaAutoPausingRef.current) {
-                esperaAutoPausingRef.current = true;
-                reproducirAlertaEsperaMovimiento(true);
-                choferService
-                  .controlarEspera(viajeEnEspera.id, 'PAUSAR')
-                  .then((res) => {
-                    if (res.success && res.data) {
-                      setViajeActual((prev: any) =>
-                        prev && prev.id === viajeEnEspera.id
-                          ? {
-                              ...prev,
-                              enEspera: res.data.enEspera,
-                              inicioEsperaActual: res.data.inicioEsperaActual,
-                              tiempoEsperaSegundos: res.data.tiempoEsperaSegundos,
-                              costoEspera: res.data.costoEspera,
-                              precio: res.data.precioTotal || prev?.precio,
-                            }
-                          : prev
-                      );
-                      setAlertaEsperaMovimiento(null);
-                      esperaAnchorCoordsRef.current = null;
-                      toast(
-                        `Espera pausada automáticamente: el auto avanzó ${distDesdeEsperaM} m.`,
-                        { icon: '⏸️', duration: 8000, id: 'espera-auto-pausa' }
-                      );
-                    } else {
-                      esperaAutoPausingRef.current = false;
-                    }
-                  })
-                  .catch(() => {
-                    esperaAutoPausingRef.current = false;
-                  });
-              }
-              // 2) Alerta sonora + vibración + banner a partir de 80 metros o velocidad sostenida > 12 km/h
-              else if (distDesdeEsperaM >= 80 || velocidadSostenida) {
-                setAlertaEsperaMovimiento({
-                  distanciaMetros: distDesdeEsperaM,
-                  velocidadKmh: speedKmh,
-                });
-                if (ahoraMs - esperaLastAlertAtRef.current >= 15000) {
-                  esperaLastAlertAtRef.current = ahoraMs;
-                  reproducirAlertaEsperaMovimiento(false);
-                  toast(
-                    `¡Tenés la ESPERA activa y el auto está circulando (${distDesdeEsperaM} m)!`,
-                    { icon: '⚠️', duration: 6000, id: 'espera-en-movimiento' }
-                  );
-                }
-              }
-            }
-          }
-        }
-
-        // Sistema de Tablas: asegurar que todo chofer libre esté anotado en la cola FIFO
-        // (sin sacarlo si está circulando lejos de la base tras terminar un viaje)
-        if (
-          isActiveRef.current &&
-          !viajeActualRef.current &&
-          !enPausaRef.current &&
-          !actionLoadingRef.current &&
-          Date.now() - acceptedAtRef.current > 10000
-        ) {
-          const base = remiseriaBaseCoordsRef.current || { lat: -34.901138, lng: -60.013778 };
-          const distBaseKm = calcularDistanciaKm(lat, lon, base.lat, base.lng);
-          const distBaseMetros = Math.round(distBaseKm * 1000);
-          setDistanciaBaseMetros(distBaseMetros);
-
-          if (!paradaVirtualRef.current.enParadaVirtual) {
-            paradaVirtualRef.current.enParadaVirtual = true;
-            choferService.anotarseParadaVirtual(user?.chofer?.id || choferIdRef.current).catch(() => {});
-          }
-        }
-
-        // Transmitir ubicación GPS en vivo al coordinador vía WebSocket (máximo cada 3 segundos)
-        const ahora = Date.now();
-        if (isActiveRef.current && (ahora - lastGpsEmitRef.current >= 3000)) {
-          lastGpsEmitRef.current = ahora;
-          emitirUbicacionGps(lat, lon);
-        }
-      },
-      (err) => {
-        console.warn('GPS chofer aviso:', err.message);
-        if (err.code === 1) {
-          toast.error('Por favor habilitá el permiso de ubicación en tu navegador para reportar tu posición en el mapa.', { id: 'gps-perm-error' });
-        }
-      },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
-    );
-
-    return () => {
-      navigator.geolocation.clearWatch(watchId);
-    };
-  }, []);
-
-  // Sincronizar periódicamente deltas de kilometraje acumulados al backend cada 25s
-  useEffect(() => {
-    if (!isActive || !user) return;
-
-    const syncInterval = setInterval(async () => {
-      const deltaCon = pendingDeltaRef.current.con;
-      const deltaSin = pendingDeltaRef.current.sin;
-
-      if (deltaCon > 0 || deltaSin > 0) {
-        pendingDeltaRef.current = { con: 0, sin: 0 };
-        try {
-          await choferService.actualizarKmTurno({
-            kmConPasajeroDelta: deltaCon,
-            kmSinPasajeroDelta: deltaSin,
-            choferId: user?.chofer?.id,
-          });
-        } catch {
-          // Re-acumular en caso de fallo de red
-          pendingDeltaRef.current.con += deltaCon;
-          pendingDeltaRef.current.sin += deltaSin;
-        }
-      }
-    }, 25000);
-
-    return () => clearInterval(syncInterval);
-  }, [isActive, user]);
+    } finally {
+      setReservaPropiaActionId(null);
+    }
+  };
 
   // Manejar conexión y desconexión con odómetro
   const confirmarToggleStatus = async (odometro?: number) => {
@@ -1651,9 +506,7 @@ export default function ChoferApp() {
         return;
       }
 
-      setIsActive(newState);
-      localStorage.setItem('chofer_isActive', JSON.stringify(newState));
-      window.dispatchEvent(new CustomEvent('chofer_online_changed', { detail: { isOnline: newState } }));
+      setIsActiveState(newState);
 
       if (newState) {
         toast.success('Ahora estás Activo. Esperando viajes...');
@@ -1666,7 +519,6 @@ export default function ChoferApp() {
               const lat = pos.coords.latitude;
               const lon = pos.coords.longitude;
               lastCoordsRef.current = [lat, lon];
-              lastGpsEmitRef.current = Date.now();
               emitirUbicacionGps(lat, lon, 'disponible');
             },
             (err) => console.warn('GPS chofer aviso inicial:', err.message),
@@ -1725,14 +577,7 @@ export default function ChoferApp() {
     if (!isActive) {
       // Si el navegador soporta notificaciones y aún no se suscribió, solicitarlo al conectar
       if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission !== 'denied') {
-        subscribeToPushNotifications()
-          .then((res) => {
-            if (res.success) {
-              setIsPushSubscribed(true);
-              setPushStatus('granted');
-            }
-          })
-          .catch(() => {});
+        subscribeToPushNotifications().catch(() => {});
       }
       await confirmarToggleStatus(undefined);
     } else {
@@ -1741,7 +586,7 @@ export default function ChoferApp() {
         return;
       }
       setCierreCombustibleMonto('');
-      setCierreCombustibleSubtipo('NAFTA_GASOIL');
+      setCierreCombustibleSubtipo('GNC');
       setCierreOtrosGastosMonto('');
       setCierreOtrosGastosDesc('');
       setModalArqueoCierreOpen(true);
@@ -1756,123 +601,6 @@ export default function ChoferApp() {
       } finally {
         setCargandoArqueo(false);
       }
-    }
-  };
-
-  const iniciarViajeArt = async (viaje: any) => {
-    setActionLoading(true);
-    try {
-      const res = await choferService.actualizarEstadoViaje(viaje.id, 'EN_CAMINO');
-      if (res.success) {
-        toast.success('¡Iniciando viaje hacia el origen del pasajero!');
-        setViajeActual(res.data?.viaje || { ...viaje, estado: 'EN_CAMINO' });
-        setViajesProgramados((prev) => prev.filter((v) => v.id !== viaje.id));
-        await sincronizarEstado(true);
-      } else {
-        toast.error(res.message || 'Error al iniciar viaje');
-      }
-    } catch (err) {
-      console.error('Error iniciando viaje ART:', err);
-      toast.error('Error al conectar con la central');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const aceptarViaje = async () => {
-    if (!alertaViaje || actionLoading) return;
-
-    if (String(alertaViaje.id).startsWith('viaje-test')) {
-      setViajeActual({ ...alertaViaje, estado: 'ACEPTADO' });
-      setAlertaViaje(null);
-      tripDistanceRef.current = { con: 0, sin: 0 };
-      toast.success('¡Viaje aceptado!');
-      return;
-    }
-
-    setActionLoading(true);
-    actionLoadingRef.current = true;
-    try {
-      const res = await choferService.aceptarViaje(
-        alertaViaje.id,
-        user?.chofer?.id || choferIdRef.current
-      );
-      if (res.success && res.data) {
-        const esEncadenado = Boolean((res as any).esViajeEncadenado || res.data?.esViajeEncadenado);
-        setAlertaViaje(null);
-        setRechazosConsecutivos(0);
-        setModalConfirmarRechazoOpen(false);
-        setViajeEnColaTabla(null);
-
-        if (esEncadenado) {
-          setViajeEnColaEncadenado(res.data);
-          toast.success('🔗 ¡Siguiente viaje cargado en cola! Se activará automáticamente al finalizar el actual.');
-        } else {
-          acceptedAtRef.current = Date.now();
-          previousViajeIdRef.current = res.data.id;
-          viajeActualRef.current = res.data;
-          tripDistanceRef.current = { con: 0, sin: 0 };
-          setViajeActual(res.data);
-          setParadaVirtualEstado((prev) => ({
-            ...prev,
-            enParadaVirtual: false,
-            puesto: null,
-          }));
-          if (lastCoordsRef.current) {
-            emitirUbicacionGps(lastCoordsRef.current[0], lastCoordsRef.current[1], 'en_viaje');
-          }
-          toast.success('¡Viaje aceptado! Dirígete al punto de origen.');
-        }
-      } else {
-        toast.error(res.message || 'No se pudo aceptar el viaje');
-        setAlertaViaje(null);
-        actionLoadingRef.current = false;
-        await sincronizarEstado(isActive);
-      }
-    } finally {
-      actionLoadingRef.current = false;
-      setActionLoading(false);
-    }
-  };
-
-  const rechazarViaje = async (confirmadoSancion = false) => {
-    if (!alertaViaje) return;
-
-    // Antes de rechazar el 2do viaje consecutivo, notificar advertencia de sanción
-    if (rechazosConsecutivos >= 1 && !confirmadoSancion) {
-      setModalConfirmarRechazoOpen(true);
-      return;
-    }
-
-    setModalConfirmarRechazoOpen(false);
-    const viajeId = alertaViaje.id;
-    const nuevosRechazados = [...viajesRechazados, viajeId];
-    setViajesRechazados(nuevosRechazados);
-    try {
-      sessionStorage.setItem('chofer_viajes_rechazados', JSON.stringify(nuevosRechazados));
-    } catch {
-      // ignore
-    }
-    setAlertaViaje(null);
-    try {
-      const res: any = await choferService.rechazarViaje(viajeId);
-      if (res?.sancionAplicada) {
-        setRechazosConsecutivos(0);
-        toast.error(
-          '⚠️ Sanción aplicada: por rechazar 2 viajes seguidos fuiste enviado al último lugar de la lista.',
-          { duration: 7000 }
-        );
-        await sincronizarEstado(isActive);
-      } else {
-        const nuevoConteo = typeof res?.rechazosConsecutivos === 'number' ? res.rechazosConsecutivos : rechazosConsecutivos + 1;
-        setRechazosConsecutivos(nuevoConteo);
-        toast('Viaje rechazado (1/2). Atención: si rechazás el próximo pasarás al último lugar de la lista.', {
-          icon: '⚠️',
-          duration: 5500,
-        });
-      }
-    } catch {
-      toast('Solicitud rechazada. Seguimos buscando viajes...');
     }
   };
 
@@ -2307,35 +1035,6 @@ export default function ChoferApp() {
     }
   };
 
-  const handleEnviarChatChofer = async (textoAEnviar?: string) => {
-    const texto = textoAEnviar || chatChoferInput;
-    if (!texto.trim() || !viajeActual) return;
-    setIsSendingChatChofer(true);
-    try {
-      const res = await choferService.enviarMensajeChat(viajeActual.id, texto.trim());
-      if (res.success && res.data) {
-        setChatMensajesChofer((prev) => [...prev, res.data]);
-        setChatChoferInput('');
-      } else {
-        toast.error(res.message || 'Error al enviar mensaje');
-      }
-    } catch {
-      toast.error('Error de red al enviar mensaje');
-    } finally {
-      setIsSendingChatChofer(false);
-    }
-  };
-
-  if (!user) return null;
-
-  const precioAlerta = alertaViaje?.precio ?? alertaViaje?.precioEstimado ?? 0;
-  const clienteFotoAlerta = alertaViaje?.clienteFoto || alertaViaje?.cliente?.fotoUrl || null;
-  const clienteNombreAlerta =
-    alertaViaje?.clienteNombre ||
-    (alertaViaje?.cliente
-      ? `${alertaViaje.cliente.nombre} ${alertaViaje.cliente.apellido}`
-      : 'Pasajero');
-
   // Cronómetro en vivo de espera del viaje actual (sumando segundo a segundo en tiempo real)
   const [segundosEsperaLive, setSegundosEsperaLive] = useState<number>(0);
 
@@ -2345,12 +1044,13 @@ export default function ChoferApp() {
       return;
     }
     const baseSegundos = Number(viajeActual.tiempoEsperaSegundos) || 0;
-    if (!viajeActual.enEspera || !viajeActual.inicioEsperaActual) {
+    const inicioEspera = viajeActual.inicioEsperaActual;
+    if (!viajeActual.enEspera || !inicioEspera) {
       setSegundosEsperaLive(baseSegundos);
       return;
     }
     const updateTicker = () => {
-      const inicio = new Date(viajeActual.inicioEsperaActual).getTime();
+      const inicio = new Date(inicioEspera).getTime();
       const deltaSec = Math.max(0, Math.floor((Date.now() - inicio) / 1000));
       setSegundosEsperaLive(baseSegundos + deltaSec);
     };
@@ -2438,6 +1138,8 @@ export default function ChoferApp() {
 
   const debeMostrarPeajes = esViajeLargaDistancia || mostrarPeajesManual || (parseFloat(peajesInputChofer) > 0);
 
+  if (!user) return null;
+
   return (
     <div className="p-3 sm:p-4 space-y-3 max-w-lg mx-auto pb-16 overflow-x-hidden">
       {/* Estado EN LÍNEA / PAUSAR / DESCONECTARSE inyectado directamente en el Navbar superior */}
@@ -2488,9 +1190,10 @@ export default function ChoferApp() {
                   type="button"
                   onClick={handleToggleClick}
                   disabled={Boolean(viajeActual) || actionLoading}
-                  className="px-2.5 py-1.5 bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold rounded-lg border border-white/20 transition-colors cursor-pointer disabled:opacity-40"
+                  className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl shadow-lg ring-2 ring-rose-300/70 flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-40"
                 >
-                  Desconectarse
+                  <Power className="w-3.5 h-3.5" />
+                  <span>Desconectarse</span>
                 </button>
               </div>
             </div>
@@ -2528,9 +1231,10 @@ export default function ChoferApp() {
                   type="button"
                   onClick={handleToggleClick}
                   disabled={Boolean(viajeActual) || actionLoading}
-                  className="px-2.5 py-1.5 bg-white text-slate-800 dark:bg-slate-800 dark:text-slate-100 text-[11px] font-bold rounded-lg shadow-xs border border-white/20 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors cursor-pointer"
+                  className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl shadow-lg ring-2 ring-rose-300/70 flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-40"
                 >
-                  Desconectarse
+                  <Power className="w-3.5 h-3.5" />
+                  <span>Desconectarse</span>
                 </button>
               </div>
             </div>
@@ -2679,19 +1383,88 @@ export default function ChoferApp() {
           <p className="text-xs font-semibold text-gray-500 dark:text-slate-400">Sincronizando tu estado...</p>
         </div>
       ) : !isActive ? (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-800 flex flex-col items-center justify-center min-h-[50vh] transition-colors">
-          <h2 className="text-xl font-bold text-gray-800 dark:text-white mb-6">Comenzar Jornada</h2>
+        <div className="space-y-3">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-800 flex flex-col items-center justify-center min-h-[42vh] transition-colors">
+            <h2 className="text-xl font-bold text-gray-800 dark:text-white mb-6">Comenzar Jornada</h2>
+            <button
+              onClick={handleToggleClick}
+              disabled={actionLoading}
+              className="relative w-40 h-40 rounded-full flex flex-col items-center justify-center transition-all duration-300 shadow-xl bg-gradient-to-br from-gray-100 to-gray-300 dark:from-slate-800 dark:to-slate-700 text-gray-600 dark:text-slate-200 shadow-gray-500/20 dark:shadow-black/50 active:scale-95 disabled:opacity-50 cursor-pointer"
+            >
+              <Car className="w-12 h-12 mb-2 text-primary-600 dark:text-primary-400" />
+              <span className="font-extrabold text-lg tracking-wide text-gray-800 dark:text-white">CONECTARSE</span>
+            </button>
+            <p className="text-xs text-gray-400 dark:text-slate-400 mt-6 text-center max-w-xs">
+              Pulsa el botón para ponerte en línea y comenzar a registrar tus kilómetros y recibir viajes.
+            </p>
+          </div>
+
           <button
-            onClick={handleToggleClick}
-            disabled={actionLoading}
-            className="relative w-40 h-40 rounded-full flex flex-col items-center justify-center transition-all duration-300 shadow-xl bg-gradient-to-br from-gray-100 to-gray-300 dark:from-slate-800 dark:to-slate-700 text-gray-600 dark:text-slate-200 shadow-gray-500/20 dark:shadow-black/50 active:scale-95 disabled:opacity-50"
+            type="button"
+            onClick={() => {
+              setPedidoPropioInitialMode('RESERVA');
+              setModalPedidoPropioOpen(true);
+            }}
+            className="w-full py-3.5 px-4 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-black rounded-2xl shadow-md flex items-center justify-center gap-2 text-xs transition-all active:scale-98 cursor-pointer"
           >
-            <Car className="w-12 h-12 mb-2 text-primary-600 dark:text-primary-400" />
-            <span className="font-extrabold text-lg tracking-wide text-gray-800 dark:text-white">CONECTARSE</span>
+            <Plus className="w-4 h-4" />
+            <span>➕ Pedido Propio / Reserva</span>
           </button>
-          <p className="text-xs text-gray-400 dark:text-slate-400 mt-6 text-center max-w-xs">
-            Pulsa el botón para ponerte en línea y comenzar a registrar tus kilómetros y recibir viajes.
-          </p>
+
+          {reservasPropias.length > 0 && (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-indigo-200 dark:border-indigo-800/60 shadow-sm space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4" />
+                  Mis Reservas Propias ({reservasPropias.length})
+                </h3>
+              </div>
+              <div className="space-y-2">
+                {reservasPropias.map((r) => (
+                  <div
+                    key={r.id}
+                    className="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 space-y-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-indigo-900 dark:text-indigo-200">
+                        📅 {formatearFechaLegible(r.fechaInicio)} • {r.horaInicio} hs
+                      </span>
+                      {r.precioEstimado ? (
+                        <span className="font-black text-emerald-600 dark:text-emerald-400">
+                          ${Number(r.precioEstimado).toLocaleString('es-AR')}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="text-[11px] text-gray-700 dark:text-slate-300 space-y-0.5">
+                      {r.clienteNombre && <p>👤 <strong>{r.clienteNombre}</strong>{r.clienteTelefono ? ` (${r.clienteTelefono})` : ''}</p>}
+                      <p className="truncate">📍 {r.origen}</p>
+                      <p className="truncate">🏁 {r.destino}</p>
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={reservaPropiaActionId === r.id}
+                        onClick={() => handleIniciarReservaPropia(r.id)}
+                        className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>Iniciar ahora</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={reservaPropiaActionId === r.id}
+                        onClick={() => handleCancelarReservaPropia(r.id)}
+                        className="py-2 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 font-bold text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Cancelar</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       ) : !viajeActual ? (
         <div className="space-y-3">
@@ -2923,19 +1696,6 @@ export default function ChoferApp() {
                 <span>Odómetro de Jornada</span>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => (wakeLockActive ? liberarWakeLock() : solicitarWakeLock())}
-                  className={`text-[11px] px-2.5 py-0.5 rounded-full font-medium flex items-center gap-1 transition-all cursor-pointer ${
-                    wakeLockActive
-                      ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/40'
-                      : 'bg-white/10 text-slate-400 hover:text-white'
-                  }`}
-                  title="Evita que el celular bloquee la pantalla mientras conduces"
-                >
-                  <Sun className={`w-3.5 h-3.5 ${wakeLockActive ? 'text-amber-400' : 'text-slate-400'}`} />
-                  <span>{wakeLockActive ? 'Pantalla Activa' : 'Encender Pantalla'}</span>
-                </button>
                 <span className="text-[11px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
                   <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse"></span>
                   GPS Activo
@@ -2972,8 +1732,20 @@ export default function ChoferApp() {
       {/* Estado de espera cuando está conectado y sin viaje ni alerta */}
       {isActive && !alertaViaje && !viajeActual && (
         <div className="space-y-3">
-          {/* Botones de Acción Rápida: Viaje de Calle y Rotación de Pasajero */}
+          {/* Botones de Acción Rápida: Pedido Propio / Reserva, Viaje de Calle y Rotación */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setPedidoPropioInitialMode('INMEDIATO');
+                setModalPedidoPropioOpen(true);
+              }}
+              className="w-full py-3.5 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-black rounded-2xl shadow-md flex items-center justify-center gap-2 text-xs transition-all active:scale-98 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>➕ Pedido Propio / Reserva</span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -2992,13 +1764,69 @@ export default function ChoferApp() {
                 type="button"
                 onClick={() => handleIniciarViajeCalle(ultimoDestinoCompletado)}
                 disabled={creandoViajeCalle}
-                className="w-full py-3.5 px-4 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-bold rounded-2xl shadow-md flex items-center justify-center gap-2 text-xs transition-all active:scale-98 cursor-pointer"
+                className="sm:col-span-2 w-full py-3.5 px-4 bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 text-white font-bold rounded-2xl shadow-md flex items-center justify-center gap-2 text-xs transition-all active:scale-98 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span className="truncate">🔄 Pasajero Aquí ({ultimoDestinoCompletado.split(',')[0]})</span>
               </button>
             )}
           </div>
+
+          {/* Próximas Reservas Propias del Chofer */}
+          {reservasPropias.length > 0 && (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-indigo-200 dark:border-indigo-800/60 shadow-sm space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4" />
+                  Mis Reservas Propias ({reservasPropias.length})
+                </h3>
+              </div>
+              <div className="space-y-2">
+                {reservasPropias.map((r) => (
+                  <div
+                    key={r.id}
+                    className="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 space-y-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-indigo-900 dark:text-indigo-200">
+                        📅 {formatearFechaLegible(r.fechaInicio)} • {r.horaInicio} hs
+                      </span>
+                      {r.precioEstimado ? (
+                        <span className="font-black text-emerald-600 dark:text-emerald-400">
+                          ${Number(r.precioEstimado).toLocaleString('es-AR')}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="text-[11px] text-gray-700 dark:text-slate-300 space-y-0.5">
+                      {r.clienteNombre && <p>👤 <strong>{r.clienteNombre}</strong>{r.clienteTelefono ? ` (${r.clienteTelefono})` : ''}</p>}
+                      <p className="truncate">📍 {r.origen}</p>
+                      <p className="truncate">🏁 {r.destino}</p>
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={reservaPropiaActionId === r.id}
+                        onClick={() => handleIniciarReservaPropia(r.id)}
+                        className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>Iniciar ahora</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={reservaPropiaActionId === r.id}
+                        onClick={() => handleCancelarReservaPropia(r.id)}
+                        className="py-2 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 font-bold text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Cancelar</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-800 text-center space-y-3 transition-colors">
             <div className="w-12 h-12 bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 rounded-full flex items-center justify-center mx-auto">
@@ -3031,121 +1859,17 @@ export default function ChoferApp() {
               Se respeta el orden de la Tabla en base, o prioridad automática si estás a pocas cuadras de un pedido.
             </p>
           </div>
-        </div>
-      )}
 
-      {/* Alerta de Nuevo Viaje (datos ocultos hasta aceptar para evitar selección de viajes) */}
-      {alertaViaje && (
-        <div className="fixed inset-x-0 bottom-16 p-4 z-50 animate-slide-up">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-primary-100 dark:border-slate-800 overflow-hidden max-w-md mx-auto transition-colors">
-            <div className={`${alertaViaje.motivoOferta === 'ENCADENADO' || alertaViaje.esEncadenado ? 'bg-indigo-600 dark:bg-indigo-900' : 'bg-primary-600 dark:bg-slate-800'} text-white p-3.5 flex items-center justify-between`}>
-              <div className="min-w-0">
-                <span className="font-bold flex items-center gap-2">
-                  <AlertTriangle className="w-5 h-5 animate-pulse text-amber-300 shrink-0" />
-                  <span className="truncate">
-                    {alertaViaje.motivoOferta === 'ENCADENADO' || alertaViaje.esEncadenado
-                      ? '¡PRÓXIMO VIAJE EN COLA!'
-                      : '¡NUEVO VIAJE DISPONIBLE!'}
-                  </span>
-                </span>
-                <span className="text-[11px] text-amber-200 font-semibold block mt-0.5">
-                  {alertaViaje.motivoOferta === 'ENCADENADO' || alertaViaje.esEncadenado
-                    ? `🔗 Cerca de tu destino actual${alertaViaje.distanciaOfertaMetros ? ` (~${alertaViaje.distanciaOfertaMetros}m)` : ''} — Se activa al finalizar`
-                    : alertaViaje.motivoOferta === 'CERCANIA'
-                    ? `⚡ Prioridad por Cercanía (a ~${alertaViaje.distanciaOfertaMetros || 300}m del pedido)`
-                    : alertaViaje.motivoOferta === 'ASIGNADO_DIRECTO'
-                    ? '🎯 Asignado por Coordinación'
-                    : `📋 Turno #${alertaViaje.puestoTabla || 1} en la Tabla`}
-                </span>
-              </div>
-              {alertaViaje.segundosParaAceptar ? (
-                <span className="px-2.5 py-1 rounded-xl bg-white/15 font-extrabold text-sm shrink-0">
-                  {alertaViaje.segundosParaAceptar}s
-                </span>
-              ) : null}
-            </div>
-            <div className="p-4 space-y-3">
-              <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-800/80 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/60">
-                <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-slate-700 text-primary-700 dark:text-primary-300 flex items-center justify-center shrink-0 font-bold">
-                  <Car className="w-5 h-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-gray-900 dark:text-white">
-                    Solicitud lista para despachar
-                  </p>
-                  <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5 leading-snug">
-                    Aceptá el viaje para ver los datos completos del pasajero, origen, destino y tarifa.
-                  </p>
-                </div>
-              </div>
-
-              {rechazosConsecutivos >= 1 && (
-                <div className="flex items-start gap-2 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 p-2.5 rounded-xl text-[11px] text-amber-900 dark:text-amber-200 font-semibold">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                  <span>
-                    Ya rechazaste 1 viaje seguido. Si rechazás este viaje, pasarás al <strong>último lugar de la lista</strong>.
-                  </span>
-                </div>
-              )}
-
-              <div className="flex gap-3 pt-2 border-t border-gray-100 dark:border-slate-800">
-                <button
-                  onClick={() => rechazarViaje(false)}
-                  disabled={actionLoading}
-                  className="flex-1 py-3 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 font-bold rounded-xl active:bg-gray-200 dark:active:bg-slate-700 disabled:opacity-50 text-sm"
-                >
-                  RECHAZAR
-                </button>
-                <button
-                  onClick={aceptarViaje}
-                  disabled={actionLoading}
-                  className="flex-1 py-3 bg-primary-600 text-white font-bold rounded-xl shadow-lg shadow-primary-500/30 active:bg-primary-700 disabled:opacity-50 text-sm"
-                >
-                  {actionLoading
-                    ? 'ACEPTANDO...'
-                    : alertaViaje.motivoOferta === 'ENCADENADO' || alertaViaje.esEncadenado
-                    ? 'ACEPTAR EN COLA'
-                    : 'ACEPTAR VIAJE'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal de advertencia previa al 2do rechazo consecutivo */}
-      {modalConfirmarRechazoOpen && (
-        <div className="fixed inset-0 z-[60] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-6 border border-amber-200 dark:border-amber-800 shadow-2xl space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-base text-gray-900 dark:text-white">Advertencia de Sanción</h3>
-                <p className="text-xs text-amber-700 dark:text-amber-400 font-semibold">2do rechazo consecutivo</p>
-              </div>
-            </div>
-            <p className="text-xs text-gray-600 dark:text-slate-300 leading-relaxed">
-              Ya rechazaste un viaje anteriormente. Si rechazás este segundo viaje seguido, se aplicará una sanción y serás enviado al <strong>último lugar de la lista de choferes (Tabla)</strong>.
-            </p>
-            <div className="flex gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => setModalConfirmarRechazoOpen(false)}
-                className="flex-1 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl text-xs cursor-pointer"
-              >
-                Volver al viaje
-              </button>
-              <button
-                type="button"
-                onClick={() => rechazarViaje(true)}
-                className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs cursor-pointer"
-              >
-                Rechazar e ir último
-              </button>
-            </div>
-          </div>
+          {/* Botón prominente de Desconectarse en pantalla principal */}
+          <button
+            type="button"
+            onClick={handleToggleClick}
+            disabled={actionLoading}
+            className="w-full py-3.5 px-4 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white font-black rounded-2xl shadow-lg shadow-rose-600/25 ring-2 ring-rose-300/60 flex items-center justify-center gap-2 text-sm transition-all active:scale-98 cursor-pointer disabled:opacity-50"
+          >
+            <Power className="w-4 h-4" />
+            <span>Desconectarse y Cerrar Turno</span>
+          </button>
         </div>
       )}
 
@@ -3186,13 +1910,18 @@ export default function ChoferApp() {
           <div className="bg-slate-900 text-white px-3.5 py-2.5 flex items-center justify-between border-b border-white/10">
             <div className="flex items-center gap-2 min-w-0">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-bold text-sm leading-tight">Viaje en curso</h3>
                   <span className="inline-flex px-2 py-0.5 bg-white/20 text-[10px] font-bold rounded-md">
                     {viajeActual.estado === 'ACEPTADO' && 'YENDO AL ORIGEN'}
                     {viajeActual.estado === 'EN_CAMINO' && 'ESPERANDO CLIENTE'}
                     {viajeActual.estado === 'EN_CURSO' && 'AL DESTINO'}
                   </span>
+                  {viajeActual.asignadoPorRol === 'DUENIO' && (
+                    <span className="inline-flex px-2 py-0.5 bg-amber-500/25 text-amber-200 border border-amber-400/40 text-[10px] font-bold rounded-md">
+                      👑 Asignado por el Dueño
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -3221,7 +1950,7 @@ export default function ChoferApp() {
           </div>
 
           <div className="p-3 space-y-2.5">
-            {/* Resumen ultra-compacto siempre visible: Pasajero + Llamar + Chat + Origen/Destino en 1 vistazo */}
+            {/* Resumen ultra-compacto siempre visible: Pasajero + Llamar + Origen/Destino en 1 vistazo */}
             <div className="bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-100 dark:border-slate-700 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
@@ -3268,16 +1997,6 @@ export default function ChoferApp() {
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                  {viajeActual.estado !== 'EN_CURSO' && (
-                    <button
-                      type="button"
-                      onClick={() => setIsChatChoferOpen(true)}
-                      className="px-2.5 py-1.5 bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 rounded-lg text-xs font-bold flex items-center gap-1 hover:bg-blue-200 transition-colors cursor-pointer"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>Chat{chatMensajesChofer.length > 0 ? ` (${chatMensajesChofer.length})` : ''}</span>
-                    </button>
-                  )}
                   {clienteTelefonoActual && (
                     <a
                       href={`tel:${clienteTelefonoActual}`}
@@ -3426,44 +2145,24 @@ export default function ChoferApp() {
               </div>
             )}
 
-            {/* Barra de Accesos Rápidos en 1 sola fila: Google Maps, Waze y Espera */}
-            <div className="flex items-center gap-1.5">
+            {/* Barra de Accesos Rápidos: Google Maps y Waze */}
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => abrirNavegadorExterno('google')}
-                className="flex-1 py-2 px-2.5 bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-800 rounded-xl text-blue-700 dark:text-blue-300 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-blue-50 dark:hover:bg-blue-950/40 shadow-xs active:scale-95 transition-all cursor-pointer"
+                className="py-2.5 px-3 bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-800 rounded-xl text-blue-700 dark:text-blue-300 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-blue-50 dark:hover:bg-blue-950/40 shadow-xs active:scale-95 transition-all cursor-pointer"
               >
-                <Compass className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                <span className="truncate">Maps</span>
+                <Compass className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="truncate">Google Maps</span>
               </button>
               <button
                 type="button"
                 onClick={() => abrirNavegadorExterno('waze')}
-                className="flex-1 py-2 px-2.5 bg-white dark:bg-slate-900 border border-cyan-300 dark:border-cyan-800 rounded-xl text-cyan-700 dark:text-cyan-300 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-cyan-50 dark:hover:bg-cyan-950/40 shadow-xs active:scale-95 transition-all cursor-pointer"
+                className="py-2.5 px-3 bg-white dark:bg-slate-900 border border-cyan-300 dark:border-cyan-800 rounded-xl text-cyan-700 dark:text-cyan-300 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-cyan-50 dark:hover:bg-cyan-950/40 shadow-xs active:scale-95 transition-all cursor-pointer"
               >
-                <Navigation className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
+                <Navigation className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />
                 <span className="truncate">Waze</span>
               </button>
-
-              {['EN_CAMINO', 'EN_CURSO'].includes(viajeActual.estado) && (
-                <button
-                  type="button"
-                  onClick={toggleEspera}
-                  disabled={actionLoading}
-                  className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-all shadow-xs cursor-pointer ${
-                    viajeActual.enEspera
-                      ? 'bg-amber-600 hover:bg-amber-700 text-white animate-pulse'
-                      : 'bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
-                  }`}
-                >
-                  <Clock className={`w-3.5 h-3.5 shrink-0 ${viajeActual.enEspera ? 'animate-spin' : ''}`} />
-                  <span className="truncate">
-                    {viajeActual.enEspera
-                      ? `${minutosEsperaChofer}:${segundosRestantesChofer < 10 ? '0' : ''}${segundosRestantesChofer}`
-                      : 'Espera'}
-                  </span>
-                </button>
-              )}
             </div>
 
             {/* SECCIÓN DESPLEGABLE (Solo se muestra al tocar la flechita "Detalles") */}
@@ -3594,8 +2293,28 @@ export default function ChoferApp() {
               estado={viajeActual.estado}
             />
 
-            {/* Botón de Acción Principal siempre visible al pie */}
-            <div className="pt-1 flex flex-col gap-2">
+            {/* Botón de Espera prominente + Botón de Acción Principal siempre visible al pie */}
+            <div className="pt-1 flex flex-col gap-2.5">
+              {['EN_CAMINO', 'EN_CURSO'].includes(viajeActual.estado) && (
+                <button
+                  type="button"
+                  onClick={toggleEspera}
+                  disabled={actionLoading}
+                  className={`w-full py-3.5 px-4 rounded-2xl text-sm font-black shadow-md flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer ${
+                    viajeActual.enEspera
+                      ? 'bg-amber-600 hover:bg-amber-700 text-white ring-2 ring-amber-300 animate-pulse'
+                      : 'bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 dark:hover:bg-amber-900/70 border-2 border-amber-400 dark:border-amber-700 text-amber-950 dark:text-amber-200'
+                  }`}
+                >
+                  <Clock className={`w-5 h-5 shrink-0 ${viajeActual.enEspera ? 'animate-spin' : ''}`} />
+                  <span>
+                    {viajeActual.enEspera
+                      ? `⏸️ ESPERA ACTIVA (${minutosEsperaChofer}:${segundosRestantesChofer < 10 ? '0' : ''}${segundosRestantesChofer}) — TOCAR PARA PAUSAR`
+                      : '⏱️ ACTIVAR ESPERA'}
+                  </span>
+                </button>
+              )}
+
               {viajeActual.estado === 'ACEPTADO' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {/* Botón secundario: Avisar que está a pocas cuadras */}
@@ -4030,129 +2749,6 @@ export default function ChoferApp() {
                 {actionLoading ? 'Finalizando...' : 'Confirmar y Finalizar'}
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal de Chat Rápido con el Pasajero (solo disponible antes de iniciar el viaje) */}
-      {isChatChoferOpen && viajeActual && viajeActual.estado !== 'EN_CURSO' && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full h-[32rem] flex flex-col border border-gray-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-scale-up">
-            
-            {/* Header del Chat */}
-            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 border-b border-gray-200 dark:border-slate-700 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs">
-                  <User className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-xs text-slate-900 dark:text-white">
-                    {viajeActual.clienteNombre || (viajeActual.cliente ? `${viajeActual.cliente.nombre} ${viajeActual.cliente.apellido || ''}` : 'Pasajero')}
-                  </h4>
-                  <p className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                    Chat directo del viaje
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsChatChoferOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Mensajes rápidos de 1 toque para el chofer */}
-            <div className="p-2 bg-gray-50 dark:bg-slate-800/40 border-b border-gray-100 dark:border-slate-800 flex gap-1.5 overflow-x-auto no-scrollbar">
-              {[
-                'Estoy en la puerta',
-                'Llegando en 2 minutos',
-                'Hay mucho tráfico, voy en camino',
-                'Estoy con balizas afuera'
-              ].map((msg) => (
-                <button
-                  key={msg}
-                  type="button"
-                  onClick={() => handleEnviarChatChofer(msg)}
-                  disabled={isSendingChatChofer}
-                  className="px-2.5 py-1 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-[11px] font-bold text-slate-700 dark:text-slate-200 shrink-0 hover:bg-gray-100 active:scale-95 transition-transform"
-                >
-                  {msg}
-                </button>
-              ))}
-            </div>
-
-            {/* Feed de Mensajes */}
-            <div className="flex-1 p-3 overflow-y-auto space-y-2">
-              {chatMensajesChofer.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-slate-400 text-center p-4">
-                  <MessageSquare className="w-8 h-8 opacity-40 mb-1" />
-                  <p className="text-xs">No hay mensajes previos</p>
-                  <p className="text-[10px] mt-0.5">Usa las respuestas rápidas o escribe al pasajero</p>
-                </div>
-              ) : (
-                chatMensajesChofer.map((m, idx) => {
-                  const isMe = m.remitente === 'CHOFER';
-                  const mapsUrl = extractGoogleMapsUrlFromChatText(m.texto);
-                  return (
-                    <div
-                      key={idx}
-                      className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
-                    >
-                      <span className="text-[9px] text-slate-400 mb-0.5 px-1">{m.remitenteNombre}</span>
-                      <div
-                        className={`max-w-[75%] px-3 py-2 rounded-2xl text-xs font-medium break-words ${
-                          isMe
-                            ? 'bg-blue-600 text-white rounded-br-xs shadow-xs'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-xs'
-                        }`}
-                      >
-                        <p>{m.texto}</p>
-                        {mapsUrl && (
-                          <a
-                            href={mapsUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={`mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
-                              isMe
-                                ? 'bg-white/20 text-white hover:bg-white/30'
-                                : 'bg-blue-600 text-white hover:bg-blue-700'
-                            }`}
-                          >
-                            <MapPin className="w-3.5 h-3.5 shrink-0" />
-                            Abrir ubicación en Google Maps
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            {/* Input para mensaje personalizado */}
-            <div className="p-2.5 border-t border-gray-200 dark:border-slate-800 flex gap-1.5">
-              <input
-                type="text"
-                value={chatChoferInput}
-                onChange={(e) => setChatChoferInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleEnviarChatChofer();
-                }}
-                placeholder="Escribir al pasajero..."
-                className="flex-1 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:ring-1 focus:ring-blue-500"
-              />
-              <button
-                type="button"
-                onClick={() => handleEnviarChatChofer()}
-                disabled={isSendingChatChofer || !chatChoferInput.trim()}
-                className="p-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl shadow-xs"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            </div>
-
           </div>
         </div>
       )}
@@ -4593,10 +3189,9 @@ export default function ChoferApp() {
                       return;
                     }
                     setModalArqueoCierreOpen(false);
-                    setIsActive(false);
+                    setIsActiveState(false);
                     setAlertaViaje(null);
                     setRechazosConsecutivos(0);
-                    localStorage.setItem('chofer_isActive', JSON.stringify(false));
                     if (lastCoordsRef.current) {
                       emitirUbicacionGps(lastCoordsRef.current[0], lastCoordsRef.current[1], 'fuera_servicio');
                     }
@@ -5238,6 +3833,12 @@ export default function ChoferApp() {
           </div>
         </div>
       )}
+      {/* Modal para Cargar Pedido Propio / Reserva Propia */}
+      <ChoferPedidoPropioModal
+        isOpen={modalPedidoPropioOpen}
+        onClose={() => setModalPedidoPropioOpen(false)}
+        initialMode={pedidoPropioInitialMode}
+      />
     </div>
   );
 }

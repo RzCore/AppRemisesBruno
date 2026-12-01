@@ -7,7 +7,8 @@ import { AuthenticatedRequest } from '../types';
 import { checkAgenciaEstado } from '../services/agencyScheduleService';
 import { searchNominatimCached } from './coordinatorDashboardController';
 import { esCumpleaniosCliente, whatsappBotService } from '../services/whatsappBotService';
-import { calcularAjusteOrigenRemoto, calcularMinimoPorAnillo, calcularPrecioTarifaNormal, detectarPeajesEnRecorrido } from '../lib/pricingUtils';
+import { calcularAjusteOrigenRemoto, calcularMinimoPorAnillo, calcularPrecioTarifaNormal, detectarPeajesEnRecorrido, UMBRAL_LARGA_DISTANCIA_KM } from '../lib/pricingUtils';
+import { normalizarTelefonoBloqueo } from '../lib/blockingUtils';
 import { calcularVehiculosPorPasajeros } from '../lib/passengerUtils';
 import { calcularRutaAsfaltada } from '../lib/routingUtils';
 import { reverseGeocodeGoogle } from '../lib/googleMapsUtils';
@@ -1033,7 +1034,8 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       preferenciaSexoChofer,
       conMascota,
       conSillaRuedas,
-      cantidadPasajeros: rawCantidadPasajeros
+      cantidadPasajeros: rawCantidadPasajeros,
+      cotizacionId
     } = req.body;
 
     if (!origen || !destino) {
@@ -1125,7 +1127,86 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       Array.isArray(paradas) ? paradas : undefined,
       customTarifas
     );
-    const precio = cotizacion.precio;
+
+    const esLargaDistancia =
+      cotizacion.distanciaViajeKm >= UMBRAL_LARGA_DISTANCIA_KM ||
+      cotizacion.distanciaKm >= UMBRAL_LARGA_DISTANCIA_KM;
+
+    let precio = cotizacion.precio;
+    let cotizacionAprobadaId: string | null = null;
+
+    const normalizarTextoRuta = (v?: string | null) =>
+      String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+    const coordenadasCercanas = (
+      detallado?: string | null,
+      lat?: any,
+      lon?: any
+    ): boolean => {
+      if (!detallado || lat === undefined || lon === undefined || lat === null || lon === null) {
+        return false;
+      }
+      const parts = String(detallado).split(',').map((p) => parseFloat(p.trim()));
+      const latNum = parseFloat(String(lat));
+      const lonNum = parseFloat(String(lon));
+      if (parts.length !== 2 || parts.some(isNaN) || isNaN(latNum) || isNaN(lonNum)) {
+        return false;
+      }
+      return Math.abs(parts[0] - latNum) <= 0.015 && Math.abs(parts[1] - lonNum) <= 0.015;
+    };
+
+    if (cotizacionId) {
+      const cot = await prisma.cotizacionLargaDistancia.findUnique({
+        where: { id: String(cotizacionId) },
+      });
+      if (!cot) {
+        return res.status(404).json({
+          success: false,
+          error: 'Cotización de larga distancia no encontrada',
+        });
+      }
+      if (cot.clienteId !== clienteId) {
+        return res.status(403).json({
+          success: false,
+          error: 'No tenés permiso para utilizar esta cotización',
+        });
+      }
+      if (cot.estado !== 'COTIZADA' || !cot.precioAsignado || cot.precioAsignado <= 0) {
+        return res.status(400).json({
+          success: false,
+          code: 'REQUIERE_COTIZACION_COORDINADOR',
+          error: 'La cotización aún no fue confirmada por el coordinador o ya fue utilizada.',
+        });
+      }
+      const origenCoincide =
+        !cot.origen ||
+        normalizarTextoRuta(cot.origen) === normalizarTextoRuta(origen) ||
+        coordenadasCercanas(cot.origenDetallado, latitudOrigen, longitudOrigen);
+      const destinoCoincide =
+        !cot.destino ||
+        normalizarTextoRuta(cot.destino) === normalizarTextoRuta(destino) ||
+        coordenadasCercanas(cot.destinoDetallado, latitudDestino, longitudDestino);
+      const distanciaExcedida =
+        typeof cot.distanciaKm === 'number' &&
+        cot.distanciaKm > 0 &&
+        cotizacion.distanciaViajeKm > cot.distanciaKm * 1.15 + 1;
+
+      if (!origenCoincide || !destinoCoincide || distanciaExcedida) {
+        return res.status(400).json({
+          success: false,
+          code: 'COTIZACION_RUTA_NO_COINCIDE',
+          error: 'El origen, destino o distancia del viaje no coinciden con la cotización aprobada.',
+        });
+      }
+      precio = cot.precioAsignado;
+      cotizacionAprobadaId = cot.id;
+    } else if (esLargaDistancia) {
+      return res.status(400).json({
+        success: false,
+        code: 'REQUIERE_COTIZACION_COORDINADOR',
+        error: 'Los viajes de 20 km o más requieren cotización previa del coordinador.',
+      });
+    }
 
     const clienteNombre = cliente
       ? `${cliente.nombre} ${cliente.apellido}`
@@ -1255,6 +1336,18 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
 
     const viaje = viajesCreados[0];
 
+    if (cotizacionAprobadaId) {
+      await prisma.cotizacionLargaDistancia
+        .update({
+          where: { id: cotizacionAprobadaId },
+          data: {
+            estado: 'ACEPTADA',
+            viajeId: viaje.id,
+          },
+        })
+        .catch(() => {});
+    }
+
     // Notificar en tiempo real por sockets al coordinador y a los choferes por cada vehículo requerido
     try {
       const { getIO } = await import('../lib/socket');
@@ -1293,6 +1386,8 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
         preferenciaSexoChofer: preferenciaSexoFinal,
         conMascota: conMascotaFinal,
         conSillaRuedas: conSillaRuedasFinal,
+        clienteId,
+        clienteTelefono: cliente?.telefono || null,
       }).catch((e) => console.warn('Push error nuevo viaje:', e));
     } catch (pushErr) {
       console.warn('Push aviso nuevo viaje:', pushErr);
@@ -1378,8 +1473,17 @@ export const calcularPrecio = async (req: Request, res: Response) => {
 
     // Si el cliente tiene cuenta corriente con tarifa personalizada (similar a ART)
     let customTarifas: { bajadaBandera?: number; valorKm?: number } | undefined = undefined;
+    let clienteSolicitante: { id: string; nombre: string; apellido: string; telefono: string } | null = null;
     if (reqClienteId) {
       const cl = await prisma.cliente.findUnique({ where: { id: reqClienteId } });
+      if (cl) {
+        clienteSolicitante = {
+          id: cl.id,
+          nombre: cl.nombre,
+          apellido: cl.apellido,
+          telefono: cl.telefono,
+        };
+      }
       const aplicaTarifaCC = (!metodoPago || metodoPago === 'CUENTA_CORRIENTE') && cl?.cuentaCorrienteHabilitada && cl?.tipoTarifa === 'PERSONALIZADA';
       if (aplicaTarifaCC && cl) {
         if (cl.tarifaPrecioTramo && cl.tarifaPrecioTramo > 0) {
@@ -1402,6 +1506,88 @@ export const calcularPrecio = async (req: Request, res: Response) => {
       Array.isArray(paradas) ? paradas : undefined,
       customTarifas
     );
+
+    const esLargaDistancia =
+      cotizacion.distanciaViajeKm >= UMBRAL_LARGA_DISTANCIA_KM ||
+      cotizacion.distanciaKm >= UMBRAL_LARGA_DISTANCIA_KM;
+
+    if (esLargaDistancia && remiseria) {
+      const hace2Min = new Date(Date.now() - 2 * 60 * 1000);
+      const existente = await prisma.cotizacionLargaDistancia.findFirst({
+        where: {
+          remiseriaId: remiseria.id,
+          canal: 'APP',
+          estado: 'PENDIENTE_PRECIO',
+          createdAt: { gte: hace2Min },
+          clienteId: reqClienteId || null,
+          origen,
+          destino,
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      const cotizacionRecord =
+        existente ||
+        (await prisma.cotizacionLargaDistancia.create({
+          data: {
+            remiseriaId: remiseria.id,
+            canal: 'APP',
+            clienteId: reqClienteId || null,
+            clienteNombre: clienteSolicitante
+              ? `${clienteSolicitante.nombre} ${clienteSolicitante.apellido}`.trim()
+              : 'Visitante App',
+            clienteTelefono: clienteSolicitante?.telefono || null,
+            origen,
+            destino,
+            origenDetallado:
+              cotizacion.latOrigen !== undefined && cotizacion.lonOrigen !== undefined
+                ? `${cotizacion.latOrigen},${cotizacion.lonOrigen}`
+                : null,
+            destinoDetallado:
+              cotizacion.latDestino !== undefined && cotizacion.lonDestino !== undefined
+                ? `${cotizacion.latDestino},${cotizacion.lonDestino}`
+                : null,
+            paradas: Array.isArray(paradas) && paradas.length > 0 ? JSON.stringify(paradas) : null,
+            distanciaKm: cotizacion.distanciaKm,
+            tiempoEstimado: cotizacion.tiempoEstimado,
+            metodoPago: metodoPago || 'EFECTIVO',
+            estado: 'PENDIENTE_PRECIO',
+          },
+        }));
+
+      if (!existente) {
+        try {
+          const { getIO } = await import('../lib/socket');
+          getIO().to(remiseria.id).emit('cotizacion_larga_distancia_solicitada', cotizacionRecord);
+        } catch {}
+      }
+
+      return res.json({
+        success: true,
+        data: {
+          origen,
+          destino,
+          precioEstimado: null,
+          requiereCotizacionCoordinador: true,
+          esLargaDistancia: true,
+          cotizacionId: cotizacionRecord.id,
+          distancia: cotizacion.distanciaKm,
+          distanciaViaje: cotizacion.distanciaViajeKm,
+          tiempoEstimado: cotizacion.tiempoEstimado,
+          tarifaBase: bajadaBandera,
+          tarifaPorKm: valorKm,
+          tarifaPorMinuto: 0,
+          esTarifaDiferenciada: Boolean(customTarifas),
+          esOrigenRemoto: cotizacion.esOrigenRemoto,
+          kmAproximacion: cotizacion.kmAproximacion,
+          tienePeajes: cotizacion.tienePeajes,
+          latOrigen: cotizacion.latOrigen,
+          lonOrigen: cotizacion.lonOrigen,
+          latDestino: cotizacion.latDestino,
+          lonDestino: cotizacion.lonDestino,
+        },
+      });
+    }
 
     res.json({
       success: true,
@@ -1470,7 +1656,8 @@ export const crearReserva = async (req: AuthenticatedRequest, res: Response) => 
       preferenciaSexoChofer,
       conMascota,
       conSillaRuedas,
-      cantidadPasajeros: rawCantidadPasajeros
+      cantidadPasajeros: rawCantidadPasajeros,
+      cotizacionId
     } = req.body;
 
     if (!origen || !destino || !fechaInicio || !horaInicio || !tipoReserva) {
@@ -1528,12 +1715,157 @@ export const crearReserva = async (req: AuthenticatedRequest, res: Response) => 
 
     const clienteDb = await prisma.cliente.findUnique({
       where: { id: clienteId },
-      select: { preferenciaSexoChofer: true }
+      select: {
+        preferenciaSexoChofer: true,
+        cuentaCorrienteHabilitada: true,
+        tipoTarifa: true,
+        tarifaPrecioTramo: true,
+        tarifaValorKm: true,
+      }
     });
     const preferenciaSexoReserva =
       preferenciaSexoChofer !== undefined
         ? normalizarPreferenciaSexo(preferenciaSexoChofer)
         : normalizarPreferenciaSexo(clienteDb?.preferenciaSexoChofer);
+
+    let customTarifas: { bajadaBandera?: number; valorKm?: number } | undefined = undefined;
+    if (clienteDb?.cuentaCorrienteHabilitada && clienteDb.tipoTarifa === 'PERSONALIZADA') {
+      customTarifas = {
+        bajadaBandera:
+          clienteDb.tarifaPrecioTramo && clienteDb.tarifaPrecioTramo > 0
+            ? clienteDb.tarifaPrecioTramo
+            : undefined,
+        valorKm:
+          clienteDb.tarifaValorKm && clienteDb.tarifaValorKm > 0
+            ? clienteDb.tarifaValorKm
+            : undefined,
+      };
+    }
+
+    let precioEstimadoReserva: number | null = null;
+    let cotizacionAprobadaId: string | null = null;
+
+    const normalizarTextoRutaReserva = (v?: string | null) =>
+      String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+    const coordenadasCercanasReserva = (
+      detallado?: string | null,
+      lat?: any,
+      lon?: any
+    ): boolean => {
+      if (!detallado || lat === undefined || lon === undefined || lat === null || lon === null) {
+        return false;
+      }
+      const parts = String(detallado).split(',').map((p) => parseFloat(p.trim()));
+      const latNum = parseFloat(String(lat));
+      const lonNum = parseFloat(String(lon));
+      if (parts.length !== 2 || parts.some(isNaN) || isNaN(latNum) || isNaN(lonNum)) {
+        return false;
+      }
+      return Math.abs(parts[0] - latNum) <= 0.015 && Math.abs(parts[1] - lonNum) <= 0.015;
+    };
+
+    try {
+      const latO =
+        latitudOrigen !== undefined && latitudOrigen !== null && latitudOrigen !== ''
+          ? parseFloat(String(latitudOrigen))
+          : undefined;
+      const lonO =
+        longitudOrigen !== undefined && longitudOrigen !== null && longitudOrigen !== ''
+          ? parseFloat(String(longitudOrigen))
+          : undefined;
+      const latD =
+        latitudDestino !== undefined && latitudDestino !== null && latitudDestino !== ''
+          ? parseFloat(String(latitudDestino))
+          : undefined;
+      const lonD =
+        longitudDestino !== undefined && longitudDestino !== null && longitudDestino !== ''
+          ? parseFloat(String(longitudDestino))
+          : undefined;
+
+      const cotizacion = await calcularPrecioViaje(
+        origen,
+        destino,
+        latO,
+        lonO,
+        latD,
+        lonD,
+        undefined,
+        customTarifas
+      );
+
+      const esLargaDistancia =
+        cotizacion.distanciaViajeKm >= UMBRAL_LARGA_DISTANCIA_KM ||
+        cotizacion.distanciaKm >= UMBRAL_LARGA_DISTANCIA_KM;
+
+      if (cotizacionId) {
+        const cot = await prisma.cotizacionLargaDistancia.findUnique({
+          where: { id: String(cotizacionId) },
+        });
+        if (!cot) {
+          return res.status(404).json({
+            success: false,
+            error: 'Cotización de larga distancia no encontrada',
+          });
+        }
+        if (cot.clienteId !== clienteId) {
+          return res.status(403).json({
+            success: false,
+            error: 'No tenés permiso para utilizar esta cotización',
+          });
+        }
+        if (cot.estado !== 'COTIZADA' || !cot.precioAsignado || cot.precioAsignado <= 0) {
+          return res.status(400).json({
+            success: false,
+            code: 'REQUIERE_COTIZACION_COORDINADOR',
+            error: 'La cotización aún no fue confirmada por el coordinador o ya fue utilizada.',
+          });
+        }
+        const origenCoincide =
+          !cot.origen ||
+          normalizarTextoRutaReserva(cot.origen) === normalizarTextoRutaReserva(origen) ||
+          coordenadasCercanasReserva(cot.origenDetallado, latitudOrigen, longitudOrigen);
+        const destinoCoincide =
+          !cot.destino ||
+          normalizarTextoRutaReserva(cot.destino) === normalizarTextoRutaReserva(destino) ||
+          coordenadasCercanasReserva(cot.destinoDetallado, latitudDestino, longitudDestino);
+        const distanciaExcedida =
+          typeof cot.distanciaKm === 'number' &&
+          cot.distanciaKm > 0 &&
+          cotizacion.distanciaViajeKm > cot.distanciaKm * 1.15 + 1;
+
+        if (!origenCoincide || !destinoCoincide || distanciaExcedida) {
+          return res.status(400).json({
+            success: false,
+            code: 'COTIZACION_RUTA_NO_COINCIDE',
+            error: 'El origen, destino o distancia de la reserva no coinciden con la cotización aprobada.',
+          });
+        }
+        precioEstimadoReserva = cot.precioAsignado;
+        cotizacionAprobadaId = cot.id;
+      } else if (esLargaDistancia) {
+        return res.status(400).json({
+          success: false,
+          code: 'REQUIERE_COTIZACION_COORDINADOR',
+          error: 'Los viajes de 20 km o más requieren cotización previa del coordinador.',
+        });
+      } else {
+        precioEstimadoReserva = cotizacion.precio;
+      }
+    } catch (calcErr) {
+      if (calcErr instanceof DireccionNoEncontradaError) {
+        if (cotizacionId) {
+          return res.status(400).json({
+            success: false,
+            error: calcErr.message,
+            message: calcErr.message,
+          });
+        }
+        precioEstimadoReserva = null;
+      } else {
+        throw calcErr;
+      }
+    }
 
     // Crear reserva
     const reserva = await prisma.reserva.create({
@@ -1555,11 +1887,24 @@ export const crearReserva = async (req: AuthenticatedRequest, res: Response) => 
         conSillaRuedas: Boolean(conSillaRuedas),
         cantidadPasajeros,
         cantidadVehiculos,
+        precioEstimado: precioEstimadoReserva,
         observaciones,
         clienteId,
         remiseriaId: remiseria.id
       }
     });
+
+    if (cotizacionAprobadaId) {
+      await prisma.cotizacionLargaDistancia
+        .update({
+          where: { id: cotizacionAprobadaId },
+          data: {
+            estado: 'ACEPTADA',
+            reservaId: reserva.id,
+          },
+        })
+        .catch(() => {});
+    }
 
     res.json({
       success: true,
@@ -1958,97 +2303,12 @@ export const agregarParadaEnCurso = async (req: AuthenticatedRequest, res: Respo
   }
 };
 
-// Chat rápido / mensajería predefinida
-export const enviarMensajeChat = async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const { id } = req.params;
-    const { texto } = req.body;
-    const user = req.user;
-
-    if (!texto || !texto.trim()) {
-      return res.status(400).json({
-        success: false,
-        error: 'El texto del mensaje es requerido'
-      });
-    }
-
-    const viaje = await prisma.viaje.findUnique({
-      where: { id },
-      include: {
-        cliente: true,
-        chofer: true
-      }
-    });
-
-    if (!viaje) {
-      return res.status(404).json({
-        success: false,
-        error: 'Viaje no encontrado'
-      });
-    }
-
-    if (!['PENDIENTE', 'ACEPTADO', 'EN_CAMINO'].includes(viaje.estado)) {
-      return res.status(400).json({
-        success: false,
-        error: 'El chat solo está disponible hasta que se inicia el viaje.'
-      });
-    }
-
-    let historial: any[] = [];
-    if (viaje.mensajesChat) {
-      try {
-        historial = JSON.parse(viaje.mensajesChat);
-        if (!Array.isArray(historial)) historial = [];
-      } catch {
-        historial = [];
-      }
-    }
-
-    const esChofer = user?.rol === 'CHOFER';
-    const remitente = esChofer ? 'CHOFER' : 'CLIENTE';
-    const remitenteNombre = esChofer
-      ? (viaje.chofer ? `${viaje.chofer.nombre} ${viaje.chofer.apellido || ''}`.trim() : 'Chofer')
-      : (viaje.cliente ? `${viaje.cliente.nombre} ${viaje.cliente.apellido || ''}`.trim() : (viaje.clienteNombre || 'Pasajero'));
-
-    const nuevoMensaje = {
-      id: `msg-${Date.now()}`,
-      remitente,
-      remitenteNombre,
-      texto: texto.trim(),
-      timestamp: new Date().toISOString()
-    };
-
-    historial.push(nuevoMensaje);
-
-    await prisma.viaje.update({
-      where: { id },
-      data: {
-        mensajesChat: JSON.stringify(historial)
-      }
-    });
-
-    try {
-      const { getIO } = await import('../lib/socket');
-      const io = getIO();
-      io.to(viaje.remiseriaId).emit('mensaje_chat_recibido', {
-        viajeId: id,
-        mensaje: nuevoMensaje
-      });
-    } catch {}
-
-    res.json({
-      success: true,
-      data: nuevoMensaje,
-      message: 'Mensaje enviado'
-    });
-  } catch (error) {
-    console.error('Error al enviar mensaje de chat:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Tuvimos un inconveniente técnico momentáneo. Para no demorar tu viaje, comunicate a nuestros teléfonos fijos: 2346-427637 o 2346-433000.',
-      message: 'Tuvimos un inconveniente técnico momentáneo. Para no demorar tu viaje, comunicate a nuestros teléfonos fijos: 2346-427637 o 2346-433000.'
-    });
-  }
+// Chat rápido / mensajería predefinida (Deshabilitado en R1 -> HTTP 410 Gone)
+export const enviarMensajeChat = async (_req: AuthenticatedRequest, res: Response) => {
+  return res.status(410).json({
+    success: false,
+    message: 'El chat interno entre pasajero y chofer fue deshabilitado.',
+  });
 };
 
 // Botón de emergencia / SOS
@@ -2077,18 +2337,26 @@ export const enviarAlertaSOS = async (req: AuthenticatedRequest, res: Response) 
     const coords = (lat && lon) ? { lat: parseFloat(lat), lon: parseFloat(lon) } : undefined;
     const clienteNombre = cliente ? `${cliente.nombre} ${cliente.apellido}` : (viaje.clienteNombre || 'Pasajero');
     const clienteTelefono = cliente?.telefono || viaje.clienteTelefono || 'Sin teléfono';
+    const timestamp = new Date().toISOString();
 
     try {
       const { getIO } = await import('../lib/socket');
       const io = getIO();
       io.to(viaje.remiseriaId).emit('alerta_sos_recibida', {
+        id: `sos-cli-${Date.now()}`,
+        tipoEmisor: 'CLIENTE',
         viajeId: viaje.id,
+        choferId: viaje.choferId || null,
+        choferNombre: viaje.chofer ? `${viaje.chofer.nombre} ${viaje.chofer.apellido}` : undefined,
+        numeroChofer: viaje.chofer?.numeroChofer || undefined,
         clienteNombre,
         clienteTelefono,
+        telefono: clienteTelefono,
         coords,
         vehiculo: viaje.vehiculo ? `${viaje.vehiculo.marca} ${viaje.vehiculo.modelo} (${viaje.vehiculo.patente})` : 'Vehículo de agencia',
+        patente: viaje.vehiculo?.patente || undefined,
         chofer: viaje.chofer ? `${viaje.chofer.nombre} ${viaje.chofer.apellido}` : 'Chofer asignado',
-        timestamp: new Date().toISOString()
+        timestamp
       });
     } catch {}
 
@@ -2971,6 +3239,8 @@ export const actualizarPreferenciaSexoViaje = async (req: AuthenticatedRequest, 
             preferenciaSexoChofer: nuevaPref,
             conMascota: viaje.conMascota,
             conSillaRuedas: viaje.conSillaRuedas,
+            clienteId: viaje.clienteId,
+            clienteTelefono: viaje.clienteTelefono,
           }
         )
         .catch(() => {});
@@ -2998,5 +3268,212 @@ export const actualizarPreferenciaSexoViaje = async (req: AuthenticatedRequest, 
       success: false,
       error: 'No se pudo actualizar la preferencia del viaje'
     });
+  }
+};
+
+// ==============================================================================
+// R1: BLOQUEO DE CHOFERES DESDE APP CLIENTE
+// ==============================================================================
+
+export const getChoferesBloqueados = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const clienteId = req.user?.cliente?.id;
+    if (!clienteId) {
+      return res.status(401).json({ success: false, error: 'Cliente no autenticado' });
+    }
+
+    const bloqueos = await prisma.bloqueoClienteChofer.findMany({
+      where: {
+        clienteId,
+        bloqueadoPor: 'CLIENTE',
+        activo: true,
+      },
+      select: {
+        id: true,
+        choferId: true,
+        bloqueadoPor: true,
+        motivo: true,
+        viajeOrigenId: true,
+        createdAt: true,
+        chofer: {
+          select: {
+            id: true,
+            nombre: true,
+            apellido: true,
+            numeroChofer: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return res.json({
+      success: true,
+      data: bloqueos,
+    });
+  } catch (error) {
+    console.error('Error listando choferes bloqueados:', error);
+    return res.status(500).json({ success: false, error: 'Error al consultar choferes bloqueados' });
+  }
+};
+
+export const bloquearChofer = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const cliente = req.user?.cliente;
+    if (!cliente?.id) {
+      return res.status(401).json({ success: false, error: 'Cliente no autenticado' });
+    }
+
+    const { choferId, viajeOrigenId, motivo } = req.body;
+    if (!choferId) {
+      return res.status(400).json({ success: false, error: 'El choferId es requerido' });
+    }
+
+    const chofer = await prisma.chofer.findUnique({
+      where: { id: String(choferId) },
+      select: { id: true, remiseriaId: true, nombre: true, apellido: true, numeroChofer: true },
+    });
+
+    if (!chofer) {
+      return res.status(404).json({ success: false, error: 'Chofer no encontrado' });
+    }
+
+    const telNorm = normalizarTelefonoBloqueo(cliente.telefono);
+
+    const existente = await prisma.bloqueoClienteChofer.findFirst({
+      where: {
+        remiseriaId: chofer.remiseriaId,
+        choferId: chofer.id,
+        clienteId: cliente.id,
+        bloqueadoPor: 'CLIENTE',
+      },
+    });
+
+    const bloqueo = existente
+      ? await prisma.bloqueoClienteChofer.update({
+          where: { id: existente.id },
+          data: {
+            activo: true,
+            clienteTelefono: telNorm,
+            viajeOrigenId: viajeOrigenId || existente.viajeOrigenId,
+            motivo: motivo ? String(motivo).trim() : existente.motivo,
+          },
+          include: {
+            chofer: {
+              select: { id: true, nombre: true, apellido: true, numeroChofer: true },
+            },
+          },
+        })
+      : await prisma.bloqueoClienteChofer.create({
+          data: {
+            remiseriaId: chofer.remiseriaId,
+            choferId: chofer.id,
+            clienteId: cliente.id,
+            clienteTelefono: telNorm,
+            bloqueadoPor: 'CLIENTE',
+            viajeOrigenId: viajeOrigenId ? String(viajeOrigenId) : null,
+            motivo: motivo ? String(motivo).trim() : null,
+            activo: true,
+          },
+          include: {
+            chofer: {
+              select: { id: true, nombre: true, apellido: true, numeroChofer: true },
+            },
+          },
+        });
+
+    return res.status(201).json({
+      success: true,
+      data: bloqueo,
+      message: `No se te volverá a asignar al móvil #${chofer.numeroChofer} (${chofer.nombre} ${chofer.apellido}).`,
+    });
+  } catch (error) {
+    console.error('Error bloqueando chofer:', error);
+    return res.status(500).json({ success: false, error: 'No se pudo bloquear al chofer' });
+  }
+};
+
+export const desbloquearChofer = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const clienteId = req.user?.cliente?.id;
+    const { choferId } = req.params;
+
+    if (!clienteId) {
+      return res.status(401).json({ success: false, error: 'Cliente no autenticado' });
+    }
+
+    await prisma.bloqueoClienteChofer.updateMany({
+      where: {
+        clienteId,
+        choferId,
+        bloqueadoPor: 'CLIENTE',
+        activo: true,
+      },
+      data: { activo: false },
+    });
+
+    return res.json({
+      success: true,
+      data: { removed: true },
+      message: 'Chofer desbloqueado correctamente',
+    });
+  } catch (error) {
+    console.error('Error desbloqueando chofer:', error);
+    return res.status(500).json({ success: false, error: 'No se pudo desbloquear al chofer' });
+  }
+};
+
+// ==============================================================================
+// R5: CONSULTAR COTIZACIÓN DE LARGA DISTANCIA (>= 20 KM) DESDE APP CLIENTE
+// ==============================================================================
+
+export const getCotizacionLargaDistancia = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const clienteId = req.user?.cliente?.id;
+    const { id } = req.params;
+
+    if (!clienteId) {
+      return res.status(401).json({ success: false, error: 'Cliente no autenticado' });
+    }
+
+    const cotizacion = await prisma.cotizacionLargaDistancia.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        clienteId: true,
+        estado: true,
+        precioAsignado: true,
+        notasCoordinador: true,
+        distanciaKm: true,
+        origen: true,
+        destino: true,
+        cotizadaEn: true,
+      },
+    });
+
+    if (!cotizacion) {
+      return res.status(404).json({ success: false, error: 'Cotización no encontrada' });
+    }
+
+    if (!cotizacion.clienteId || cotizacion.clienteId !== clienteId) {
+      return res.status(403).json({ success: false, error: 'No tenés permiso para ver esta cotización' });
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        id: cotizacion.id,
+        estado: cotizacion.estado,
+        precioAsignado: cotizacion.precioAsignado,
+        notasCoordinador: cotizacion.notasCoordinador,
+        distanciaKm: cotizacion.distanciaKm,
+        origen: cotizacion.origen,
+        destino: cotizacion.destino,
+        cotizadaEn: cotizacion.cotizadaEn,
+      },
+    });
+  } catch (error) {
+    console.error('Error obteniendo cotización larga distancia:', error);
+    return res.status(500).json({ success: false, error: 'Error al consultar cotización' });
   }
 };

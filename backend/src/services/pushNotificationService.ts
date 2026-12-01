@@ -1,25 +1,29 @@
 import webpush from 'web-push';
 import { prisma } from '../lib/prisma';
+import { esParBloqueado, obtenerBloqueosActivosRemiseria } from '../lib/blockingUtils';
 
-// Claves VAPID configuradas por entorno con fallback predeterminado generado
-export const VAPID_PUBLIC_KEY =
-  process.env.VAPID_PUBLIC_KEY ||
-  'BP9c8_5Oq9spVO2KRULE9V_j9DIk-jKORod6JRew9Q16wf6x3G8OboadnKri2Tc1yQXCA1SXsDYGREV7UjYspTI';
+// Claves VAPID configuradas exclusivamente por variables de entorno (sin fallbacks hardcodeados)
+export const VAPID_PUBLIC_KEY = (process.env.VAPID_PUBLIC_KEY || '').trim();
+export const VAPID_PRIVATE_KEY = (process.env.VAPID_PRIVATE_KEY || '').trim();
+export const VAPID_EMAIL = (
+  process.env.VAPID_EMAIL || 'mailto:notificaciones@brunoremises.com.ar'
+).trim();
+export const isVapidConfigured = Boolean(
+  VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY && VAPID_EMAIL
+);
 
-export const VAPID_PRIVATE_KEY =
-  process.env.VAPID_PRIVATE_KEY ||
-  'P7wrqbj03LQn2J7JuWbG9_y7Dxz8g8CU3Dq81uF_iYI';
-
-export const VAPID_EMAIL =
-  process.env.VAPID_EMAIL ||
-  'mailto:notificaciones@rzcore.dev';
-
-// Inicializar configuración de web-push
-try {
-  webpush.setVapidDetails(VAPID_EMAIL, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
-  console.log('🔔 Servicio Web Push VAPID inicializado correctamente.');
-} catch (err) {
-  console.error('Error inicializando VAPID en web-push:', err);
+// Inicializar configuración de web-push solo si las claves VAPID están configuradas
+if (isVapidConfigured) {
+  try {
+    webpush.setVapidDetails(VAPID_EMAIL, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+    console.log('🔔 Servicio Web Push VAPID inicializado correctamente.');
+  } catch (err) {
+    console.error('Error inicializando VAPID en web-push:', err);
+  }
+} else {
+  console.warn(
+    '⚠️ Web Push VAPID no configurado (faltan VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY). Las notificaciones push web permanecerán deshabilitadas.'
+  );
 }
 
 export interface PushNotificationPayload {
@@ -96,8 +100,12 @@ export const pushNotificationService = {
   /**
    * Envía notificación Push nativa a todas las suscripciones de un chofer
    */
-  async enviarAChofer(choferId: string, payload: PushNotificationPayload) {
-    if (!choferId) return;
+  async enviarAChofer(choferId: string, payload: PushNotificationPayload): Promise<boolean> {
+    if (!choferId) return false;
+    if (!isVapidConfigured) {
+      console.warn('⚠️ Push Web omitido en enviarAChofer: VAPID no configurado.');
+      return false;
+    }
 
     try {
       const db = prisma as any;
@@ -105,7 +113,7 @@ export const pushNotificationService = {
         where: { choferId },
       });
 
-      if (!suscripciones || suscripciones.length === 0) return;
+      if (!suscripciones || suscripciones.length === 0) return false;
 
       const formattedPayload = JSON.stringify({
         title: payload.title,
@@ -119,6 +127,7 @@ export const pushNotificationService = {
         data: payload.data || {},
       });
 
+      let enviados = 0;
       const envios = suscripciones.map(async (sub: any) => {
         const pushConfig = {
           endpoint: sub.endpoint,
@@ -130,6 +139,7 @@ export const pushNotificationService = {
 
         try {
           await webpush.sendNotification(pushConfig, formattedPayload);
+          enviados += 1;
         } catch (error: any) {
           // Si el endpoint expiró o fue revocado por el navegador (404 o 410)
           if (error.statusCode === 404 || error.statusCode === 410) {
@@ -141,8 +151,10 @@ export const pushNotificationService = {
       });
 
       await Promise.allSettled(envios);
+      return enviados > 0;
     } catch (err) {
       console.error(`Error en enviarAChofer (${choferId}):`, err);
+      return false;
     }
   },
 
@@ -151,6 +163,10 @@ export const pushNotificationService = {
    */
   async enviarAUsuario(userId: string, payload: PushNotificationPayload) {
     if (!userId) return;
+    if (!isVapidConfigured) {
+      console.warn('⚠️ Push Web omitido en enviarAUsuario: VAPID no configurado.');
+      return;
+    }
 
     try {
       const db = prisma as any;
@@ -232,6 +248,8 @@ export const pushNotificationService = {
           preferenciaSexoChofer?: string | null;
           conMascota?: boolean;
           conSillaRuedas?: boolean;
+          clienteId?: string | null;
+          clienteTelefono?: string | null;
         }
   ) {
     try {
@@ -244,22 +262,40 @@ export const pushNotificationService = {
       const filtroSexo =
         prefSexo === 'FEMENINO' || prefSexo === 'MASCULINO' ? { sexo: prefSexo } : {};
 
-      const choferes = await prisma.chofer.findMany({
-        where: {
-          remiseriaId,
-          isOnline: true,
-          estado: 'ACTIVO',
-          ...filtroSexo,
-          ...(filtrosObj.conMascota ? { aceptaMascotas: true } : {}),
-          ...(filtrosObj.conSillaRuedas ? { aceptaSillaRuedas: true } : {}),
-          ...(excludeChoferId ? { id: { not: excludeChoferId } } : {}),
-        },
-        select: { id: true },
-      });
+      const [choferes, bloqueos] = await Promise.all([
+        prisma.chofer.findMany({
+          where: {
+            remiseriaId,
+            isOnline: true,
+            estado: 'ACTIVO',
+            ...filtroSexo,
+            ...(filtrosObj.conMascota ? { aceptaMascotas: true } : {}),
+            ...(filtrosObj.conSillaRuedas ? { aceptaSillaRuedas: true } : {}),
+            ...(excludeChoferId ? { id: { not: excludeChoferId } } : {}),
+          },
+          select: { id: true },
+        }),
+        filtrosObj.clienteId || filtrosObj.clienteTelefono
+          ? obtenerBloqueosActivosRemiseria(remiseriaId)
+          : Promise.resolve([]),
+      ]);
 
-      if (!choferes || choferes.length === 0) return;
+      const choferesElegibles =
+        bloqueos.length > 0
+          ? choferes.filter(
+              (c) =>
+                !esParBloqueado(
+                  bloqueos,
+                  c.id,
+                  filtrosObj.clienteId,
+                  filtrosObj.clienteTelefono
+                )
+            )
+          : choferes;
 
-      const envios = choferes.map((c) => this.enviarAChofer(c.id, payload));
+      if (!choferesElegibles || choferesElegibles.length === 0) return;
+
+      const envios = choferesElegibles.map((c) => this.enviarAChofer(c.id, payload));
       await Promise.allSettled(envios);
     } catch (err) {
       console.error('Error enviando push a flota de remisería:', err);

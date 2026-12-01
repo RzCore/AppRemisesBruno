@@ -1,6 +1,6 @@
 import express from 'express';
 import { choferController } from '../controllers/choferController';
-import { authenticateToken } from '../middleware/auth';
+import { authenticateToken, requireRoles } from '../middleware/auth';
 
 const router = express.Router();
 
@@ -28,6 +28,17 @@ router.post('/viajes/:viajeId/chat', choferController.enviarMensajeChat);
 router.post('/viajes/:viajeId/pasajero-ausente', choferController.reportarPasajeroAusente);
 router.post('/deudas-cancelacion/:deudaId/cobrar', choferController.cobrarDeudaCancelacion);
 router.post('/viaje-calle', choferController.crearViajeCalle);
+
+// R2: Bloqueos de pasajeros, SOS de chofer y Pedidos / Reservas propias
+router.get('/pasajeros-bloqueados', choferController.getPasajerosBloqueados);
+router.post('/pasajeros-bloqueados', choferController.bloquearPasajero);
+router.delete('/pasajeros-bloqueados/:id', choferController.desbloquearPasajero);
+router.post('/sos', choferController.enviarAlertaSosChofer);
+router.post('/calcular-precio', requireRoles('CHOFER'), choferController.calcularPrecioChofer);
+router.post('/pedidos-propios', choferController.crearPedidoPropio);
+router.post('/reservas-propias', choferController.crearReservaPropia);
+router.post('/reservas-propias/:id/iniciar', choferController.iniciarReservaPropia);
+router.patch('/reservas-propias/:id/cancelar', choferController.cancelarReservaPropia);
 
 // Rutas de Turno y Tracking de Kilometraje
 router.get('/turno/activo', choferController.getTurnoActivo);

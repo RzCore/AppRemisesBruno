@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import { getIO } from '../lib/socket';
 import { calcularVehiculosPorPasajeros } from '../lib/passengerUtils';
+import { verificarBloqueoMutuoDb } from '../lib/blockingUtils';
 
 // Anticipación por defecto en minutos para disparar el viaje antes de la hora reservada
 const ANTICIPACION_MINUTOS = 15;
@@ -214,24 +215,67 @@ export async function procesarReservasProgramadas() {
       }
 
       // 4. Crear 1, 2 o 3 viajes en estado PENDIENTE según cantidad de pasajeros (máx. 4 por vehículo)
+      let choferAsignadoId = reserva.choferId || null;
+      let vehiculoAsignadoId = reserva.vehiculoId || null;
+      let notaBloqueoScheduler: string | null = null;
+
+      if (choferAsignadoId) {
+        const bloqueoActivo = await verificarBloqueoMutuoDb({
+          remiseriaId: reserva.remiseriaId,
+          choferId: choferAsignadoId,
+          clienteId: reserva.clienteId || null,
+          clienteTelefono: reserva.clienteTelefono || reserva.cliente?.telefono || null,
+        });
+        if (bloqueoActivo) {
+          console.warn(
+            `⚠️ [Reserva Automática] Reserva #${reserva.id}: preasignación a chofer ${choferAsignadoId} omitida por bloqueo mutuo activo; se despacha sin chofer preasignado.`
+          );
+          choferAsignadoId = null;
+          vehiculoAsignadoId = null;
+          notaBloqueoScheduler = 'Preasignación omitida por bloqueo mutuo activo';
+        }
+      }
+
       const notaReserva = `📅 Reserva automática (${reserva.horaInicio} hs)`;
-      const observacionesFinal = reserva.observaciones
+      const baseObservaciones = reserva.observaciones
         ? `${notaReserva} • ${reserva.observaciones}`
         : notaReserva;
+      const observacionesFinal = notaBloqueoScheduler
+        ? `${baseObservaciones} • ${notaBloqueoScheduler}`
+        : baseObservaciones;
 
       const { cantidadPasajeros, cantidadVehiculos } = calcularVehiculosPorPasajeros(
         reserva.cantidadPasajeros || 1
       );
       const grupoViajeId = cantidadVehiculos > 1 ? crypto.randomBytes(10).toString('hex') : null;
 
+      // Preservar tarifa cotizada (ej. >= 20 km cotizada por coordinador o reserva propia de chofer)
+      const cotizacionVinculada = await prisma.cotizacionLargaDistancia.findFirst({
+        where: { reservaId: reserva.id, estado: 'ACEPTADA' },
+        select: {
+          precioAsignado: true,
+          distanciaKm: true,
+          origenDetallado: true,
+          destinoDetallado: true,
+        },
+      });
+      const precioEstimadoReserva =
+        typeof reserva.precioEstimado === 'number' && reserva.precioEstimado > 0
+          ? reserva.precioEstimado
+          : cotizacionVinculada?.precioAsignado && cotizacionVinculada.precioAsignado > 0
+          ? cotizacionVinculada.precioAsignado
+          : 0;
+      const distKmViaje = cotizacionVinculada?.distanciaKm ?? 0;
+
       const viajesCreados = await prisma.$transaction(
         Array.from({ length: cantidadVehiculos }, (_, idx) => {
           const vehiculoNumero = idx + 1;
+          const esPreasignado = vehiculoNumero === 1 && Boolean(choferAsignadoId);
           return prisma.viaje.create({
             data: {
               origen: reserva.origen,
               destino: reserva.destino,
-              precio: 0,
+              precio: precioEstimadoReserva,
               fecha: new Date(ocurrenciaMs),
               estado: 'PENDIENTE',
               prioridad: 'ALTA',
@@ -239,8 +283,8 @@ export async function procesarReservasProgramadas() {
               clienteTelefono: reserva.clienteTelefono,
               clienteEmail: reserva.clienteEmail || null,
               clienteId: reserva.clienteId || null,
-              choferId: vehiculoNumero === 1 ? (reserva.choferId || null) : null,
-              vehiculoId: vehiculoNumero === 1 ? (reserva.vehiculoId || null) : null,
+              choferId: vehiculoNumero === 1 ? choferAsignadoId : null,
+              vehiculoId: vehiculoNumero === 1 ? vehiculoAsignadoId : null,
               remiseriaId: reserva.remiseriaId,
               preferenciaSexoChofer: reserva.preferenciaSexoChofer || 'INDISTINTO',
               conMascota: Boolean(reserva.conMascota),
@@ -250,6 +294,10 @@ export async function procesarReservasProgramadas() {
               vehiculoNumero,
               grupoViajeId,
               observaciones: observacionesFinal,
+              distanciaKmConPasajero: distKmViaje,
+              origenDetallado: cotizacionVinculada?.origenDetallado || null,
+              destinoDetallado: cotizacionVinculada?.destinoDetallado || null,
+              asignadoPorRol: esPreasignado ? 'SISTEMA' : null,
             },
             include: {
               cliente: true,
@@ -280,10 +328,17 @@ export async function procesarReservasProgramadas() {
         for (const vCreado of viajesCreados) {
           io.to(reserva.remiseriaId).emit('nuevo_viaje_recibido', vCreado);
         }
+        if (choferAsignadoId && nuevoViaje) {
+          io.to(reserva.remiseriaId).emit('viaje_asignado', {
+            choferId: choferAsignadoId,
+            asignadoPorRol: 'SISTEMA',
+            viaje: nuevoViaje,
+          });
+        }
 
         // 6. Si no tiene chofer preasignado, verificar si hay móviles libres ahora mismo.
         // Si no hay ningún vehículo disponible, emitir alerta prioritaria al coordinador.
-        if (!reserva.choferId) {
+        if (!choferAsignadoId) {
           const [choferesOnline, viajesActivos] = await Promise.all([
             prisma.chofer.findMany({
               where: {

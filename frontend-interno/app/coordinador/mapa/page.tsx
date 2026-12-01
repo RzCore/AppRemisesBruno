@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppTracking } from '@/hooks/useAppTracking';
 import { 
@@ -31,9 +31,9 @@ import {
   formatDistance,
   isEnChivilcoy
 } from '@/lib/mapConfig';
-import { coordinadorDashboardService, remiseriaService } from '@/lib/api';
+import { coordinadorDashboardService, remiseriaService, getSocketUrl } from '@/lib/api';
 import { RemiseriaBase } from '@/components/RealMapComponent';
-import { io } from 'socket.io-client';
+import { io, Socket } from 'socket.io-client';
 
 // Cargar dinámicamente el componente del mapa real (Leaflet) para desactivar SSR
 const MapComponent = dynamic(
@@ -79,6 +79,7 @@ export default function MapaTiempoReal() {
   const [mostrarDetalles, setMostrarDetalles] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [vehiculoSeleccionado, setVehiculoSeleccionado] = useState<Vehiculo | null>(null);
+  const socketRef = useRef<Socket | null>(null);
 
   // Ubicación base oficial de la remisería configurada por el dueño
   const baseLat = remiseria?.latitud || -34.901138;
@@ -86,6 +87,16 @@ export default function MapaTiempoReal() {
   const baseNombre = remiseria?.nombreFantasia || 'Remises Bruno';
   const baseDireccion = remiseria?.direccion || 'Av. Sarmiento 271, Chivilcoy';
   const baseTelefono = remiseria?.telefono || '';
+  const baseLatRef = useRef(baseLat);
+  const baseLngRef = useRef(baseLng);
+  const baseDireccionRef = useRef(baseDireccion);
+  baseLatRef.current = baseLat;
+  baseLngRef.current = baseLng;
+  baseDireccionRef.current = baseDireccion;
+
+  const resolvedRemiseriaId = user?.coordinador?.remiseriaId || (user as any)?.remiseriaId || remiseria?.id || null;
+  const resolvedRemiseriaIdRef = useRef<string | null>(resolvedRemiseriaId);
+  resolvedRemiseriaIdRef.current = resolvedRemiseriaId;
 
   // Cargar remisería oficial del coordinador
   const cargarRemiseria = async () => {
@@ -110,90 +121,152 @@ export default function MapaTiempoReal() {
   };
 
   // Cargar vehículos reales con turno activo o pausado desde la API
-  const cargarVehiculosReales = async () => {
-    setIsLoading(true);
+  const cargarVehiculosReales = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setIsLoading(true);
+    }
     try {
       const response = await coordinadorDashboardService.getVehiculosTiempoReal();
-      if ((response as any).remiseria) {
-        setRemiseria((response as any).remiseria);
+      const remData = (response as any).remiseria;
+      if (remData) {
+        setRemiseria(remData);
       }
 
+      const fallbackLat = remData?.latitud || baseLatRef.current;
+      const fallbackLng = remData?.longitud || baseLngRef.current;
+      const fallbackDir = remData?.direccion || baseDireccionRef.current;
+
       if (response.success && Array.isArray(response.data)) {
-        const mapped: Vehiculo[] = response.data
-          .map(v => {
-            const chofer =
-              (v as any).choferActivo ||
-              v.choferes?.find((c: any) => c.isOnline) ||
-              (v.choferes && v.choferes[0]);
-            const estadoOperativo = (v as any).estadoOperativo;
-            if (estadoOperativo === 'fuera_servicio') return null;
+        setVehiculos((prevVehiculos) => {
+          const prevById = new Map(prevVehiculos.map((pv) => [pv.id, pv]));
+          const prevByChofer = new Map(
+            prevVehiculos
+              .filter((pv) => pv.choferId)
+              .map((pv) => [pv.choferId as string, pv])
+          );
 
-            const estado: 'disponible' | 'en_viaje' | 'en_pausa' =
-              estadoOperativo === 'en_viaje' || (v as any).enViaje
-                ? 'en_viaje'
-                : estadoOperativo === 'en_pausa' || (v as any).enPausa
-                ? 'en_pausa'
-                : 'disponible';
+          return response.data!
+            .map((v) => {
+              const chofer =
+                (v as any).choferActivo ||
+                v.choferes?.find((c: any) => c.isOnline) ||
+                (v.choferes && v.choferes[0]);
+              const estadoOperativo = (v as any).estadoOperativo;
+              if (estadoOperativo === 'fuera_servicio') return null;
 
-            return {
-              id: v.id,
-              choferId: chofer?.id,
-              patente: v.patente || 'Móvil',
-              chofer: chofer
-                ? `${chofer.nombre} ${chofer.apellido}${chofer.esFranquero ? ' (Franquero)' : ''}`
-                : (v.propietario || 'Sin Chofer'),
-              estado,
-              ubicacion: {
-                lat: v.latitud || baseLat,
-                lng: v.longitud || baseLng
-              },
-              ultimaActualizacion: v.ultimaUbicacion || new Date().toISOString(),
-              direccionActual:
-                estado === 'en_pausa'
-                  ? 'Turno en pausa'
-                  : v.observaciones || (v.latitud ? `Lat: ${v.latitud.toFixed(4)}, Lng: ${v.longitud.toFixed(4)}` : baseDireccion)
-            };
-          })
-          .filter((item): item is NonNullable<typeof item> => item !== null);
-        setVehiculos(mapped);
-      } else {
+              const estado: 'disponible' | 'en_viaje' | 'en_pausa' =
+                estadoOperativo === 'en_viaje' || (v as any).enViaje
+                  ? 'en_viaje'
+                  : estadoOperativo === 'en_pausa' || (v as any).enPausa
+                  ? 'en_pausa'
+                  : 'disponible';
+
+              const prevMatch = prevById.get(v.id) || (chofer?.id ? prevByChofer.get(chofer.id) : undefined);
+              const apiLat = typeof v.latitud === 'number' ? v.latitud : null;
+              const apiLng = typeof v.longitud === 'number' ? v.longitud : null;
+              const apiTs = v.ultimaUbicacion ? new Date(v.ultimaUbicacion).getTime() : 0;
+              const prevTs = prevMatch?.ultimaActualizacion ? new Date(prevMatch.ultimaActualizacion).getTime() : 0;
+
+              // Si ya tenemos una posición más reciente por Socket.IO, o la API devolvió null para Auto Propio, conservar la última conocida
+              const usePrevCoords =
+                prevMatch?.ubicacion &&
+                (apiLat === null || apiLng === null || prevTs > apiTs);
+
+              const lat = usePrevCoords ? prevMatch!.ubicacion.lat : (apiLat ?? fallbackLat);
+              const lng = usePrevCoords ? prevMatch!.ubicacion.lng : (apiLng ?? fallbackLng);
+              const ultimaActualizacion =
+                usePrevCoords && prevMatch?.ultimaActualizacion
+                  ? prevMatch.ultimaActualizacion
+                  : v.ultimaUbicacion || new Date().toISOString();
+
+              return {
+                id: v.id,
+                choferId: chofer?.id,
+                patente: v.patente || 'Móvil',
+                chofer: chofer
+                  ? `${chofer.nombre} ${chofer.apellido}${chofer.esFranquero ? ' (Franquero)' : ''}`
+                  : (v.propietario || 'Sin Chofer'),
+                estado,
+                ubicacion: { lat, lng },
+                ultimaActualizacion,
+                direccionActual:
+                  estado === 'en_pausa'
+                    ? 'Turno en pausa'
+                    : usePrevCoords && prevMatch?.direccionActual
+                    ? prevMatch.direccionActual
+                    : v.observaciones || (apiLat !== null && apiLng !== null ? `Lat: ${apiLat.toFixed(4)}, Lng: ${apiLng.toFixed(4)}` : fallbackDir)
+              };
+            })
+            .filter((item): item is NonNullable<typeof item> => item !== null);
+        });
+      } else if (!silent) {
         setVehiculos([]);
       }
     } catch (error) {
       console.error('Error cargando vehículos en tiempo real:', error);
-      setVehiculos([]);
+      if (!silent) {
+        setVehiculos([]);
+      }
     } finally {
-      setIsLoading(false);
+      if (!silent) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
     cargarRemiseria();
-    cargarVehiculosReales();
-  }, []);
+    cargarVehiculosReales({ silent: false });
+
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      cargarVehiculosReales({ silent: true });
+    }, 10000);
+
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        cargarVehiculosReales({ silent: true });
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [cargarVehiculosReales]);
 
   // Suscripción a WebSockets para actualizaciones en vivo
   useEffect(() => {
-    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || (typeof window !== 'undefined' ? `http://${window.location.hostname}:3001` : 'http://localhost:3001');
+    const socketUrl = getSocketUrl();
     const socket = io(socketUrl, {
-      transports: ['websocket'],
+      transports: ['websocket', 'polling'],
       withCredentials: true
     });
+    socketRef.current = socket;
 
-    socket.on('connect', () => {
-      const remiseriaId = user?.coordinador?.remiseriaId || remiseria?.id;
-      if (remiseriaId) {
-        socket.emit('join_room', { remiseriaId });
+    const joinRoom = () => {
+      const remId = resolvedRemiseriaIdRef.current;
+      if (remId) {
+        socket.emit('join_room', { remiseriaId: remId });
       }
-    });
+    };
+
+    socket.on('connect', joinRoom);
+    if (socket.connected) {
+      joinRoom();
+    }
 
     socket.on('vehiculo_movido', (data: any) => {
+      if (!data) return;
       // Si el chofer se desconectó / cerró turno, quitarlo inmediatamente del mapa
       if (data.estado === 'fuera_servicio' || data.desconectado) {
         setVehiculos((prevVehiculos) =>
           prevVehiculos.filter(
             (v) =>
               v.id !== data.id &&
+              (!data.vehiculoId || v.id !== data.vehiculoId) &&
               (!data.choferId || (v.choferId !== data.choferId && v.id !== data.choferId))
           )
         );
@@ -211,23 +284,30 @@ export default function MapaTiempoReal() {
         const index = prevVehiculos.findIndex(
           (v) =>
             v.id === data.id ||
+            (data.vehiculoId && v.id === data.vehiculoId) ||
             (data.choferId && (v.choferId === data.choferId || v.id === data.choferId)) ||
             (data.patente && data.patente !== 'Auto Propio' && v.patente === data.patente)
         );
         if (index !== -1) {
           const updated = [...prevVehiculos];
           const prev = updated[index];
+          const hasValidLoc =
+            data.ubicacion &&
+            typeof data.ubicacion.lat === 'number' &&
+            typeof data.ubicacion.lng === 'number';
           updated[index] = {
             ...prev,
             choferId: data.choferId || prev.choferId,
             chofer: data.chofer || prev.chofer,
-            ubicacion: data.ubicacion && typeof data.ubicacion.lat === 'number' ? data.ubicacion : prev.ubicacion,
+            patente: data.patente || prev.patente,
+            ubicacion: hasValidLoc ? data.ubicacion : prev.ubicacion,
             direccionActual:
               estadoNormalizado === 'en_pausa'
                 ? data.motivoPausa
                   ? `En pausa (${data.motivoPausa})`
                   : 'Turno en pausa'
-                : data.direccionActual || prev.direccionActual,
+                : data.direccionActual ||
+                  (hasValidLoc ? `${data.ubicacion.lat.toFixed(5)}, ${data.ubicacion.lng.toFixed(5)}` : prev.direccionActual),
             ultimaActualizacion: data.ultimaActualizacion || new Date().toISOString(),
             estado: estadoNormalizado
           };
@@ -240,9 +320,9 @@ export default function MapaTiempoReal() {
         return [
           ...prevVehiculos,
           {
-            id: data.id,
+            id: data.vehiculoId || data.id || data.choferId,
             choferId: data.choferId,
-            patente: data.patente || 'Móvil',
+            patente: data.patente || 'Auto Propio',
             chofer: data.chofer || 'Chofer',
             estado: estadoNormalizado,
             ubicacion: data.ubicacion,
@@ -280,9 +360,17 @@ export default function MapaTiempoReal() {
     });
 
     return () => {
+      socketRef.current = null;
       socket.disconnect();
     };
-  }, [user, remiseria?.id]);
+  }, []);
+
+  // Re-emitir join_room cuando se resuelve remiseriaId (ej. tras cargar getMiRemiseria)
+  useEffect(() => {
+    if (resolvedRemiseriaId && socketRef.current?.connected) {
+      socketRef.current.emit('join_room', { remiseriaId: resolvedRemiseriaId });
+    }
+  }, [resolvedRemiseriaId]);
 
   // Sincronizar vehículo seleccionado con actualizaciones (y cerrar si se desconectó)
   useEffect(() => {
@@ -385,7 +473,7 @@ export default function MapaTiempoReal() {
             <div className="flex items-center space-x-2 sm:space-x-3">
               <button
                 type="button"
-                onClick={cargarVehiculosReales}
+                onClick={() => cargarVehiculosReales({ silent: false })}
                 disabled={isLoading}
                 className="flex items-center space-x-1.5 px-3.5 py-2 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 active:scale-95 text-xs font-medium transition shadow-sm disabled:opacity-50"
               >

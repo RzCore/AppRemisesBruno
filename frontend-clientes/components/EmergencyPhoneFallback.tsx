@@ -11,6 +11,7 @@ export interface SystemErrorEventDetail {
   status?: number;
   message?: string;
   action?: string;
+  mode?: 'error' | 'contact';
 }
 
 export function triggerEmergencyPhoneFallback(detail?: SystemErrorEventDetail) {
@@ -44,11 +45,19 @@ export default function EmergencyPhoneFallback() {
 
   if (!isOpen) return null;
 
+  const isContactMode = errorDetail?.mode === 'contact';
+
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
       <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-md w-full overflow-hidden">
         {/* Cabecera cálida y clara */}
-        <div className="bg-gradient-to-r from-amber-500 to-orange-600 p-5 text-white relative">
+        <div
+          className={`p-5 text-white relative ${
+            isContactMode
+              ? 'bg-gradient-to-r from-emerald-600 to-teal-700'
+              : 'bg-gradient-to-r from-amber-500 to-orange-600'
+          }`}
+        >
           <button
             onClick={() => setIsOpen(false)}
             className="absolute top-4 right-4 text-white/80 hover:text-white p-1.5 rounded-full hover:bg-white/10 transition-colors"
@@ -63,7 +72,7 @@ export default function EmergencyPhoneFallback() {
                 Atención Directa • Remises Bruno
               </span>
               <h3 className="text-lg font-black mt-1 leading-tight">
-                ¡No te quedes sin viajar!
+                {isContactMode ? 'Teléfonos de la Central' : '¡No te quedes sin viajar!'}
               </h3>
             </div>
           </div>
@@ -71,19 +80,21 @@ export default function EmergencyPhoneFallback() {
 
         {/* Cuerpo del mensaje */}
         <div className="p-6 space-y-4">
-          <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-2xl p-3.5 flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-              <p className="font-bold">
-                {errorDetail?.action
-                  ? `No pudimos completar "${errorDetail.action}" por la App en este instante.`
-                  : 'Ocurrió un inconveniente momentáneo de conexión con el sistema.'}
-              </p>
-              <p className="mt-1 text-amber-800 dark:text-amber-300">
-                Para que no pierdas tiempo, <strong>comunicate directamente a nuestros teléfonos fijos</strong> y el coordinador tomará tu viaje de inmediato:
-              </p>
+          {!isContactMode && (
+            <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-2xl p-3.5 flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                <p className="font-bold">
+                  {errorDetail?.action
+                    ? `No pudimos completar "${errorDetail.action}" por la App en este instante.`
+                    : 'Ocurrió un inconveniente momentáneo de conexión con el sistema.'}
+                </p>
+                <p className="mt-1 text-amber-800 dark:text-amber-300">
+                  Para que no pierdas tiempo, <strong>comunicate directamente a nuestros teléfonos fijos</strong> y el coordinador tomará tu viaje de inmediato:
+                </p>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Botones de llamada directa a los fijos */}
           <div className="space-y-2.5">
@@ -121,7 +132,7 @@ export default function EmergencyPhoneFallback() {
             onClick={() => setIsOpen(false)}
             className="w-full py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 text-xs font-bold text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
           >
-            Volver a intentar en la App
+            {isContactMode ? 'Cerrar' : 'Volver a intentar en la App'}
           </button>
         </div>
       </div>

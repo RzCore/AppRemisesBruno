@@ -88,7 +88,7 @@ export default function ClienteLayout({
           <div className="flex items-center space-x-2">
             <button
               type="button"
-              onClick={() => triggerEmergencyPhoneFallback({ action: 'solicitar tu remís' })}
+              onClick={() => triggerEmergencyPhoneFallback({ mode: 'contact' })}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-xs font-bold transition-colors"
               title="Teléfonos fijos de Remises Bruno"
             >

@@ -22,6 +22,20 @@ interface ChoferMetaCache {
 const choferMetaCache = new Map<string, ChoferMetaCache>();
 const lastDbUpdateByVehiculo = new Map<string, number>();
 
+export interface LiveGpsEntry {
+  choferId?: string;
+  vehiculoId?: string;
+  remiseriaId: string;
+  lat: number;
+  lng: number;
+  estado: string;
+  ultimaActualizacion: string;
+  socketId?: string;
+}
+
+const liveGpsByChoferMap = new Map<string, LiveGpsEntry>();
+const liveGpsByVehiculoMap = new Map<string, LiveGpsEntry>();
+
 // Fórmula de Haversine para distancia en metros entre dos coordenadas GPS
 function calcularDistanciaMetros(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371000; // Radio de la Tierra en metros
@@ -37,22 +51,58 @@ function calcularDistanciaMetros(lat1: number, lon1: number, lat2: number, lon2:
   return R * c;
 }
 
+function normalizeOrigin(value?: string | null): string {
+  return String(value || '').trim().replace(/\/+$/, '');
+}
+
+export function isAllowedCorsOrigin(origin?: string): boolean {
+  if (!origin) return true;
+
+  const normalizedOrigin = normalizeOrigin(origin);
+
+  if (
+    process.env.NODE_ENV !== 'production' &&
+    /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:[0-9]+)?$/i.test(
+      normalizedOrigin
+    )
+  ) {
+    return true;
+  }
+
+  if (/^https:\/\/([a-z0-9-]+\.)?brunoremises\.com\.ar$/i.test(normalizedOrigin)) {
+    return true;
+  }
+
+  const configuredOrigins = new Set<string>();
+  const frontendUrl = normalizeOrigin(process.env.FRONTEND_URL);
+  const frontendInternoUrl = normalizeOrigin(process.env.FRONTEND_INTERNO_URL);
+  if (frontendUrl) configuredOrigins.add(frontendUrl);
+  if (frontendInternoUrl) configuredOrigins.add(frontendInternoUrl);
+
+  if (process.env.ALLOWED_ORIGINS) {
+    for (const item of process.env.ALLOWED_ORIGINS.split(',')) {
+      const cleaned = normalizeOrigin(item);
+      if (cleaned) configuredOrigins.add(cleaned);
+    }
+  }
+
+  return configuredOrigins.has(normalizedOrigin);
+}
+
+export const corsOriginValidator = (
+  origin: string | undefined,
+  callback: (err: Error | null, allow?: boolean) => void
+) => {
+  if (isAllowedCorsOrigin(origin)) {
+    return callback(null, true);
+  }
+  return callback(new Error('Bloqueado por CORS: ' + origin));
+};
+
 export const initSocket = (server: HttpServer): Server => {
   io = new Server(server, {
     cors: {
-      origin: (origin, callback) => {
-        if (!origin) return callback(null, true);
-        if (
-          process.env.NODE_ENV !== 'production' ||
-          /^https:\/\/([a-z0-9-]+\.)?brunoremises\.com\.ar$/i.test(origin) ||
-          /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin) ||
-          /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:[0-9]+)?$/i.test(origin) ||
-          (process.env.FRONTEND_URL && origin === process.env.FRONTEND_URL)
-        ) {
-          return callback(null, true);
-        }
-        return callback(null, true);
-      },
+      origin: corsOriginValidator,
       methods: ['GET', 'POST'],
       credentials: true
     }
@@ -198,7 +248,28 @@ export const initSocket = (server: HttpServer): Server => {
           }
         }
 
-        // 2. Persistencia en base de datos: Throttling a 25 segundos por vehículo
+        // 2. Actualizar snapshot GPS en memoria (para getVehiculosTiempoReal, incluyendo Auto Propio)
+        const isoNow = new Date(ahora).toISOString();
+        const snapshotEntry: LiveGpsEntry = {
+          choferId,
+          vehiculoId: vId,
+          remiseriaId,
+          lat,
+          lng,
+          estado: estadoVehiculo,
+          ultimaActualizacion: isoNow,
+          socketId: socket.id,
+        };
+        if (choferId) {
+          socket.data.choferId = choferId;
+          liveGpsByChoferMap.set(choferId, snapshotEntry);
+        }
+        if (vId) {
+          socket.data.vehiculoId = vId;
+          liveGpsByVehiculoMap.set(vId, snapshotEntry);
+        }
+
+        // 3. Persistencia en base de datos: Throttling a 25 segundos por vehículo
         // En lugar de escribir en disco cada 3 segundos, se persiste cada 25s, reduciendo 90% el I/O
         if (vId) {
           const ultimoUpdate = lastDbUpdateByVehiculo.get(vId) || 0;
@@ -217,7 +288,7 @@ export const initSocket = (server: HttpServer): Server => {
           }
         }
 
-        // 3. Transmisión en tiempo real SIEMPRE (cero delay para el mapa y los clientes)
+        // 4. Transmisión en tiempo real SIEMPRE (cero delay para el mapa y los clientes)
         io?.to(remiseriaId).emit('vehiculo_movido', {
           id: vId || choferId,
           choferId: choferId,
@@ -226,7 +297,7 @@ export const initSocket = (server: HttpServer): Server => {
           chofer: nombre || 'Chofer',
           estado: estadoVehiculo,
           ubicacion: { lat, lng },
-          ultimaActualizacion: new Date().toISOString(),
+          ultimaActualizacion: isoNow,
           direccionActual: `${lat.toFixed(5)}, ${lng.toFixed(5)}`
         });
 
@@ -275,27 +346,24 @@ export const initSocket = (server: HttpServer): Server => {
       }
     });
 
-    // Chat rápido entre cliente y chofer
-    socket.on('enviar_mensaje_chat', ({ remiseriaId, viajeId, remitente, remitenteNombre, texto, timestamp }: any) => {
-      if (remiseriaId && viajeId) {
-        io?.to(remiseriaId).emit('mensaje_chat_recibido', {
-          viajeId,
-          remitente,
-          remitenteNombre,
-          texto,
-          timestamp: timestamp || new Date().toISOString()
-        });
-      }
+    // Chat rápido entre cliente y chofer deshabilitado (R1)
+    socket.on('enviar_mensaje_chat', () => {
+      // Deshabilitado permanentemente por política de producto (R1)
     });
 
     // Alerta SOS de emergencia
-    socket.on('emitir_alerta_sos', ({ remiseriaId, viajeId, pasajeroNombre, telefono, coords }: any) => {
+    socket.on('emitir_alerta_sos', ({ remiseriaId, viajeId, pasajeroNombre, clienteNombre, telefono, clienteTelefono, coords, mensaje }: any) => {
       if (remiseriaId) {
         io?.to(remiseriaId).emit('alerta_sos_recibida', {
-          viajeId,
-          pasajeroNombre,
-          telefono,
+          id: `sos-sock-${Date.now()}`,
+          tipoEmisor: 'CLIENTE',
+          viajeId: viajeId || null,
+          clienteNombre: clienteNombre || pasajeroNombre || 'Pasajero',
+          pasajeroNombre: clienteNombre || pasajeroNombre || 'Pasajero',
+          clienteTelefono: clienteTelefono || telefono || undefined,
+          telefono: clienteTelefono || telefono || undefined,
           coords,
+          mensaje,
           timestamp: new Date().toISOString()
         });
       }
@@ -327,6 +395,20 @@ export const initSocket = (server: HttpServer): Server => {
     // Desconexión
     socket.on('disconnect', () => {
       console.log(`🔌 Cliente desconectado: ${socket.id}`);
+      const cId = socket.data?.choferId as string | undefined;
+      const vId = socket.data?.vehiculoId as string | undefined;
+      if (cId) {
+        const entry = liveGpsByChoferMap.get(cId);
+        if (entry && entry.socketId === socket.id) {
+          liveGpsByChoferMap.delete(cId);
+        }
+      }
+      if (vId) {
+        const entryV = liveGpsByVehiculoMap.get(vId);
+        if (entryV && entryV.socketId === socket.id) {
+          liveGpsByVehiculoMap.delete(vId);
+        }
+      }
     });
   });
 
@@ -345,4 +427,26 @@ export const invalidarChoferCache = (choferId: string) => {
   if (choferId) {
     choferMetaCache.delete(choferId);
   }
+};
+
+export const limpiarGpsChofer = (choferId?: string | null, vehiculoId?: string | null) => {
+  if (choferId) liveGpsByChoferMap.delete(choferId);
+  if (vehiculoId) liveGpsByVehiculoMap.delete(vehiculoId);
+};
+
+export const upsertLiveGps = (entry: LiveGpsEntry) => {
+  if (entry.choferId) liveGpsByChoferMap.set(entry.choferId, entry);
+  if (entry.vehiculoId) liveGpsByVehiculoMap.set(entry.vehiculoId, entry);
+};
+
+export const getLiveGpsSnapshot = () => {
+  const byChofer: Record<string, LiveGpsEntry> = {};
+  const byVehiculo: Record<string, LiveGpsEntry> = {};
+  for (const [k, v] of liveGpsByChoferMap.entries()) {
+    byChofer[k] = v;
+  }
+  for (const [k, v] of liveGpsByVehiculoMap.entries()) {
+    byVehiculo[k] = v;
+  }
+  return { byChofer, byVehiculo };
 };

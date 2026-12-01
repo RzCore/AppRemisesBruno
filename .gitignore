@@ -86,7 +86,7 @@ jspm_packages/
 .vscode-test
 
 # Prisma
-prisma/migrations/
+# Prisma migrations in backend/prisma/migrations/ are tracked in Git
 
 # IDE
 .vscode/

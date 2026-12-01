@@ -6,10 +6,11 @@ import { io, Socket } from 'socket.io-client';
 import { coordinadorDashboardService, clienteAuthService, choferService, vehiculoService, artEmpresaService, getSocketUrl } from '@/lib/api';
 import { getArtColorClasses } from '@/lib/artColorUtils';
 import { buildGoogleMapsUrl, isSharedLocationText } from '@/lib/mapsLinkUtils';
-import { ArtEmpresa } from '@/types';
+import { ArtEmpresa, CotizacionLargaDistancia } from '@/types';
 import { useAppTracking } from '@/hooks/useAppTracking';
 import LogoBruno from '@/components/LogoBruno';
 import HelpGuideButton from '@/components/HelpGuideButton';
+import CoordinadorLargaDistanciaModal from '@/components/coordinador/CoordinadorLargaDistanciaModal';
 import { 
   Car, 
   Shield,
@@ -57,7 +58,8 @@ import {
   Check,
   Power,
   Pencil,
-  Trash2
+  Trash2,
+  Route
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -162,6 +164,10 @@ export default function CoordinadorDashboard() {
     expiraAt: number;
   }>>([]);
   const socketRef = useRef<Socket | null>(null);
+
+  // Cotizaciones de Larga Distancia (>= 20 km) pendientes de precio
+  const [cotizacionesLargaDistancia, setCotizacionesLargaDistancia] = useState<CotizacionLargaDistancia[]>([]);
+  const [isLargaDistanciaModalOpen, setIsLargaDistanciaModalOpen] = useState(false);
 
   // 2. Carga Ultrarrápida Express (< 5s - Atajo F2)
   const [isExpressModalOpen, setIsExpressModalOpen] = useState(false);
@@ -432,6 +438,7 @@ export default function CoordinadorDashboard() {
         allChoferesSettled,
         allVehiculosSettled,
         allArtsSettled,
+        cotizacionesLdSettled,
       ] = await Promise.allSettled([
         coordinadorDashboardService.getDashboardStats(),
         coordinadorDashboardService.getViajesEnCurso(),
@@ -442,6 +449,7 @@ export default function CoordinadorDashboard() {
         choferService.getAll(),
         vehiculoService.getAll(),
         artEmpresaService.getAll({ activas: true }),
+        coordinadorDashboardService.getCotizacionesLargaDistanciaPendientes(),
       ]);
 
       const statsRes = statsSettled.status === 'fulfilled' ? statsSettled.value : null;
@@ -453,6 +461,11 @@ export default function CoordinadorDashboard() {
       const allChoferesRes = allChoferesSettled.status === 'fulfilled' ? allChoferesSettled.value : null;
       const allVehiculosRes = allVehiculosSettled.status === 'fulfilled' ? allVehiculosSettled.value : null;
       const allArtsRes = allArtsSettled.status === 'fulfilled' ? allArtsSettled.value : null;
+      const cotizacionesLdRes = cotizacionesLdSettled.status === 'fulfilled' ? cotizacionesLdSettled.value : null;
+
+      if (cotizacionesLdRes?.success && Array.isArray(cotizacionesLdRes.data)) {
+        setCotizacionesLargaDistancia(cotizacionesLdRes.data);
+      }
 
       if (allArtsRes?.success && allArtsRes.data) {
         setArtList(allArtsRes.data);
@@ -683,6 +696,9 @@ export default function CoordinadorDashboard() {
     socket.on('connect', () => {
       socket.emit('join_room', { remiseriaId: remId });
     });
+    if (socket.connected) {
+      socket.emit('join_room', { remiseriaId: remId });
+    }
 
     // Alerta sonora inmediata de cancelación de viaje por cliente
     socket.on('viaje_cancelado', (data: any) => {
@@ -717,37 +733,35 @@ export default function CoordinadorDashboard() {
       fetchData();
     });
 
-    // Alerta SOS de emergencia en vivo
-    socket.on('alerta_sos_recibida', (data: any) => {
-      try {
-        const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-        if (AudioContextClass) {
-          const ctx = new AudioContextClass();
-          const now = ctx.currentTime;
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(800, now);
-          osc.frequency.linearRampToValueAtTime(1200, now + 0.3);
-          osc.frequency.linearRampToValueAtTime(800, now + 0.6);
-          gain.gain.setValueAtTime(0.4, now);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.9);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.9);
-        }
-      } catch {}
+    // Alerta SOS de emergencia en vivo: la UI persistente y sirena las maneja CoordinadorSosOverlay
+    socket.on('alerta_sos_recibida', () => {
+      fetchData();
+    });
 
+    // Cotizaciones de Larga Distancia (>= 20 km) desde App o WhatsApp
+    socket.on('cotizacion_larga_distancia_solicitada', (cotizacion: CotizacionLargaDistancia) => {
+      if (!cotizacion?.id) return;
+      setCotizacionesLargaDistancia((prev) => {
+        const filtered = prev.filter((item) => item.id !== cotizacion.id);
+        return [cotizacion, ...filtered];
+      });
+      reproducirAlarmaNuevoViaje();
       toast(
-        `🚨 ¡ALERTA SOS DE EMERGENCIA!\nPasajero: ${data.clienteNombre} (${data.clienteTelefono})\nViaje ID: #${data.viajeId}`,
+        `🛣️ ¡Consulta Larga Distancia (~${Number(cotizacion.distanciaKm || 0).toFixed(1)} km)!\n${
+          cotizacion.canal === 'WHATSAPP' ? '💬 WhatsApp' : '📱 App'
+        } • ${cotizacion.clienteNombre}: ${cotizacion.origen} ➔ ${cotizacion.destino}`,
         {
-          duration: 15000,
-          icon: '🚨',
-          style: { background: '#7f1d1d', color: '#fff', fontWeight: 'black', fontSize: '14px' }
+          duration: 10000,
+          style: { background: '#312e81', color: '#fff', fontWeight: 'bold' },
         }
       );
-      fetchData();
+    });
+
+    socket.on('cotizacion_larga_distancia_respondida', (data: any) => {
+      if (!data?.cotizacionId) return;
+      if (data.estado === 'COTIZADA' || data.estado === 'CANCELADA') {
+        setCotizacionesLargaDistancia((prev) => prev.filter((c) => c.id !== data.cotizacionId));
+      }
     });
 
     socket.on('nuevo_viaje_recibido', (viaje: any) => {
@@ -907,7 +921,7 @@ export default function CoordinadorDashboard() {
           </div>
           {data.mensaje && (
             <p className="text-[11px] text-gray-500 dark:text-gray-400 italic bg-gray-50 dark:bg-gray-800 p-1.5 rounded">
-              "{data.mensaje}"
+              &ldquo;{data.mensaje}&rdquo;
             </p>
           )}
           <div className="flex gap-2 pt-1">
@@ -1325,7 +1339,15 @@ export default function CoordinadorDashboard() {
         observaciones: tripData.observaciones
       };
 
-      const res = await coordinadorDashboardService.createViaje(payload);
+      let res = await coordinadorDashboardService.createViaje(payload);
+      if (!res.success && res.code === 'BLOQUEO_MUTUO_EXISTENTE') {
+        const confirmar = window.confirm(
+          `${res.message || 'Existe un bloqueo mutuo entre este chofer y el pasajero.'}\n\n¿Querés forzar la asignación de todas formas?`
+        );
+        if (confirmar) {
+          res = await coordinadorDashboardService.createViaje({ ...payload, forzarBloqueo: true });
+        }
+      }
       if (res.success) {
         toast.success(
           tripData.choferId
@@ -1406,9 +1428,21 @@ export default function CoordinadorDashboard() {
         observaciones: tripData.observaciones || undefined,
       };
 
-      const res = editingReservaId
+      let res = editingReservaId
         ? await coordinadorDashboardService.updateReserva(editingReservaId, payloadReserva)
         : await coordinadorDashboardService.createReserva(payloadReserva);
+
+      if (res && !res.success && res.code === 'BLOQUEO_MUTUO_EXISTENTE') {
+        const confirmar = window.confirm(
+          `${res.message || 'Existe un bloqueo mutuo entre este chofer y el pasajero.'}\n\n¿Querés forzar la asignación de todas formas?`
+        );
+        if (confirmar) {
+          const payloadForzado = { ...payloadReserva, forzarBloqueo: true };
+          res = editingReservaId
+            ? await coordinadorDashboardService.updateReserva(editingReservaId, payloadForzado)
+            : await coordinadorDashboardService.createReserva(payloadForzado);
+        }
+      }
 
       if (res.success) {
         toast.success(editingReservaId ? 'Reserva actualizada exitosamente' : 'Reserva creada exitosamente');
@@ -1577,10 +1611,23 @@ export default function CoordinadorDashboard() {
 
     setAsignandoViaje(true);
     try {
-      const res = await coordinadorDashboardService.asignarViaje(selectedViajeId, {
+      let res = await coordinadorDashboardService.asignarViaje(selectedViajeId, {
         choferId: selectedChoferId,
         vehiculoId: selectedVehiculoId || undefined
       });
+
+      if (!res.success && res.code === 'BLOQUEO_MUTUO_EXISTENTE') {
+        const confirmar = window.confirm(
+          `${res.message || 'Existe un bloqueo mutuo entre este chofer y el pasajero.'}\n\n¿Querés forzar la asignación de todas formas?`
+        );
+        if (confirmar) {
+          res = await coordinadorDashboardService.asignarViaje(selectedViajeId, {
+            choferId: selectedChoferId,
+            vehiculoId: selectedVehiculoId || undefined,
+            forzarBloqueo: true
+          });
+        }
+      }
 
       if (res.success) {
         toast.success('¡Auto y chofer asignados exitosamente!');
@@ -1913,7 +1960,7 @@ export default function CoordinadorDashboard() {
 
     setCreandoViajeExpress(true);
     try {
-      const res = await coordinadorDashboardService.crearViajeExpress({
+      const payload = {
         telefono: expressData.telefono,
         nombre: expressData.nombre,
         apellido: expressData.apellido,
@@ -1928,7 +1975,21 @@ export default function CoordinadorDashboard() {
         esViajeLocal: expressData.artEmpresaId ? expressData.esViajeLocal : undefined,
         cobrarDesdeBase: expressData.artEmpresaId && !expressData.esViajeLocal ? expressData.cobrarDesdeBase : undefined,
         distanciaKm: distanciaExpressEstimada ?? undefined
-      });
+      };
+
+      let res = await coordinadorDashboardService.crearViajeExpress(payload);
+
+      if (res && !res.success && res.code === 'BLOQUEO_MUTUO_EXISTENTE') {
+        const confirmar = window.confirm(
+          `${res.message || 'Existe un bloqueo mutuo entre este chofer y el pasajero.'}\n\n¿Querés forzar la asignación de todas formas?`
+        );
+        if (confirmar) {
+          res = await coordinadorDashboardService.crearViajeExpress({
+            ...payload,
+            forzarBloqueo: true
+          });
+        }
+      }
 
       if (res && res.success) {
         toast.success(res.message || '¡Viaje express despachado con éxito!');
@@ -1964,10 +2025,23 @@ export default function CoordinadorDashboard() {
 
     setReasignandoEnCaliente(true);
     try {
-      const res = await coordinadorDashboardService.reasignarViaje(viajeAReasignar.id, {
+      let res = await coordinadorDashboardService.reasignarViaje(viajeAReasignar.id, {
         nuevoChoferId: nuevoChoferIdReasignar,
         motivo: motivoFinal
       });
+
+      if (res && !res.success && res.code === 'BLOQUEO_MUTUO_EXISTENTE') {
+        const confirmar = window.confirm(
+          `${res.message || 'Existe un bloqueo mutuo entre este chofer y el pasajero.'}\n\n¿Querés forzar la reasignación de todas formas?`
+        );
+        if (confirmar) {
+          res = await coordinadorDashboardService.reasignarViaje(viajeAReasignar.id, {
+            nuevoChoferId: nuevoChoferIdReasignar,
+            motivo: motivoFinal,
+            forzarBloqueo: true
+          });
+        }
+      }
 
       if (res && res.success) {
         toast.success(res.message || '¡Viaje transferido exitosamente al nuevo móvil!');
@@ -2341,6 +2415,19 @@ export default function CoordinadorDashboard() {
                 {sonidoAlarmaHabilitado ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
               </button>
 
+              {/* Botón de Cotizaciones Larga Distancia >= 20 km */}
+              {cotizacionesLargaDistancia.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setIsLargaDistanciaModalOpen(true)}
+                  className="bg-indigo-700 hover:bg-indigo-800 text-white px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg flex items-center space-x-1.5 text-xs sm:text-sm font-extrabold shadow-md animate-pulse cursor-pointer"
+                  title="Consultas de larga distancia (≥ 20 km) pendientes de cotización"
+                >
+                  <Route className="h-4 w-4 text-amber-300" />
+                  <span>Cotizar ≥20km ({cotizacionesLargaDistancia.length})</span>
+                </button>
+              )}
+
               {/* Botón Nuevo Viaje Rápido (F2) */}
               <button 
                 type="button"
@@ -2507,6 +2594,44 @@ export default function CoordinadorDashboard() {
           </div>
         );
       })}
+
+      {/* Banner de Consultas de Larga Distancia >= 20 km esperando precio */}
+      {cotizacionesLargaDistancia.length > 0 && (
+        <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-purple-900 text-white p-3 sm:p-4 shadow-lg shrink-0 border-b-2 border-indigo-950 animate-in slide-in-from-top-3 duration-300">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-center space-x-3">
+              <span className="p-2 bg-amber-400/20 rounded-full shrink-0 animate-bounce">
+                <Route className="h-5 w-5 text-amber-300" />
+              </span>
+              <div>
+                <p className="font-black text-sm sm:text-base flex flex-wrap items-center gap-2">
+                  <span>
+                    🛣️ {cotizacionesLargaDistancia.length}{' '}
+                    {cotizacionesLargaDistancia.length === 1
+                      ? 'CONSULTA LARGA DISTANCIA (≥ 20 KM) SIN COTIZAR'
+                      : 'CONSULTAS LARGA DISTANCIA (≥ 20 KM) SIN COTIZAR'}
+                  </span>
+                </p>
+                <p className="text-xs text-indigo-100 mt-0.5">
+                  <strong>{cotizacionesLargaDistancia[0].canal === 'WHATSAPP' ? '💬 WhatsApp' : '📱 App'}:</strong>{' '}
+                  {cotizacionesLargaDistancia[0].clienteNombre} (~{Number(cotizacionesLargaDistancia[0].distanciaKm || 0).toFixed(1)} km) •{' '}
+                  {cotizacionesLargaDistancia[0].origen} ➔ {cotizacionesLargaDistancia[0].destino}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center space-x-2 shrink-0 self-end sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setIsLargaDistanciaModalOpen(true)}
+                className="bg-amber-400 hover:bg-amber-300 text-slate-950 px-4 py-2 rounded-xl text-xs font-black shadow-md transition-all hover:scale-105 cursor-pointer flex items-center space-x-1.5"
+              >
+                <DollarSign className="h-4 w-4" />
+                <span>Ingresar Precio y Notificar</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Banner de Notificación y Alerta Visual de Nuevo Pedido Entrante */}
       {alertaNuevoViajeBanner && (
@@ -6405,6 +6530,18 @@ export default function CoordinadorDashboard() {
           </div>
         </div>
       )}
+
+      <CoordinadorLargaDistanciaModal
+        open={isLargaDistanciaModalOpen}
+        onClose={() => setIsLargaDistanciaModalOpen(false)}
+        cotizaciones={cotizacionesLargaDistancia}
+        onRespondida={(id) => {
+          setCotizacionesLargaDistancia((prev) => prev.filter((c) => c.id !== id));
+        }}
+        onCancelada={(id) => {
+          setCotizacionesLargaDistancia((prev) => prev.filter((c) => c.id !== id));
+        }}
+      />
     </div>
   );
 }

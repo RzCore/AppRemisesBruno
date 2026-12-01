@@ -1,7 +1,7 @@
 # Propuesta: Tarificación para viajes cortos con búsqueda lejana (origen alejado de la base)
 
-**Estado:** Pendiente de definición con el Dueño de Remises Bruno  
-**Fecha:** 27/11/2026
+**Estado:** Implementado (Opción 1: Mínimos / Recargos por Anillos desde la Base)  
+**Fecha:** 27/11/2026 (Completado el 28/11/2026)
 
 ## Problema a resolver
 En varios casos un pasajero solicita un vehículo desde una zona alejada de la base (**Av. Sarmiento 271, Chivilcoy**) para realizar un trayecto muy corto:
@@ -56,5 +56,5 @@ Medir en tiempo real la distancia del chofer disponible más cercano al origen; 
 
 ---
 
-## Próximo paso
-Definir con el Dueño cuál de las opciones (y los valores de radio/mínimo) prefiere aplicar, para implementarlo en `pricingUtils.ts` y exponer los parámetros editables en el Panel de Configuración del Dueño.
+## Estado de implementación
+**Opción 1 implementada:** Se implementó el cálculo de mínimos por anillos/zonas desde la base mediante `calcularMinimoPorAnillo` en `backend/src/lib/pricingUtils.ts`, con parámetros configurables (`anillo2RadioKm`, `anillo2RecargoPorcentaje`, `anillo3RadioKm`, `anillo3RecargoPorcentaje`) expuestos en el Panel de Configuración del Dueño.

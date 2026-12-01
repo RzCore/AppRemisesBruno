@@ -2,14 +2,18 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useChofer } from '@/contexts/ChoferContext';
 
 export default function ChoferBottomNav() {
   const pathname = usePathname();
+  const { viajeActual, alertaViaje } = useChofer();
+  const hayActividadViaje = Boolean(viajeActual || alertaViaje);
 
   const navItems = [
     {
       name: 'Viajes',
       href: '/chofer/app',
+      badge: hayActividadViaje && pathname !== '/chofer/app',
       icon: (
         <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
@@ -20,6 +24,7 @@ export default function ChoferBottomNav() {
     {
       name: 'Historial',
       href: '/chofer/historial',
+      badge: false,
       icon: (
         <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
@@ -29,6 +34,7 @@ export default function ChoferBottomNav() {
     {
       name: 'Gastos',
       href: '/chofer/gastos',
+      badge: false,
       icon: (
         <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -38,6 +44,7 @@ export default function ChoferBottomNav() {
     {
       name: 'Perfil',
       href: '/chofer/perfil',
+      badge: false,
       icon: (
         <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -55,13 +62,18 @@ export default function ChoferBottomNav() {
             <Link 
               key={item.name} 
               href={item.href}
-              className={`flex flex-col items-center justify-center w-full h-full transition-colors ${
+              className={`relative flex flex-col items-center justify-center w-full h-full transition-colors ${
                 isActive 
                   ? 'text-primary-600 dark:text-primary-400 font-semibold' 
                   : 'text-gray-500 dark:text-slate-400 hover:text-primary-600 dark:hover:text-primary-400'
               }`}
             >
-              {item.icon}
+              <div className="relative">
+                {item.icon}
+                {item.badge && (
+                  <span className="absolute -top-0.5 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900 animate-ping" />
+                )}
+              </div>
               <span className="text-xs mt-1">{item.name}</span>
             </Link>
           );

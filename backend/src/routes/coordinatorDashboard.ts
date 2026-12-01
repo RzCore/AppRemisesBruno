@@ -100,8 +100,14 @@ router.patch('/estado-atencion', coordinatorDashboardController.updateEstadoAten
 // Liquidaciones y Cierre de Caja
 router.get('/liquidaciones/resumen-coordinador', liquidacionController.getResumenCoordinador);
 router.get('/liquidaciones/duenio/historial', liquidacionController.getHistorialDuenio);
+router.get('/liquidaciones/duenio/alertas-pendientes', requireRoles('DUENIO', 'ADMIN'), liquidacionController.getAlertasPendientesDuenio);
 router.get('/liquidaciones/pendientes/:choferId', liquidacionController.getPendientes);
 router.post('/liquidaciones/crear', liquidacionController.crear);
 router.patch('/liquidaciones/:id/recepcion', requireRoles('DUENIO', 'ADMIN'), liquidacionController.marcarRecepcionDuenio);
+
+// R5: Cotizaciones de Larga Distancia (>= 20 km) para el Coordinador / Dueño
+router.get('/cotizaciones-larga-distancia/pendientes', coordinatorDashboardController.getCotizacionesLargaDistanciaPendientes);
+router.post('/cotizaciones-larga-distancia/:id/responder', coordinatorDashboardController.responderCotizacionLargaDistancia);
+router.post('/cotizaciones-larga-distancia/:id/cancelar', coordinatorDashboardController.cancelarCotizacionLargaDistancia);
 
 export default router;

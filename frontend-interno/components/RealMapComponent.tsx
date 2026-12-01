@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -36,6 +36,7 @@ L.Icon.Default.mergeOptions({
 
 interface Vehiculo {
   id: string;
+  choferId?: string;
   patente: string;
   chofer: string;
   estado: 'disponible' | 'en_viaje' | 'en_pausa' | 'fuera_servicio';
@@ -86,21 +87,30 @@ function MapController({
   baseCoords: [number, number];
 }) {
   const map = useMap();
+  const lastSignalIdRef = useRef<number | null>(null);
+  const vehiculosRef = useRef(vehiculos);
+  vehiculosRef.current = vehiculos;
+  const baseCoordsRef = useRef(baseCoords);
+  baseCoordsRef.current = baseCoords;
 
   useEffect(() => {
-    if (!actionSignal) return;
+    if (!actionSignal || actionSignal.id === lastSignalIdRef.current) return;
+    lastSignalIdRef.current = actionSignal.id;
+
+    const currentBase = baseCoordsRef.current;
+    const currentVehiculos = vehiculosRef.current;
 
     if (actionSignal.type === 'base') {
-      map.flyTo(baseCoords, 15, {
+      map.flyTo(currentBase, 15, {
         duration: 1.2
       });
     } else if (actionSignal.type === 'fit_all') {
-      const validPoints: [number, number][] = vehiculos
+      const validPoints: [number, number][] = currentVehiculos
         .filter(v => v.ubicacion && typeof v.ubicacion.lat === 'number' && typeof v.ubicacion.lng === 'number')
         .map(v => [v.ubicacion.lat, v.ubicacion.lng] as [number, number]);
 
       // Incluimos la ubicación de la base registrada por el dueño
-      validPoints.push(baseCoords);
+      validPoints.push(currentBase);
 
       if (validPoints.length === 1) {
         map.flyTo(validPoints[0], 14, { duration: 1.2 });
@@ -111,16 +121,17 @@ function MapController({
     } else if (actionSignal.type === 'focus_vehicle' && actionSignal.target) {
       map.flyTo(actionSignal.target, 16, { duration: 1.2 });
     }
-  }, [actionSignal, map, vehiculos, baseCoords]);
+  }, [actionSignal, map]);
 
-  // Centrar suavemente cuando se selecciona un vehículo externamente
+  // Centrar suavemente cuando se selecciona un vehículo o cambia su posición estando seleccionado
+  const selectedId = selectedVehiculo?.id || null;
+  const selectedLat = selectedVehiculo?.ubicacion?.lat;
+  const selectedLng = selectedVehiculo?.ubicacion?.lng;
   useEffect(() => {
-    if (selectedVehiculo?.ubicacion?.lat && selectedVehiculo?.ubicacion?.lng) {
-      map.flyTo([selectedVehiculo.ubicacion.lat, selectedVehiculo.ubicacion.lng], 16, {
-        duration: 1.2
-      });
+    if (selectedId && typeof selectedLat === 'number' && typeof selectedLng === 'number') {
+      map.panTo([selectedLat, selectedLng], { animate: true, duration: 0.6 });
     }
-  }, [selectedVehiculo, map]);
+  }, [selectedId, selectedLat, selectedLng, map]);
 
   return null;
 }
@@ -149,8 +160,8 @@ export default function RealMapComponent({
   const baseTelefono = remiseria?.telefono;
 
   // Marcador para la Central / Base de Remises con los datos cargados por el dueño
-  const createBaseIcon = (nombre: string) => {
-    const abrev = nombre.length > 18 ? nombre.slice(0, 16) + '...' : nombre;
+  const baseIcon = useMemo(() => {
+    const abrev = baseNombre.length > 18 ? baseNombre.slice(0, 16) + '...' : baseNombre;
     return L.divIcon({
       className: 'base-marker-wrapper z-[400]',
       html: `
@@ -167,7 +178,7 @@ export default function RealMapComponent({
       iconAnchor: [20, 20],
       popupAnchor: [0, -20]
     });
-  };
+  }, [baseNombre]);
 
   // Marcador SVG dinámico según el estado del vehículo
   const createCustomIcon = (estado: string, patente: string, isSelected: boolean) => {
@@ -230,7 +241,7 @@ export default function RealMapComponent({
         {/* Marcador oficial de la Remisería registrado por el Dueño */}
         <Marker
           position={baseCoords}
-          icon={createBaseIcon(baseNombre)}
+          icon={baseIcon}
         >
           <Popup maxWidth={280} className="custom-leaflet-popup">
             <div className="p-2.5 font-sans">

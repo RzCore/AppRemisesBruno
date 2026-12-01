@@ -1,0 +1,1813 @@
+'use client';
+
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { io, Socket } from 'socket.io-client';
+import toast from 'react-hot-toast';
+import { useAuth } from '@/contexts/AuthContext';
+import { choferService, getSocketUrl, pushService } from '@/lib/api';
+import { choferExtraService } from '@/lib/choferApi';
+import { extractCoordsFromLocation } from '@/lib/mapsLinkUtils';
+import {
+  getCurrentPushSubscription,
+  getNotificationPermissionState,
+  isPushNotificationSupported,
+  subscribeToPushNotifications,
+} from '@/lib/pushNotifications';
+import { ResumenDocumentacion } from '@/types';
+import {
+  ReservaPropiaItem,
+  ViajeActualChofer,
+  ViajeDisponibleChofer,
+} from '@/types/chofer';
+
+export const WAKE_LOCK_STORAGE_KEY = 'chofer_wakelock_enabled';
+
+export function calcularDistanciaKm(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+interface ChoferContextValue {
+  choferData: any;
+  loadingEstado: boolean;
+  estadoInicializado: boolean;
+  isActive: boolean;
+  setIsActiveState: (val: boolean) => void;
+  isOffline: boolean;
+  viajeActual: ViajeActualChofer | null;
+  setViajeActualState: React.Dispatch<React.SetStateAction<ViajeActualChofer | null>>;
+  alertaViaje: ViajeDisponibleChofer | null;
+  setAlertaViaje: React.Dispatch<React.SetStateAction<ViajeDisponibleChofer | null>>;
+  viajesProgramados: any[];
+  setViajesProgramados: React.Dispatch<React.SetStateAction<any[]>>;
+  reservasPropias: ReservaPropiaItem[];
+  setReservasPropias: React.Dispatch<React.SetStateAction<ReservaPropiaItem[]>>;
+  alertaViajeArtProgramado: any | null;
+  setAlertaViajeArtProgramado: React.Dispatch<React.SetStateAction<any | null>>;
+  alertaRecordatorioSalidaArt: any | null;
+  setAlertaRecordatorioSalidaArt: React.Dispatch<React.SetStateAction<any | null>>;
+  documentacionResumen: ResumenDocumentacion | null;
+  turnoActivo: any;
+  kmConPasajero: number;
+  kmSinPasajero: number;
+  kmTotalConectado: number;
+  enPausa: boolean;
+  setEnPausa: React.Dispatch<React.SetStateAction<boolean>>;
+  motivoPausa: string;
+  setMotivoPausa: React.Dispatch<React.SetStateAction<string>>;
+  rechazosConsecutivos: number;
+  setRechazosConsecutivos: React.Dispatch<React.SetStateAction<number>>;
+  modalConfirmarRechazoOpen: boolean;
+  setModalConfirmarRechazoOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  paradaVirtualEstado: {
+    enParadaVirtual: boolean;
+    puesto: number | null;
+    totalEnCola: number;
+    cola: any[];
+  };
+  setParadaVirtualEstado: React.Dispatch<
+    React.SetStateAction<{
+      enParadaVirtual: boolean;
+      puesto: number | null;
+      totalEnCola: number;
+      cola: any[];
+    }>
+  >;
+  viajeEnColaTabla: {
+    viajeId: string;
+    puestoOfertado: number;
+    choferOfertadoNombre: string;
+    segundosRestantes: number;
+  } | null;
+  setViajeEnColaTabla: React.Dispatch<
+    React.SetStateAction<{
+      viajeId: string;
+      puestoOfertado: number;
+      choferOfertadoNombre: string;
+      segundosRestantes: number;
+    } | null>
+  >;
+  viajeEnColaEncadenado: any;
+  setViajeEnColaEncadenado: React.Dispatch<React.SetStateAction<any>>;
+  avisoLlegandoEnviado: boolean;
+  setAvisoLlegandoEnviado: React.Dispatch<React.SetStateAction<boolean>>;
+  alertaEsperaMovimiento: { distanciaMetros: number; velocidadKmh: number | null } | null;
+  setAlertaEsperaMovimiento: React.Dispatch<
+    React.SetStateAction<{ distanciaMetros: number; velocidadKmh: number | null } | null>
+  >;
+  actionLoading: boolean;
+  setActionLoading: React.Dispatch<React.SetStateAction<boolean>>;
+  actionLoadingRef: React.MutableRefObject<boolean>;
+  acceptedAtRef: React.MutableRefObject<number>;
+  previousViajeIdRef: React.MutableRefObject<string | null>;
+  choferIdRef: React.MutableRefObject<string | undefined>;
+  lastCoordsRef: React.MutableRefObject<[number, number] | null>;
+  latestCoords: { lat: number; lon: number } | null;
+  pendingDeltaRef: React.MutableRefObject<{ con: number; sin: number }>;
+  tripDistanceRef: React.MutableRefObject<{ con: number; sin: number }>;
+  viajeActualRef: React.MutableRefObject<ViajeActualChofer | null>;
+  recordatoriosSalidaNotificadosRef: React.MutableRefObject<{ [viajeId: string]: number }>;
+  wakeLockEnabled: boolean;
+  wakeLockActive: boolean;
+  toggleWakeLockEnabled: (next?: boolean) => void;
+  pushStatus: 'granted' | 'default' | 'denied' | 'unsupported';
+  isPushSubscribed: boolean;
+  subscribingPush: boolean;
+  handleActivarNotificaciones: () => Promise<void>;
+  sincronizarEstado: (forzarActivo?: boolean) => Promise<void>;
+  emitirUbicacionGps: (lat: number, lon: number, estadoOverride?: string) => void;
+  cargarEstadoParadaVirtual: () => Promise<void>;
+  aceptarViaje: () => Promise<void>;
+  rechazarViaje: (confirmadoSancion?: boolean) => Promise<void>;
+  iniciarViajeArt: (viaje: any) => Promise<void>;
+  disconnectSocketAndCleanup: () => void;
+}
+
+const ChoferContext = createContext<ChoferContextValue | undefined>(undefined);
+
+export const useChofer = (): ChoferContextValue => {
+  const ctx = useContext(ChoferContext);
+  if (!ctx) {
+    throw new Error('useChofer debe usarse dentro de ChoferProvider');
+  }
+  return ctx;
+};
+
+export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, updateUser } = useAuth();
+  const pathname = usePathname();
+  const router = useRouter();
+  const pathnameRef = useRef(pathname);
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
+
+  const userRef = useRef(user);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  const [choferData, setChoferData] = useState<any>(null);
+  const [loadingEstado, setLoadingEstado] = useState(true);
+  const [isActive, setIsActive] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const saved = localStorage.getItem('chofer_isActive');
+      return saved ? Boolean(JSON.parse(saved)) : false;
+    } catch {
+      return false;
+    }
+  });
+  const [estadoInicializado, setEstadoInicializado] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return localStorage.getItem('chofer_isActive') !== null;
+    } catch {
+      return false;
+    }
+  });
+  const [isOffline, setIsOffline] = useState(false);
+
+  const [viajeActual, setViajeActual] = useState<ViajeActualChofer | null>(null);
+  const [alertaViaje, setAlertaViaje] = useState<ViajeDisponibleChofer | null>(null);
+  const [viajesProgramados, setViajesProgramados] = useState<any[]>([]);
+  const [reservasPropias, setReservasPropias] = useState<ReservaPropiaItem[]>([]);
+  const [alertaViajeArtProgramado, setAlertaViajeArtProgramado] = useState<any | null>(null);
+  const [alertaRecordatorioSalidaArt, setAlertaRecordatorioSalidaArt] = useState<any | null>(null);
+  const [documentacionResumen, setDocumentacionResumen] = useState<ResumenDocumentacion | null>(null);
+
+  const [turnoActivo, setTurnoActivo] = useState<any>(null);
+  const [kmConPasajero, setKmConPasajero] = useState(0);
+  const [kmSinPasajero, setKmSinPasajero] = useState(0);
+  const [kmTotalConectado, setKmTotalConectado] = useState(0);
+
+  const [enPausa, setEnPausa] = useState(false);
+  const [motivoPausa, setMotivoPausa] = useState('Descanso');
+  const [rechazosConsecutivos, setRechazosConsecutivos] = useState(0);
+  const [modalConfirmarRechazoOpen, setModalConfirmarRechazoOpen] = useState(false);
+  const [viajesRechazados, setViajesRechazados] = useState<string[]>([]);
+
+  const [paradaVirtualEstado, setParadaVirtualEstado] = useState<{
+    enParadaVirtual: boolean;
+    puesto: number | null;
+    totalEnCola: number;
+    cola: any[];
+  }>({
+    enParadaVirtual: false,
+    puesto: null,
+    totalEnCola: 0,
+    cola: [],
+  });
+  const [viajeEnColaTabla, setViajeEnColaTabla] = useState<{
+    viajeId: string;
+    puestoOfertado: number;
+    choferOfertadoNombre: string;
+    segundosRestantes: number;
+  } | null>(null);
+  const [viajeEnColaEncadenado, setViajeEnColaEncadenado] = useState<any>(null);
+
+  const [avisoLlegandoEnviado, setAvisoLlegandoEnviado] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [latestCoords, setLatestCoords] = useState<{ lat: number; lon: number } | null>(null);
+
+  // WakeLock preference (persisted in localStorage, defaults to true)
+  const [wakeLockEnabled, setWakeLockEnabled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      const raw = localStorage.getItem(WAKE_LOCK_STORAGE_KEY);
+      return raw === null ? true : raw === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [wakeLockActive, setWakeLockActive] = useState(false);
+  const wakeLockSentinelRef = useRef<any>(null);
+
+  // Push notifications state
+  const [pushStatus, setPushStatus] = useState<'granted' | 'default' | 'denied' | 'unsupported'>('default');
+  const [isPushSubscribed, setIsPushSubscribed] = useState(false);
+  const [subscribingPush, setSubscribingPush] = useState(false);
+
+  // Refs
+  const lastAlertedIdRef = useRef<string | null>(null);
+  const previousViajeIdRef = useRef<string | null>(null);
+  const choferIdRef = useRef<string | undefined>(user?.chofer?.id);
+  const actionLoadingRef = useRef<boolean>(false);
+  const acceptedAtRef = useRef<number>(0);
+
+  const lastCoordsRef = useRef<[number, number] | null>(null);
+  const pendingDeltaRef = useRef<{ con: number; sin: number }>({ con: 0, sin: 0 });
+  const tripDistanceRef = useRef<{ con: number; sin: number }>({ con: 0, sin: 0 });
+  const offlineKmBufferRef = useRef<{ con: number; sin: number }>({ con: 0, sin: 0 });
+  const choferDataRef = useRef<any>(choferData);
+  const viajeActualRef = useRef<ViajeActualChofer | null>(null);
+  const isActiveRef = useRef<boolean>(isActive);
+  const wakeLockEnabledRef = useRef<boolean>(wakeLockEnabled);
+  const avisoLlegandoEnviadoRef = useRef<boolean>(false);
+
+  // Auto-arrival ~400m & ~100m tracking refs
+  const autoLlegandoSentIdsRef = useRef<Set<string>>(new Set());
+  const autoEnPuertaSentIdsRef = useRef<Set<string>>(new Set());
+
+  // Wait-in-motion alert/auto-pause refs
+  const esperaAnchorCoordsRef = useRef<[number, number] | null>(null);
+  const esperaLastAlertAtRef = useRef<number>(0);
+  const esperaMovingStartAtRef = useRef<number | null>(null);
+  const esperaAutoPausingRef = useRef<boolean>(false);
+  const [alertaEsperaMovimiento, setAlertaEsperaMovimiento] = useState<{
+    distanciaMetros: number;
+    velocidadKmh: number | null;
+  } | null>(null);
+
+  const paradaVirtualRef = useRef<{ enParadaVirtual: boolean }>({ enParadaVirtual: false });
+  const enPausaRef = useRef<boolean>(false);
+  const recordatoriosSalidaNotificadosRef = useRef<{ [viajeId: string]: number }>({});
+
+  const socketRef = useRef<Socket | null>(null);
+  const lastGpsEmitRef = useRef<number>(0);
+  const sincronizarEstadoRef = useRef<((forzarActivo?: boolean) => Promise<void>) | null>(null);
+
+  useEffect(() => {
+    if (user?.chofer?.id) {
+      choferIdRef.current = user.chofer.id;
+    }
+  }, [user?.chofer?.id]);
+
+  useEffect(() => {
+    actionLoadingRef.current = actionLoading;
+  }, [actionLoading]);
+
+  useEffect(() => {
+    choferDataRef.current = choferData;
+  }, [choferData]);
+
+  useEffect(() => {
+    viajeActualRef.current = viajeActual;
+  }, [viajeActual]);
+
+  useEffect(() => {
+    isActiveRef.current = isActive;
+  }, [isActive]);
+
+  useEffect(() => {
+    wakeLockEnabledRef.current = wakeLockEnabled;
+  }, [wakeLockEnabled]);
+
+  useEffect(() => {
+    avisoLlegandoEnviadoRef.current = avisoLlegandoEnviado;
+  }, [avisoLlegandoEnviado]);
+
+  useEffect(() => {
+    paradaVirtualRef.current.enParadaVirtual = paradaVirtualEstado.enParadaVirtual;
+  }, [paradaVirtualEstado.enParadaVirtual]);
+
+  useEffect(() => {
+    enPausaRef.current = enPausa;
+  }, [enPausa]);
+
+  useEffect(() => {
+    if (viajeActual?.id) {
+      setAvisoLlegandoEnviado(Boolean(viajeActual.avisoLlegandoEnviado));
+    } else {
+      setAvisoLlegandoEnviado(false);
+    }
+  }, [viajeActual?.id, viajeActual?.avisoLlegandoEnviado]);
+
+  const setIsActiveState = useCallback((val: boolean) => {
+    setIsActive(val);
+    isActiveRef.current = val;
+    try {
+      localStorage.setItem('chofer_isActive', JSON.stringify(val));
+      window.dispatchEvent(new CustomEvent('chofer_online_changed', { detail: { isOnline: val } }));
+    } catch {}
+  }, []);
+
+  const navigateToTripScreenIfNeeded = useCallback(() => {
+    const current = pathnameRef.current;
+    if (current && current !== '/chofer/app') {
+      router.push('/chofer/app');
+    }
+  }, [router]);
+
+  // ==========================================
+  // WAKE LOCK MANAGER
+  // ==========================================
+  const solicitarWakeLock = useCallback(async () => {
+    if (typeof window === 'undefined' || !('wakeLock' in navigator)) return;
+    if (!wakeLockEnabledRef.current) return;
+    try {
+      if (!wakeLockSentinelRef.current) {
+        const sentinel = await (navigator as any).wakeLock.request('screen');
+        sentinel.addEventListener('release', () => {
+          wakeLockSentinelRef.current = null;
+          setWakeLockActive(false);
+        });
+        wakeLockSentinelRef.current = sentinel;
+        setWakeLockActive(true);
+      }
+    } catch {
+      setWakeLockActive(false);
+    }
+  }, []);
+
+  const liberarWakeLock = useCallback(() => {
+    if (wakeLockSentinelRef.current) {
+      try {
+        wakeLockSentinelRef.current.release();
+      } catch {}
+      wakeLockSentinelRef.current = null;
+    }
+    setWakeLockActive(false);
+  }, []);
+
+  const toggleWakeLockEnabled = useCallback(
+    (next?: boolean) => {
+      const target = typeof next === 'boolean' ? next : !wakeLockEnabledRef.current;
+      setWakeLockEnabled(target);
+      wakeLockEnabledRef.current = target;
+      try {
+        localStorage.setItem(WAKE_LOCK_STORAGE_KEY, String(target));
+      } catch {}
+      if (target && isActiveRef.current) {
+        solicitarWakeLock();
+      } else if (!target) {
+        liberarWakeLock();
+      }
+    },
+    [solicitarWakeLock, liberarWakeLock]
+  );
+
+  useEffect(() => {
+    if (isActive && wakeLockEnabled) {
+      solicitarWakeLock();
+    } else {
+      liberarWakeLock();
+    }
+  }, [isActive, wakeLockEnabled, solicitarWakeLock, liberarWakeLock]);
+
+  // ==========================================
+  // PUSH NOTIFICATIONS SETUP
+  // ==========================================
+  useEffect(() => {
+    if (user?.rol !== 'CHOFER') return;
+    const checkPush = async () => {
+      if (!isPushNotificationSupported()) {
+        setPushStatus('unsupported');
+        return;
+      }
+      const perm = getNotificationPermissionState();
+      setPushStatus(perm === 'unsupported' ? 'unsupported' : perm);
+
+      const sub = await getCurrentPushSubscription();
+      setIsPushSubscribed(Boolean(sub));
+
+      if (perm === 'granted') {
+        subscribeToPushNotifications().then((res) => {
+          if (res.success) setIsPushSubscribed(true);
+        });
+      }
+    };
+    checkPush();
+  }, [user?.id, user?.rol]);
+
+  const handleActivarNotificaciones = useCallback(async () => {
+    setSubscribingPush(true);
+    try {
+      const res = await subscribeToPushNotifications();
+      if (res.success) {
+        setIsPushSubscribed(true);
+        setPushStatus('granted');
+        toast.success(
+          '¡Listo! Recibirás avisos de viajes aunque tengas el celular bloqueado.',
+          { icon: '🔔', duration: 5000 }
+        );
+      } else {
+        toast.error(res.message || 'No se pudieron activar las notificaciones');
+      }
+    } catch {
+      toast.error('Error al solicitar permiso de notificaciones');
+    } finally {
+      setSubscribingPush(false);
+    }
+  }, []);
+
+  // ==========================================
+  // AUDIO & ALERTS HELPERS
+  // ==========================================
+  const reproducirAlertaViajeEntrante = useCallback(() => {
+    try {
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioContextClass) {
+        const ctx = new AudioContextClass();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.setValueAtTime(1174.66, now + 0.14);
+        osc.frequency.setValueAtTime(880, now + 0.28);
+        osc.frequency.setValueAtTime(1174.66, now + 0.42);
+        gain.gain.setValueAtTime(0.45, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.65);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.65);
+      }
+    } catch {}
+
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate([300, 150, 300, 150, 400]);
+      } catch {}
+    }
+  }, []);
+
+  const reproducirAlertaEsperaMovimiento = useCallback((autoPausada = false) => {
+    try {
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioContextClass) {
+        const ctx = new AudioContextClass();
+        const now = ctx.currentTime;
+        const tonos = autoPausada ? [880, 520] : [980, 740, 980];
+        tonos.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = autoPausada ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.2);
+          gain.gain.setValueAtTime(0.32, now + idx * 0.2);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.2 + 0.17);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.2);
+          osc.stop(now + idx * 0.2 + 0.18);
+        });
+      }
+    } catch {}
+
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(autoPausada ? [400, 150, 400] : [250, 100, 250, 100, 350]);
+      } catch {}
+    }
+
+    if (
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      Notification.permission === 'granted' &&
+      document.hidden
+    ) {
+      try {
+        new Notification(
+          autoPausada ? '⏸️ Espera pausada automáticamente' : '⚠️ Espera activa en movimiento',
+          {
+            body: autoPausada
+              ? 'Se pausó el reloj de espera porque el vehículo está circulando.'
+              : 'Tenés la espera activada y el auto está avanzando. Apagala para no cobrar de más.',
+            tag: autoPausada ? 'espera-auto-pausa' : 'espera-en-movimiento',
+          }
+        );
+      } catch {}
+    }
+  }, []);
+
+  const reproducirAlarmaSalidaArt = useCallback(() => {
+    try {
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioContextClass) {
+        const ctx = new AudioContextClass();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(659.25, now);
+        osc.frequency.setValueAtTime(880, now + 0.15);
+        osc.frequency.setValueAtTime(659.25, now + 0.3);
+        osc.frequency.setValueAtTime(880, now + 0.45);
+        osc.frequency.setValueAtTime(1046.5, now + 0.6);
+
+        gain.gain.setValueAtTime(0.5, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.85);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.85);
+      }
+    } catch {}
+
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate([400, 200, 400, 200, 400]);
+      } catch {}
+    }
+  }, []);
+
+  const dispararAlertaSalidaArt = useCallback(
+    (viaje: any) => {
+      if (!viaje) return;
+      reproducirAlarmaSalidaArt();
+
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification('⏰ ¡HORA DE SALIR! - Traslado ART', {
+            body: `Salida acordada (${viaje.horaSalidaChofer || ''} hs). Pasajero: ${viaje.clienteNombre || 'Paciente'} hacia ${viaje.origen || ''}.`,
+            icon: '/favicon.ico',
+            tag: `art-salida-${viaje.id}`,
+          });
+        } catch {}
+      }
+
+      setAlertaRecordatorioSalidaArt(viaje);
+      toast(
+        `⏰ ¡HORA DE SALIR! (Traslado ART)\n🚗 Salida: ${viaje.horaSalidaChofer || ''} hs | 🏥 Turno: ${viaje.horaTurno || ''} hs\nPasajero: ${viaje.clienteNombre || ''}`,
+        {
+          duration: 9000,
+          icon: '⏰',
+          style: { background: '#78350f', color: '#fef3c7', fontWeight: 'bold', border: '2px solid #f59e0b' },
+        }
+      );
+    },
+    [reproducirAlarmaSalidaArt]
+  );
+
+  // ==========================================
+  // PARADA VIRTUAL & GPS EMITTER
+  // ==========================================
+  const cargarEstadoParadaVirtual = useCallback(async () => {
+    const cid = userRef.current?.chofer?.id || choferIdRef.current;
+    if (!cid) return;
+    try {
+      const res = await choferService.getEstadoParadaVirtual(cid);
+      if (res.success && res.data) {
+        setParadaVirtualEstado(res.data);
+      }
+    } catch {}
+  }, []);
+
+  const emitirUbicacionGps = useCallback((lat: number, lon: number, estadoOverride?: string) => {
+    const chofer = choferDataRef.current || userRef.current?.chofer;
+    if (!chofer || !socketRef.current?.connected) return;
+
+    const estadoFinal =
+      estadoOverride ||
+      (viajeActualRef.current
+        ? 'en_viaje'
+        : isActiveRef.current
+        ? 'disponible'
+        : 'fuera_servicio');
+
+    socketRef.current.emit('actualizar_gps', {
+      choferId: chofer.id,
+      vehiculoId: chofer.vehiculoId || null,
+      remiseriaId: chofer.remiseriaId,
+      choferNombre: `${chofer.nombre || ''} ${chofer.apellido || ''}`.trim(),
+      lat,
+      lng: lon,
+      estado: estadoFinal,
+    });
+  }, []);
+
+  // ==========================================
+  // SYNCHRONIZE STATE FROM BACKEND
+  // ==========================================
+  useEffect(() => {
+    try {
+      const savedRejected = sessionStorage.getItem('chofer_viajes_rechazados');
+      if (savedRejected) {
+        setViajesRechazados(JSON.parse(savedRejected));
+      }
+    } catch {}
+  }, []);
+
+  const viajesRechazadosRef = useRef<string[]>(viajesRechazados);
+  useEffect(() => {
+    viajesRechazadosRef.current = viajesRechazados;
+  }, [viajesRechazados]);
+
+  const remiseriaBaseCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
+
+  const sincronizarEstado = useCallback(
+    async (forzarActivo?: boolean) => {
+      const currentUser = userRef.current;
+      if (!currentUser || currentUser.rol !== 'CHOFER') return;
+      if (actionLoadingRef.current) return;
+
+      const res = await choferExtraService.getMiEstado(currentUser.chofer?.id || choferIdRef.current);
+      if (!res.success || !res.data) {
+        setLoadingEstado(false);
+        return;
+      }
+      if (actionLoadingRef.current) return;
+
+      const dataEstado = res.data;
+      const {
+        chofer,
+        viajeActual: viajeEnCurso,
+        viajesDisponibles,
+        turnoActivo: turno,
+        viajesProgramados: prog,
+        reservasPropias: resPropias,
+        documentacion,
+      } = dataEstado;
+
+      if (chofer) {
+        choferDataRef.current = chofer;
+        setChoferData(chofer);
+        if (chofer.id) {
+          choferIdRef.current = chofer.id;
+        }
+        // Sync key profile fields into AuthContext without creating a loop
+        if (
+          currentUser.chofer &&
+          (currentUser.chofer.estado !== chofer.estado ||
+            currentUser.chofer.aceptaMascotas !== chofer.aceptaMascotas ||
+            currentUser.chofer.aceptaSillaRuedas !== chofer.aceptaSillaRuedas ||
+            currentUser.chofer.vehiculoId !== chofer.vehiculoId)
+        ) {
+          updateUser({
+            ...currentUser,
+            chofer: {
+              ...currentUser.chofer,
+              estado: chofer.estado,
+              aceptaMascotas: chofer.aceptaMascotas,
+              aceptaSillaRuedas: chofer.aceptaSillaRuedas,
+              vehiculoId: chofer.vehiculoId,
+              vehiculo: chofer.vehiculo || currentUser.chofer.vehiculo,
+            },
+          });
+        }
+      }
+
+      if (documentacion) {
+        setDocumentacionResumen(documentacion);
+      }
+      if (Array.isArray(prog)) {
+        setViajesProgramados(prog);
+      }
+      if (Array.isArray(resPropias)) {
+        setReservasPropias(resPropias);
+      }
+      if (chofer?.rechazosConsecutivos !== undefined) {
+        setRechazosConsecutivos(Number(chofer.rechazosConsecutivos || 0));
+      }
+
+      const activoActual = forzarActivo !== undefined ? forzarActivo : Boolean(chofer?.isOnline);
+      if (forzarActivo === undefined && chofer && typeof chofer.isOnline === 'boolean') {
+        if (chofer.isOnline !== isActiveRef.current) {
+          setIsActiveState(Boolean(chofer.isOnline));
+        }
+      }
+
+      if (chofer?.remiseria?.latitud && chofer?.remiseria?.longitud) {
+        remiseriaBaseCoordsRef.current = {
+          lat: Number(chofer.remiseria.latitud),
+          lng: Number(chofer.remiseria.longitud),
+        };
+      }
+
+      setViajeEnColaTabla(dataEstado?.viajeEnColaTabla || null);
+      setViajeEnColaEncadenado(dataEstado?.viajeEnColaEncadenado || null);
+      if (chofer?.enParadaVirtual !== undefined || dataEstado?.puestoEnTabla !== undefined) {
+        setParadaVirtualEstado((prev) => ({
+          ...prev,
+          enParadaVirtual: Boolean(chofer?.enParadaVirtual ?? true),
+          puesto: dataEstado?.puestoEnTabla ?? prev.puesto,
+          totalEnCola: dataEstado?.totalEnTabla ?? prev.totalEnCola,
+        }));
+      }
+
+      if (turno) {
+        setTurnoActivo(turno);
+        setKmConPasajero(Number((turno.kmConPasajero || 0).toFixed(1)));
+        setKmSinPasajero(Number((turno.kmSinPasajero || 0).toFixed(1)));
+        setKmTotalConectado(Number((turno.kmTotalConectado || 0).toFixed(1)));
+      }
+
+      if (dataEstado.enPausa !== undefined) {
+        setEnPausa(Boolean(dataEstado.enPausa));
+        if (dataEstado.motivoPausa) setMotivoPausa(dataEstado.motivoPausa);
+      }
+
+      setLoadingEstado(false);
+
+      // Avoid downgrading active trip state from stale in-flight poll
+      if (viajeActualRef.current) {
+        const jerarquia: Record<string, number> = {
+          SOLICITADO: 1,
+          ACEPTADO: 2,
+          EN_CAMINO: 3,
+          EN_CURSO: 4,
+          COMPLETADO: 5,
+          CANCELADO: 5,
+        };
+        const estadoActual = viajeActualRef.current.estado;
+        const estadoEntrante = viajeEnCurso?.estado;
+
+        if (!viajeEnCurso && Date.now() - acceptedAtRef.current < 5000) {
+          return;
+        }
+        if (
+          viajeEnCurso?.id === viajeActualRef.current.id &&
+          (jerarquia[estadoActual] || 0) > (jerarquia[estadoEntrante || ''] || 0)
+        ) {
+          return;
+        }
+      }
+
+      if (previousViajeIdRef.current && !viajeEnCurso) {
+        toast('El viaje actual fue finalizado o cancelado.', { icon: 'ℹ️' });
+        tripDistanceRef.current = { con: 0, sin: 0 };
+      }
+      if (!previousViajeIdRef.current && viajeEnCurso && lastAlertedIdRef.current !== viajeEnCurso.id) {
+        toast.success(
+          viajeEnCurso.asignadoPorRol === 'DUENIO'
+            ? '👑 ¡Tenés un viaje asignado por el Dueño!'
+            : '¡Tienes un viaje asignado!'
+        );
+        tripDistanceRef.current = { con: 0, sin: 0 };
+      }
+
+      const nextId = viajeEnCurso?.id || null;
+      if (previousViajeIdRef.current !== nextId) {
+        const nextAviso = Boolean(viajeEnCurso?.avisoLlegandoEnviado);
+        avisoLlegandoEnviadoRef.current = nextAviso;
+        setAvisoLlegandoEnviado(nextAviso);
+      } else if (viajeEnCurso?.avisoLlegandoEnviado) {
+        avisoLlegandoEnviadoRef.current = true;
+        setAvisoLlegandoEnviado(true);
+      }
+
+      previousViajeIdRef.current = nextId;
+      viajeActualRef.current = viajeEnCurso || null;
+      setViajeActual(viajeEnCurso || null);
+
+      const puedeMostrarOfertaEncadenada = Boolean(
+        viajeEnCurso && viajeEnCurso.estado === 'EN_CURSO' && !dataEstado?.viajeEnColaEncadenado
+      );
+
+      if (viajeEnCurso && !puedeMostrarOfertaEncadenada) {
+        setAlertaViaje(null);
+        return;
+      }
+
+      if (Array.isArray(viajesDisponibles)) {
+        let rechazadosActuales = viajesRechazadosRef.current;
+        try {
+          const saved = sessionStorage.getItem('chofer_viajes_rechazados');
+          if (saved) rechazadosActuales = JSON.parse(saved);
+        } catch {}
+
+        // Show incoming trips if driver is online OR if trip was directly assigned (even while offline!)
+        const elegibles = viajesDisponibles.filter((v) => {
+          if (rechazadosActuales.includes(v.id)) return false;
+          const esAsignadoDirecto =
+            v.motivoOferta === 'ASIGNADO_DIRECTO' || Boolean(v.asignadoPorRol);
+          return activoActual || esAsignadoDirecto;
+        });
+
+        const siguienteViaje = elegibles[0] || null;
+        if (siguienteViaje) {
+          setAlertaViaje(siguienteViaje);
+          if (lastAlertedIdRef.current !== siguienteViaje.id) {
+            lastAlertedIdRef.current = siguienteViaje.id;
+            const esDuenio = siguienteViaje.asignadoPorRol === 'DUENIO';
+            toast(
+              siguienteViaje.motivoOferta === 'ENCADENADO' || siguienteViaje.esEncadenado
+                ? '🔗 ¡Próximo viaje cercano en cola disponible!'
+                : esDuenio
+                ? '👑 ¡Viaje asignado por el Dueño!'
+                : siguienteViaje.motivoOferta === 'ASIGNADO_DIRECTO'
+                ? '🎯 ¡Viaje asignado por Coordinación!'
+                : '¡Nueva solicitud de viaje disponible!',
+              { icon: esDuenio ? '👑' : '🚕', duration: 6000 }
+            );
+            reproducirAlertaViajeEntrante();
+
+            if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+              try {
+                new Notification(
+                  esDuenio ? '👑 ¡Viaje asignado por el Dueño!' : '🚕 ¡Nuevo viaje disponible!',
+                  {
+                    body: esDuenio
+                      ? 'Tocá para aceptar el viaje asignado por el dueño.'
+                      : `Turno #${siguienteViaje.puestoTabla || 1} en la Tabla. Tocá para aceptar el viaje.`,
+                    icon: '/pwa-192x192.png',
+                    tag: `oferta-viaje-${siguienteViaje.id}`,
+                  }
+                );
+              } catch {}
+            }
+          }
+        } else {
+          setAlertaViaje(null);
+        }
+      } else {
+        setAlertaViaje(null);
+      }
+    },
+    [updateUser, setIsActiveState, reproducirAlertaViajeEntrante]
+  );
+
+  useEffect(() => {
+    sincronizarEstadoRef.current = sincronizarEstado;
+  }, [sincronizarEstado]);
+
+  // Initial load on mount (always syncs regardless of online status so offline-assigned trips appear)
+  useEffect(() => {
+    if (!user || user.rol !== 'CHOFER') {
+      setLoadingEstado(false);
+      return;
+    }
+
+    const init = async () => {
+      try {
+        const savedLocal = localStorage.getItem('chofer_isActive');
+        const res = await choferExtraService.getMiEstado(user.chofer?.id);
+
+        if (res.success && res.data) {
+          if (res.data.chofer) {
+            choferDataRef.current = res.data.chofer;
+            setChoferData(res.data.chofer);
+          }
+          const dbOnline = Boolean(res.data.chofer?.isOnline);
+          const localOnline = savedLocal !== null ? Boolean(JSON.parse(savedLocal)) : dbOnline;
+
+          if (localOnline && !dbOnline) {
+            await choferService.updateOnlineStatus(true, user.chofer?.id);
+          }
+
+          const effectiveOnline = localOnline || dbOnline;
+          setIsActiveState(effectiveOnline);
+
+          if (res.data.documentacion) {
+            setDocumentacionResumen(res.data.documentacion);
+          }
+
+          await sincronizarEstado(effectiveOnline);
+        } else {
+          setLoadingEstado(false);
+        }
+      } finally {
+        setEstadoInicializado(true);
+        setLoadingEstado(false);
+      }
+    };
+
+    init();
+  }, [user?.id, user?.rol, setIsActiveState]);
+
+  // Continuous 8s backup polling EVEN WHEN OFFLINE so direct-assigned trips surface on any /chofer/* screen
+  useEffect(() => {
+    if (!user || user.rol !== 'CHOFER') return;
+
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      sincronizarEstadoRef.current?.();
+    }, 8000);
+
+    return () => clearInterval(interval);
+  }, [user?.id, user?.rol]);
+
+  // Visibility & focus resume
+  useEffect(() => {
+    const handleResume = () => {
+      if (document.visibilityState === 'visible') {
+        if (isActiveRef.current && wakeLockEnabledRef.current) {
+          solicitarWakeLock();
+        }
+        sincronizarEstadoRef.current?.();
+      }
+    };
+    const handleFocus = () => {
+      sincronizarEstadoRef.current?.();
+    };
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [solicitarWakeLock]);
+
+  // Network online/offline resilience
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOffline(false);
+      toast.success('Conexión a internet restablecida.');
+      const bCon = offlineKmBufferRef.current.con;
+      const bSin = offlineKmBufferRef.current.sin;
+      if (bCon > 0 || bSin > 0) {
+        choferService
+          .actualizarKmTurno({
+            kmConPasajeroDelta: bCon,
+            kmSinPasajeroDelta: bSin,
+            choferId: choferIdRef.current,
+          })
+          .then(() => {
+            offlineKmBufferRef.current = { con: 0, sin: 0 };
+          })
+          .catch(() => {});
+      }
+      sincronizarEstadoRef.current?.();
+    };
+    const handleOffline = () => {
+      setIsOffline(true);
+      toast.error('Sin conexión a internet. Guardando recorrido en búfer local...', {
+        id: 'offline-toast',
+      });
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    if (typeof window !== 'undefined') {
+      setIsOffline(!navigator.onLine);
+    }
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // ==========================================
+  // SOCKET.IO PERSISTENT CONNECTION ACROSS ALL /chofer/* SCREENS
+  // ==========================================
+  const resolvedRemiseriaId = choferData?.remiseriaId || user?.chofer?.remiseriaId;
+
+  useEffect(() => {
+    if (!resolvedRemiseriaId || user?.rol !== 'CHOFER') return;
+
+    const socketUrl = getSocketUrl();
+    const socket = io(socketUrl, {
+      transports: ['websocket', 'polling'],
+      withCredentials: true,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1500,
+      reconnectionDelayMax: 10000,
+      timeout: 15000,
+    });
+    socketRef.current = socket;
+
+    const joinAndSync = () => {
+      socket.emit('join_room', { remiseriaId: resolvedRemiseriaId });
+      // Re-emit latest GPS on socket connect/reconnect when online
+      if (isActiveRef.current && lastCoordsRef.current) {
+        const [lat, lon] = lastCoordsRef.current;
+        const chofer = choferDataRef.current || userRef.current?.chofer;
+        if (chofer) {
+          socket.emit('actualizar_gps', {
+            choferId: chofer.id,
+            vehiculoId: chofer.vehiculoId || null,
+            remiseriaId: resolvedRemiseriaId,
+            choferNombre: `${chofer.nombre || ''} ${chofer.apellido || ''}`.trim(),
+            lat,
+            lng: lon,
+            estado: viajeActualRef.current ? 'en_viaje' : 'disponible',
+          });
+        }
+      }
+      sincronizarEstadoRef.current?.();
+    };
+
+    socket.on('connect', joinAndSync);
+    if (socket.connected) {
+      joinAndSync();
+    }
+
+    const handleNetworkOnline = () => {
+      if (!socket.connected) {
+        socket.connect();
+      }
+      sincronizarEstadoRef.current?.();
+    };
+    window.addEventListener('online', handleNetworkOnline);
+
+    // Instant trip offer / assignment listeners
+    socket.on('nuevo_viaje_recibido', () => {
+      if (!viajeActualRef.current) {
+        sincronizarEstadoRef.current?.();
+      }
+    });
+
+    socket.on('viaje_asignado', (data: any) => {
+      const myChoferId = choferIdRef.current || userRef.current?.chofer?.id;
+      if (!data?.choferId || (myChoferId && data.choferId === myChoferId)) {
+        sincronizarEstadoRef.current?.();
+      }
+    });
+
+    socket.on('viaje_asignado_directo', (data: any) => {
+      const myChoferId = choferIdRef.current || userRef.current?.chofer?.id;
+      if (!data?.choferId || (myChoferId && data.choferId === myChoferId)) {
+        sincronizarEstadoRef.current?.();
+      }
+    });
+
+    socket.on('viaje_cancelado', (data: any) => {
+      const cancelledId = data?.viajeId || data?.viaje?.id;
+      const myChoferId = choferIdRef.current || userRef.current?.chofer?.id;
+
+      if (cancelledId) {
+        setAlertaViaje((prev) => (prev?.id === cancelledId ? null : prev));
+        setViajesProgramados((prev) => prev.filter((v) => v.id !== cancelledId));
+      }
+
+      const eraMiViajeActual =
+        (viajeActualRef.current && cancelledId && viajeActualRef.current.id === cancelledId) ||
+        (myChoferId && data?.viaje?.choferId === myChoferId);
+
+      if (!eraMiViajeActual) return;
+
+      try {
+        const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioContextClass) {
+          const ctx = new AudioContextClass();
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(880, now + 0.15);
+          osc.frequency.setValueAtTime(440, now + 0.3);
+          gain.gain.setValueAtTime(0.5, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.5);
+        }
+      } catch {}
+
+      toast(
+        `🚨 ¡VIAJE CANCELADO POR EL CLIENTE!\nMotivo: ${data.motivo || 'No especificado'}.\n${
+          data.debeAbonarMinimo
+            ? `⚠️ Cliente a menos de 10 cuadras: Corresponde cobrar viaje mínimo de $${data.costoCancelacion}`
+            : ''
+        }`,
+        {
+          duration: 10000,
+          style: { background: '#991b1b', color: '#fff', fontWeight: 'bold' },
+        }
+      );
+      setViajeActual(null);
+      viajeActualRef.current = null;
+      previousViajeIdRef.current = null;
+      avisoLlegandoEnviadoRef.current = false;
+      setAvisoLlegandoEnviado(false);
+      tripDistanceRef.current = { con: 0, sin: 0 };
+    });
+
+    socket.on('espera_actualizada', (data: any) => {
+      if (viajeActualRef.current && data.viajeId === viajeActualRef.current.id) {
+        setViajeActual((prev) =>
+          prev
+            ? {
+                ...prev,
+                enEspera: data.enEspera,
+                inicioEsperaActual: data.inicioEsperaActual,
+                tiempoEsperaSegundos: data.tiempoEsperaSegundos,
+                costoEspera: data.costoEspera,
+                precio: data.nuevoPrecio || prev.precio,
+              }
+            : prev
+        );
+      }
+    });
+
+    socket.on('parada_agregada', (data: any) => {
+      if (viajeActualRef.current && data.viajeId === viajeActualRef.current.id) {
+        setViajeActual((prev) =>
+          prev
+            ? {
+                ...prev,
+                paradas: data.paradas,
+                precio: data.nuevoPrecio || prev.precio,
+              }
+            : prev
+        );
+        toast(`📍 Parada intermedia añadida: ${data.nuevaParada?.direccion || ''}`, {
+          icon: '📍',
+          duration: 5000,
+        });
+      }
+    });
+
+    socket.on('parada_virtual_actualizada', () => {
+      cargarEstadoParadaVirtual();
+    });
+
+    socket.on('viaje_estado_actualizado', (data: any) => {
+      const myChoferId = choferIdRef.current || userRef.current?.chofer?.id;
+      if (data?.viaje && myChoferId && data.viaje.choferId === myChoferId) {
+        if ((data.viaje.artEmpresaId || data.esProgramadoArt) && data.estado === 'ACEPTADO') {
+          setViajesProgramados((prev) => {
+            const yaExiste = prev.some((v) => v.id === data.viaje.id);
+            if (yaExiste) {
+              return prev.map((v) => (v.id === data.viaje.id ? data.viaje : v));
+            }
+            return [data.viaje, ...prev];
+          });
+          return;
+        }
+
+        if (['ACEPTADO', 'EN_CAMINO', 'EN_CURSO'].includes(data.estado)) {
+          acceptedAtRef.current = Date.now();
+          if (previousViajeIdRef.current !== data.viaje.id) {
+            const nextAviso = Boolean(data.viaje.avisoLlegandoEnviado);
+            avisoLlegandoEnviadoRef.current = nextAviso;
+            setAvisoLlegandoEnviado(nextAviso);
+          } else if (data.viaje.avisoLlegandoEnviado) {
+            avisoLlegandoEnviadoRef.current = true;
+            setAvisoLlegandoEnviado(true);
+          }
+          previousViajeIdRef.current = data.viaje.id;
+          viajeActualRef.current = data.viaje;
+          setViajeActual(data.viaje);
+          setAlertaViaje(null);
+        }
+      }
+    });
+
+    socket.on('viaje_retirado_chofer', (data: any) => {
+      const myChoferId = choferIdRef.current || userRef.current?.chofer?.id;
+      if (!myChoferId || data?.choferId !== myChoferId) return;
+
+      if (data?.viajeId) {
+        setAlertaViaje((prev) => (prev?.id === data.viajeId ? null : prev));
+      }
+
+      if (viajeActualRef.current && (!data?.viajeId || viajeActualRef.current.id === data.viajeId)) {
+        setViajeActual(null);
+        viajeActualRef.current = null;
+        previousViajeIdRef.current = null;
+        avisoLlegandoEnviadoRef.current = false;
+        setAvisoLlegandoEnviado(false);
+        tripDistanceRef.current = { con: 0, sin: 0 };
+      }
+
+      toast(`🔄 ${data?.motivo || 'El viaje fue reasignado por la central.'}`, {
+        duration: 6000,
+      });
+    });
+
+    socket.on('chofer_desconectado_por_central', (data: any) => {
+      const myChoferId = choferIdRef.current || userRef.current?.chofer?.id;
+      if (myChoferId && data?.choferId === myChoferId) {
+        setIsActiveState(false);
+        setAlertaViaje(null);
+        setRechazosConsecutivos(0);
+        setParadaVirtualEstado((prev) => ({
+          ...prev,
+          enParadaVirtual: false,
+          puesto: null,
+        }));
+        toast.error(
+          `⛔ ${data?.motivo || 'Fuiste desconectado por la central (fuera de tu turno).'}` ,
+          { duration: 8000 }
+        );
+      }
+    });
+
+    socket.on('viaje_programado_art_asignado', (data: any) => {
+      const myChoferId = choferIdRef.current || userRef.current?.chofer?.id;
+      if (myChoferId && data.choferId === myChoferId) {
+        reproducirAlarmaSalidaArt();
+        setAlertaViajeArtProgramado(data);
+        const viajeData = data.viaje || {
+          id: data.viajeId,
+          ...data,
+          fecha: data.fecha || data.fechaStr,
+        };
+        setViajesProgramados((prev) => {
+          const yaExiste = prev.some((v) => v.id === viajeData.id);
+          if (yaExiste) {
+            return prev.map((v) => (v.id === viajeData.id ? viajeData : v));
+          }
+          return [viajeData, ...prev];
+        });
+        toast(
+          `🏢 ¡NUEVO VIAJE ART EN COLA DE ESPERA!\n🚗 Salida: ${data.horaSalidaChofer} hs | 🏥 Turno: ${data.horaTurno} hs\nPasajero: ${data.clienteNombre}`,
+          {
+            duration: 9000,
+            icon: '🏢',
+            style: { background: '#065f46', color: '#fff', fontWeight: 'bold' },
+          }
+        );
+      }
+    });
+
+    socket.on('alerta_hora_salida_art', (data: any) => {
+      const myChoferId = choferIdRef.current || userRef.current?.chofer?.id;
+      if (myChoferId && data.choferId === myChoferId) {
+        const viajeData = data.viaje || data;
+        const ultimoAviso = recordatoriosSalidaNotificadosRef.current[viajeData.id] || 0;
+        const ahoraMs = Date.now();
+        if (ahoraMs >= ultimoAviso) {
+          recordatoriosSalidaNotificadosRef.current[viajeData.id] = ahoraMs + 5 * 60 * 1000;
+          dispararAlertaSalidaArt(viajeData);
+        }
+      }
+    });
+
+    socket.on('alerta_vencimiento_documentacion', (data: any) => {
+      const myChoferId = choferIdRef.current || userRef.current?.chofer?.id;
+      if (myChoferId && data.choferId === myChoferId && data.resumen) {
+        setDocumentacionResumen(data.resumen);
+        if (data.resumen.tieneAlertas) {
+          toast(
+            () => (
+              <div className="flex items-start gap-2.5">
+                <span className="text-xl shrink-0">⚠️</span>
+                <div>
+                  <p className="font-bold text-xs">Aviso de Documentación</p>
+                  <p className="text-[11px] opacity-90">
+                    {data.resumen.alertas[0]?.mensaje || 'Tenés documentación próxima a vencer o vencida.'}
+                  </p>
+                </div>
+              </div>
+            ),
+            { duration: 7000, style: { background: '#0f172a', color: '#fff', border: '1px solid #f59e0b' } }
+          );
+        }
+      }
+    });
+
+    return () => {
+      window.removeEventListener('online', handleNetworkOnline);
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [
+    resolvedRemiseriaId,
+    user?.rol,
+    cargarEstadoParadaVirtual,
+    dispararAlertaSalidaArt,
+    reproducirAlarmaSalidaArt,
+    setIsActiveState,
+  ]);
+
+  // ==========================================
+  // GPS WATCHPOSITION + ODOMETRY + AUTO-ARRIVAL (~400m / ~100m) + WAIT-IN-MOTION
+  // ==========================================
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('geolocation' in navigator)) return;
+    if (!user || user.rol !== 'CHOFER') return;
+
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        setLatestCoords({ lat, lon });
+
+        if (lastCoordsRef.current && isActiveRef.current) {
+          const [prevLat, prevLon] = lastCoordsRef.current;
+          const deltaKm = calcularDistanciaKm(prevLat, prevLon, lat, lon);
+
+          if (deltaKm >= 0.015 && deltaKm <= 2.5) {
+            const viaje = viajeActualRef.current;
+            const esConPasajero = viaje && viaje.estado === 'EN_CURSO';
+
+            if (esConPasajero) {
+              setKmConPasajero((prev) => Number((prev + deltaKm).toFixed(2)));
+              pendingDeltaRef.current.con += deltaKm;
+              tripDistanceRef.current.con += deltaKm;
+            } else {
+              setKmSinPasajero((prev) => Number((prev + deltaKm).toFixed(2)));
+              pendingDeltaRef.current.sin += deltaKm;
+              tripDistanceRef.current.sin += deltaKm;
+            }
+
+            setKmTotalConectado((prev) => Number((prev + deltaKm).toFixed(2)));
+          }
+        }
+
+        lastCoordsRef.current = [lat, lon];
+
+        const gpsConfiable = pos.coords.accuracy == null || pos.coords.accuracy <= 100;
+        const activeTrip = viajeActualRef.current;
+
+        // === AUTO-ARRIVAL PROXIMITY ALERTS (~400m & ~100m) ===
+        if (activeTrip && activeTrip.estado === 'ACEPTADO' && gpsConfiable) {
+          const origCoords = extractCoordsFromLocation(activeTrip.origen, activeTrip.origenDetallado);
+          if (origCoords) {
+            const distKm = calcularDistanciaKm(lat, lon, origCoords.lat, origCoords.lng);
+            const tripId = activeTrip.id;
+
+            if (distKm <= 0.1) {
+              if (!autoEnPuertaSentIdsRef.current.has(tripId)) {
+                autoEnPuertaSentIdsRef.current.add(tripId);
+                autoLlegandoSentIdsRef.current.add(tripId);
+                choferService
+                  .actualizarEstadoViaje(tripId, 'EN_CAMINO')
+                  .then((res) => {
+                    if (res.success && res.data) {
+                      acceptedAtRef.current = Date.now();
+                      previousViajeIdRef.current = res.data.id;
+                      viajeActualRef.current = res.data;
+                      setViajeActual(res.data);
+                      setAvisoLlegandoEnviado(true);
+                      toast.success(
+                        '📍 Llegaste a la puerta (~100m): avisamos automáticamente al pasajero.',
+                        { duration: 5000 }
+                      );
+                    } else {
+                      autoEnPuertaSentIdsRef.current.delete(tripId);
+                    }
+                  })
+                  .catch(() => {
+                    autoEnPuertaSentIdsRef.current.delete(tripId);
+                  });
+              }
+            } else if (distKm <= 0.4) {
+              if (
+                !autoLlegandoSentIdsRef.current.has(tripId) &&
+                !activeTrip.avisoLlegandoEnviado &&
+                !avisoLlegandoEnviadoRef.current
+              ) {
+                autoLlegandoSentIdsRef.current.add(tripId);
+                choferService
+                  .avisarLlegando(tripId)
+                  .then((res) => {
+                    if (res.success) {
+                      setAvisoLlegandoEnviado(true);
+                      avisoLlegandoEnviadoRef.current = true;
+                      toast.success(
+                        '🚕 A ~400m del origen: avisamos automáticamente que estás llegando.',
+                        { duration: 5000 }
+                      );
+                    } else {
+                      autoLlegandoSentIdsRef.current.delete(tripId);
+                    }
+                  })
+                  .catch(() => {
+                    autoLlegandoSentIdsRef.current.delete(tripId);
+                  });
+              }
+            }
+          }
+        }
+
+        // === WAIT IN MOTION ALERT + AUTO-PAUSE ===
+        const viajeEnEspera = viajeActualRef.current;
+        if (viajeEnEspera && viajeEnEspera.enEspera && gpsConfiable) {
+          if (!esperaAnchorCoordsRef.current) {
+            esperaAnchorCoordsRef.current = [lat, lon];
+          } else {
+            const [anchorLat, anchorLon] = esperaAnchorCoordsRef.current;
+            const distDesdeEsperaM = Math.round(
+              calcularDistanciaKm(anchorLat, anchorLon, lat, lon) * 1000
+            );
+            const speedMs =
+              typeof pos.coords.speed === 'number' &&
+              !Number.isNaN(pos.coords.speed) &&
+              pos.coords.speed >= 0
+                ? pos.coords.speed
+                : null;
+            const speedKmh = speedMs !== null ? Math.round(speedMs * 3.6) : null;
+            const ahoraMs = Date.now();
+
+            if (distDesdeEsperaM < 5000) {
+              if (speedKmh !== null && speedKmh >= 12 && distDesdeEsperaM >= 30) {
+                if (!esperaMovingStartAtRef.current) esperaMovingStartAtRef.current = ahoraMs;
+              } else {
+                esperaMovingStartAtRef.current = null;
+              }
+              const velocidadSostenida =
+                esperaMovingStartAtRef.current !== null &&
+                ahoraMs - esperaMovingStartAtRef.current >= 5000;
+
+              if (distDesdeEsperaM >= 200 && !esperaAutoPausingRef.current) {
+                esperaAutoPausingRef.current = true;
+                reproducirAlertaEsperaMovimiento(true);
+                choferService
+                  .controlarEspera(viajeEnEspera.id, 'PAUSAR')
+                  .then((res) => {
+                    if (res.success && res.data) {
+                      setViajeActual((prev) =>
+                        prev && prev.id === viajeEnEspera.id
+                          ? {
+                              ...prev,
+                              enEspera: res.data.enEspera,
+                              inicioEsperaActual: res.data.inicioEsperaActual,
+                              tiempoEsperaSegundos: res.data.tiempoEsperaSegundos,
+                              costoEspera: res.data.costoEspera,
+                              precio: res.data.precioTotal || prev.precio,
+                            }
+                          : prev
+                      );
+                      setAlertaEsperaMovimiento(null);
+                      esperaAnchorCoordsRef.current = null;
+                      toast(
+                        `Espera pausada automáticamente: el auto avanzó ${distDesdeEsperaM} m.`,
+                        { icon: '⏸️', duration: 8000, id: 'espera-auto-pausa' }
+                      );
+                    } else {
+                      esperaAutoPausingRef.current = false;
+                    }
+                  })
+                  .catch(() => {
+                    esperaAutoPausingRef.current = false;
+                  });
+              } else if (distDesdeEsperaM >= 80 || velocidadSostenida) {
+                setAlertaEsperaMovimiento({
+                  distanciaMetros: distDesdeEsperaM,
+                  velocidadKmh: speedKmh,
+                });
+                if (ahoraMs - esperaLastAlertAtRef.current >= 15000) {
+                  esperaLastAlertAtRef.current = ahoraMs;
+                  reproducirAlertaEsperaMovimiento(false);
+                  toast(
+                    `¡Tenés la ESPERA activa y el auto está circulando (${distDesdeEsperaM} m)!`,
+                    { icon: '⚠️', duration: 6000, id: 'espera-en-movimiento' }
+                  );
+                }
+              }
+            }
+          }
+        }
+
+        // === PARADA VIRTUAL AUTO-ENROLL ===
+        if (
+          isActiveRef.current &&
+          !viajeActualRef.current &&
+          !enPausaRef.current &&
+          !actionLoadingRef.current &&
+          Date.now() - acceptedAtRef.current > 10000
+        ) {
+          if (!paradaVirtualRef.current.enParadaVirtual) {
+            paradaVirtualRef.current.enParadaVirtual = true;
+            choferService.anotarseParadaVirtual(choferIdRef.current).catch(() => {});
+          }
+        }
+
+        // === EMIT LIVE GPS TO COORDINATOR ===
+        const ahora = Date.now();
+        if (isActiveRef.current && ahora - lastGpsEmitRef.current >= 3000) {
+          lastGpsEmitRef.current = ahora;
+          emitirUbicacionGps(lat, lon);
+        }
+      },
+      (err) => {
+        console.warn('GPS chofer aviso:', err.message);
+        if (err.code === 1) {
+          toast.error(
+            'Por favor habilitá el permiso de ubicación en tu navegador para reportar tu posición en el mapa.',
+            { id: 'gps-perm-error' }
+          );
+        }
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+    );
+
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+    };
+  }, [user?.id, user?.rol, emitirUbicacionGps, reproducirAlertaEsperaMovimiento]);
+
+  // Reset wait anchor when wait toggles off
+  useEffect(() => {
+    if (viajeActual?.enEspera) {
+      if (!esperaAnchorCoordsRef.current && lastCoordsRef.current) {
+        esperaAnchorCoordsRef.current = [...lastCoordsRef.current];
+      }
+      esperaAutoPausingRef.current = false;
+    } else {
+      esperaAnchorCoordsRef.current = null;
+      esperaLastAlertAtRef.current = 0;
+      esperaMovingStartAtRef.current = null;
+      esperaAutoPausingRef.current = false;
+      setAlertaEsperaMovimiento(null);
+    }
+  }, [viajeActual?.id, viajeActual?.enEspera]);
+
+  // Sync accumulated odometry deltas every 25s
+  useEffect(() => {
+    if (!isActive || !user || user.rol !== 'CHOFER') return;
+
+    const syncInterval = setInterval(async () => {
+      const deltaCon = pendingDeltaRef.current.con;
+      const deltaSin = pendingDeltaRef.current.sin;
+
+      if (deltaCon > 0 || deltaSin > 0) {
+        pendingDeltaRef.current = { con: 0, sin: 0 };
+        try {
+          await choferService.actualizarKmTurno({
+            kmConPasajeroDelta: deltaCon,
+            kmSinPasajeroDelta: deltaSin,
+            choferId: choferIdRef.current,
+          });
+        } catch {
+          pendingDeltaRef.current.con += deltaCon;
+          pendingDeltaRef.current.sin += deltaSin;
+        }
+      }
+    }, 25000);
+
+    return () => clearInterval(syncInterval);
+  }, [isActive, user?.id, user?.rol]);
+
+  // ==========================================
+  // TRIP ACCEPT / REJECT / START ART ACTIONS
+  // ==========================================
+  const aceptarViaje = useCallback(async () => {
+    if (!alertaViaje || actionLoadingRef.current) return;
+
+    if (String(alertaViaje.id).startsWith('viaje-test')) {
+      const testTrip = { ...(alertaViaje as any), estado: 'ACEPTADO' };
+      previousViajeIdRef.current = testTrip.id;
+      viajeActualRef.current = testTrip;
+      avisoLlegandoEnviadoRef.current = false;
+      setAvisoLlegandoEnviado(false);
+      setViajeActual(testTrip);
+      setAlertaViaje(null);
+      tripDistanceRef.current = { con: 0, sin: 0 };
+      toast.success('¡Viaje aceptado!');
+      navigateToTripScreenIfNeeded();
+      return;
+    }
+
+    setActionLoading(true);
+    actionLoadingRef.current = true;
+    try {
+      const res = await choferService.aceptarViaje(alertaViaje.id, choferIdRef.current);
+      if (res.success && res.data) {
+        const esEncadenado = Boolean((res as any).esViajeEncadenado || res.data?.esViajeEncadenado);
+        setAlertaViaje(null);
+        setRechazosConsecutivos(0);
+        setModalConfirmarRechazoOpen(false);
+        setViajeEnColaTabla(null);
+
+        if (!isActiveRef.current) {
+          setIsActiveState(true);
+        }
+
+        if (esEncadenado) {
+          setViajeEnColaEncadenado(res.data);
+          toast.success(
+            '🔗 ¡Siguiente viaje cargado en cola! Se activará automáticamente al finalizar el actual.'
+          );
+        } else {
+          acceptedAtRef.current = Date.now();
+          previousViajeIdRef.current = res.data.id;
+          viajeActualRef.current = res.data;
+          const nextAviso = Boolean(res.data.avisoLlegandoEnviado);
+          avisoLlegandoEnviadoRef.current = nextAviso;
+          setAvisoLlegandoEnviado(nextAviso);
+          tripDistanceRef.current = { con: 0, sin: 0 };
+          setViajeActual(res.data);
+          setParadaVirtualEstado((prev) => ({
+            ...prev,
+            enParadaVirtual: false,
+            puesto: null,
+          }));
+          if (lastCoordsRef.current) {
+            emitirUbicacionGps(lastCoordsRef.current[0], lastCoordsRef.current[1], 'en_viaje');
+          }
+          toast.success('¡Viaje aceptado! Dirígete al punto de origen.');
+          navigateToTripScreenIfNeeded();
+        }
+      } else {
+        toast.error(res.message || 'No se pudo aceptar el viaje');
+        setAlertaViaje(null);
+        actionLoadingRef.current = false;
+        await sincronizarEstado();
+      }
+    } finally {
+      actionLoadingRef.current = false;
+      setActionLoading(false);
+    }
+  }, [alertaViaje, emitirUbicacionGps, navigateToTripScreenIfNeeded, setIsActiveState, sincronizarEstado]);
+
+  const rechazarViaje = useCallback(
+    async (confirmadoSancion = false) => {
+      if (!alertaViaje) return;
+
+      if (rechazosConsecutivos >= 1 && !confirmadoSancion) {
+        setModalConfirmarRechazoOpen(true);
+        return;
+      }
+
+      setModalConfirmarRechazoOpen(false);
+      const viajeId = alertaViaje.id;
+      const nuevosRechazados = [...viajesRechazadosRef.current, viajeId];
+      setViajesRechazados(nuevosRechazados);
+      try {
+        sessionStorage.setItem('chofer_viajes_rechazados', JSON.stringify(nuevosRechazados));
+      } catch {}
+      setAlertaViaje(null);
+
+      try {
+        const res: any = await choferService.rechazarViaje(viajeId);
+        if (res?.sancionAplicada) {
+          setRechazosConsecutivos(0);
+          toast.error(
+            '⚠️ Sanción aplicada: por rechazar 2 viajes seguidos fuiste enviado al último lugar de la lista.',
+            { duration: 7000 }
+          );
+          await sincronizarEstado();
+        } else {
+          const nuevoConteo =
+            typeof res?.rechazosConsecutivos === 'number'
+              ? res.rechazosConsecutivos
+              : rechazosConsecutivos + 1;
+          setRechazosConsecutivos(nuevoConteo);
+          toast(
+            'Viaje rechazado (1/2). Atención: si rechazás el próximo pasarás al último lugar de la lista.',
+            { icon: '⚠️', duration: 5500 }
+          );
+        }
+      } catch {
+        toast('Solicitud rechazada. Seguimos buscando viajes...');
+      }
+    },
+    [alertaViaje, rechazosConsecutivos, sincronizarEstado]
+  );
+
+  const iniciarViajeArt = useCallback(
+    async (viaje: any) => {
+      setActionLoading(true);
+      actionLoadingRef.current = true;
+      try {
+        const res = await choferService.actualizarEstadoViaje(viaje.id, 'EN_CAMINO');
+        if (res.success) {
+          toast.success('¡Iniciando viaje hacia el origen del pasajero!');
+          const nextTrip = res.data?.viaje || res.data || { ...viaje, estado: 'EN_CAMINO' };
+          acceptedAtRef.current = Date.now();
+          previousViajeIdRef.current = nextTrip.id;
+          viajeActualRef.current = nextTrip;
+          const nextAviso = Boolean(nextTrip?.avisoLlegandoEnviado);
+          avisoLlegandoEnviadoRef.current = nextAviso;
+          setAvisoLlegandoEnviado(nextAviso);
+          setViajeActual(nextTrip);
+          setViajesProgramados((prev) => prev.filter((v) => v.id !== viaje.id));
+          navigateToTripScreenIfNeeded();
+          await sincronizarEstado(true);
+        } else {
+          toast.error(res.message || 'Error al iniciar viaje');
+        }
+      } catch {
+        toast.error('Error al conectar con la central');
+      } finally {
+        actionLoadingRef.current = false;
+        setActionLoading(false);
+      }
+    },
+    [navigateToTripScreenIfNeeded, sincronizarEstado]
+  );
+
+  const disconnectSocketAndCleanup = useCallback(() => {
+    liberarWakeLock();
+    if (socketRef.current) {
+      try {
+        socketRef.current.disconnect();
+      } catch {}
+      socketRef.current = null;
+    }
+    setAlertaViaje(null);
+    setViajeActual(null);
+    viajeActualRef.current = null;
+    previousViajeIdRef.current = null;
+    avisoLlegandoEnviadoRef.current = false;
+    setAvisoLlegandoEnviado(false);
+  }, [liberarWakeLock]);
+
+  return (
+    <ChoferContext.Provider
+      value={{
+        choferData,
+        loadingEstado,
+        estadoInicializado,
+        isActive,
+        setIsActiveState,
+        isOffline,
+        viajeActual,
+        setViajeActualState: setViajeActual,
+        alertaViaje,
+        setAlertaViaje,
+        viajesProgramados,
+        setViajesProgramados,
+        reservasPropias,
+        setReservasPropias,
+        alertaViajeArtProgramado,
+        setAlertaViajeArtProgramado,
+        alertaRecordatorioSalidaArt,
+        setAlertaRecordatorioSalidaArt,
+        documentacionResumen,
+        turnoActivo,
+        kmConPasajero,
+        kmSinPasajero,
+        kmTotalConectado,
+        enPausa,
+        setEnPausa,
+        motivoPausa,
+        setMotivoPausa,
+        rechazosConsecutivos,
+        setRechazosConsecutivos,
+        modalConfirmarRechazoOpen,
+        setModalConfirmarRechazoOpen,
+        paradaVirtualEstado,
+        setParadaVirtualEstado,
+        viajeEnColaTabla,
+        setViajeEnColaTabla,
+        viajeEnColaEncadenado,
+        setViajeEnColaEncadenado,
+        avisoLlegandoEnviado,
+        setAvisoLlegandoEnviado,
+        alertaEsperaMovimiento,
+        setAlertaEsperaMovimiento,
+        actionLoading,
+        setActionLoading,
+        actionLoadingRef,
+        acceptedAtRef,
+        previousViajeIdRef,
+        choferIdRef,
+        lastCoordsRef,
+        latestCoords,
+        pendingDeltaRef,
+        tripDistanceRef,
+        viajeActualRef,
+        recordatoriosSalidaNotificadosRef,
+        wakeLockEnabled,
+        wakeLockActive,
+        toggleWakeLockEnabled,
+        pushStatus,
+        isPushSubscribed,
+        subscribingPush,
+        handleActivarNotificaciones,
+        sincronizarEstado,
+        emitirUbicacionGps,
+        cargarEstadoParadaVirtual,
+        aceptarViaje,
+        rechazarViaje,
+        iniciarViajeArt,
+        disconnectSocketAndCleanup,
+      }}
+    >
+      {children}
+    </ChoferContext.Provider>
+  );
+};

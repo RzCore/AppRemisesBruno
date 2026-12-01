@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppTracking } from '@/hooks/useAppTracking';
 import { clienteService } from '@/lib/api';
-import { ViajeCliente, ReservaCliente } from '@/types';
+import { ViajeCliente, ReservaCliente, ChoferBloqueadoCliente } from '@/types';
 import { 
   Car, 
   Calendar, 
@@ -18,7 +18,9 @@ import {
   Trash2,
   AlertTriangle,
   History,
-  AlertCircle
+  AlertCircle,
+  Ban,
+  ShieldCheck
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -32,10 +34,18 @@ export default function MisViajesPage() {
   const [activeTab, setActiveTab] = useState<'activas' | 'historial'>('activas');
   const [viajes, setViajes] = useState<ViajeCliente[]>([]);
   const [reservas, setReservas] = useState<ReservaCliente[]>([]);
+  const [choferesBloqueados, setChoferesBloqueados] = useState<ChoferBloqueadoCliente[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [cancelarId, setCancelarId] = useState<string | null>(null);
   const [cancelarTipo, setCancelarTipo] = useState<'viaje' | 'reserva' | null>(null);
   const [isCanceling, setIsCanceling] = useState(false);
+  const [bloqueoModal, setBloqueoModal] = useState<{
+    choferId: string;
+    choferNombre: string;
+    viajeId?: string;
+    accion: 'bloquear' | 'desbloquear';
+  } | null>(null);
+  const [isProcesandoBloqueo, setIsProcesandoBloqueo] = useState(false);
 
   useEffect(() => {
     if (authLoading) return;
@@ -49,9 +59,10 @@ export default function MisViajesPage() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [viajesRes, reservasRes] = await Promise.all([
+      const [viajesRes, reservasRes, bloqueadosRes] = await Promise.all([
         clienteService.getViajes(),
-        clienteService.getReservas()
+        clienteService.getReservas(),
+        clienteService.getChoferesBloqueados()
       ]);
 
       if (viajesRes.success) {
@@ -60,11 +71,55 @@ export default function MisViajesPage() {
       if (reservasRes.success) {
         setReservas(reservasRes.data || []);
       }
+      if (bloqueadosRes.success && Array.isArray(bloqueadosRes.data)) {
+        setChoferesBloqueados(bloqueadosRes.data);
+      }
     } catch (error) {
       console.error('Error cargando viajes/reservas:', error);
       toast.error('Error al cargar la información');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const blockedChoferIds = new Set(choferesBloqueados.map((b) => b.choferId));
+
+  const handleConfirmarBloqueoChofer = async () => {
+    if (!bloqueoModal) return;
+    setIsProcesandoBloqueo(true);
+    try {
+      if (bloqueoModal.accion === 'bloquear') {
+        const res = await clienteService.bloquearChofer({
+          choferId: bloqueoModal.choferId,
+          viajeOrigenId: bloqueoModal.viajeId,
+        });
+        if (res.success) {
+          toast.success(`No volveremos a enviarte a ${bloqueoModal.choferNombre}`);
+          const listRes = await clienteService.getChoferesBloqueados();
+          if (listRes.success && Array.isArray(listRes.data)) {
+            setChoferesBloqueados(listRes.data);
+          } else if (res.data) {
+            setChoferesBloqueados((prev) => [...prev, res.data!]);
+          }
+        } else {
+          toast.error(res.message || 'No se pudo bloquear al chofer');
+        }
+      } else {
+        const res = await clienteService.desbloquearChofer(bloqueoModal.choferId);
+        if (res.success) {
+          toast.success(`${bloqueoModal.choferNombre} fue desbloqueado`);
+          setChoferesBloqueados((prev) =>
+            prev.filter((b) => b.choferId !== bloqueoModal.choferId)
+          );
+        } else {
+          toast.error(res.message || 'No se pudo desbloquear al chofer');
+        }
+      }
+    } catch {
+      toast.error('Error de red al actualizar preferencia de chofer');
+    } finally {
+      setIsProcesandoBloqueo(false);
+      setBloqueoModal(null);
     }
   };
 
@@ -112,6 +167,7 @@ export default function MisViajesPage() {
   // Filtrar pasados/historial
   const viajesPasados = viajes.filter(v => ['COMPLETADO', 'CANCELADO'].includes(v.estado));
   const reservasPasadas = reservas.filter(r => ['CANCELADA', 'COMPLETADA'].includes(r.estado as string));
+  const tieneHistorialPrevio = viajes.length > 0 || reservas.length > 0;
 
   const getEstadoBadge = (estado: string) => {
     switch (estado) {
@@ -383,13 +439,21 @@ export default function MisViajesPage() {
                 {viajesActivos.length === 0 && reservasActivas.length === 0 && (
                   <div className="bg-white dark:bg-slate-900 rounded-2xl p-10 text-center border border-gray-150 dark:border-slate-800 shadow-sm flex flex-col items-center transition-colors">
                     <Car className="w-12 h-12 text-gray-300 dark:text-slate-600 mb-3" />
-                    <h3 className="font-bold text-gray-800 dark:text-white mb-1">No tienes viajes activos</h3>
-                    <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">Pide un auto ahora o agenda uno para más tarde en pocos clicks</p>
+                    <h3 className="font-bold text-gray-800 dark:text-white mb-1">
+                      {tieneHistorialPrevio
+                        ? 'No tenés viajes ni reservas activas'
+                        : 'No tienes viajes activos'}
+                    </h3>
+                    <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">
+                      {tieneHistorialPrevio
+                        ? 'Podés pedir un auto ahora o programar una reserva para más tarde'
+                        : 'Pide un auto ahora o agenda uno para más tarde en pocos clicks'}
+                    </p>
                     <Link 
                       href="/cliente/app" 
                       className="bg-primary-600 hover:bg-primary-700 text-white font-bold px-6 py-3 rounded-xl shadow-lg transition-colors text-sm"
                     >
-                      Pedir mi primer Auto
+                      {tieneHistorialPrevio ? 'Pedir un Auto' : 'Pedir mi primer Auto'}
                     </Link>
                   </div>
                 )}
@@ -430,15 +494,54 @@ export default function MisViajesPage() {
                               <p><span className="font-semibold text-gray-700 dark:text-slate-200">A:</span> {item.destino}</p>
                             </div>
 
-                            <div className="flex justify-between items-center pt-2.5 border-t border-gray-100 dark:border-slate-800 text-xs">
+                            <div className="flex flex-wrap justify-between items-center gap-2 pt-2.5 border-t border-gray-100 dark:border-slate-800 text-xs">
                               {isViaje ? (
                                 <span className="font-bold text-gray-800 dark:text-white">Costo: ${item.precio}</span>
                               ) : (
                                 <span className="text-gray-500 dark:text-slate-400">Reservada</span>
                               )}
-                              {isViaje && item.chofer && (
-                                <span className="text-gray-500 dark:text-slate-400">Chofer: {item.chofer.nombre}</span>
-                              )}
+                              {isViaje && item.chofer && (() => {
+                                const choferId = item.chofer?.id || item.choferId;
+                                const choferNombreCompleto = `${item.chofer.nombre} ${item.chofer.apellido || ''}`.trim();
+                                const estaBloqueado = choferId ? blockedChoferIds.has(choferId) : false;
+                                return (
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-gray-500 dark:text-slate-400">
+                                      Chofer: {choferNombreCompleto}
+                                    </span>
+                                    {choferId && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setBloqueoModal({
+                                            choferId,
+                                            choferNombre: choferNombreCompleto || 'este chofer',
+                                            viajeId: item.id,
+                                            accion: estaBloqueado ? 'desbloquear' : 'bloquear',
+                                          })
+                                        }
+                                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold text-[11px] border transition-colors ${
+                                          estaBloqueado
+                                            ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/60'
+                                            : 'bg-gray-50 dark:bg-slate-800 text-gray-600 dark:text-slate-300 border-gray-200 dark:border-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-300'
+                                        }`}
+                                      >
+                                        {estaBloqueado ? (
+                                          <>
+                                            <ShieldCheck className="w-3.5 h-3.5" />
+                                            <span>Chofer bloqueado (Desbloquear)</span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Ban className="w-3.5 h-3.5" />
+                                            <span>No volver a mandar este chofer</span>
+                                          </>
+                                        )}
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </div>
                         );
@@ -486,6 +589,56 @@ export default function MisViajesPage() {
               >
                 {isCanceling && <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-1"></div>}
                 <span>Sí, Cancelar</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL BLOQUEO / DESBLOQUEO DE CHOFER */}
+      {bloqueoModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-gray-100 dark:border-slate-800 animate-scale-up transition-colors">
+            <div className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4 ${
+              bloqueoModal.accion === 'bloquear'
+                ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400'
+                : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400'
+            }`}>
+              {bloqueoModal.accion === 'bloquear' ? <Ban className="w-6 h-6" /> : <ShieldCheck className="w-6 h-6" />}
+            </div>
+
+            <h3 className="font-bold text-lg text-gray-900 dark:text-white text-center mb-2">
+              {bloqueoModal.accion === 'bloquear'
+                ? '¿No volver a mandar este chofer?'
+                : '¿Desbloquear este chofer?'}
+            </h3>
+            <p className="text-sm text-gray-600 dark:text-slate-300 text-center mb-6">
+              {bloqueoModal.accion === 'bloquear'
+                ? `Si confirmás, no volveremos a asignarte a ${bloqueoModal.choferNombre} en tus próximos viajes.`
+                : `Si confirmás, ${bloqueoModal.choferNombre} volverá a estar habilitado para tomar tus viajes.`}
+            </p>
+
+            <div className="flex space-x-3">
+              <button
+                type="button"
+                onClick={() => setBloqueoModal(null)}
+                disabled={isProcesandoBloqueo}
+                className="flex-1 py-3 bg-gray-150 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-200 font-bold rounded-xl transition-colors text-sm"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmarBloqueoChofer}
+                disabled={isProcesandoBloqueo}
+                className={`flex-1 py-3 text-white font-bold rounded-xl shadow-lg transition-colors text-sm flex items-center justify-center gap-1.5 ${
+                  bloqueoModal.accion === 'bloquear'
+                    ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-500/20'
+                    : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
+                }`}
+              >
+                {isProcesandoBloqueo && <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>}
+                <span>{bloqueoModal.accion === 'bloquear' ? 'Sí, bloquear' : 'Sí, desbloquear'}</span>
               </button>
             </div>
           </div>

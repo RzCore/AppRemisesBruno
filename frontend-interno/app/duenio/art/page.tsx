@@ -3453,7 +3453,7 @@ export default function ArtPage() {
                 </div>
                 <h4 className="font-bold text-slate-700 text-sm">No hay cierres de facturación registrados</h4>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  Generá un cierre desde la pestaña "Facturación y Viajes ART" para congelar los viajes del período y gestionar el cobro a la aseguradora.
+                  Generá un cierre desde la pestaña &ldquo;Facturación y Viajes ART&rdquo; para congelar los viajes del período y gestionar el cobro a la aseguradora.
                 </p>
                 <button
                   onClick={() => setActiveTab('facturacion')}

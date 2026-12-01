@@ -441,6 +441,7 @@ export interface ApiResponse<T = any> {
   data?: T;
   message?: string;
   error?: string;
+  code?: string;
 }
 
 export interface AuthResponse {
@@ -576,14 +577,6 @@ export interface ParadaIntermedia {
   orden?: number;
 }
 
-export interface MensajeChatViaje {
-  id: string;
-  remitente: 'CLIENTE' | 'CHOFER';
-  remitenteNombre: string;
-  texto: string;
-  timestamp: string;
-}
-
 export interface CalificacionViajeData {
   estrellasChofer: number;
   estrellasVehiculo: number;
@@ -609,6 +602,7 @@ export interface SolicitudViajeData {
   conMascota?: boolean;
   conSillaRuedas?: boolean;
   cantidadPasajeros?: number;
+  cotizacionId?: string;
 }
 
 export interface CalculoPrecioData {
@@ -617,7 +611,7 @@ export interface CalculoPrecioData {
   distancia?: number;
   distanciaViaje?: number;
   tiempoEstimado?: number;
-  precioEstimado: number;
+  precioEstimado: number | null;
   tarifaBase: number;
   tarifaPorKm: number;
   tarifaPorMinuto: number;
@@ -628,6 +622,34 @@ export interface CalculoPrecioData {
   lonOrigen?: number;
   latDestino?: number;
   lonDestino?: number;
+  requiereCotizacionCoordinador?: boolean;
+  esLargaDistancia?: boolean;
+  cotizacionId?: string;
+}
+
+export interface CotizacionLargaDistanciaCliente {
+  id: string;
+  estado: 'PENDIENTE_PRECIO' | 'COTIZADA' | 'ACEPTADA' | 'CANCELADA';
+  precioAsignado?: number | null;
+  notasCoordinador?: string | null;
+  distanciaKm: number;
+  origen: string;
+  destino: string;
+  cotizadaEn?: string | null;
+}
+
+export interface ChoferBloqueadoCliente {
+  id: string;
+  choferId: string;
+  bloqueadoPor: string;
+  motivo?: string | null;
+  createdAt: string;
+  chofer?: {
+    id: string;
+    nombre: string;
+    apellido?: string;
+    numeroChofer?: string;
+  };
 }
 
 export interface ReservaClienteData {
@@ -648,6 +670,7 @@ export interface ReservaClienteData {
   conMascota?: boolean;
   conSillaRuedas?: boolean;
   cantidadPasajeros?: number;
+  cotizacionId?: string;
 }
 
 export interface ViajeCliente {
@@ -684,11 +707,12 @@ export interface ViajeCliente {
   tiempoEsperaSegundos?: number;
   costoEspera?: number;
   enEspera?: boolean;
-  mensajesChat?: string | MensajeChatViaje[];
   motivoCancelacion?: string;
   debeAbonarMinimo?: boolean;
   costoCancelacion?: number;
   calificacion?: any;
+  choferId?: string;
+  remiseriaId?: string;
   chofer?: {
     id?: string;
     nombre: string;

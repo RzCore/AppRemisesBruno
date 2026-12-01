@@ -101,7 +101,7 @@ export default function ChoferGastosPage() {
   const [submitting, setSubmitting] = useState(false);
 
   // Form State
-  const [categoriaSel, setCategoriaSel] = useState<CategoriaForm>('NAFTA_GASOIL');
+  const [categoriaSel, setCategoriaSel] = useState<CategoriaForm>('GNC');
   const [formMonto, setFormMonto] = useState('');
   const [formVolumen, setFormVolumen] = useState('');
   const [formKm, setFormKm] = useState('');
@@ -177,6 +177,7 @@ export default function ChoferGastosPage() {
         toast.success('Gasto registrado exitosamente');
         setModalAbierto(false);
         // Reset form
+        setCategoriaSel('GNC');
         setFormMonto('');
         setFormVolumen('');
         setFormKm('');

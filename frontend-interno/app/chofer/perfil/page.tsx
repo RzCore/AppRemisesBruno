@@ -1,17 +1,18 @@
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { choferService, authService } from '@/lib/api';
+import { useChofer } from '@/contexts/ChoferContext';
+import { choferService } from '@/lib/api';
+import { choferExtraService } from '@/lib/choferApi';
 import ThemeToggle from '@/components/ThemeToggle';
+import ChoferWakeLockControl from '@/components/chofer/ChoferWakeLockControl';
 import Link from 'next/link';
 import {
-  User,
   Car,
   Gauge,
   Fuel,
-  DollarSign,
-  TrendingUp,
   ChevronRight,
   ShieldCheck,
   Moon,
@@ -23,18 +24,93 @@ import {
   AlertCircle,
   ShieldAlert,
   Edit3,
-  Calendar,
-  Lock,
-  Mail,
+  LogOut,
+  Accessibility,
+  PawPrint,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Vehiculo } from '@/types';
 import { evaluarDocumentacionClient, getDocumentoBadgeClasses } from '@/lib/documentacionUtils';
 
 export default function ChoferPerfilPage() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, logout } = useAuth();
+  const { choferData, disconnectSocketAndCleanup, sincronizarEstado } = useChofer();
+  const router = useRouter();
   const [resumen, setResumen] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+
+  // Preferencias del servicio: Mascotas y Silla de Ruedas
+  const [aceptaMascotas, setAceptaMascotas] = useState<boolean>(() =>
+    Boolean(choferData?.aceptaMascotas ?? user?.chofer?.aceptaMascotas)
+  );
+  const [aceptaSillaRuedas, setAceptaSillaRuedas] = useState<boolean>(() =>
+    Boolean(choferData?.aceptaSillaRuedas ?? user?.chofer?.aceptaSillaRuedas)
+  );
+  const [guardandoPreferencia, setGuardandoPreferencia] = useState<'mascotas' | 'silla' | null>(null);
+
+  useEffect(() => {
+    if (choferData) {
+      if (typeof choferData.aceptaMascotas === 'boolean') {
+        setAceptaMascotas(choferData.aceptaMascotas);
+      }
+      if (typeof choferData.aceptaSillaRuedas === 'boolean') {
+        setAceptaSillaRuedas(choferData.aceptaSillaRuedas);
+      }
+    } else if (user?.chofer) {
+      setAceptaMascotas(Boolean(user.chofer.aceptaMascotas));
+      setAceptaSillaRuedas(Boolean(user.chofer.aceptaSillaRuedas));
+    }
+  }, [choferData?.aceptaMascotas, choferData?.aceptaSillaRuedas, user?.chofer?.aceptaMascotas, user?.chofer?.aceptaSillaRuedas]);
+
+  const handleToggleServicioEspecial = async (tipo: 'mascotas' | 'silla') => {
+    const nextMascotas = tipo === 'mascotas' ? !aceptaMascotas : aceptaMascotas;
+    const nextSilla = tipo === 'silla' ? !aceptaSillaRuedas : aceptaSillaRuedas;
+
+    setGuardandoPreferencia(tipo);
+    try {
+      const res = await choferExtraService.updateMiPerfilExtended({
+        aceptaMascotas: nextMascotas,
+        aceptaSillaRuedas: nextSilla,
+      });
+
+      if (res.success) {
+        setAceptaMascotas(nextMascotas);
+        setAceptaSillaRuedas(nextSilla);
+        if (user && user.chofer) {
+          updateUser({
+            ...user,
+            chofer: {
+              ...user.chofer,
+              aceptaMascotas: nextMascotas,
+              aceptaSillaRuedas: nextSilla,
+            },
+          });
+        }
+        await sincronizarEstado();
+        toast.success(
+          tipo === 'mascotas'
+            ? nextMascotas
+              ? '🐾 Activaste aceptación de viajes con mascotas'
+              : 'Desactivaste aceptación de viajes con mascotas'
+            : nextSilla
+            ? '♿ Activaste aceptación de pasajeros con silla de ruedas'
+            : 'Desactivaste aceptación de silla de ruedas'
+        );
+      } else {
+        toast.error(res.message || 'No se pudo actualizar la preferencia');
+      }
+    } catch {
+      toast.error('Error al guardar preferencia');
+    } finally {
+      setGuardandoPreferencia(null);
+    }
+  };
+
+  const handleSalir = () => {
+    disconnectSocketAndCleanup();
+    logout();
+    router.replace('/login');
+  };
 
   // Modal para Cambiar Vehículo
   const [modalVehiculo, setModalVehiculo] = useState(false);
@@ -59,57 +135,6 @@ export default function ChoferPerfilPage() {
     vtoMatafuego: '',
   });
   const [guardandoDoc, setGuardandoDoc] = useState(false);
-
-  // Modal para Cambiar Contraseña del Chofer
-  const [modalPassword, setModalPassword] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [guardandoPassword, setGuardandoPassword] = useState(false);
-  const [enviandoLinkEmail, setEnviandoLinkEmail] = useState(false);
-
-  const handleCambiarPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newPassword.length < 6) {
-      toast.error('La nueva contraseña debe tener al menos 6 caracteres');
-      return;
-    }
-    if (newPassword !== confirmNewPassword) {
-      toast.error('Las contraseñas nuevas no coinciden');
-      return;
-    }
-    setGuardandoPassword(true);
-    try {
-      const res = await authService.changePassword(currentPassword, newPassword);
-      if (res.success) {
-        toast.success('¡Contraseña actualizada con éxito!');
-        setModalPassword(false);
-        setCurrentPassword('');
-        setNewPassword('');
-        setConfirmNewPassword('');
-      } else {
-        toast.error(res.message || 'No se pudo actualizar la contraseña');
-      }
-    } finally {
-      setGuardandoPassword(false);
-    }
-  };
-
-  const handleEnviarLinkRecuperacion = async () => {
-    if (!user?.email) return;
-    setEnviandoLinkEmail(true);
-    try {
-      const res = await authService.forgotPassword(user.email);
-      if (res.success) {
-        toast.success(`Te enviamos un enlace para cambiar tu clave a ${user.email}`, { duration: 5000 });
-        setModalPassword(false);
-      } else {
-        toast.error(res.message || 'No se pudo enviar el correo');
-      }
-    } finally {
-      setEnviandoLinkEmail(false);
-    }
-  };
 
   const toInputDate = (dateVal?: string | Date | null) => {
     if (!dateVal) return '';
@@ -300,8 +325,18 @@ export default function ChoferPerfilPage() {
   };
 
   return (
-    <div className="p-4 space-y-4 max-w-lg mx-auto pb-24">
-      <h2 className="text-xl font-bold text-gray-900 dark:text-white">Mi Perfil</h2>
+    <div className="p-4 space-y-4 max-w-lg mx-auto pb-28">
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white">Mi Perfil</h2>
+        <button
+          type="button"
+          onClick={handleSalir}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-sm active:scale-95 transition-all cursor-pointer"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span>Salir</span>
+        </button>
+      </div>
 
       {/* Tarjeta de Perfil con Foto */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 flex items-center space-x-4 transition-colors">
@@ -353,6 +388,85 @@ export default function ChoferPerfilPage() {
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>Licencia: {user?.chofer?.categoriaLicencia || 'Profesional'}</span>
           </div>
+        </div>
+      </div>
+
+      {/* Pantalla Activa (WakeLock) */}
+      <ChoferWakeLockControl />
+
+      {/* Preferencias de Viajes Especiales: Mascotas y Silla de Ruedas */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 space-y-3 transition-colors">
+        <div className="flex items-center gap-2 border-b border-gray-100 dark:border-slate-800 pb-2.5">
+          <Car className="w-4 h-4 text-primary-500 dark:text-primary-400" />
+          <h4 className="font-semibold text-xs text-gray-700 dark:text-slate-300 uppercase tracking-wider">
+            Servicios Especiales que Acepto
+          </h4>
+        </div>
+
+        {/* Toggle Mascotas */}
+        <div className="flex items-center justify-between gap-3 py-1">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <PawPrint className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-gray-900 dark:text-white">
+                🐾 Llevo / acepto mascotas
+              </p>
+              <p className="text-[11px] text-gray-500 dark:text-slate-400">
+                Recibir solicitudes de pasajeros que viajan con mascotas
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={aceptaMascotas}
+            disabled={guardandoPreferencia === 'mascotas'}
+            onClick={() => handleToggleServicioEspecial('mascotas')}
+            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out disabled:opacity-50 ${
+              aceptaMascotas ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-slate-700'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                aceptaMascotas ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* Toggle Silla de Ruedas */}
+        <div className="flex items-center justify-between gap-3 py-1 border-t border-gray-100 dark:border-slate-800 pt-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+              <Accessibility className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-gray-900 dark:text-white">
+                ♿ Llevo / acepto silla de ruedas
+              </p>
+              <p className="text-[11px] text-gray-500 dark:text-slate-400">
+                Mi baúl/vehículo permite trasladar silla de ruedas
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={aceptaSillaRuedas}
+            disabled={guardandoPreferencia === 'silla'}
+            onClick={() => handleToggleServicioEspecial('silla')}
+            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out disabled:opacity-50 ${
+              aceptaSillaRuedas ? 'bg-indigo-500' : 'bg-gray-300 dark:bg-slate-700'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                aceptaSillaRuedas ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
         </div>
       </div>
 
@@ -676,26 +790,14 @@ export default function ChoferPerfilPage() {
         <ChevronRight className="w-5 h-5 text-gray-400 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors" />
       </Link>
 
-      {/* Seguridad: Cambiar Contraseña */}
+      {/* Botón Salir de la Cuenta */}
       <button
         type="button"
-        onClick={() => setModalPassword(true)}
-        className="w-full text-left bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 flex items-center justify-between hover:border-blue-300 dark:hover:border-blue-700 transition-all group"
+        onClick={handleSalir}
+        className="w-full py-3.5 px-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 font-black text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
       >
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800/40 flex items-center justify-center">
-            <Lock className="w-5 h-5" />
-          </div>
-          <div>
-            <h4 className="font-bold text-sm text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-              Seguridad y Contraseña
-            </h4>
-            <p className="text-xs text-gray-400 dark:text-slate-400">
-              Cambiá tu clave de acceso o solicitá un enlace por correo ({user?.email})
-            </p>
-          </div>
-        </div>
-        <ChevronRight className="w-5 h-5 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" />
+        <LogOut className="w-4 h-4" />
+        <span>Salir de mi cuenta</span>
       </button>
 
       {/* ==================================================== */}
@@ -1053,110 +1155,6 @@ export default function ChoferPerfilPage() {
         </div>
       )}
 
-      {/* ==================================================== */}
-      {/* MODAL: CAMBIAR CONTRASEÑA                            */}
-      {/* ==================================================== */}
-      {modalPassword && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 w-full max-w-md shadow-2xl border border-gray-100 dark:border-slate-800 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                  <Lock className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base text-gray-900 dark:text-white">Cambiar Contraseña</h3>
-                  <p className="text-xs text-gray-500 dark:text-slate-400">Actualizá tu clave de ingreso</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setModalPassword(false)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 p-1"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCambiarPassword} className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-slate-300 mb-1">
-                  Contraseña actual (al inicio es tu DNI)
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-slate-300 mb-1">
-                  Nueva contraseña (mín. 6 caracteres)
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-slate-300 mb-1">
-                  Repetir nueva contraseña
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={confirmNewPassword}
-                  onChange={(e) => setConfirmNewPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              {user?.email && !user.email.endsWith('@brunoremises.com.ar') && (
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    disabled={enviandoLinkEmail}
-                    onClick={handleEnviarLinkRecuperacion}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-                  >
-                    <Mail className="w-3.5 h-3.5" />
-                    {enviandoLinkEmail ? 'Enviando correo...' : '¿No recordás tu clave actual? Enviar link por email'}
-                  </button>
-                </div>
-              )}
-
-              <div className="flex gap-2 pt-3 border-t border-gray-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setModalPassword(false)}
-                  className="flex-1 py-2.5 text-xs font-semibold text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={guardandoPassword}
-                  className="flex-2 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-md shadow-blue-600/20 disabled:opacity-50 transition-all"
-                >
-                  {guardandoPassword ? 'Actualizando...' : 'Guardar Nueva Clave'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

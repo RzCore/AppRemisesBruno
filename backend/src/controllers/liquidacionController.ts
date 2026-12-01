@@ -8,6 +8,15 @@ const UMBRAL_LARGA_DISTANCIA_KM = 20;
 const COMISION_AGENCIA_CORTA_PCT = 20;
 const COMISION_AGENCIA_LARGA_PCT = 15;
 const COMISION_CHOFER_NO_PROP_PCT = 30;
+const ARG_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+export function getStartOfTodayArgentina(now: Date = new Date()): Date {
+  const argDate = new Date(now.getTime() - ARG_OFFSET_MS);
+  const arYear = argDate.getUTCFullYear();
+  const arMonth = argDate.getUTCMonth();
+  const arDay = argDate.getUTCDate();
+  return new Date(Date.UTC(arYear, arMonth, arDay, 3, 0, 0, 0));
+}
 
 interface CalculoLiquidacionResult {
   totalRecaudado: number;
@@ -657,8 +666,7 @@ export const liquidacionController = {
     try {
       const { id: userId } = req.user!;
 
-      const startOfToday = new Date();
-      startOfToday.setHours(0, 0, 0, 0);
+      const startOfToday = getStartOfTodayArgentina();
 
       const liquidaciones = await prisma.liquidacion.findMany({
         where: {
@@ -844,7 +852,9 @@ export const liquidacionController = {
           },
           coordinador: {
             select: {
+              id: true,
               email: true,
+              rol: true,
               coordinador: {
                 select: {
                   nombre: true
@@ -1037,6 +1047,160 @@ export const liquidacionController = {
     } catch (error) {
       console.error('Error al actualizar recepción de liquidación:', error);
       res.status(500).json({
+        success: false,
+        message: 'Error interno del servidor'
+      });
+    }
+  },
+
+  // Alertas pendientes para el Dueño: choferes con viajes anteriores sin cerrar + comisiones pendientes de cobrar
+  async getAlertasPendientesDuenio(req: AuthenticatedRequest, res: Response) {
+    try {
+      const { id: userId, rol } = req.user!;
+      if (rol !== 'DUENIO' && rol !== 'ADMIN') {
+        return res.status(403).json({
+          success: false,
+          message: 'Solo el dueño puede consultar estas alertas'
+        });
+      }
+
+      let remiseriaIds: string[] = [];
+      if (rol === 'DUENIO') {
+        const duenioInfo = await getDuenioRemiseriasInfo(userId);
+        if (!duenioInfo) {
+          return res.status(404).json({
+            success: false,
+            message: 'Dueño no encontrado'
+          });
+        }
+        remiseriaIds = duenioInfo.remiseriaIds;
+      } else {
+        const remiserias = await prisma.remiseria.findMany({ select: { id: true } });
+        remiseriaIds = remiserias.map((r) => r.id);
+      }
+
+      if (remiseriaIds.length === 0) {
+        return res.json({
+          success: true,
+          data: {
+            choferesSinCerrar: [],
+            totalComisionesPendientesCobrar: 0,
+            cantidadCierresPendientesRendicion: 0
+          }
+        });
+      }
+
+      const startOfTodayArgentina = getStartOfTodayArgentina();
+
+      const [viajesSinLiquidar, liquidacionesPendientes] = await Promise.all([
+        prisma.viaje.findMany({
+          where: {
+            remiseriaId: { in: remiseriaIds },
+            estado: 'COMPLETADO',
+            liquidacionId: null,
+            choferId: { not: null },
+            chofer: {
+              estado: 'ACTIVO'
+            }
+          },
+          select: {
+            id: true,
+            choferId: true,
+            fecha: true,
+            precio: true,
+            chofer: {
+              select: {
+                id: true,
+                nombre: true,
+                apellido: true,
+                numeroChofer: true
+              }
+            }
+          },
+          orderBy: {
+            fecha: 'asc'
+          }
+        }),
+        prisma.liquidacion.findMany({
+          where: {
+            dineroRecibido: false,
+            chofer: {
+              remiseriaId: { in: remiseriaIds }
+            }
+          },
+          select: {
+            id: true,
+            comisionAgencia: true
+          }
+        })
+      ]);
+
+      const porChofer = new Map<
+        string,
+        {
+          choferId: string;
+          nombre: string;
+          apellido: string;
+          numeroChofer: string;
+          viajesSinCerrarCount: number;
+          viajesAnterioresCount: number;
+          fechaViajeMasAntiguo: Date;
+          totalPendiente: number;
+        }
+      >();
+
+      for (const v of viajesSinLiquidar) {
+        if (!v.choferId || !v.chofer) continue;
+        let entry = porChofer.get(v.choferId);
+        if (!entry) {
+          entry = {
+            choferId: v.chofer.id,
+            nombre: v.chofer.nombre,
+            apellido: v.chofer.apellido,
+            numeroChofer: v.chofer.numeroChofer,
+            viajesSinCerrarCount: 0,
+            viajesAnterioresCount: 0,
+            fechaViajeMasAntiguo: new Date(v.fecha),
+            totalPendiente: 0
+          };
+          porChofer.set(v.choferId, entry);
+        }
+        entry.viajesSinCerrarCount += 1;
+        entry.totalPendiente += Number(v.precio || 0);
+        const fechaViaje = new Date(v.fecha);
+        if (fechaViaje < entry.fechaViajeMasAntiguo) {
+          entry.fechaViajeMasAntiguo = fechaViaje;
+        }
+        if (fechaViaje < startOfTodayArgentina) {
+          entry.viajesAnterioresCount += 1;
+        }
+      }
+
+      const choferesSinCerrar = Array.from(porChofer.values())
+        .filter((c) => c.viajesAnterioresCount > 0)
+        .map((c) => ({
+          ...c,
+          totalPendiente: round2(c.totalPendiente),
+          fechaViajeMasAntiguo: c.fechaViajeMasAntiguo.toISOString()
+        }))
+        .sort((a, b) => new Date(a.fechaViajeMasAntiguo).getTime() - new Date(b.fechaViajeMasAntiguo).getTime());
+
+      const totalComisionesPendientesCobrar = round2(
+        liquidacionesPendientes.reduce((sum, l) => sum + Number(l.comisionAgencia || 0), 0)
+      );
+
+      return res.json({
+        success: true,
+        data: {
+          choferesSinCerrar,
+          totalComisionesPendientesCobrar,
+          cantidadCierresPendientesRendicion: liquidacionesPendientes.length,
+          startOfTodayArgentina: startOfTodayArgentina.toISOString()
+        }
+      });
+    } catch (error) {
+      console.error('Error obteniendo alertas pendientes del dueño:', error);
+      return res.status(500).json({
         success: false,
         message: 'Error interno del servidor'
       });

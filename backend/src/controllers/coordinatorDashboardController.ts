@@ -4,10 +4,14 @@ import { AuthenticatedRequest } from '../types';
 import bcrypt from 'bcryptjs';
 import { batchDispatchService } from '../services/batchDispatchService';
 import { checkAgenciaEstado } from '../services/agencyScheduleService';
-import { calcularAjusteOrigenRemoto, calcularDistanciaRutaKm, calcularMinimoPorAnillo, calcularPrecioTarifaNormal, detectarPeajesEnRecorrido, DEFAULT_BASE_LAT, DEFAULT_BASE_LON, redondearKmArt, redondearPrecioMultiplo100 } from '../lib/pricingUtils';
+import { calcularAjusteOrigenRemoto, calcularDistanciaRutaKm, calcularMinimoPorAnillo, calcularPrecioTarifaNormal, detectarPeajesEnRecorrido, DEFAULT_BASE_LAT, DEFAULT_BASE_LON, redondearKmArt, redondearPrecioMultiplo100, UMBRAL_LARGA_DISTANCIA_KM } from '../lib/pricingUtils';
 import { calcularVehiculosPorPasajeros } from '../lib/passengerUtils';
 import { calcularRutaAsfaltada } from '../lib/routingUtils';
 import { hasGoogleMapsKey, searchGooglePlaces } from '../lib/googleMapsUtils';
+import { verificarBloqueoMutuoDb } from '../lib/blockingUtils';
+import { enviarAvisoViajeAsignadoOffline } from '../services/driverAssignmentNotificationService';
+import { getLiveGpsSnapshot } from '../lib/socket';
+import { getDuenioRemiseriasInfo } from '../lib/duenioLookupCache';
 
 const SOLO_LETRAS_REGEX = /^[a-zA-ZáéíóúÁÉÍÓÚàèìòùÀÈÌÒÙäëïöüÄËÏÖÜâêîôûÂÊÎÔÛãõÃÕçÇñÑ\s'´¨-]+$/;
 
@@ -445,6 +449,65 @@ async function geocodeAddressInternal(query: string): Promise<{ lat: number; lon
   }
 }
 
+async function resolveRemiseriaScope(req: AuthenticatedRequest): Promise<{
+  remiseriaId: string;
+  remiseria: any;
+  userEmail: string;
+} | null> {
+  const userId = req.user?.id;
+  const rol = req.user?.rol;
+  if (!userId) return null;
+
+  const requestedId =
+    (req.body?.remiseriaId && String(req.body.remiseriaId).trim()) ||
+    (req.query?.remiseriaId && String(req.query.remiseriaId).trim()) ||
+    null;
+
+  const coord = await prisma.coordinador.findFirst({
+    where: { userId },
+    include: { remiseria: true },
+  });
+  if (coord?.remiseria) {
+    return {
+      remiseriaId: coord.remiseriaId,
+      remiseria: coord.remiseria,
+      userEmail: coord.email || req.user?.email || 'coordinador@remisesbruno.com',
+    };
+  }
+
+  if (rol === 'DUENIO') {
+    const duenioInfo = await getDuenioRemiseriasInfo(userId);
+    const ids = duenioInfo?.remiseriaIds || [];
+    const targetId = requestedId && ids.includes(requestedId) ? requestedId : ids[0] || null;
+    if (targetId) {
+      const rem = await prisma.remiseria.findUnique({ where: { id: targetId } });
+      if (rem) {
+        return {
+          remiseriaId: rem.id,
+          remiseria: rem,
+          userEmail: req.user?.email || 'duenio@remisesbruno.com',
+        };
+      }
+    }
+  }
+
+  if (rol === 'ADMIN') {
+    const rem = requestedId
+      ? await prisma.remiseria.findUnique({ where: { id: requestedId } })
+      : (await prisma.remiseria.findFirst({ where: { estado: true } })) ||
+        (await prisma.remiseria.findFirst());
+    if (rem) {
+      return {
+        remiseriaId: rem.id,
+        remiseria: rem,
+        userEmail: req.user?.email || 'admin@remisesbruno.com',
+      };
+    }
+  }
+
+  return null;
+}
+
 export const coordinatorDashboardController = {
   // Obtener viajes en curso (incluye asignados/en camino/en curso)
   async getViajesEnCurso(req: AuthenticatedRequest, res: Response) {
@@ -458,22 +521,17 @@ export const coordinatorDashboardController = {
         });
       }
 
-      // Obtener la remisería del coordinador
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId },
-        include: { remiseria: true }
-      });
-
-      if (!coordinador) {
+      const scope = await resolveRemiseriaScope(req);
+      if (!scope) {
         return res.status(404).json({
           success: false,
-          message: 'Coordinador no encontrado'
+          message: 'Remisería no encontrada para el usuario'
         });
       }
 
       const viajes = await prisma.viaje.findMany({
         where: {
-          remiseriaId: coordinador.remiseriaId,
+          remiseriaId: scope.remiseriaId,
           estado: {
             in: ['ACEPTADO', 'EN_CAMINO', 'EN_CURSO']
           }
@@ -672,15 +730,11 @@ export const coordinatorDashboardController = {
         });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId },
-        include: { remiseria: true }
-      });
-
-      if (!coordinador) {
+      const scope = await resolveRemiseriaScope(req);
+      if (!scope) {
         return res.status(404).json({
           success: false,
-          message: 'Coordinador no encontrado'
+          message: 'Remisería no encontrada para el usuario'
         });
       }
 
@@ -688,7 +742,7 @@ export const coordinatorDashboardController = {
         where: {
           estado: 'PENDIENTE',
           OR: [
-            { remiseriaId: coordinador.remiseriaId },
+            { remiseriaId: scope.remiseriaId },
             { clienteId: { not: null } }
           ]
         },
@@ -742,7 +796,7 @@ export const coordinatorDashboardController = {
     try {
       const coordinadorId = req.user?.id;
       const { id } = req.params;
-      const { choferId, vehiculoId } = req.body;
+      const { choferId, vehiculoId, forzarBloqueo } = req.body;
 
       if (!coordinadorId) {
         return res.status(401).json({
@@ -758,15 +812,11 @@ export const coordinatorDashboardController = {
         });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId },
-        include: { remiseria: true }
-      });
-
-      if (!coordinador) {
+      const scope = await resolveRemiseriaScope(req);
+      if (!scope) {
         return res.status(404).json({
           success: false,
-          message: 'Coordinador no encontrado'
+          message: 'No se encontró una remisería asociada al usuario'
         });
       }
 
@@ -794,6 +844,23 @@ export const coordinatorDashboardController = {
         });
       }
 
+      if (!forzarBloqueo) {
+        const bloqueo = await verificarBloqueoMutuoDb({
+          remiseriaId: scope.remiseriaId,
+          choferId: chofer.id,
+          clienteId: viaje.clienteId,
+          clienteTelefono: viaje.clienteTelefono || viaje.cliente?.telefono || null,
+        });
+        if (bloqueo) {
+          return res.status(409).json({
+            success: false,
+            code: 'BLOQUEO_MUTUO_EXISTENTE',
+            message: 'Existe un bloqueo mutuo activo entre este pasajero y el chofer seleccionado. Confirmá si querés forzar la asignación.',
+          });
+        }
+      }
+
+      const rolAsignador = req.user?.rol || 'COORDINADOR';
       const finalVehiculoId = vehiculoId || chofer.vehiculoId || null;
 
       // Si el chofer no tenía ese vehículo asociado y se eligió uno, opcionalmente lo vinculamos al viaje
@@ -802,8 +869,9 @@ export const coordinatorDashboardController = {
         data: {
           choferId: chofer.id,
           vehiculoId: finalVehiculoId,
-          remiseriaId: coordinador.remiseriaId,
+          remiseriaId: scope.remiseriaId,
           estado: 'ACEPTADO',
+          asignadoPorRol: rolAsignador,
           clienteNombre: viaje.clienteNombre || (viaje.cliente ? `${viaje.cliente.nombre} ${viaje.cliente.apellido}` : undefined),
           clienteTelefono: viaje.clienteTelefono || viaje.cliente?.telefono || undefined,
           clienteEmail: viaje.clienteEmail || viaje.cliente?.email || undefined
@@ -824,6 +892,8 @@ export const coordinatorDashboardController = {
               nombre: true,
               apellido: true,
               telefono: true,
+              email: true,
+              isOnline: true,
               vehiculo: {
                 select: {
                   id: true,
@@ -850,12 +920,13 @@ export const coordinatorDashboardController = {
       await prisma.appUsage.create({
         data: {
           userId: coordinadorId,
-          userEmail: coordinador.email,
-          action: 'ASSIGN_VIAJE',
+          userEmail: scope.userEmail,
+          action: rolAsignador === 'DUENIO' ? 'DUENIO_ASSIGN_VIAJE' : 'ASSIGN_VIAJE',
           details: JSON.stringify({
             viajeId: updatedViaje.id,
             choferId: chofer.id,
-            vehiculoId: finalVehiculoId
+            vehiculoId: finalVehiculoId,
+            asignadoPorRol: rolAsignador
           }),
           ipAddress: req.ip,
           userAgent: req.get('User-Agent') || null
@@ -883,13 +954,15 @@ export const coordinatorDashboardController = {
         const { getIO } = await import('../lib/socket');
         const io = getIO();
         if (io) {
-          io.to(coordinador.remiseriaId).emit('viaje_asignado_directo', {
+          io.to(scope.remiseriaId).emit('viaje_asignado_directo', {
             choferId: chofer.id,
+            asignadoPorRol: rolAsignador,
             viaje: updatedViaje
           });
-          io.to(coordinador.remiseriaId).emit('viaje_estado_actualizado', {
+          io.to(scope.remiseriaId).emit('viaje_estado_actualizado', {
             viajeId: updatedViaje.id,
             estado: 'ACEPTADO',
+            asignadoPorRol: rolAsignador,
             mensaje: `¡Tu viaje fue aceptado por ${nombreChoferAsignado}! Auto: ${autoDescAsignado}`,
             choferNombre: nombreChoferAsignado,
             vehiculo: {
@@ -928,19 +1001,16 @@ export const coordinatorDashboardController = {
         }
       }
 
-      // Notificación Push nativa al chofer asignado (para cuando tiene la app cerrada o bloqueada)
+      // Notificación al chofer (Push + WhatsApp/Email si desconectado o asignado por el dueño)
+      const notificacionChofer = await enviarAvisoViajeAsignadoOffline({
+        chofer,
+        viaje: updatedViaje,
+        asignadoPorRol: rolAsignador,
+      });
+
+      // Notificación Push nativa al cliente en su celular bloqueado
       try {
         const { pushNotificationService } = await import('../services/pushNotificationService');
-        const pasajero = updatedViaje.clienteNombre || 'Pasajero';
-        pushNotificationService.enviarAChofer(chofer.id, {
-          title: '🚕 ¡Viaje asignado por Central!',
-          body: `${pasajero} en ${updatedViaje.origen} ➔ ${updatedViaje.destino}`,
-          url: '/chofer/app',
-          tag: `viaje-asignado-${updatedViaje.id}`,
-          data: { viajeId: updatedViaje.id },
-        }).catch((e) => console.warn('Push error asignar viaje:', e));
-
-        // Notificación Push nativa al cliente en su celular bloqueado
         if (updatedViaje.clienteId) {
           const vehiculo = updatedViaje.vehiculo;
           const autoStr = vehiculo ? ` (${vehiculo.marca} ${vehiculo.modelo} - ${vehiculo.patente})` : '';
@@ -965,6 +1035,7 @@ export const coordinatorDashboardController = {
       res.json({
         success: true,
         data: updatedViaje,
+        notificacionChofer,
         message: 'Auto y chofer asignados exitosamente'
       });
     } catch (error) {
@@ -1040,22 +1111,18 @@ export const coordinatorDashboardController = {
         });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId },
-        include: { remiseria: true }
-      });
-
-      if (!coordinador) {
+      const scope = await resolveRemiseriaScope(req);
+      if (!scope) {
         return res.status(404).json({
           success: false,
-          message: 'Coordinador no encontrado'
+          message: 'Remisería no encontrada para el usuario'
         });
       }
 
       // Reservados muestra únicamente reservas de clientes particulares (excluye viajes/reservas de ART)
       const reservas = await prisma.reserva.findMany({
         where: {
-          remiseriaId: coordinador.remiseriaId,
+          remiseriaId: scope.remiseriaId,
           estado: 'ACTIVA',
           artEmpresaId: null
         },
@@ -1120,7 +1187,8 @@ export const coordinatorDashboardController = {
         preferenciaSexoChofer,
         conMascota,
         conSillaRuedas,
-        cantidadPasajeros: rawCantidadPasajeros
+        cantidadPasajeros: rawCantidadPasajeros,
+        forzarBloqueo
       } = req.body;
 
       if (!coordinadorId) {
@@ -1213,21 +1281,52 @@ export const coordinatorDashboardController = {
       // Si el coordinador seleccionó un chofer específico y no envió vehiculoId, resolver el vehículo asignado al chofer
       const choferIdLimpio = choferId && String(choferId).trim() !== '' ? String(choferId).trim() : null;
       let vehiculoIdFinal = vehiculoId && String(vehiculoId).trim() !== '' ? String(vehiculoId).trim() : null;
-      if (choferIdLimpio && !vehiculoIdFinal) {
-        const ch = await prisma.chofer.findUnique({
+      let choferAsignadoObj: any = null;
+      if (choferIdLimpio) {
+        choferAsignadoObj = await prisma.chofer.findUnique({
           where: { id: choferIdLimpio },
-          select: { vehiculoId: true }
+          select: {
+            id: true,
+            nombre: true,
+            apellido: true,
+            telefono: true,
+            email: true,
+            isOnline: true,
+            vehiculoId: true,
+          }
         });
-        if (ch?.vehiculoId) {
-          vehiculoIdFinal = ch.vehiculoId;
+        if (!vehiculoIdFinal && choferAsignadoObj?.vehiculoId) {
+          vehiculoIdFinal = choferAsignadoObj.vehiculoId;
+        }
+
+        if (!forzarBloqueo) {
+          const bloqueo = await verificarBloqueoMutuoDb({
+            remiseriaId: remiseriaIdFinal,
+            choferId: choferIdLimpio,
+            clienteId: clienteId || null,
+            clienteTelefono: clienteTelefono || null,
+          });
+          if (bloqueo) {
+            return res.status(409).json({
+              success: false,
+              code: 'BLOQUEO_MUTUO_EXISTENTE',
+              message: 'Existe un bloqueo mutuo activo entre este pasajero y el chofer seleccionado. Confirmá si querés forzar la asignación.',
+            });
+          }
         }
       }
+
+      const rolCreador = req.user?.rol || 'COORDINADOR';
 
       // Para viajes de ART con chofer asignado se mantiene ACEPTADO (programado).
       // Para viajes normales, queda en PENDIENTE:
       // - con choferId => se oferta directamente a ese chofer en su app (ASIGNADO_DIRECTO)
       // - sin choferId => entra al despacho automático del sistema (Tabla / Cercanía / Encadenado / Lotes)
       const estadoInicial = artEmpresaId && choferIdLimpio ? 'ACEPTADO' : 'PENDIENTE';
+      const telefonoLimpio =
+        clienteTelefono !== undefined && clienteTelefono !== null && String(clienteTelefono).trim() !== ''
+          ? String(clienteTelefono).trim()
+          : null;
 
       const viaje = await prisma.viaje.create({
         data: {
@@ -1236,7 +1335,7 @@ export const coordinatorDashboardController = {
           precio: parseFloat(precio) || 0,
           fecha: new Date(fecha),
           clienteNombre,
-          clienteTelefono,
+          clienteTelefono: telefonoLimpio,
           clienteEmail,
           clienteId: clienteId || null,
           prioridad: prioridad || 'NORMAL',
@@ -1254,7 +1353,8 @@ export const coordinatorDashboardController = {
           artEmpresaId: artEmpresaId || null,
           numeroSiniestro: numeroSiniestro ? String(numeroSiniestro).trim() : null,
           remiseriaId: remiseriaIdFinal,
-          estado: estadoInicial
+          estado: estadoInicial,
+          asignadoPorRol: choferIdLimpio ? rolCreador : null
         },
         include: {
           cliente: true,
@@ -1273,17 +1373,28 @@ export const coordinatorDashboardController = {
           if (choferIdLimpio) {
             io.to(remiseriaIdFinal).emit('viaje_asignado', {
               choferId: choferIdLimpio,
+              asignadoPorRol: rolCreador,
               viaje
             });
             io.to(remiseriaIdFinal).emit('viaje_estado_actualizado', {
               viajeId: viaje.id,
               estado: viaje.estado,
               choferId: choferIdLimpio,
+              asignadoPorRol: rolCreador,
               viaje
             });
           }
         }
       } catch {}
+
+      let notificacionChofer = null;
+      if (choferIdLimpio && choferAsignadoObj) {
+        notificacionChofer = await enviarAvisoViajeAsignadoOffline({
+          chofer: choferAsignadoObj,
+          viaje,
+          asignadoPorRol: rolCreador,
+        });
+      }
 
       // Track the action
       await prisma.appUsage.create({
@@ -1291,7 +1402,7 @@ export const coordinatorDashboardController = {
           userId: coordinadorId,
           userEmail: userEmailAudit,
           action: req.user?.rol === 'DUENIO' ? 'DUENIO_CREATE_VIAJE' : 'CREATE_VIAJE',
-          details: JSON.stringify({ viajeId: viaje.id, choferId: choferIdLimpio }),
+          details: JSON.stringify({ viajeId: viaje.id, choferId: choferIdLimpio, asignadoPorRol: choferIdLimpio ? rolCreador : null }),
           ipAddress: req.ip,
           userAgent: req.get('User-Agent') || null
         }
@@ -1300,6 +1411,7 @@ export const coordinatorDashboardController = {
       res.status(201).json({
         success: true,
         data: viaje,
+        notificacionChofer,
         message: 'Viaje creado exitosamente'
       });
     } catch (error) {
@@ -1714,6 +1826,10 @@ export const coordinatorDashboardController = {
           : Math.round(distanciaFacturable * (artObj.valorKm || 0));
       }
 
+      const esLargaDistancia =
+        distanciaFacturable >= UMBRAL_LARGA_DISTANCIA_KM ||
+        distanciaKm >= UMBRAL_LARGA_DISTANCIA_KM;
+
       res.json({
         success: true,
         data: {
@@ -1721,6 +1837,7 @@ export const coordinatorDashboardController = {
           destino,
           distanciaKm: distanciaFacturable,
           distanciaViajeKm: distanciaKm,
+          esLargaDistancia,
           distBaseAOrigenKm,
           esViajeLocal: esLocalArt,
           cobrarDesdeBase: usarDesdeBase,
@@ -1786,6 +1903,9 @@ export const coordinatorDashboardController = {
         clienteNombre,
         clienteTelefono,
         clienteEmail,
+        clienteId,
+        choferId,
+        vehiculoId,
         origen,
         destino,
         fechaInicio,
@@ -1798,7 +1918,8 @@ export const coordinatorDashboardController = {
         preferenciaSexoChofer,
         conMascota,
         conSillaRuedas,
-        cantidadPasajeros: rawCantidadPasajeros
+        cantidadPasajeros: rawCantidadPasajeros,
+        forzarBloqueo
       } = req.body;
 
       if (!coordinadorId) {
@@ -1808,25 +1929,63 @@ export const coordinatorDashboardController = {
         });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId },
-        include: { remiseria: true }
-      });
-
-      if (!coordinador) {
+      const scope = await resolveRemiseriaScope(req);
+      if (!scope) {
         return res.status(404).json({
           success: false,
-          message: 'Coordinador no encontrado'
+          message: 'Usuario sin remisería asociada'
         });
       }
 
-      const { cantidadPasajeros: cantPasReserva, cantidadVehiculos: cantVehReserva } = calcularVehiculosPorPasajeros(req.body.cantidadPasajeros);
+      const choferIdLimpio =
+        choferId !== undefined && choferId !== null && String(choferId).trim() !== ''
+          ? String(choferId).trim()
+          : null;
+      let vehiculoIdFinal =
+        vehiculoId !== undefined && vehiculoId !== null && String(vehiculoId).trim() !== ''
+          ? String(vehiculoId).trim()
+          : null;
+      const clienteIdFinal =
+        clienteId !== undefined && clienteId !== null && String(clienteId).trim() !== ''
+          ? String(clienteId).trim()
+          : null;
+
+      if (choferIdLimpio) {
+        if (!vehiculoIdFinal) {
+          const chofer = await prisma.chofer.findUnique({
+            where: { id: choferIdLimpio },
+            select: { id: true, vehiculoId: true }
+          });
+          vehiculoIdFinal = chofer?.vehiculoId || null;
+        }
+
+        if (!forzarBloqueo) {
+          const bloqueo = await verificarBloqueoMutuoDb({
+            remiseriaId: scope.remiseriaId,
+            choferId: choferIdLimpio,
+            clienteId: clienteIdFinal,
+            clienteTelefono: clienteTelefono || null,
+          });
+          if (bloqueo) {
+            return res.status(409).json({
+              success: false,
+              code: 'BLOQUEO_MUTUO_EXISTENTE',
+              message: 'Existe un bloqueo mutuo activo entre este pasajero y el chofer seleccionado. Confirmá si querés forzar la asignación.',
+            });
+          }
+        }
+      }
+
+      const { cantidadPasajeros: cantPasReserva, cantidadVehiculos: cantVehReserva } = calcularVehiculosPorPasajeros(rawCantidadPasajeros);
 
       const reserva = await prisma.reserva.create({
         data: {
           clienteNombre,
           clienteTelefono,
           clienteEmail,
+          clienteId: clienteIdFinal,
+          choferId: choferIdLimpio,
+          vehiculoId: vehiculoIdFinal,
           origen,
           destino,
           fechaInicio: new Date(fechaInicio),
@@ -1844,7 +2003,7 @@ export const coordinatorDashboardController = {
           cantidadPasajeros: cantPasReserva,
           cantidadVehiculos: cantVehReserva,
           observaciones,
-          remiseriaId: coordinador.remiseriaId,
+          remiseriaId: scope.remiseriaId,
           estado: 'ACTIVA'
         }
       });
@@ -1853,7 +2012,7 @@ export const coordinatorDashboardController = {
       await prisma.appUsage.create({
         data: {
           userId: coordinadorId,
-          userEmail: coordinador.email,
+          userEmail: scope.userEmail,
           action: 'CREATE_RESERVA',
           details: JSON.stringify({ reservaId: reserva.id }),
           ipAddress: req.ip,
@@ -1884,6 +2043,9 @@ export const coordinatorDashboardController = {
         clienteNombre,
         clienteTelefono,
         clienteEmail,
+        clienteId,
+        choferId,
+        vehiculoId,
         origen,
         destino,
         fechaInicio,
@@ -1896,36 +2058,68 @@ export const coordinatorDashboardController = {
         preferenciaSexoChofer,
         conMascota,
         conSillaRuedas,
-        cantidadPasajeros: rawCantidadPasajeros
+        cantidadPasajeros: rawCantidadPasajeros,
+        forzarBloqueo
       } = req.body;
 
       if (!coordinadorId) {
         return res.status(401).json({ success: false, message: 'Usuario no autenticado' });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId }
-      });
-
-      let remiseriaIdScope: string | null = coordinador?.remiseriaId || null;
-      if (!remiseriaIdScope && req.user?.rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId: coordinadorId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        remiseriaIdScope = duenio?.remiserias?.[0]?.remiseriaId || null;
-      }
-
-      if (!remiseriaIdScope) {
+      const scope = await resolveRemiseriaScope(req);
+      if (!scope) {
         return res.status(404).json({ success: false, message: 'Usuario sin remisería asociada' });
       }
 
       const existente = await prisma.reserva.findFirst({
-        where: { id, remiseriaId: remiseriaIdScope }
+        where: { id, remiseriaId: scope.remiseriaId }
       });
 
       if (!existente) {
         return res.status(404).json({ success: false, message: 'Reserva no encontrada' });
+      }
+
+      const targetChoferId =
+        choferId !== undefined
+          ? (choferId && String(choferId).trim() !== '' ? String(choferId).trim() : null)
+          : existente.choferId;
+      const targetClienteId =
+        clienteId !== undefined
+          ? (clienteId && String(clienteId).trim() !== '' ? String(clienteId).trim() : null)
+          : existente.clienteId;
+      const targetClienteTelefono =
+        clienteTelefono !== undefined ? clienteTelefono : existente.clienteTelefono;
+
+      let resolvedVehiculoId: string | null | undefined = undefined;
+      if (vehiculoId !== undefined) {
+        resolvedVehiculoId =
+          vehiculoId && String(vehiculoId).trim() !== '' ? String(vehiculoId).trim() : null;
+      } else if (choferId !== undefined) {
+        if (targetChoferId) {
+          const chofer = await prisma.chofer.findUnique({
+            where: { id: targetChoferId },
+            select: { id: true, vehiculoId: true }
+          });
+          resolvedVehiculoId = chofer?.vehiculoId || null;
+        } else {
+          resolvedVehiculoId = null;
+        }
+      }
+
+      if (targetChoferId && !forzarBloqueo) {
+        const bloqueo = await verificarBloqueoMutuoDb({
+          remiseriaId: scope.remiseriaId,
+          choferId: targetChoferId,
+          clienteId: targetClienteId || null,
+          clienteTelefono: targetClienteTelefono || null,
+        });
+        if (bloqueo) {
+          return res.status(409).json({
+            success: false,
+            code: 'BLOQUEO_MUTUO_EXISTENTE',
+            message: 'Existe un bloqueo mutuo activo entre este pasajero y el chofer seleccionado. Confirmá si querés forzar la asignación.',
+          });
+        }
       }
 
       const pasajerosUpdate =
@@ -1939,21 +2133,34 @@ export const coordinatorDashboardController = {
           ...(clienteNombre !== undefined ? { clienteNombre } : {}),
           ...(clienteTelefono !== undefined ? { clienteTelefono } : {}),
           ...(clienteEmail !== undefined ? { clienteEmail } : {}),
+          ...(clienteId !== undefined ? { clienteId: targetClienteId } : {}),
+          ...(choferId !== undefined ? { choferId: targetChoferId } : {}),
+          ...(resolvedVehiculoId !== undefined ? { vehiculoId: resolvedVehiculoId } : {}),
           ...(origen !== undefined ? { origen } : {}),
           ...(destino !== undefined ? { destino } : {}),
           ...(fechaInicio ? { fechaInicio: new Date(fechaInicio) } : {}),
-          fechaFin: fechaFin ? new Date(fechaFin) : null,
+          ...(fechaFin !== undefined ? { fechaFin: fechaFin ? new Date(fechaFin) : null } : {}),
           ...(horaInicio !== undefined ? { horaInicio } : {}),
-          horaFin: horaFin || null,
-          diasSemana: diasSemana ? JSON.stringify(diasSemana) : null,
+          ...(horaFin !== undefined ? { horaFin: horaFin || null } : {}),
+          ...(diasSemana !== undefined ? { diasSemana: diasSemana ? JSON.stringify(diasSemana) : null } : {}),
           ...(tipo !== undefined ? { tipo } : {}),
+          ...(preferenciaSexoChofer !== undefined
+            ? {
+                preferenciaSexoChofer:
+                  preferenciaSexoChofer === 'FEMENINO' || preferenciaSexoChofer === 'MASCULINO'
+                    ? preferenciaSexoChofer
+                    : 'INDISTINTO'
+              }
+            : {}),
+          ...(conMascota !== undefined ? { conMascota: Boolean(conMascota) } : {}),
+          ...(conSillaRuedas !== undefined ? { conSillaRuedas: Boolean(conSillaRuedas) } : {}),
           ...(pasajerosUpdate && !pasajerosUpdate.error
             ? {
                 cantidadPasajeros: pasajerosUpdate.cantidadPasajeros,
                 cantidadVehiculos: pasajerosUpdate.cantidadVehiculos,
               }
             : {}),
-          observaciones: observaciones ?? null,
+          ...(observaciones !== undefined ? { observaciones: observaciones ?? null } : {}),
         }
       });
 
@@ -1978,25 +2185,13 @@ export const coordinatorDashboardController = {
         return res.status(401).json({ success: false, message: 'Usuario no autenticado' });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId }
-      });
-
-      let remiseriaIdScope: string | null = coordinador?.remiseriaId || null;
-      if (!remiseriaIdScope && req.user?.rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId: coordinadorId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        remiseriaIdScope = duenio?.remiserias?.[0]?.remiseriaId || null;
-      }
-
-      if (!remiseriaIdScope) {
+      const scope = await resolveRemiseriaScope(req);
+      if (!scope) {
         return res.status(404).json({ success: false, message: 'Usuario sin remisería asociada' });
       }
 
       const existente = await prisma.reserva.findFirst({
-        where: { id, remiseriaId: remiseriaIdScope }
+        where: { id, remiseriaId: scope.remiseriaId }
       });
 
       if (!existente) {
@@ -2030,17 +2225,16 @@ export const coordinatorDashboardController = {
         });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId },
-        include: { remiseria: true }
-      });
+      const scope = await resolveRemiseriaScope(req);
 
-      if (!coordinador) {
+      if (!scope) {
         return res.status(404).json({
           success: false,
-          message: 'Coordinador no encontrado'
+          message: 'Remisería no encontrada para el usuario'
         });
       }
+
+      const gpsSnapshot = getLiveGpsSnapshot();
 
       const parseEnPausa = (obs?: string | null): boolean => {
         if (!obs || !obs.startsWith('{')) return false;
@@ -2054,7 +2248,7 @@ export const coordinatorDashboardController = {
 
       const vehiculos = await prisma.vehiculo.findMany({
         where: {
-          remiseriaId: coordinador.remiseriaId,
+          remiseriaId: scope.remiseriaId,
           estado: 'ACTIVO'
         },
         include: {
@@ -2081,7 +2275,7 @@ export const coordinatorDashboardController = {
       // También traer choferes activos con turno activo/pausado y sin vehículo asignado
       const choferesSinVehiculo = await prisma.chofer.findMany({
         where: {
-          remiseriaId: coordinador.remiseriaId,
+          remiseriaId: scope.remiseriaId,
           estado: 'ACTIVO',
           vehiculoId: null,
           OR: [
@@ -2099,7 +2293,7 @@ export const coordinatorDashboardController = {
 
       const viajesActivosFlota = await prisma.viaje.findMany({
         where: {
-          remiseriaId: coordinador.remiseriaId,
+          remiseriaId: scope.remiseriaId,
           OR: [
             { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
             { estado: 'ACEPTADO', artEmpresaId: null }
@@ -2136,8 +2330,15 @@ export const coordinatorDashboardController = {
             choferesOrdenados.some(c => choferesEnViajeSet.has(c.id));
           const estaEnPausa = choferAsig ? parseEnPausa(choferAsig.observaciones) : false;
 
+          const liveGps =
+            gpsSnapshot.byVehiculo[v.id] ||
+            (choferAsig ? gpsSnapshot.byChofer[choferAsig.id] : undefined);
+
           return {
             ...v,
+            latitud: liveGps ? liveGps.lat : v.latitud,
+            longitud: liveGps ? liveGps.lng : v.longitud,
+            ultimaUbicacion: liveGps ? liveGps.ultimaActualizacion : v.ultimaUbicacion,
             choferes: choferesOrdenados,
             choferActivo: choferAsig || null,
             enViaje: Boolean(estaEnViaje),
@@ -2150,6 +2351,7 @@ export const coordinatorDashboardController = {
       const choferesMapeados = choferesSinVehiculo.map(c => {
         const estaEnViaje = choferesEnViajeSet.has(c.id);
         const estaEnPausa = !estaEnViaje && parseEnPausa(c.observaciones);
+        const liveGps = gpsSnapshot.byChofer[c.id];
         return {
           id: c.id,
           patente: 'Auto Propio',
@@ -2164,10 +2366,10 @@ export const coordinatorDashboardController = {
           enPausa: Boolean(estaEnPausa),
           estadoOperativo: estaEnViaje ? 'en_viaje' : (estaEnPausa ? 'en_pausa' : 'disponible'),
           propietario: `${c.nombre} ${c.apellido}`,
-          latitud: null,
-          longitud: null,
-          ultimaUbicacion: null,
-          remiseriaId: coordinador.remiseriaId,
+          latitud: liveGps ? liveGps.lat : null,
+          longitud: liveGps ? liveGps.lng : null,
+          ultimaUbicacion: liveGps ? liveGps.ultimaActualizacion : null,
+          remiseriaId: scope.remiseriaId,
           observaciones: estaEnViaje ? 'En viaje activo' : (estaEnPausa ? 'Turno en pausa' : 'Chofer conectado'),
           choferes: [{
             id: c.id,
@@ -2182,15 +2384,15 @@ export const coordinatorDashboardController = {
       res.json({
         success: true,
         data: [...vehiculosConEstado, ...choferesMapeados],
-        remiseria: coordinador.remiseria ? {
-          id: coordinador.remiseria.id,
-          nombreFantasia: coordinador.remiseria.nombreFantasia,
-          razonSocial: coordinador.remiseria.razonSocial,
-          cuit: coordinador.remiseria.cuit,
-          direccion: coordinador.remiseria.direccion,
-          telefono: coordinador.remiseria.telefono,
-          latitud: coordinador.remiseria.latitud,
-          longitud: coordinador.remiseria.longitud,
+        remiseria: scope.remiseria ? {
+          id: scope.remiseria.id,
+          nombreFantasia: scope.remiseria.nombreFantasia,
+          razonSocial: scope.remiseria.razonSocial,
+          cuit: scope.remiseria.cuit,
+          direccion: scope.remiseria.direccion,
+          telefono: scope.remiseria.telefono,
+          latitud: scope.remiseria.latitud,
+          longitud: scope.remiseria.longitud,
         } : null
       });
     } catch (error) {
@@ -2213,21 +2415,17 @@ export const coordinatorDashboardController = {
         });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId },
-        include: { remiseria: true }
-      });
-
-      if (!coordinador || !coordinador.remiseria) {
+      const scope = await resolveRemiseriaScope(req);
+      if (!scope || !scope.remiseria) {
         return res.status(404).json({
           success: false,
-          message: 'Remisería no encontrada para este coordinador'
+          message: 'Remisería no encontrada para este usuario'
         });
       }
 
       res.json({
         success: true,
-        data: coordinador.remiseria
+        data: scope.remiseria
       });
     } catch (error) {
       console.error('Error getting mi remiseria:', error);
@@ -2681,13 +2879,9 @@ export const coordinatorDashboardController = {
         return res.status(401).json({ success: false, message: 'Usuario no autenticado' });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId },
-        include: { remiseria: true }
-      });
-
-      if (!coordinador) {
-        return res.status(404).json({ success: false, message: 'Coordinador no encontrado' });
+      const scope = await resolveRemiseriaScope(req);
+      if (!scope) {
+        return res.status(404).json({ success: false, message: 'Usuario sin remisería asociada' });
       }
 
       const {
@@ -2708,10 +2902,13 @@ export const coordinatorDashboardController = {
         preferenciaSexoChofer,
         conMascota,
         conSillaRuedas,
-        cantidadPasajeros: rawCantidadPasajeros
+        cantidadPasajeros: rawCantidadPasajeros,
+        forzarBloqueo
       } = req.body;
 
-      if (!telefono || !origen) {
+      const rawTelefono = telefono ?? req.body.clienteTelefono;
+
+      if (!rawTelefono || !origen) {
         return res.status(400).json({
           success: false,
           message: 'Teléfono y dirección de origen son obligatorios'
@@ -2719,7 +2916,7 @@ export const coordinatorDashboardController = {
       }
 
       let clienteId: string | null = null;
-      const cleanPhone = String(telefono).replace(/\D/g, '');
+      const cleanPhone = String(rawTelefono).replace(/\D/g, '');
       if (cleanPhone.length < 7) {
         return res.status(400).json({
           success: false,
@@ -2732,6 +2929,50 @@ export const coordinatorDashboardController = {
       let cliente = await prisma.cliente.findFirst({
         where: { telefono: cleanPhone }
       });
+
+      const choferIdLimpio =
+        choferId !== undefined && choferId !== null && String(choferId).trim() !== ''
+          ? String(choferId).trim()
+          : null;
+      let choferVehiculoId =
+        vehiculoId !== undefined && vehiculoId !== null && String(vehiculoId).trim() !== ''
+          ? String(vehiculoId).trim()
+          : null;
+      let choferEncontrado: any = null;
+
+      if (choferIdLimpio) {
+        choferEncontrado = await prisma.chofer.findUnique({
+          where: { id: choferIdLimpio },
+          select: {
+            id: true,
+            nombre: true,
+            apellido: true,
+            telefono: true,
+            email: true,
+            isOnline: true,
+            vehiculoId: true,
+          }
+        });
+        if (!choferVehiculoId && choferEncontrado?.vehiculoId) {
+          choferVehiculoId = choferEncontrado.vehiculoId;
+        }
+
+        if (!forzarBloqueo) {
+          const bloqueo = await verificarBloqueoMutuoDb({
+            remiseriaId: scope.remiseriaId,
+            choferId: choferIdLimpio,
+            clienteId: cliente?.id || null,
+            clienteTelefono: cleanPhone || null,
+          });
+          if (bloqueo) {
+            return res.status(409).json({
+              success: false,
+              code: 'BLOQUEO_MUTUO_EXISTENTE',
+              message: 'Existe un bloqueo mutuo activo entre este pasajero y el chofer seleccionado. Confirmá si querés forzar la asignación.',
+            });
+          }
+        }
+      }
 
       if (!cliente && cleanNomExpress) {
         try {
@@ -2758,7 +2999,7 @@ export const coordinatorDashboardController = {
               email: dummyEmail,
               direccion: origen,
               fechaNacimiento: new Date('1990-01-01'),
-              remiseriaId: coordinador.remiseriaId
+              remiseriaId: scope.remiseriaId
             }
           });
           clienteId = cliente.id;
@@ -2773,8 +3014,8 @@ export const coordinatorDashboardController = {
       if (precioFinal <= 0 && clienteId && !artEmpresaId) {
         const clienteCC = await prisma.cliente.findUnique({ where: { id: clienteId } });
         if (clienteCC && clienteCC.cuentaCorrienteHabilitada && clienteCC.tipoTarifa === 'PERSONALIZADA') {
-          const bBandera = (clienteCC.tarifaPrecioTramo && clienteCC.tarifaPrecioTramo > 0) ? clienteCC.tarifaPrecioTramo : (coordinador.remiseria.bajadaBandera || 3500);
-          const vKm = (clienteCC.tarifaValorKm && clienteCC.tarifaValorKm > 0) ? clienteCC.tarifaValorKm : (coordinador.remiseria.valorKm || 1200);
+          const bBandera = (clienteCC.tarifaPrecioTramo && clienteCC.tarifaPrecioTramo > 0) ? clienteCC.tarifaPrecioTramo : (scope.remiseria.bajadaBandera || 3500);
+          const vKm = (clienteCC.tarifaValorKm && clienteCC.tarifaValorKm > 0) ? clienteCC.tarifaValorKm : (scope.remiseria.valorKm || 1200);
           const kmEst = parseFloat(req.body.distanciaKm) || 1.0;
           let pEst = bBandera;
           if (kmEst > 1) {
@@ -2784,20 +3025,12 @@ export const coordinatorDashboardController = {
         }
       }
       if (precioFinal <= 0) {
-        precioFinal = coordinador.remiseria.bajadaBandera || 3500;
+        precioFinal = scope.remiseria.bajadaBandera || 3500;
       }
 
       // El viaje siempre se crea como PENDIENTE para que el chofer lo acepte voluntariamente
       const estadoInicial = 'PENDIENTE';
-
-      let choferVehiculoId = vehiculoId || null;
-      if (choferId && !choferVehiculoId) {
-        const choferEncontrado = await prisma.chofer.findUnique({
-          where: { id: choferId },
-          select: { vehiculoId: true }
-        });
-        choferVehiculoId = choferEncontrado?.vehiculoId || null;
-      }
+      const rolAsignador = req.user?.rol || 'COORDINADOR';
 
       // Cálculo del precio confidencial facturado a la ART
       // Regla ART:
@@ -2818,13 +3051,13 @@ export const coordinatorDashboardController = {
         }
       }
 
-      const { cantidadPasajeros: cantPasExpress, cantidadVehiculos: cantVehExpress } = calcularVehiculosPorPasajeros(req.body.cantidadPasajeros);
+      const { cantidadPasajeros: cantPasExpress, cantidadVehiculos: cantVehExpress } = calcularVehiculosPorPasajeros(rawCantidadPasajeros);
 
       const nuevoViaje = await prisma.viaje.create({
         data: {
-          remiseriaId: coordinador.remiseriaId,
+          remiseriaId: scope.remiseriaId,
           clienteId,
-          clienteNombre: cleanNomExpress ? `${cleanNomExpress} ${cleanApeExpress}`.trim() : (cliente ? `${cliente.nombre} ${cliente.apellido}`.trim() : 'Pasajero Telefónico'),
+          clienteNombre: cleanNomExpress ? `${cleanNomExpress} ${cleanApeExpress}`.trim() : (cliente ? `${cliente.nombre} ${cliente.apellido}`.trim() : (req.body.clienteNombre ? String(req.body.clienteNombre).trim() : 'Pasajero Telefónico')),
           clienteTelefono: cleanPhone,
           origen: origen.trim(),
           destino: (destino || 'A convenir').trim(),
@@ -2843,8 +3076,9 @@ export const coordinatorDashboardController = {
           conSillaRuedas: Boolean(conSillaRuedas),
           cantidadPasajeros: cantPasExpress,
           cantidadVehiculos: cantVehExpress,
-          choferId: choferId || null,
+          choferId: choferIdLimpio,
           vehiculoId: choferVehiculoId,
+          asignadoPorRol: choferIdLimpio ? rolAsignador : null,
           recargoTipo: null,
           recargoMonto: 0,
           artEmpresaId: artEmpresaId || null,
@@ -2874,9 +3108,9 @@ export const coordinatorDashboardController = {
       await prisma.appUsage.create({
         data: {
           userId: coordinadorId,
-          userEmail: coordinador.email,
+          userEmail: scope.userEmail,
           action: 'CREATE_VIAJE_EXPRESS',
-          details: JSON.stringify({ viajeId: nuevoViaje.id, choferId, precio: precioFinal }),
+          details: JSON.stringify({ viajeId: nuevoViaje.id, choferId: choferIdLimpio, asignadoPorRol: choferIdLimpio ? rolAsignador : null, precio: precioFinal }),
           ipAddress: req.ip,
           userAgent: req.get('User-Agent') || null
         }
@@ -2886,16 +3120,24 @@ export const coordinatorDashboardController = {
         const { getIO } = await import('../lib/socket');
         const io = getIO();
         if (io) {
-          io.to(coordinador.remiseriaId).emit('nuevo_viaje_recibido', nuevoViaje);
-          io.to(coordinador.remiseriaId).emit('viaje_disponible', nuevoViaje);
-          if (choferId) {
-            io.to(coordinador.remiseriaId).emit('viaje_asignado_directo', {
-              choferId,
+          io.to(scope.remiseriaId).emit('nuevo_viaje_recibido', nuevoViaje);
+          io.to(scope.remiseriaId).emit('viaje_disponible', nuevoViaje);
+          if (choferIdLimpio) {
+            io.to(scope.remiseriaId).emit('viaje_asignado_directo', {
+              choferId: choferIdLimpio,
+              asignadoPorRol: rolAsignador,
               viaje: nuevoViaje
             });
-            io.to(coordinador.remiseriaId).emit('viaje_estado_actualizado', {
+            io.to(scope.remiseriaId).emit('viaje_asignado', {
+              choferId: choferIdLimpio,
+              asignadoPorRol: rolAsignador,
+              viaje: nuevoViaje
+            });
+            io.to(scope.remiseriaId).emit('viaje_estado_actualizado', {
               viajeId: nuevoViaje.id,
               estado: 'PENDIENTE',
+              choferId: choferIdLimpio,
+              asignadoPorRol: rolAsignador,
               mensaje: 'Viaje ofrecido al chofer, pendiente de aceptación',
               viaje: nuevoViaje
             });
@@ -2905,10 +3147,20 @@ export const coordinatorDashboardController = {
         console.warn('Aviso socket viaje express:', socketErr);
       }
 
+      let notificacionChofer = null;
+      if (choferIdLimpio && choferEncontrado) {
+        notificacionChofer = await enviarAvisoViajeAsignadoOffline({
+          chofer: choferEncontrado,
+          viaje: nuevoViaje,
+          asignadoPorRol: rolAsignador,
+        });
+      }
+
       res.status(201).json({
         success: true,
         data: nuevoViaje,
-        message: choferId ? 'Viaje despachado al móvil (pendiente de aceptación por el chofer)' : 'Viaje ingresado a la cola sin asignar'
+        notificacionChofer,
+        message: choferIdLimpio ? 'Viaje despachado al móvil (pendiente de aceptación por el chofer)' : 'Viaje ingresado a la cola sin asignar'
       });
     } catch (error) {
       console.error('Error creando viaje express:', error);
@@ -2921,7 +3173,7 @@ export const coordinatorDashboardController = {
     try {
       const coordinadorId = req.user?.id;
       const { id } = req.params;
-      const { nuevoChoferId, nuevoVehiculoId, motivo } = req.body;
+      const { nuevoChoferId, nuevoVehiculoId, motivo, forzarBloqueo } = req.body;
 
       if (!coordinadorId) {
         return res.status(401).json({ success: false, message: 'Usuario no autenticado' });
@@ -2931,13 +3183,9 @@ export const coordinatorDashboardController = {
         return res.status(400).json({ success: false, message: 'Debe seleccionar el nuevo chofer' });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId },
-        include: { remiseria: true }
-      });
-
-      if (!coordinador) {
-        return res.status(404).json({ success: false, message: 'Coordinador no encontrado' });
+      const scope = await resolveRemiseriaScope(req);
+      if (!scope) {
+        return res.status(404).json({ success: false, message: 'No se encontró una remisería asociada al usuario' });
       }
 
       const viaje = await prisma.viaje.findUnique({
@@ -2960,6 +3208,23 @@ export const coordinatorDashboardController = {
         return res.status(404).json({ success: false, message: 'Nuevo chofer no encontrado' });
       }
 
+      if (!forzarBloqueo) {
+        const bloqueo = await verificarBloqueoMutuoDb({
+          remiseriaId: scope.remiseriaId,
+          choferId: nuevoChofer.id,
+          clienteId: viaje.clienteId,
+          clienteTelefono: viaje.clienteTelefono || viaje.cliente?.telefono || null,
+        });
+        if (bloqueo) {
+          return res.status(409).json({
+            success: false,
+            code: 'BLOQUEO_MUTUO_EXISTENTE',
+            message: 'Existe un bloqueo mutuo activo entre este pasajero y el chofer seleccionado. Confirmá si querés forzar la asignación.',
+          });
+        }
+      }
+
+      const rolAsignador = req.user?.rol || 'COORDINADOR';
       const finalVehiculoId = nuevoVehiculoId || nuevoChofer.vehiculoId || null;
 
       const viajeActualizado = await prisma.viaje.update({
@@ -2969,7 +3234,8 @@ export const coordinatorDashboardController = {
           vehiculoId: finalVehiculoId,
           choferAnteriorId: choferAnteriorId || undefined,
           motivoReasignacion: motivo || 'Reasignación operativa por central',
-          estado: 'ACEPTADO'
+          estado: 'ACEPTADO',
+          asignadoPorRol: rolAsignador
         },
         include: {
           cliente: true,
@@ -2979,6 +3245,8 @@ export const coordinatorDashboardController = {
               nombre: true,
               apellido: true,
               telefono: true,
+              email: true,
+              isOnline: true,
               vehiculo: true
             }
           },
@@ -2989,13 +3257,14 @@ export const coordinatorDashboardController = {
       await prisma.appUsage.create({
         data: {
           userId: coordinadorId,
-          userEmail: coordinador.email,
-          action: 'REASSIGN_VIAJE',
+          userEmail: scope.userEmail,
+          action: rolAsignador === 'DUENIO' ? 'DUENIO_REASSIGN_VIAJE' : 'REASSIGN_VIAJE',
           details: JSON.stringify({
             viajeId: id,
             choferAnteriorId,
             nuevoChoferId,
-            motivo
+            motivo,
+            asignadoPorRol: rolAsignador
           }),
           ipAddress: req.ip,
           userAgent: req.get('User-Agent') || null
@@ -3007,26 +3276,28 @@ export const coordinatorDashboardController = {
         const io = getIO();
         if (io) {
           if (choferAnteriorId) {
-            io.to(coordinador.remiseriaId).emit('viaje_retirado_chofer', {
+            io.to(scope.remiseriaId).emit('viaje_retirado_chofer', {
               choferId: choferAnteriorId,
               viajeId: id,
               motivo: motivo || 'Viaje reasignado a otro móvil por la central'
             });
           }
 
-          io.to(coordinador.remiseriaId).emit('viaje_asignado_directo', {
+          io.to(scope.remiseriaId).emit('viaje_asignado_directo', {
             choferId: nuevoChofer.id,
+            asignadoPorRol: rolAsignador,
             viaje: viajeActualizado
           });
 
-          io.to(coordinador.remiseriaId).emit('viaje_estado_actualizado', {
+          io.to(scope.remiseriaId).emit('viaje_estado_actualizado', {
             viajeId: id,
             estado: 'ACEPTADO',
+            asignadoPorRol: rolAsignador,
             mensaje: `Viaje reasignado a ${nuevoChofer.nombre} ${nuevoChofer.apellido}`,
             viaje: viajeActualizado
           });
 
-          io.to(coordinador.remiseriaId).emit('chofer_reasignado', {
+          io.to(scope.remiseriaId).emit('chofer_reasignado', {
             viajeId: id,
             nuevoChofer: {
               nombre: `${nuevoChofer.nombre} ${nuevoChofer.apellido}`,
@@ -3039,9 +3310,16 @@ export const coordinatorDashboardController = {
         console.warn('Aviso socket reasignar viaje:', socketErr);
       }
 
+      const notificacionChofer = await enviarAvisoViajeAsignadoOffline({
+        chofer: nuevoChofer,
+        viaje: viajeActualizado,
+        asignadoPorRol: rolAsignador,
+      });
+
       res.json({
         success: true,
         data: viajeActualizado,
+        notificacionChofer,
         message: `Viaje reasignado con éxito a ${nuevoChofer.nombre} ${nuevoChofer.apellido}`
       });
     } catch (error) {
@@ -3651,5 +3929,215 @@ export const coordinatorDashboardController = {
       console.error('Error listando cuentas corrientes para coordinador:', error);
       return res.status(500).json({ success: false, message: 'Error interno del servidor' });
     }
-  }
+  },
+
+  // ==========================================================================
+  // R5: COTIZACIONES DE LARGA DISTANCIA (>= 20 KM) PARA EL COORDINADOR
+  // ==========================================================================
+
+  async getCotizacionesLargaDistanciaPendientes(req: AuthenticatedRequest, res: Response) {
+    try {
+      const scope = await resolveRemiseriaScope(req);
+      if (!scope) {
+        return res.status(404).json({ success: false, message: 'No se encontró una remisería asociada' });
+      }
+
+      const pendientes = await prisma.cotizacionLargaDistancia.findMany({
+        where: {
+          remiseriaId: scope.remiseriaId,
+          estado: 'PENDIENTE_PRECIO',
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+
+      return res.json({
+        success: true,
+        data: pendientes,
+      });
+    } catch (error) {
+      console.error('Error obteniendo cotizaciones de larga distancia pendientes:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
+  async responderCotizacionLargaDistancia(req: AuthenticatedRequest, res: Response) {
+    try {
+      const scope = await resolveRemiseriaScope(req);
+      if (!scope) {
+        return res.status(404).json({ success: false, message: 'No se encontró una remisería asociada' });
+      }
+
+      const { id } = req.params;
+      const { precio, notasCoordinador } = req.body || {};
+      const precioNum = Number(precio);
+
+      if (!Number.isFinite(precioNum) || precioNum <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Ingresá un importe válido mayor a 0 para cotizar el viaje.',
+        });
+      }
+
+      const cotizacion = await prisma.cotizacionLargaDistancia.findUnique({
+        where: { id },
+      });
+
+      if (!cotizacion || cotizacion.remiseriaId !== scope.remiseriaId) {
+        return res.status(404).json({ success: false, message: 'Cotización no encontrada' });
+      }
+
+      if (cotizacion.estado === 'ACEPTADA' || cotizacion.estado === 'CANCELADA') {
+        return res.status(400).json({
+          success: false,
+          message: `La cotización ya fue ${cotizacion.estado === 'ACEPTADA' ? 'aceptada' : 'cancelada'}.`,
+        });
+      }
+
+      const precioRedondeado = Math.round(precioNum);
+      const updated = await prisma.cotizacionLargaDistancia.update({
+        where: { id },
+        data: {
+          estado: 'COTIZADA',
+          precioAsignado: precioRedondeado,
+          notasCoordinador: notasCoordinador ? String(notasCoordinador).trim() : null,
+          coordinadorId: req.user?.id || null,
+          cotizadaEn: new Date(),
+        },
+      });
+
+      // Emitir evento en tiempo real a la sala de la remisería (App Cliente y Panel Coordinador)
+      try {
+        const { getIO } = await import('../lib/socket');
+        getIO().to(scope.remiseriaId).emit('cotizacion_larga_distancia_respondida', {
+          cotizacionId: updated.id,
+          remiseriaId: updated.remiseriaId,
+          clienteId: updated.clienteId,
+          canal: updated.canal,
+          estado: updated.estado,
+          precioAsignado: updated.precioAsignado,
+          notasCoordinador: updated.notasCoordinador,
+          origen: updated.origen,
+          destino: updated.destino,
+          distanciaKm: updated.distanciaKm,
+        });
+      } catch (sockErr) {
+        console.warn('Socket aviso responderCotizacionLargaDistancia:', sockErr);
+      }
+
+      // Notificar al cliente según canal de origen
+      if (updated.canal === 'WHATSAPP' && updated.clienteTelefono) {
+        try {
+          const { whatsappBotService } = await import('../services/whatsappBotService');
+          await whatsappBotService.notificarPrecioCotizacionLargaDistancia(updated);
+        } catch (waErr) {
+          console.warn('Error notificando cotización larga distancia por WhatsApp:', waErr);
+        }
+      } else if (updated.canal === 'APP' && updated.clienteId) {
+        try {
+          const { pushNotificationService } = await import('../services/pushNotificationService');
+          pushNotificationService
+            .enviarACliente(updated.clienteId, {
+              title: '🛣️ ¡Tu viaje de larga distancia fue cotizado!',
+              body: `${updated.origen} ➔ ${updated.destino}: $${precioRedondeado.toLocaleString('es-AR')}. Confirmalo en la app.`,
+              url: '/cliente/app',
+              tag: `cotizacion-${updated.id}`,
+              data: {
+                cotizacionId: updated.id,
+                precioAsignado: precioRedondeado,
+              },
+            })
+            .catch(() => {});
+        } catch {}
+      }
+
+      return res.json({
+        success: true,
+        data: updated,
+        message: 'Cotización guardada y notificada al cliente.',
+      });
+    } catch (error) {
+      console.error('Error respondiendo cotización de larga distancia:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
+  async cancelarCotizacionLargaDistancia(req: AuthenticatedRequest, res: Response) {
+    try {
+      const scope = await resolveRemiseriaScope(req);
+      if (!scope) {
+        return res.status(404).json({ success: false, message: 'No se encontró una remisería asociada' });
+      }
+
+      const { id } = req.params;
+      const { motivo } = req.body || {};
+
+      const cotizacion = await prisma.cotizacionLargaDistancia.findUnique({
+        where: { id },
+      });
+
+      if (!cotizacion || cotizacion.remiseriaId !== scope.remiseriaId) {
+        return res.status(404).json({ success: false, message: 'Cotización no encontrada' });
+      }
+
+      const motivoFinal = motivo && String(motivo).trim()
+        ? String(motivo).trim()
+        : 'Cotización cancelada por el coordinador';
+
+      const updated = await prisma.cotizacionLargaDistancia.update({
+        where: { id },
+        data: {
+          estado: 'CANCELADA',
+          notasCoordinador: motivoFinal,
+          coordinadorId: req.user?.id || null,
+        },
+      });
+
+      try {
+        const { getIO } = await import('../lib/socket');
+        getIO().to(scope.remiseriaId).emit('cotizacion_larga_distancia_respondida', {
+          cotizacionId: updated.id,
+          remiseriaId: updated.remiseriaId,
+          clienteId: updated.clienteId,
+          canal: updated.canal,
+          estado: 'CANCELADA',
+          precioAsignado: null,
+          notasCoordinador: motivoFinal,
+          origen: updated.origen,
+          destino: updated.destino,
+          distanciaKm: updated.distanciaKm,
+        });
+      } catch {}
+
+      if (updated.canal === 'WHATSAPP' && updated.clienteTelefono) {
+        try {
+          const { whatsappService } = await import('../services/whatsappService');
+          await whatsappService.enviarTexto(
+            updated.clienteTelefono,
+            `❌ *Solicitud de viaje cancelada*\n\nLa central no pudo confirmar el viaje (${updated.origen} ➔ ${updated.destino}).\nMotivo: ${motivoFinal}\n\nPodés comunicarte con nuestros teléfonos fijos (2346-427637 / 2346-433000) o escribirnos *MENU* para otro pedido.`
+          );
+        } catch {}
+      } else if (updated.canal === 'APP' && updated.clienteId) {
+        try {
+          const { pushNotificationService } = await import('../services/pushNotificationService');
+          pushNotificationService
+            .enviarACliente(updated.clienteId, {
+              title: 'Cotización cancelada por la central',
+              body: `${updated.origen} ➔ ${updated.destino}: ${motivoFinal}`,
+              url: '/cliente/app',
+              tag: `cotizacion-cancel-${updated.id}`,
+            })
+            .catch(() => {});
+        } catch {}
+      }
+
+      return res.json({
+        success: true,
+        data: updated,
+        message: 'Cotización cancelada.',
+      });
+    } catch (error) {
+      console.error('Error cancelando cotización de larga distancia:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
 };

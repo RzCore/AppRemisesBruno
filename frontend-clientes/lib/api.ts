@@ -32,7 +32,9 @@ import {
   CreateArtEmpresaData,
   UpdateArtEmpresaData,
   FacturacionArtResponse,
-  CrearViajeArtData
+  CrearViajeArtData,
+  CotizacionLargaDistanciaCliente,
+  ChoferBloqueadoCliente
 } from '@/types';
 
 export const getApiBaseUrl = (): string => {
@@ -150,6 +152,7 @@ api.interceptors.response.use(
       (reqUrl.includes('/disponibilidad') ||
         reqUrl.includes('/mi-estado') ||
         reqUrl.includes('/cliente/viajes') ||
+        reqUrl.includes('/cotizaciones-larga-distancia/') ||
         reqUrl.includes('/tracking/'));
 
     if (
@@ -746,18 +749,6 @@ export const choferService = {
       return {
         success: false,
         message: error.response?.data?.message || error.response?.data?.error || 'Error al controlar espera',
-      };
-    }
-  },
-
-  enviarMensajeChat: async (viajeId: string, texto: string): Promise<ApiResponse<any>> => {
-    try {
-      const response = await api.post(`/choferes/viajes/${viajeId}/chat`, { texto });
-      return handleApiResponse<any>(response);
-    } catch (error: any) {
-      return {
-        success: false,
-        message: error.response?.data?.message || error.response?.data?.error || 'Error al enviar mensaje',
       };
     }
   },
@@ -1841,8 +1832,20 @@ export const clienteService = {
       const response = await api.post('/cliente/reservas', data);
       return handleApiResponse<ReservaCliente>(response);
     } catch (error: any) {
+      const code = error.response?.data?.code;
+      const backendMsg = error.response?.data?.error || error.response?.data?.message;
+      if (code === 'REQUIERE_COTIZACION_COORDINADOR' || code === 'COTIZACION_RUTA_NO_COINCIDE') {
+        return {
+          success: false,
+          code,
+          message:
+            backendMsg ||
+            'Este viaje de 20 km o más requiere cotización previa del coordinador.',
+        };
+      }
       return {
         success: false,
+        code,
         message: formatEmergencyError(error, 'confirmar tu reserva', true),
       };
     }
@@ -1940,15 +1943,56 @@ export const clienteService = {
     }
   },
 
-  // Chat rápido / mensajería predefinida
-  enviarMensajeChat: async (viajeId: string, texto: string): Promise<ApiResponse<any>> => {
+  // Obtener estado de cotización de larga distancia (>= 20 km)
+  getCotizacionLargaDistancia: async (id: string): Promise<ApiResponse<CotizacionLargaDistanciaCliente>> => {
     try {
-      const response = await api.post(`/cliente/viajes/${viajeId}/chat`, { texto });
-      return handleApiResponse<any>(response);
+      const response = await api.get(`/cliente/cotizaciones-larga-distancia/${id}`);
+      return handleApiResponse<CotizacionLargaDistanciaCliente>(response);
     } catch (error: any) {
       return {
         success: false,
-        message: formatEmergencyError(error, 'enviar el mensaje', false),
+        message: error.response?.data?.message || error.response?.data?.error || 'Error al consultar cotización',
+      };
+    }
+  },
+
+  // Choferes bloqueados por el pasajero ("No volver a mandar este chofer")
+  getChoferesBloqueados: async (): Promise<ApiResponse<ChoferBloqueadoCliente[]>> => {
+    try {
+      const response = await api.get('/cliente/choferes-bloqueados');
+      return handleApiResponse<ChoferBloqueadoCliente[]>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.response?.data?.error || 'Error al cargar choferes bloqueados',
+      };
+    }
+  },
+
+  bloquearChofer: async (data: {
+    choferId: string;
+    viajeOrigenId?: string;
+    motivo?: string;
+  }): Promise<ApiResponse<ChoferBloqueadoCliente>> => {
+    try {
+      const response = await api.post('/cliente/choferes-bloqueados', data);
+      return handleApiResponse<ChoferBloqueadoCliente>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.response?.data?.error || 'Error al bloquear chofer',
+      };
+    }
+  },
+
+  desbloquearChofer: async (choferId: string): Promise<ApiResponse<{ removed: boolean }>> => {
+    try {
+      const response = await api.delete(`/cliente/choferes-bloqueados/${choferId}`);
+      return handleApiResponse<{ removed: boolean }>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.response?.data?.error || 'Error al desbloquear chofer',
       };
     }
   },

@@ -685,16 +685,6 @@ export default function ClientePerfilPage() {
                 </p>
               </div>
             </div>
-
-            {!isEditing && (
-              <button
-                onClick={() => setIsEditing(true)}
-                className="flex items-center space-x-1.5 px-3.5 py-2 bg-primary-600 text-white rounded-xl hover:bg-primary-700 transition-all font-semibold text-xs shadow-xs"
-              >
-                <Edit className="h-3.5 w-3.5" />
-                <span>Editar Datos</span>
-              </button>
-            )}
           </div>
         </div>
       </div>
@@ -1059,10 +1049,21 @@ export default function ClientePerfilPage() {
 
         {/* TARJETA 4: INFORMACIÓN PERSONAL */}
         <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 transition-colors">
-          <div className="px-6 py-4 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between">
+          <div className="px-6 py-4 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-gray-900 dark:text-white">Información Personal</h2>
-            {!isEditing && (
-              <span className="text-xs text-gray-400 dark:text-slate-400">Solo lectura</span>
+            {!isEditing ? (
+              <button
+                type="button"
+                onClick={() => setIsEditing(true)}
+                className="flex items-center space-x-1.5 px-3.5 py-2 bg-primary-600 text-white rounded-xl hover:bg-primary-700 transition-all font-semibold text-xs shadow-xs"
+              >
+                <Edit className="h-3.5 w-3.5" />
+                <span>Editar datos</span>
+              </button>
+            ) : (
+              <span className="text-xs font-semibold text-primary-600 dark:text-primary-400">
+                Editando
+              </span>
             )}
           </div>
 
