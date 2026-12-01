@@ -69,6 +69,53 @@ export function isSharedLocationText(text?: string | null, detallado?: string | 
   return Boolean(extractCoordsFromLocation(text, detallado));
 }
 
+const REGIONAL_CITY_ONLY_REGEX =
+  /^(bragado|alberti|suipacha|moquehu[aá]|gorostiaga|chacabuco|25\s+de\s+mayo|9\s+de\s+julio|jun[ií]n|luj[aá]n|mercedes|saladillo|lobos|navarro|roque\s+p[eé]rez|la\s+plata|ezeiza|caba|capital\s+federal|retiro|aeroparque)$/i;
+
+/**
+ * Indica si el texto ingresado representa explícitamente un pin GPS / enlace de mapa / par de coordenadas
+ * (en cuyo caso conviene navegar por coordenadas exactas y no por texto).
+ */
+export function isExplicitGpsPinText(text?: string | null): boolean {
+  const trimmed = (text || '').trim();
+  if (!trimmed) return true;
+  if (/ubicaci[oó]n\s*gps|destino\s*gps|mi\s*ubicaci[oó]n|google\.com\/maps|maps\.google|maps\.app\.goo\.gl/i.test(trimmed)) {
+    return true;
+  }
+  return Boolean(extractCoordsFromLocation(trimmed, null));
+}
+
+/**
+ * Devuelve el destino óptimo para navegación externa (Google Maps / Waze):
+ * - Si el punto es un pin GPS compartido (sin calle escrita), usa lat,lng.
+ * - Si es una dirección con calle/altura (ej: "Junín 15, Chivilcoy"), preserva el texto
+ *   de la dirección (agregando Chivilcoy si faltaba ciudad) para evitar que lat/lng de esquina
+ *   haga snap a una calle transversal (ej: Av. Sarmiento 364).
+ */
+export function resolveNavigationTarget(
+  text?: string | null,
+  detallado?: string | null
+): string {
+  const trimmed = (text || '').trim();
+  const coords = extractCoordsFromLocation(trimmed, detallado);
+
+  if (isExplicitGpsPinText(trimmed)) {
+    return coords ? `${coords.lat},${coords.lng}` : trimmed;
+  }
+
+  if (
+    !trimmed.includes(',') &&
+    !/chivilcoy|buenos\s+aires|argentina|caba|capital\s+federal|ezeiza|aeroparque/i.test(trimmed)
+  ) {
+    if (REGIONAL_CITY_ONLY_REGEX.test(trimmed)) {
+      return `${trimmed}, Buenos Aires, Argentina`;
+    }
+    return `${trimmed}, Chivilcoy, Buenos Aires, Argentina`;
+  }
+
+  return trimmed;
+}
+
 /**
  * Construye una URL de Google Maps lista para abrir en navegador o app nativa de Maps.
  */
@@ -77,8 +124,7 @@ export function buildGoogleMapsUrl(
   detallado?: string | null,
   mode: 'dir' | 'search' = 'dir'
 ): string {
-  const coords = extractCoordsFromLocation(text, detallado);
-  const query = coords ? `${coords.lat},${coords.lng}` : (text || '').trim();
+  const query = resolveNavigationTarget(text, detallado);
   if (!query) return 'https://www.google.com/maps';
 
   if (mode === 'search') {

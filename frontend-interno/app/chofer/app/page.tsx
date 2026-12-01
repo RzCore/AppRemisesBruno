@@ -8,8 +8,8 @@ import { useChofer } from '@/contexts/ChoferContext';
 import { toast } from 'react-hot-toast';
 import {
   buildGoogleMapsUrl,
-  extractCoordsFromLocation,
   isSharedLocationText,
+  resolveNavigationTarget,
 } from '@/lib/mapsLinkUtils';
 import {
   MapPin,
@@ -340,12 +340,10 @@ export default function ChoferApp() {
     const direccionObjetivo = esBuscarPasajero ? viajeActual.origen : viajeActual.destino;
     const detalleObjetivo = esBuscarPasajero ? viajeActual.origenDetallado : viajeActual.destinoDetallado;
 
-    const coords = extractCoordsFromLocation(direccionObjetivo, detalleObjetivo);
-    const destinoParam = coords ? `${coords.lat},${coords.lng}` : direccionObjetivo;
-
     if (app === 'google') {
       window.open(buildGoogleMapsUrl(direccionObjetivo, detalleObjetivo, 'dir'), '_blank', 'noopener,noreferrer');
     } else {
+      const destinoParam = resolveNavigationTarget(direccionObjetivo, detalleObjetivo);
       window.open(`https://waze.com/ul?q=${encodeURIComponent(destinoParam)}&navigate=yes`, '_blank', 'noopener,noreferrer');
     }
   };

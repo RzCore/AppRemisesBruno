@@ -307,18 +307,24 @@ export async function searchNominatimCached(rawQuery: string, limit = 5): Promis
       // 1) Coincidencias directas con puntos de interés conocidos de Chivilcoy (ej. UNLu Chivilcoy)
       const knownMatches = buscarLugaresConocidos(queryString);
 
-      const hasCityConstraint =
-        /,/g.test(queryString) ||
-        /chivilcoy|bragado|alberti|suipacha|moquehu[aá]|gorostiaga|chacabuco|25\s+de\s+mayo|9\s+de\s+julio|jun[ií]n|buenos\s+aires|caba|capital\s+federal|federal|ezeiza|retiro|luj[aá]n|mercedes|la\s+plata|saladillo|lobos|navarro|roque\s+p[eé]rez|san\s+andres\s+de\s+giles|aeroparque/i.test(
-          queryString
-        );
-      const mencionaChivilcoy = /chivilcoy/i.test(queryString);
-      const viewboxParam = !hasCityConstraint || mencionaChivilcoy ? 'viewbox=-60.55,-34.55,-59.35,-35.20' : '';
-
-      // Extraer altura / número de calle si el usuario lo ingresó (ej: "Sarmiento 340")
+      // Extraer altura / número de calle si el usuario lo ingresó (ej: "Sarmiento 340", "Junin 15")
       const houseNumMatch = queryString.match(/^(.*?)\s+(\d{1,5})(?:\s*,.*)?$/);
       const streetOnly = houseNumMatch ? houseNumMatch[1].trim() : '';
       const typedHouseNumber = houseNumMatch ? houseNumMatch[2] : undefined;
+
+      // Calles céntricas de Chivilcoy homónimas a ciudades (ej: "Junín 15", "25 de Mayo 300", "Alberti 120")
+      // NO deben interpretarse como viaje interurbano cuando incluyen altura sin coma/provincia.
+      const mentionsRegionalCityOrContext =
+        /,/g.test(queryString) ||
+        /chivilcoy|buenos\s+aires|caba|capital\s+federal|federal|ezeiza|retiro|aeroparque/i.test(queryString) ||
+        (!typedHouseNumber &&
+          /bragado|alberti|suipacha|moquehu[aá]|gorostiaga|chacabuco|25\s+de\s+mayo|9\s+de\s+julio|jun[ií]n|luj[aá]n|mercedes|la\s+plata|saladillo|lobos|navarro|roque\s+p[eé]rez|san\s+andres\s+de\s+giles/i.test(
+            queryString
+          ));
+
+      const hasCityConstraint = mentionsRegionalCityOrContext;
+      const mencionaChivilcoy = /chivilcoy/i.test(queryString);
+      const viewboxParam = !hasCityConstraint || mencionaChivilcoy ? 'viewbox=-60.55,-34.55,-59.35,-35.20' : '';
 
       // Si el usuario escribió solo el nombre de una localidad bonaerense (ej. "Bragado"),
       // agregar ", Buenos Aires, Argentina" para evitar confusiones con calles homónimas en Chivilcoy.

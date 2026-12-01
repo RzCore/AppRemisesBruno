@@ -6166,20 +6166,26 @@ export const choferController = {
       if ((precio === undefined || precio === null || Number(precio) <= 0) && destinoStr) {
         try {
           const { calcularPrecioViaje } = await import('./clienteController');
-          let latO: number | undefined;
-          let lonO: number | undefined;
-          let latD: number | undefined;
-          let lonD: number | undefined;
-          if (origenDetallado && String(origenDetallado).includes(',')) {
-            const p = String(origenDetallado).split(',');
-            latO = parseFloat(p[0]);
-            lonO = parseFloat(p[1]);
-          }
-          if (destinoDetallado && String(destinoDetallado).includes(',')) {
-            const p = String(destinoDetallado).split(',');
-            latD = parseFloat(p[0]);
-            lonD = parseFloat(p[1]);
-          }
+          const parseDetCoords = (raw?: any): { lat?: number; lon?: number } => {
+            if (!raw) return {};
+            const str = String(raw).trim();
+            if (str.startsWith('{')) {
+              try {
+                const parsed = JSON.parse(str);
+                const lat = Number(parsed?.lat ?? parsed?.latitude);
+                const lon = Number(parsed?.lng ?? parsed?.lon ?? parsed?.longitude);
+                if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
+              } catch {}
+            } else if (str.includes(',')) {
+              const p = str.split(',');
+              const lat = parseFloat(p[0]);
+              const lon = parseFloat(p[1]);
+              if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
+            }
+            return {};
+          };
+          const { lat: latO, lon: lonO } = parseDetCoords(origenDetallado);
+          const { lat: latD, lon: lonD } = parseDetCoords(destinoDetallado);
           const cot = await calcularPrecioViaje(String(origen).trim(), destinoStr, latO, lonO, latD, lonD);
           if (cot.precio > 0) precioFinal = cot.precio;
           distanciaKm = cot.distanciaKm || 0;

@@ -7,6 +7,7 @@ import 'leaflet/dist/leaflet.css';
 import '../styles/leaflet.css';
 import { MAP_CONFIG } from '@/lib/mapConfig';
 import { coordinadorDashboardService, getApiBaseUrl } from '@/lib/api';
+import { buildGoogleMapsUrl, resolveNavigationTarget } from '@/lib/mapsLinkUtils';
 import { Navigation, Clock, Compass, ExternalLink } from 'lucide-react';
 
 // Fix para los iconos por defecto de Leaflet en Next.js
@@ -259,13 +260,14 @@ export default function ChoferRouteMap({ origen, destino, estado }: ChoferRouteM
     origenCoords || destinoCoords || MAP_CONFIG.DEFAULT_CENTER;
 
   const abrirNavegacionExterna = () => {
-    const destQuery = encodeURIComponent(destino);
-    const origQuery = encodeURIComponent(origen);
-    const url =
-      estado === 'ACEPTADO'
-        ? `https://www.google.com/maps/dir/?api=1&destination=${origQuery}&travelmode=driving`
-        : `https://www.google.com/maps/dir/?api=1&origin=${origQuery}&destination=${destQuery}&travelmode=driving`;
-    window.open(url, '_blank');
+    if (estado === 'ACEPTADO') {
+      window.open(buildGoogleMapsUrl(origen, null, 'dir'), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const origQuery = encodeURIComponent(resolveNavigationTarget(origen));
+    const destQuery = encodeURIComponent(resolveNavigationTarget(destino));
+    const url = `https://www.google.com/maps/dir/?api=1&origin=${origQuery}&destination=${destQuery}&travelmode=driving`;
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   return (
