@@ -455,7 +455,7 @@ async function geocodeAddressInternal(query: string): Promise<{ lat: number; lon
   }
 }
 
-async function resolveRemiseriaScope(req: AuthenticatedRequest): Promise<{
+export async function resolveRemiseriaScope(req: AuthenticatedRequest): Promise<{
   remiseriaId: string;
   remiseria: any;
   userEmail: string;

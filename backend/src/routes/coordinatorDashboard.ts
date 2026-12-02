@@ -2,6 +2,7 @@ import express from 'express';
 import { coordinatorDashboardController } from '../controllers/coordinatorDashboardController';
 import { liquidacionController } from '../controllers/liquidacionController';
 import { clienteAccesoController } from '../controllers/clienteAccesoController';
+import { tablaChoferesController } from '../controllers/tablaChoferesController';
 import { authenticateToken, requireRoles } from '../middleware/auth';
 
 const router = express.Router();
@@ -74,6 +75,10 @@ router.get('/reportes-metricas', coordinatorDashboardController.getReportesMetri
 // Despacho Óptimo por Lotes (Batch Matching tipo Uber)
 router.get('/despacho-optimo', coordinatorDashboardController.getDespachoOptimo);
 router.post('/despacho-optimo/aplicar', coordinatorDashboardController.aplicarDespachoOptimo);
+
+// Orden manual de la tabla de choferes libres
+router.get('/tabla-choferes', tablaChoferesController.obtener);
+router.put('/tabla-choferes/orden', tablaChoferesController.guardarOrden);
 
 // Acceso del cliente a la app: ver estado, corregir correo o resetear PIN
 router.get('/clientes/acceso/:dni', clienteAccesoController.consultarAcceso);

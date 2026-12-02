@@ -5475,11 +5475,14 @@ export const choferController = {
         });
       }
 
+      // Si ya estaba en la parada conserva su lugar (p. ej. al reabrir la app);
+      // si no, entra al final de la cola.
       await prisma.chofer.update({
         where: { id: choferId },
         data: {
           enParadaVirtual: true,
-          paradaVirtualIngreso: new Date(),
+          paradaVirtualIngreso:
+            chofer.enParadaVirtual && chofer.paradaVirtualIngreso ? chofer.paradaVirtualIngreso : new Date(),
         },
       });
 

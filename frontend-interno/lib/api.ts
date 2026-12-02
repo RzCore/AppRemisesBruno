@@ -1874,6 +1874,25 @@ export const coordinadorDashboardService = {
     }
   },
 
+  // Tabla de choferes libres: ver el orden actual y acomodarlo a mano
+  obtenerTablaChoferes: async (): Promise<ApiResponse<any[]>> => {
+    try {
+      const response = await api.get('/coordinator-dashboard/tabla-choferes');
+      return response.data;
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'No se pudo cargar la tabla' };
+    }
+  },
+
+  guardarOrdenTablaChoferes: async (choferIds: string[]): Promise<ApiResponse<any[]>> => {
+    try {
+      const response = await api.put('/coordinator-dashboard/tabla-choferes/orden', { choferIds });
+      return response.data;
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'No se pudo guardar el orden' };
+    }
+  },
+
   // Acceso del pasajero a la app: consultar, corregir correo o resetear PIN
   consultarAccesoCliente: async (dni: string): Promise<ApiResponse<any>> => {
     try {
