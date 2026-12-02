@@ -405,3 +405,38 @@ export async function sendViajeAsignadoEmail(
     return false;
   }
 }
+
+/**
+ * Envía al pasajero el código de 6 dígitos para crear un PIN nuevo en la App de Clientes.
+ */
+export async function sendClientePinResetCode(to: string, nombre: string, codigo: string): Promise<void> {
+  const resend = getResendClient();
+  const nombreSeguro = String(nombre || 'Pasajero').replace(/[<>&"]/g, '');
+  const { error } = await resend.emails.send({
+    from: getSender(),
+    to: [to],
+    subject: `Tu código para crear un PIN nuevo: ${codigo}`,
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; background: #f8fafc; padding: 32px 16px;">
+        <div style="background: #ffffff; border-radius: 16px; padding: 32px 28px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); text-align: center;">
+          <img src="https://www.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="72" height="72" style="display: block; margin: 0 auto 12px auto; border-radius: 14px;" />
+          <h2 style="margin: 0 0 8px; color: #0f172a; font-size: 20px;">Hola ${nombreSeguro}</h2>
+          <p style="margin: 0 0 20px; color: #475569; font-size: 15px; line-height: 1.5;">
+            Pediste crear un PIN nuevo para entrar a la app de <strong>Remises Bruno</strong>. Ingresá este código en la app:
+          </p>
+          <div style="display: inline-block; background: #ecfdf5; border: 2px solid #10b981; border-radius: 12px; padding: 14px 28px; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #065f46;">
+            ${codigo}
+          </div>
+          <p style="margin: 20px 0 0; color: #94a3b8; font-size: 13px; line-height: 1.5;">
+            El código vence en 15 minutos. Si no lo pediste vos, ignorá este correo: tu PIN actual sigue funcionando.
+          </p>
+        </div>
+      </div>
+    `,
+  });
+
+  if (error) {
+    console.error('Error enviando código de PIN a cliente:', error);
+    throw new Error(`Error al enviar email: ${error.message}`);
+  }
+}

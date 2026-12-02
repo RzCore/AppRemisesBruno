@@ -32,7 +32,7 @@ const COOKIE_USER_KEY = 'bruno_cliente_user';
 const COOKIE_TOKEN_KEY = 'bruno_cliente_access_token';
 const COOKIE_REFRESH_KEY = 'bruno_cliente_refresh_token';
 
-function setClientDomainCookie(name: string, value: string, days = 30) {
+function setClientDomainCookie(name: string, value: string, days = 90) {
   if (typeof document === 'undefined') return;
   const hostname = window.location.hostname.toLowerCase();
   let domainPart = '';

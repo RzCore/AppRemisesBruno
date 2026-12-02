@@ -819,7 +819,7 @@ export default function ClientePerfilPage() {
                   Mi PIN de Ingreso (4 dígitos)
                 </h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">
-                  Creá o cambiá tu clave numérica para entrar rápido con tu DNI o celular sin esperar código de WhatsApp
+                  Cambiá tu PIN numérico para entrar con tu DNI. No vence nunca.
                 </p>
               </div>
             </div>

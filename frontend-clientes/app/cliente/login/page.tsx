@@ -7,342 +7,493 @@ import { clienteAuthService } from '@/lib/api';
 import LogoBruno from '@/components/LogoBruno';
 import ThemeToggle from '@/components/ThemeToggle';
 import InstallAppButton from '@/components/InstallAppButton';
+import { TELEFONOS_FIJOS, WHATSAPP_REMISERIA } from '@/lib/constants/telefonos';
 import { toast } from 'react-hot-toast';
-import {
-  User,
-  Phone,
-  ShieldCheck,
-  ArrowRight,
-  MessageSquare,
-  Lock,
-  RotateCcw,
-  Sparkles,
-  CheckCircle,
-  HelpCircle,
-  ArrowLeft
-} from 'lucide-react';
-import Link from 'next/link';
+import { ArrowRight, ArrowLeft, Sparkles, Mail, RotateCcw, MessageCircle, Phone, Eye, EyeOff } from 'lucide-react';
 
 const soloNumeros = (val: string) => val.replace(/\D/g, '');
 const soloLetras = (val: string) =>
   val.replace(/[^a-zA-ZáéíóúÁÉÍÓÚàèìòùÀÈÌÒÙäëïöüÄËÏÖÜâêîôûÂÊÎÔÛãõÃÕçÇñÑ\s'´¨-]/g, '');
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+// DNI → PIN (cuenta con PIN) | ACTIVAR (cuenta cargada sin PIN) | REGISTRO (DNI nuevo)
+// PIN → RECUPERAR (código por correo + PIN nuevo)
+type Paso = 'DNI' | 'PIN' | 'ACTIVAR' | 'REGISTRO' | 'RECUPERAR';
+
+const inputBase =
+  'w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-medium text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all placeholder:text-slate-400 placeholder:font-normal';
+const inputGrande =
+  'w-full text-center py-3.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white font-black focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all placeholder:tracking-normal placeholder:text-sm placeholder:font-normal placeholder:text-slate-400';
+
+function Etiqueta({ children }: { children: React.ReactNode }) {
+  return <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">{children}</label>;
+}
+
+function BotonPrincipal({ loading, disabled, children }: { loading: boolean; disabled?: boolean; children: React.ReactNode }) {
+  return (
+    <button
+      type="submit"
+      disabled={loading || disabled}
+      className="w-full mt-1 py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-sm rounded-2xl shadow-lg shadow-emerald-600/25 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
+    >
+      {loading ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : children}
+    </button>
+  );
+}
+
+function Encabezado({ onVolver, textoVolver, etiqueta }: { onVolver: () => void; textoVolver: string; etiqueta: string }) {
+  return (
+    <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-slate-800">
+      <button
+        type="button"
+        onClick={onVolver}
+        className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center gap-1 font-semibold"
+      >
+        <ArrowLeft className="w-3.5 h-3.5" />
+        <span>{textoVolver}</span>
+      </button>
+      <span className="text-[11px] font-bold font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-lg">
+        {etiqueta}
+      </span>
+    </div>
+  );
+}
+
+/** Campos de PIN nuevo (dos veces) con opción de mostrarlo */
+function CamposPinNuevo({
+  pin,
+  setPin,
+  pin2,
+  setPin2,
+}: {
+  pin: string;
+  setPin: (v: string) => void;
+  pin2: string;
+  setPin2: (v: string) => void;
+}) {
+  const [ver, setVer] = useState(false);
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <div>
+        <Etiqueta>Elegí tu PIN *</Etiqueta>
+        <div className="relative">
+          <input
+            type={ver ? 'text' : 'password'}
+            inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={6}
+            required
+            value={pin}
+            onChange={(e) => setPin(soloNumeros(e.target.value).slice(0, 6))}
+            placeholder="4 a 6 números"
+            className={`${inputBase} font-bold pr-9`}
+          />
+          <button
+            type="button"
+            onClick={() => setVer(!ver)}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+            aria-label={ver ? 'Ocultar PIN' : 'Mostrar PIN'}
+          >
+            {ver ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </button>
+        </div>
+      </div>
+      <div>
+        <Etiqueta>Repetí el PIN *</Etiqueta>
+        <input
+          type={ver ? 'text' : 'password'}
+          inputMode="numeric"
+          pattern="[0-9]*"
+          maxLength={6}
+          required
+          value={pin2}
+          onChange={(e) => setPin2(soloNumeros(e.target.value).slice(0, 6))}
+          placeholder="Otra vez"
+          className={`${inputBase} font-bold`}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Correo ingresado dos veces, para asegurarnos de que sea el que usa */
+function CamposEmail({
+  email,
+  setEmail,
+  email2,
+  setEmail2,
+}: {
+  email: string;
+  setEmail: (v: string) => void;
+  email2: string;
+  setEmail2: (v: string) => void;
+}) {
+  return (
+    <>
+      <div>
+        <Etiqueta>Correo electrónico *</Etiqueta>
+        <input
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          required
+          maxLength={120}
+          value={email}
+          onChange={(e) => setEmail(e.target.value.trim())}
+          placeholder="tucorreo@gmail.com"
+          className={inputBase}
+        />
+      </div>
+      <div>
+        <Etiqueta>Repetí tu correo *</Etiqueta>
+        <input
+          type="email"
+          inputMode="email"
+          autoComplete="off"
+          autoCapitalize="none"
+          required
+          maxLength={120}
+          value={email2}
+          onChange={(e) => setEmail2(e.target.value.trim())}
+          onPaste={(e) => e.preventDefault()}
+          placeholder="Escribilo de nuevo"
+          className={inputBase}
+        />
+        <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 leading-relaxed">
+          Lo usamos solo si algún día olvidás tu PIN.
+        </p>
+      </div>
+    </>
+  );
+}
+
+function AyudaRemiseria({ dni }: { dni: string }) {
+  const texto = encodeURIComponent(`Hola, no puedo entrar a la app de pasajeros. Mi DNI es ${dni}.`);
+  return (
+    <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-center space-y-2">
+      <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+        ¿No te llega el correo o ya no usás ese correo? Escribinos y lo corregimos.
+      </p>
+      {WHATSAPP_REMISERIA ? (
+        <a
+          href={`https://wa.me/${WHATSAPP_REMISERIA}?text=${texto}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline"
+        >
+          <MessageCircle className="w-4 h-4" />
+          Escribir a la remisería por WhatsApp
+        </a>
+      ) : (
+        <div className="flex justify-center gap-3">
+          {TELEFONOS_FIJOS.map((t) => (
+            <a
+              key={t.tel}
+              href={`tel:${t.tel}`}
+              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline"
+            >
+              <Phone className="w-3.5 h-3.5" />
+              {t.display}
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function ClienteLoginPage() {
   const router = useRouter();
   const { user, login } = useAuth();
 
-  // Estados del flujo de ingreso
-  // 'IDENTIFICADOR': paso 1 (DNI o Teléfono)
-  // 'PIN': paso 2a (ingresar PIN de 4 dígitos)
-  // 'OTP_WHATSAPP': paso 2b (código de 4 dígitos recibido por WhatsApp)
-  // 'REGISTRO_EXPRESS': paso nuevo cliente (no encontrado en la base)
-  const [paso, setPaso] = useState<'IDENTIFICADOR' | 'PIN' | 'OTP_WHATSAPP' | 'REGISTRO_EXPRESS'>('IDENTIFICADOR');
-
-  const [identificador, setIdentificador] = useState('');
-  const [pin, setPin] = useState('');
-  const [codigoOtp, setCodigoOtp] = useState('');
-  const [telefonoEnmascarado, setTelefonoEnmascarado] = useState('');
+  const [paso, setPaso] = useState<Paso>('DNI');
   const [loading, setLoading] = useState(false);
 
-  // Datos para registro express si no está registrado
-  const [nuevoNombre, setNuevoNombre] = useState('');
-  const [nuevoApellido, setNuevoApellido] = useState('');
-  const [nuevoDni, setNuevoDni] = useState('');
-  const [nuevoTelefono, setNuevoTelefono] = useState('');
-  const [nuevaDireccion, setNuevaDireccion] = useState('');
-  const [nuevoPin, setNuevoPin] = useState('');
+  const [dni, setDni] = useState('');
+  const [nombreCuenta, setNombreCuenta] = useState('');
+  const [pin, setPin] = useState('');
 
-  // Temporizador de reenvío de código WhatsApp
-  const [cooldownOtp, setCooldownOtp] = useState(0);
+  // PIN nuevo (registro, activación o recuperación)
+  const [pinNuevo, setPinNuevo] = useState('');
+  const [pinNuevo2, setPinNuevo2] = useState('');
+
+  // Correo (registro o activación)
+  const [email, setEmail] = useState('');
+  const [email2, setEmail2] = useState('');
+
+  // Registro
+  const [nombre, setNombre] = useState('');
+  const [apellido, setApellido] = useState('');
+  const [telefono, setTelefono] = useState('');
+  const [direccion, setDireccion] = useState('');
+
+  // Recuperación
+  const [codigo, setCodigo] = useState('');
+  const [emailEnmascarado, setEmailEnmascarado] = useState('');
+  const [cooldown, setCooldown] = useState(0);
+  const [mostrarAyuda, setMostrarAyuda] = useState(false);
 
   useEffect(() => {
-    // Si ya tiene sesión activa de CLIENTE, enviarlo a la app
-    if (user && user.rol === 'CLIENTE') {
-      router.replace('/cliente/app');
-    }
+    if (user && user.rol === 'CLIENTE') router.replace('/cliente/app');
   }, [user, router]);
 
   useEffect(() => {
-    if (cooldownOtp > 0) {
-      const timer = setTimeout(() => setCooldownOtp(cooldownOtp - 1), 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [cooldownOtp]);
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
 
-  // Paso 1: Procesar Identificador (DNI o Celular)
-  const handleContinuarIdentificador = async (e: React.FormEvent) => {
+  const ingresar = (res: any, mensaje: string) => {
+    const payload: any = res.data || res;
+    const userObj = payload?.user;
+    const token = payload?.accessToken || payload?.token;
+    if (res.success && userObj && token) {
+      toast.success(res.message || mensaje, { icon: '🚗' });
+      login(userObj, token, payload?.refreshToken);
+      router.replace('/cliente/app');
+      return true;
+    }
+    return false;
+  };
+
+  const limpiarPinesNuevos = () => {
+    setPinNuevo('');
+    setPinNuevo2('');
+  };
+
+  const validarPinesNuevos = (): boolean => {
+    if (pinNuevo.length < 4) {
+      toast.error('El PIN debe tener entre 4 y 6 números');
+      return false;
+    }
+    if (pinNuevo !== pinNuevo2) {
+      toast.error('Los dos PIN no coinciden');
+      return false;
+    }
+    if (pinNuevo === '123456') {
+      toast.error('Elegí un PIN distinto de 123456');
+      return false;
+    }
+    return true;
+  };
+
+  const validarEmails = (): boolean => {
+    const e1 = email.toLowerCase();
+    if (!EMAIL_REGEX.test(e1)) {
+      toast.error('Revisá el correo: parece incompleto');
+      return false;
+    }
+    if (e1 !== email2.toLowerCase()) {
+      toast.error('Los dos correos no coinciden');
+      return false;
+    }
+    return true;
+  };
+
+  // ---------------------------------------------------------------------------
+  // Paso 1: DNI
+  // ---------------------------------------------------------------------------
+  const handleDni = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanId = soloNumeros(identificador.trim());
-    if (cleanId.length < 7) {
-      toast.error('Por favor ingresá un número de DNI o teléfono válido (al menos 7 dígitos)');
+    if (dni.length < 7 || dni.length > 8) {
+      toast.error('Ingresá tu DNI (7 u 8 números, sin puntos)');
       return;
     }
-
     setLoading(true);
     try {
-      // Intentamos verificar si el cliente ya existe
-      const res = await clienteAuthService.loginCliente(cleanId, '__check_only__');
-      
-      if (res.data?.code === 'CLIENTE_NO_ENCONTRADO') {
-        // Cliente nuevo -> derivar a Registro Express
-        if (cleanId.length === 7 || cleanId.length === 8) {
-          setNuevoDni(cleanId);
-          setNuevoTelefono('');
-        } else {
-          setNuevoTelefono(cleanId);
-          setNuevoDni('');
-        }
-        setPaso('REGISTRO_EXPRESS');
-        toast('¡Bienvenido! Completá tus datos para empezar a viajar.', { icon: '👋' });
-      } else {
-        // Cliente existe -> mostrar opción de PIN o solicitar código
-        setPaso('PIN');
+      const res = await clienteAuthService.estadoCuenta(dni);
+      if (!res.success) {
+        toast.error(res.message || 'No pudimos consultar tu DNI');
+        return;
       }
-    } catch {
-      setPaso('PIN');
+      const estado = res.data?.estado;
+      setNombreCuenta(res.data?.nombre || '');
+      setPin('');
+      limpiarPinesNuevos();
+      setMostrarAyuda(false);
+      if (estado === 'CON_PIN') setPaso('PIN');
+      else if (estado === 'SIN_PIN') setPaso('ACTIVAR');
+      else setPaso('REGISTRO');
     } finally {
       setLoading(false);
     }
   };
 
-  // Paso 2a: Ingresar con PIN de 4 dígitos
-  const handleLoginConPin = async (e: React.FormEvent) => {
+  // ---------------------------------------------------------------------------
+  // Paso 2a: PIN
+  // ---------------------------------------------------------------------------
+  const handlePin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!pin || pin.length < 4) {
-      toast.error('El PIN debe tener 4 dígitos numéricos');
+    if (pin.length < 4) {
+      toast.error('Ingresá tu PIN');
       return;
     }
-
     setLoading(true);
     try {
-      const res = await clienteAuthService.loginCliente(identificador, pin);
-      const payload: any = res.data || res;
-      const userObj = payload?.user || (res as any)?.user;
-      const token = payload?.accessToken || payload?.token || (res as any)?.token;
-      const refreshToken = payload?.refreshToken || (res as any)?.refreshToken;
-
-      if (res.success && userObj && token) {
-        toast.success(res.message || '¡Bienvenido a Remises Bruno!', { icon: '🚗' });
-        login(userObj, token, refreshToken);
-        router.replace('/cliente/app');
-      } else {
-        toast.error(res.message || 'PIN incorrecto. Podés ingresar solicitando un código por WhatsApp.');
+      const res = await clienteAuthService.loginCliente(dni, pin);
+      if (ingresar(res, '¡Bienvenido!')) return;
+      const code = res.data?.code;
+      if (code === 'SIN_PIN') {
+        setPaso('ACTIVAR');
+        return;
       }
-    } catch {
-      toast.error('Error al iniciar sesión');
+      setPin('');
+      toast.error(res.message || 'PIN incorrecto');
     } finally {
       setLoading(false);
     }
   };
 
-  // Solicitar código OTP por WhatsApp
-  const handlePedirCodigoWhatsApp = async () => {
-    if (loading) return;
+  // ---------------------------------------------------------------------------
+  // Paso 2b: cuenta existente sin PIN → correo + PIN
+  // ---------------------------------------------------------------------------
+  const handleActivar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validarEmails() || !validarPinesNuevos()) return;
     setLoading(true);
     try {
-      const res = await clienteAuthService.solicitarCodigo(identificador);
-      if (res.success) {
-        setTelefonoEnmascarado(res.data?.telefonoEnmascarado || '');
-        setCooldownOtp(60);
-        setPaso('OTP_WHATSAPP');
-        toast.success(res.message || 'Código enviado a tu WhatsApp', { icon: '💬', duration: 5000 });
-      } else {
-        toast.error(res.message || 'No se pudo enviar el código por WhatsApp');
-      }
-    } catch {
-      toast.error('Error al conectar con WhatsApp');
+      const res = await clienteAuthService.activarCuenta(dni, email.toLowerCase(), pinNuevo);
+      if (ingresar(res, '¡Cuenta activada!')) return;
+      if (res.data?.code === 'YA_TIENE_PIN') setPaso('PIN');
+      toast.error(res.message || 'No pudimos activar la cuenta');
     } finally {
       setLoading(false);
     }
   };
 
-  // Paso 2b: Verificar código OTP de WhatsApp
-  const handleVerificarCodigoOtp = async (e: React.FormEvent) => {
+  // ---------------------------------------------------------------------------
+  // Paso 2c: registro de DNI nuevo
+  // ---------------------------------------------------------------------------
+  const handleRegistro = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!codigoOtp || codigoOtp.length !== 4) {
-      toast.error('Ingresá los 4 dígitos del código');
-      return;
-    }
+    const nom = soloLetras(nombre).trim();
+    const ape = soloLetras(apellido).trim();
+    if (nom.length < 2) return void toast.error('Ingresá tu nombre');
+    if (ape.length < 2) return void toast.error('Ingresá tu apellido');
+    if (telefono.length < 8) return void toast.error('Ingresá tu celular con código de área (ej: 2346551234)');
+    if (!validarEmails() || !validarPinesNuevos()) return;
 
     setLoading(true);
     try {
-      const res = await clienteAuthService.verificarCodigo(identificador, codigoOtp);
-      const payload: any = res.data || res;
-      const userObj = payload?.user || (res as any)?.user;
-      const token = payload?.accessToken || payload?.token || (res as any)?.token;
-      const refreshToken = payload?.refreshToken || (res as any)?.refreshToken;
-
-      if (res.success && userObj && token) {
-        toast.success('¡Identidad verificada exitosamente!', { icon: '✅' });
-        login(userObj, token, refreshToken);
-        router.replace('/cliente/app');
-      } else {
-        toast.error(res.message || 'Código incorrecto o expirado');
-      }
-    } catch {
-      toast.error('Error al verificar código');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Paso 3: Registro Express de nuevo cliente
-  const handleRegistroExpress = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanNom = soloLetras(nuevoNombre).trim();
-    const cleanApe = soloLetras(nuevoApellido).trim();
-
-    if (cleanNom.length < 2) {
-      toast.error('Por favor ingresá tu nombre (solo letras)');
-      return;
-    }
-    if (cleanApe.length < 2) {
-      toast.error('Por favor ingresá tu apellido (solo letras)');
-      return;
-    }
-
-    const cleanD = soloNumeros(nuevoDni);
-    const cleanT = soloNumeros(nuevoTelefono);
-    const cleanP = soloNumeros(nuevoPin);
-
-    if (cleanD.length < 7 || cleanD.length > 8) {
-      toast.error('El DNI debe tener 7 u 8 dígitos numéricos');
-      return;
-    }
-    if (cleanT.length < 8) {
-      toast.error('Por favor ingresá un número de teléfono celular válido');
-      return;
-    }
-    if (cleanP.length > 0 && cleanP.length < 4) {
-      toast.error('Si ingresás un PIN, debe tener al menos 4 dígitos numéricos');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const res = await clienteAuthService.registroExpress({
-        dni: cleanD,
-        nombre: cleanNom,
-        apellido: cleanApe,
-        telefono: cleanT,
-        direccion: nuevaDireccion.trim() || undefined,
-        pin: cleanP || undefined
+      const res = await clienteAuthService.registro({
+        dni,
+        nombre: nom,
+        apellido: ape,
+        telefono,
+        email: email.toLowerCase(),
+        pin: pinNuevo,
+        direccion: direccion.trim() || undefined,
       });
-
-      const payload: any = res.data || res;
-      const userObj = payload?.user || (res as any)?.user;
-      const token = payload?.accessToken || payload?.token || (res as any)?.token;
-      const refreshToken = payload?.refreshToken || (res as any)?.refreshToken;
-
-      if (res.success && userObj && token) {
-        toast.success(res.message || '¡Cuenta creada con éxito!', { icon: '🎉' });
-        login(userObj, token, refreshToken);
-        router.replace('/cliente/app');
-      } else {
-        toast.error(res.message || 'Error al completar el registro');
-      }
-    } catch {
-      toast.error('Error al registrar cuenta');
+      if (ingresar(res, '¡Cuenta creada!')) return;
+      if (res.data?.code === 'DNI_EXISTENTE') setPaso('PIN');
+      toast.error(res.message || 'No pudimos crear la cuenta');
     } finally {
       setLoading(false);
     }
+  };
+
+  // ---------------------------------------------------------------------------
+  // Recuperar PIN por correo
+  // ---------------------------------------------------------------------------
+  const pedirCodigo = async () => {
+    if (loading || cooldown > 0) return;
+    setLoading(true);
+    try {
+      const res = await clienteAuthService.recuperarPin(dni);
+      if (res.success) {
+        setEmailEnmascarado(res.data?.emailEnmascarado || '');
+        setCodigo('');
+        limpiarPinesNuevos();
+        setCooldown(60);
+        setMostrarAyuda(false);
+        setPaso('RECUPERAR');
+        toast.success(res.message || 'Te enviamos un código por correo', { icon: '📧', duration: 5000 });
+      } else {
+        toast.error(res.message || 'No pudimos enviar el código');
+        if (res.data?.code === 'SIN_EMAIL' || res.data?.code === 'EMAIL_NO_ENVIADO') setMostrarAyuda(true);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRestablecer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (codigo.length !== 6) return void toast.error('El código tiene 6 números');
+    if (!validarPinesNuevos()) return;
+    setLoading(true);
+    try {
+      const res = await clienteAuthService.restablecerPin(dni, codigo, pinNuevo);
+      if (ingresar(res, '¡PIN actualizado!')) return;
+      toast.error(res.message || 'No pudimos crear el PIN nuevo');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const volverADni = () => {
+    setPaso('DNI');
+    setPin('');
+    limpiarPinesNuevos();
+    setMostrarAyuda(false);
   };
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-between items-center p-4 selection:bg-emerald-500 selection:text-white transition-colors duration-200">
-      {/* Botón flotante de Modo Oscuro */}
       <div className="absolute top-4 right-4 z-20">
         <ThemeToggle />
       </div>
 
-      {/* Espaciador superior para mantener la tarjeta centrada */}
       <div className="hidden sm:block" aria-hidden="true" />
 
       <div className="w-full max-w-md my-auto bg-white dark:bg-slate-900 rounded-3xl shadow-xl shadow-slate-200/60 dark:shadow-none border border-slate-100 dark:border-slate-800 p-6 sm:p-8 animate-in fade-in zoom-in-95 duration-200">
-        {/* Encabezado con Logo oficial */}
         <div className="flex flex-col items-center text-center mb-6">
           <div className="mb-3 transform hover:scale-105 transition-transform">
             <LogoBruno size={80} />
           </div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-            Remises Bruno
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">
-            Acceso exclusivo para Pasajeros
-          </p>
+          <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Remises Bruno</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Pedí tu remís desde la app</p>
         </div>
 
-        {/* ============================================================== */}
-        {/* PASO 1: Ingreso de DNI o Teléfono                              */}
-        {/* ============================================================== */}
-        {paso === 'IDENTIFICADOR' && (
-          <form onSubmit={handleContinuarIdentificador} className="space-y-4">
+        {/* PASO 1: DNI */}
+        {paso === 'DNI' && (
+          <form onSubmit={handleDni} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
-                Ingresá tu DNI o Número de Celular
+                Ingresá tu DNI
               </label>
-              <div className="relative">
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={15}
-                  autoFocus
-                  required
-                  value={identificador}
-                  onChange={(e) => setIdentificador(soloNumeros(e.target.value).slice(0, 15))}
-                  placeholder="Ej: 35123456 ó 2346551234"
-                  className="w-full pl-4 pr-4 py-3.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white font-bold text-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all placeholder:text-slate-400 placeholder:text-sm placeholder:font-normal"
-                />
-              </div>
+              <input
+                type="tel"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={8}
+                autoFocus
+                required
+                value={dni}
+                onChange={(e) => setDni(soloNumeros(e.target.value).slice(0, 8))}
+                placeholder="Ej: 35123456 (sin puntos)"
+                className={`${inputGrande} text-lg tracking-wider`}
+              />
               <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5 leading-relaxed">
-                Podés ingresar con tu DNI de siempre o tu WhatsApp sin acordarte contraseñas difíciles.
+                Si es tu primera vez, te pedimos tus datos una sola vez.
               </p>
             </div>
-
-            <button
-              type="submit"
-              disabled={loading || !identificador.trim()}
-              className="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-sm rounded-2xl shadow-lg shadow-emerald-600/25 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {loading ? (
-                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              ) : (
-                <>
-                  <span>Continuar</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+            <BotonPrincipal loading={loading} disabled={dni.length < 7}>
+              <span>Continuar</span>
+              <ArrowRight className="w-4 h-4" />
+            </BotonPrincipal>
           </form>
         )}
 
-        {/* ============================================================== */}
-        {/* PASO 2A: Ingreso con PIN de 4 dígitos                          */}
-        {/* ============================================================== */}
+        {/* PASO 2a: PIN */}
         {paso === 'PIN' && (
           <div className="space-y-5 animate-in fade-in duration-200">
-            <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => {
-                  setPin('');
-                  setPaso('IDENTIFICADOR');
-                }}
-                className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center gap-1 font-semibold"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Volver</span>
-              </button>
-              <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-lg">
-                {identificador}
-              </span>
-            </div>
-
-            <form onSubmit={handleLoginConPin} className="space-y-4">
+            <Encabezado onVolver={volverADni} textoVolver="Cambiar DNI" etiqueta={dni} />
+            <form onSubmit={handlePin} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
-                  Ingresá tu PIN de 4 dígitos
+                  {nombreCuenta ? `Hola ${nombreCuenta}, ingresá tu PIN` : 'Ingresá tu PIN'}
                 </label>
                 <input
                   type="password"
@@ -354,263 +505,178 @@ export default function ClienteLoginPage() {
                   value={pin}
                   onChange={(e) => setPin(soloNumeros(e.target.value).slice(0, 6))}
                   placeholder="••••"
-                  className="w-full text-center tracking-[0.5em] py-3.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white font-black text-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all placeholder:tracking-normal placeholder:text-sm"
+                  className={`${inputGrande} text-2xl tracking-[0.5em]`}
                 />
               </div>
-
-              <button
-                type="submit"
-                disabled={loading || pin.length < 4}
-                className="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-sm rounded-2xl shadow-lg shadow-emerald-600/25 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {loading ? (
-                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : (
-                  <>
-                    <span>Ingresar</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
+              <BotonPrincipal loading={loading} disabled={pin.length < 4}>
+                <span>Ingresar</span>
+                <ArrowRight className="w-4 h-4" />
+              </BotonPrincipal>
             </form>
-
-            <div className="relative py-2">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-200 dark:border-slate-800" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-white dark:bg-slate-900 px-3 text-slate-400 font-semibold">
-                  ¿No te acordás el PIN?
-                </span>
-              </div>
-            </div>
 
             <button
               type="button"
-              onClick={handlePedirCodigoWhatsApp}
-              disabled={loading}
-              className="w-full py-3 px-4 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300/40 dark:border-emerald-700/40 font-bold text-xs rounded-2xl transition-all flex items-center justify-center gap-2 cursor-pointer"
+              onClick={pedirCodigo}
+              disabled={loading || cooldown > 0}
+              className="w-full py-3 px-4 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300/40 dark:border-emerald-700/40 font-bold text-xs rounded-2xl transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
-              <MessageSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span>Enviar código de 4 dígitos a mi WhatsApp</span>
+              <Mail className="w-4 h-4" />
+              <span>{cooldown > 0 ? `Olvidé mi PIN (esperá ${cooldown}s)` : 'Olvidé mi PIN'}</span>
             </button>
+
+            {mostrarAyuda && <AyudaRemiseria dni={dni} />}
           </div>
         )}
 
-        {/* ============================================================== */}
-        {/* PASO 2B: Verificación de Código OTP de WhatsApp                */}
-        {/* ============================================================== */}
-        {paso === 'OTP_WHATSAPP' && (
+        {/* PASO 2b: cuenta existente sin PIN */}
+        {paso === 'ACTIVAR' && (
           <div className="space-y-4 animate-in fade-in duration-200">
-            <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setPaso('PIN')}
-                className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center gap-1 font-semibold"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Usar PIN</span>
-              </button>
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                WhatsApp: {telefonoEnmascarado}
-              </span>
-            </div>
-
-            <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 rounded-2xl text-center">
-              <p className="text-xs text-emerald-800 dark:text-emerald-200 font-medium">
-                💬 Te enviamos un código de 4 dígitos por WhatsApp. Ingresalo para entrar:
+            <Encabezado onVolver={volverADni} textoVolver="Cambiar DNI" etiqueta={dni} />
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/60 rounded-2xl">
+              <p className="text-xs text-amber-900 dark:text-amber-200 font-semibold flex items-start gap-1.5">
+                <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>
+                  {nombreCuenta ? `¡Hola ${nombreCuenta}! ` : '¡Hola! '}
+                  Ya viajaste con nosotros. Para usar la app, completá tu correo y elegí un PIN.
+                </span>
               </p>
             </div>
-
-            <form onSubmit={handleVerificarCodigoOtp} className="space-y-4">
-              <div>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={4}
-                  autoFocus
-                  required
-                  value={codigoOtp}
-                  onChange={(e) => setCodigoOtp(e.target.value.replace(/\D/g, ''))}
-                  placeholder="0000"
-                  className="w-full text-center tracking-[0.6em] py-3.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white font-black text-3xl focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all placeholder:tracking-normal placeholder:text-slate-400 placeholder:text-lg"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading || codigoOtp.length !== 4}
-                className="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-sm rounded-2xl shadow-lg shadow-emerald-600/25 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {loading ? (
-                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : (
-                  <>
-                    <span>Confirmar e Ingresar</span>
-                    <CheckCircle className="w-4 h-4" />
-                  </>
-                )}
-              </button>
+            <form onSubmit={handleActivar} className="space-y-3">
+              <CamposEmail email={email} setEmail={setEmail} email2={email2} setEmail2={setEmail2} />
+              <CamposPinNuevo pin={pinNuevo} setPin={setPinNuevo} pin2={pinNuevo2} setPin2={setPinNuevo2} />
+              <BotonPrincipal loading={loading}>
+                <span>Activar y pedir remís</span>
+                <ArrowRight className="w-4 h-4" />
+              </BotonPrincipal>
             </form>
-
-            <div className="text-center pt-2">
-              {cooldownOtp > 0 ? (
-                <p className="text-xs text-slate-400">
-                  Podés pedir otro código en <span className="font-bold text-slate-600 dark:text-slate-300">{cooldownOtp}s</span>
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handlePedirCodigoWhatsApp}
-                  className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reenviar código por WhatsApp</span>
-                </button>
-              )}
-            </div>
           </div>
         )}
 
-        {/* ============================================================== */}
-        {/* PASO 3: Registro Express de Cliente Nuevo                      */}
-        {/* ============================================================== */}
-        {paso === 'REGISTRO_EXPRESS' && (
+        {/* PASO 2c: registro */}
+        {paso === 'REGISTRO' && (
           <div className="space-y-4 animate-in fade-in duration-200">
-            <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setPaso('IDENTIFICADOR')}
-                className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center gap-1 font-semibold"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Cambiar DNI / Celular</span>
-              </button>
-              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-lg">
-                Nuevo Pasajero
-              </span>
-            </div>
-
+            <Encabezado onVolver={volverADni} textoVolver="Cambiar DNI" etiqueta={`Nuevo · ${dni}`} />
             <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/60 rounded-2xl">
               <p className="text-xs text-amber-900 dark:text-amber-200 font-semibold flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
                 ¡Es tu primera vez! Completá tus datos para pedir tu remís:
               </p>
             </div>
-
-            <form onSubmit={handleRegistroExpress} className="space-y-3">
+            <form onSubmit={handleRegistro} className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Nombre *
-                  </label>
+                  <Etiqueta>Nombre *</Etiqueta>
                   <input
                     type="text"
                     autoFocus
                     required
                     maxLength={50}
-                    value={nuevoNombre}
-                    onChange={(e) => setNuevoNombre(soloLetras(e.target.value))}
+                    value={nombre}
+                    onChange={(e) => setNombre(soloLetras(e.target.value))}
                     placeholder="Ej: Juan"
-                    className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-medium text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className={inputBase}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Apellido *
-                  </label>
+                  <Etiqueta>Apellido *</Etiqueta>
                   <input
                     type="text"
                     required
                     maxLength={50}
-                    value={nuevoApellido}
-                    onChange={(e) => setNuevoApellido(soloLetras(e.target.value))}
+                    value={apellido}
+                    onChange={(e) => setApellido(soloLetras(e.target.value))}
                     placeholder="Ej: Pérez"
-                    className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-medium text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className={inputBase}
                   />
                 </div>
               </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    DNI *
-                  </label>
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={8}
-                    required
-                    value={nuevoDni}
-                    onChange={(e) => setNuevoDni(soloNumeros(e.target.value).slice(0, 8))}
-                    placeholder="35123456"
-                    className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Celular (WhatsApp) *
-                  </label>
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={15}
-                    required
-                    value={nuevoTelefono}
-                    onChange={(e) => setNuevoTelefono(soloNumeros(e.target.value).slice(0, 15))}
-                    placeholder="2346551234"
-                    className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
-              </div>
-
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Domicilio (Opcional)
-                </label>
+                <Etiqueta>Celular *</Etiqueta>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={15}
+                  required
+                  value={telefono}
+                  onChange={(e) => setTelefono(soloNumeros(e.target.value).slice(0, 15))}
+                  placeholder="Ej: 2346551234"
+                  className={`${inputBase} font-bold`}
+                />
+              </div>
+              <CamposEmail email={email} setEmail={setEmail} email2={email2} setEmail2={setEmail2} />
+              <CamposPinNuevo pin={pinNuevo} setPin={setPinNuevo} pin2={pinNuevo2} setPin2={setPinNuevo2} />
+              <div>
+                <Etiqueta>Domicilio (opcional)</Etiqueta>
                 <input
                   type="text"
                   maxLength={150}
-                  value={nuevaDireccion}
-                  onChange={(e) => setNuevaDireccion(e.target.value)}
+                  value={direccion}
+                  onChange={(e) => setDireccion(e.target.value)}
                   placeholder="Ej: Av. Soárez 150, Chivilcoy"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-medium text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className={inputBase}
                 />
               </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Creá tu PIN de 4 dígitos (Opcional)
-                </label>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={6}
-                  value={nuevoPin}
-                  onChange={(e) => setNuevoPin(soloNumeros(e.target.value).slice(0, 6))}
-                  placeholder="Ej: 1234 (para entrar siempre rápido)"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full mt-2 py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-sm rounded-2xl shadow-lg shadow-emerald-600/25 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {loading ? (
-                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : (
-                  <>
-                    <span>Crear Cuenta y Pedir Remís</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
+              <BotonPrincipal loading={loading}>
+                <span>Crear cuenta y pedir remís</span>
+                <ArrowRight className="w-4 h-4" />
+              </BotonPrincipal>
             </form>
+          </div>
+        )}
+
+        {/* RECUPERAR PIN */}
+        {paso === 'RECUPERAR' && (
+          <div className="space-y-4 animate-in fade-in duration-200">
+            <Encabezado onVolver={() => setPaso('PIN')} textoVolver="Volver" etiqueta={dni} />
+            <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 rounded-2xl text-center">
+              <p className="text-xs text-emerald-800 dark:text-emerald-200 font-medium">
+                📧 Te enviamos un código de 6 números a <strong>{emailEnmascarado || 'tu correo'}</strong>.
+                <br />
+                Si no lo ves, revisá <strong>Spam</strong> o <strong>Promociones</strong>.
+              </p>
+            </div>
+            <form onSubmit={handleRestablecer} className="space-y-3">
+              <div>
+                <Etiqueta>Código del correo *</Etiqueta>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  autoFocus
+                  required
+                  value={codigo}
+                  onChange={(e) => setCodigo(soloNumeros(e.target.value).slice(0, 6))}
+                  placeholder="000000"
+                  className={`${inputGrande} text-2xl tracking-[0.4em]`}
+                />
+              </div>
+              <CamposPinNuevo pin={pinNuevo} setPin={setPinNuevo} pin2={pinNuevo2} setPin2={setPinNuevo2} />
+              <BotonPrincipal loading={loading} disabled={codigo.length !== 6}>
+                <span>Guardar PIN nuevo e ingresar</span>
+                <ArrowRight className="w-4 h-4" />
+              </BotonPrincipal>
+            </form>
+
+            <div className="text-center">
+              {cooldown > 0 ? (
+                <p className="text-xs text-slate-400">
+                  Podés pedir otro código en <span className="font-bold text-slate-600 dark:text-slate-300">{cooldown}s</span>
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={pedirCodigo}
+                  className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reenviar código</span>
+                </button>
+              )}
+            </div>
+
+            <AyudaRemiseria dni={dni} />
           </div>
         )}
 

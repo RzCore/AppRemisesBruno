@@ -11,6 +11,7 @@ import { useAppTracking } from '@/hooks/useAppTracking';
 import LogoBruno from '@/components/LogoBruno';
 import HelpGuideButton from '@/components/HelpGuideButton';
 import CoordinadorLargaDistanciaModal from '@/components/coordinador/CoordinadorLargaDistanciaModal';
+import AccesoClienteModal from '@/components/coordinador/AccesoClienteModal';
 import { 
   Car, 
   Shield,
@@ -4385,6 +4386,8 @@ export default function CoordinadorDashboard() {
                   <Users className="h-4 w-4" />
                   <span>Gestionar Choferes</span>
                 </Link>
+
+                <AccesoClienteModal />
 
                 <Link 
                   href="/coordinador/cierre"

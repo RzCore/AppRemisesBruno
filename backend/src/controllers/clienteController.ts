@@ -598,6 +598,14 @@ export const updateClientePin = async (req: AuthenticatedRequest, res: Response)
       });
     }
 
+    if (cleanPin === '123456') {
+      return res.status(400).json({
+        success: false,
+        error: 'Elegí un PIN distinto de 123456',
+        message: 'Elegí un PIN distinto de 123456'
+      });
+    }
+
     if (cleanPin !== cleanConfirm) {
       return res.status(400).json({
         success: false,

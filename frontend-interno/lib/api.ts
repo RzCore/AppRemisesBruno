@@ -1874,6 +1874,25 @@ export const coordinadorDashboardService = {
     }
   },
 
+  // Acceso del pasajero a la app: consultar, corregir correo o resetear PIN
+  consultarAccesoCliente: async (dni: string): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.get(`/coordinator-dashboard/clientes/acceso/${encodeURIComponent(dni)}`);
+      return response.data;
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'No se encontró el cliente' };
+    }
+  },
+
+  actualizarAccesoCliente: async (dni: string, data: { email?: string; resetearPin?: boolean }): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.patch(`/coordinator-dashboard/clientes/acceso/${encodeURIComponent(dni)}`, data);
+      return response.data;
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'No se pudo actualizar el cliente' };
+    }
+  },
+
   // 1. Búsqueda predictiva de pasajeros habituales por teléfono o nombre
   searchClientesPredictivo: async (q: string): Promise<ApiResponse<any[]>> => {
     try {

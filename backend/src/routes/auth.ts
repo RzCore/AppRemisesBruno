@@ -9,12 +9,9 @@ import {
   resetPassword,
   changePassword,
   verificarDni,
-  loginCliente,
-  loginChofer,
-  solicitarCodigoCliente,
-  verificarCodigoCliente,
-  registroExpressCliente
+  loginChofer
 } from '../controllers/authController';
+import { clienteAccesoController } from '../controllers/clienteAccesoController';
 import { authenticateToken } from '../middleware/auth';
 import { body } from 'express-validator';
 
@@ -43,11 +40,13 @@ router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);
 router.post('/change-password', authenticateToken, changePassword);
 
-// Rutas exclusivas para login y acceso de Clientes (DNI, Teléfono, PIN o WhatsApp OTP)
-router.post('/cliente/login', loginCliente);
-router.post('/cliente/solicitar-codigo', solicitarCodigoCliente);
-router.post('/cliente/verificar-codigo', verificarCodigoCliente);
-router.post('/cliente/registro-express', registroExpressCliente);
+// Acceso de Clientes: DNI + PIN, recuperación de PIN por correo
+router.post('/cliente/estado', clienteAccesoController.estado);
+router.post('/cliente/login', clienteAccesoController.login);
+router.post('/cliente/registro', clienteAccesoController.registro);
+router.post('/cliente/activar', clienteAccesoController.activar);
+router.post('/cliente/recuperar-pin', clienteAccesoController.recuperarPin);
+router.post('/cliente/restablecer-pin', clienteAccesoController.restablecerPin);
 
 // Ruta exclusiva para login de Choferes solo con número de DNI (sin clave)
 router.post('/chofer/login', loginChofer);

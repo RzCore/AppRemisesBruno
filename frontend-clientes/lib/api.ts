@@ -122,11 +122,14 @@ api.interceptors.response.use(
             refreshToken,
           });
 
-          const { accessToken } = response.data.data;
+          const { accessToken, refreshToken: nuevoRefresh } = response.data.data;
           if (typeof window !== 'undefined' && sessionStorage.getItem('cliente_refreshToken')) {
             sessionStorage.setItem('cliente_accessToken', accessToken);
+            if (nuevoRefresh) sessionStorage.setItem('cliente_refreshToken', nuevoRefresh);
           }
           localStorage.setItem('cliente_accessToken', accessToken);
+          // Sesión deslizante: el backend renueva el refresh token de 90 días en cada uso
+          if (nuevoRefresh) localStorage.setItem('cliente_refreshToken', nuevoRefresh);
 
           originalRequest.headers.Authorization = `Bearer ${accessToken}`;
           return api(originalRequest);
@@ -1219,56 +1222,37 @@ export const appUsageService = {
   }
 };
 
-// Servicios para clientes (registro y perfil)
-export const clienteAuthService = {
-  loginCliente: async (identificador: string, pin?: string, password?: string): Promise<ApiResponse<any>> => {
+// Acceso de pasajeros: DNI + PIN, registro, activación de cuentas sin PIN y recuperación por correo
+function crearMetodosAccesoCliente() {
+  const llamar = async (url: string, body: Record<string, unknown>, fallback: string): Promise<ApiResponse<any>> => {
     try {
-      const response = await api.post('/auth/cliente/login', { identificador, pin, password });
+      const response = await api.post(url, body);
       return handleApiResponse<any>(response);
     } catch (error: any) {
       return {
         success: false,
-        message: error.response?.data?.error || error.response?.data?.message || 'Error al iniciar sesión',
+        message: error.response?.data?.error || error.response?.data?.message || fallback,
         data: error.response?.data,
       };
     }
-  },
+  };
 
-  solicitarCodigo: async (identificador: string): Promise<ApiResponse<any>> => {
-    try {
-      const response = await api.post('/auth/cliente/solicitar-codigo', { identificador });
-      return handleApiResponse<any>(response);
-    } catch (error: any) {
-      return {
-        success: false,
-        message: error.response?.data?.error || error.response?.data?.message || 'Error al solicitar código por WhatsApp',
-      };
-    }
-  },
+  return {
+    estadoCuenta: (dni: string) => llamar('/auth/cliente/estado', { dni }, 'No pudimos consultar tu DNI'),
+    loginCliente: (dni: string, pin: string) => llamar('/auth/cliente/login', { dni, pin }, 'Error al ingresar'),
+    registro: (data: { dni: string; nombre: string; apellido: string; telefono: string; email: string; pin: string; direccion?: string }) =>
+      llamar('/auth/cliente/registro', data, 'Error al crear la cuenta'),
+    activarCuenta: (dni: string, email: string, pin: string) =>
+      llamar('/auth/cliente/activar', { dni, email, pin }, 'Error al activar la cuenta'),
+    recuperarPin: (dni: string) => llamar('/auth/cliente/recuperar-pin', { dni }, 'No pudimos enviar el código'),
+    restablecerPin: (dni: string, codigo: string, pin: string) =>
+      llamar('/auth/cliente/restablecer-pin', { dni, codigo, pin }, 'No pudimos crear el PIN nuevo'),
+  };
+}
 
-  verificarCodigo: async (identificador: string, codigo: string): Promise<ApiResponse<any>> => {
-    try {
-      const response = await api.post('/auth/cliente/verificar-codigo', { identificador, codigo });
-      return handleApiResponse<any>(response);
-    } catch (error: any) {
-      return {
-        success: false,
-        message: error.response?.data?.error || error.response?.data?.message || 'Código inválido o expirado',
-      };
-    }
-  },
-
-  registroExpress: async (data: { dni: string; nombre: string; apellido?: string; telefono: string; pin?: string; direccion?: string }): Promise<ApiResponse<any>> => {
-    try {
-      const response = await api.post('/auth/cliente/registro-express', data);
-      return handleApiResponse<any>(response);
-    } catch (error: any) {
-      return {
-        success: false,
-        message: error.response?.data?.error || error.response?.data?.message || 'Error en el registro express',
-      };
-    }
-  },
+// Servicios para clientes (registro y perfil)
+export const clienteAuthService = {
+  ...crearMetodosAccesoCliente(),
 
   register: async (data: any): Promise<ApiResponse<any>> => {
     try {

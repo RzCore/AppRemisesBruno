@@ -27,7 +27,13 @@ export const whatsappService = {
     return { token, phoneId };
   },
 
+  /**
+   * Los envíos por la API de WhatsApp están apagados salvo que WHATSAPP_HABILITADO=true.
+   * Desde octubre de 2026 Meta cobra cada mensaje de servicio: mientras esté apagado,
+   * los envíos solo se registran en consola y no generan costo.
+   */
   isConfigured(): boolean {
+    if (process.env.WHATSAPP_HABILITADO !== 'true') return false;
     const { token, phoneId } = this.getCredentials();
     return Boolean(token && phoneId);
   },
