@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ListOrdered, X, ChevronUp, ChevronDown, Save, RefreshCw, ArrowDown01 } from 'lucide-react';
+import { ListOrdered, X, ChevronUp, ChevronDown, Save, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { coordinadorDashboardService } from '@/lib/api';
 
@@ -52,15 +52,6 @@ export default function OrdenTablaChoferesModal({ className }: { className?: str
     const [item] = copia.splice(desde, 1);
     copia.splice(hasta, 0, item);
     setLibres(copia);
-    setCambios(true);
-  };
-
-  const ordenarPorNumero = () => {
-    const num = (c: ChoferTabla) => {
-      const n = parseInt(String(c.numeroChofer).replace(/\D/g, ''), 10);
-      return Number.isFinite(n) ? n : Number.MAX_SAFE_INTEGER;
-    };
-    setLibres([...libres].sort((a, b) => num(a) - num(b)));
     setCambios(true);
   };
 
@@ -117,7 +108,7 @@ export default function OrdenTablaChoferesModal({ className }: { className?: str
 
             <div className="px-5 pt-3 text-xs text-gray-600 space-y-1">
               <p>
-                Acomodá a los choferes en el orden en que tienen que recibir viajes. El #1 recibe el próximo viaje.
+                Asigná a cada chofer su puesto con el desplegable o las flechas. El #1 recibe el próximo viaje.
               </p>
               <p className="text-gray-500">
                 Solo aparecen los choferes <strong>conectados y libres</strong>. Si falta alguno, pedile que abra la app e
@@ -201,16 +192,6 @@ export default function OrdenTablaChoferesModal({ className }: { className?: str
             </div>
 
             <div className="p-5 pt-3 border-t border-gray-100 flex gap-2">
-              <button
-                type="button"
-                onClick={ordenarPorNumero}
-                disabled={libres.length < 2 || guardando}
-                className="px-3 py-2.5 rounded-xl border border-gray-300 text-gray-700 text-xs font-semibold flex items-center gap-1.5 hover:bg-gray-50 disabled:opacity-40"
-                title="Ordenar por número de chofer, de menor a mayor"
-              >
-                <ArrowDown01 className="h-4 w-4" />
-                Por N° de chofer
-              </button>
               <button
                 type="button"
                 onClick={guardar}
