@@ -627,6 +627,71 @@ export default function CoordinadorDashboard() {
   };
 
   // Reproducción acústica agradable de timbre central para nuevos pedidos
+  // Aviso al coordinador cuando el chofer acepta, llega al origen o finaliza un viaje.
+  // El backend puede emitir el mismo cambio más de una vez: se avisa una sola vez por viaje y estado.
+  const avisosEstadoViajeRef = useRef<Set<string>>(new Set());
+  const notificarCambioEstadoViaje = (data: any) => {
+    const viajeId = data?.viajeId || data?.viaje?.id;
+    const estado = data?.estado;
+    if (!viajeId || !['ACEPTADO', 'EN_CAMINO', 'COMPLETADO'].includes(estado)) return;
+    const clave = `${viajeId}:${estado}`;
+    if (avisosEstadoViajeRef.current.has(clave)) return;
+    avisosEstadoViajeRef.current.add(clave);
+
+    const v = data?.viaje || {};
+    const chofer = v.chofer ? `${v.chofer.nombre || ''} ${v.chofer.apellido || ''}`.trim() : 'El chofer';
+    const pasajero = v.clienteNombre ? ` · ${v.clienteNombre}` : '';
+    const precio = Number(v.precio) > 0 ? ` · $${Number(v.precio).toLocaleString('es-AR')}` : '';
+
+    const avisos: Record<string, { texto: string; fondo: string; tono: number[] }> = {
+      ACEPTADO: {
+        texto: `✅ ${chofer} aceptó el viaje${pasajero}
+📍 ${v.origen || ''}`,
+        fondo: '#1d4ed8',
+        tono: [660],
+      },
+      EN_CAMINO: {
+        texto: `🚕 ${chofer} llegó al origen${pasajero}
+📍 ${v.origen || ''}`,
+        fondo: '#b45309',
+        tono: [660, 880],
+      },
+      COMPLETADO: {
+        texto: `🏁 ${chofer} finalizó el viaje${pasajero}${precio}
+${v.origen || ''} → ${v.destino || ''}`,
+        fondo: '#047857',
+        tono: [880, 660, 990],
+      },
+    };
+    const aviso = avisos[estado];
+
+    try {
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioContextClass) {
+        const ctx = new AudioContextClass();
+        const now = ctx.currentTime;
+        aviso.tono.forEach((frecuencia, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(frecuencia, now + i * 0.18);
+          gain.gain.setValueAtTime(0.35, now + i * 0.18);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.18 + 0.16);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.18);
+          osc.stop(now + i * 0.18 + 0.17);
+        });
+      }
+    } catch {}
+
+    toast(aviso.texto, {
+      id: `estado-${clave}`,
+      duration: estado === 'ACEPTADO' ? 6000 : 10000,
+      style: { background: aviso.fondo, color: '#fff', fontWeight: 'bold', whiteSpace: 'pre-line' },
+    });
+  };
+
   const reproducirAlarmaNuevoViaje = () => {
     if (!sonidoAlarmaRef.current) return;
     try {
@@ -837,6 +902,7 @@ export default function CoordinadorDashboard() {
           prev && (!data.viajeId || prev.id === data.viajeId) ? null : prev
         );
       }
+      notificarCambioEstadoViaje(data);
       fetchData();
     });
 
@@ -1213,6 +1279,34 @@ export default function CoordinadorDashboard() {
     }
   };
 
+  // Viaje de prueba: sin datos del pasajero, marcado para que el chofer sepa que no se cobra
+  const abrirViajePrueba = () => {
+    openStepModal('viaje');
+    setClientData({
+      id: '',
+      nombre: '🧪 PRUEBA',
+      apellido: '(no se cobra)',
+      telefono: '',
+      email: '',
+      direccion: '',
+      cuentaCorrienteHabilitada: false,
+    });
+    setTripData((prev) => ({
+      ...prev,
+      origen: '',
+      destino: '',
+      precio: '0',
+      choferId: '',
+      tipoViaje: 'inmediato',
+      observaciones: '🧪 VIAJE DE PRUEBA — no se cobra',
+    }));
+    setOrigenCoords(null);
+    setDestinoCoords(null);
+    setIsOrigenSelected(false);
+    setOrigenSuggestions([]);
+    setModalStep(3);
+  };
+
   const handleBuscarDni = async () => {
     const cleanCodigo = dniSearch.trim().replace(/[^a-zA-Z0-9_-]/g, '');
     if (!cleanCodigo || cleanCodigo.length < 3 || cleanCodigo.length > 20) {
@@ -1343,6 +1437,25 @@ export default function CoordinadorDashboard() {
           ? `${baseClienteNombre} · ${pasajeroAutorizado.trim()}`
           : baseClienteNombre;
 
+      // Si la dirección se escribió sin elegir una sugerencia, buscamos sus coordenadas:
+      // la app del chofer las necesita para detectar sola la llegada al origen.
+      const resolverCoords = async (direccion: string, actuales: { lat: number; lon: number } | null) => {
+        if (actuales) return actuales;
+        try {
+          const r = await coordinadorDashboardService.geocode(direccion);
+          const primera = Array.isArray(r.data) ? r.data[0] : null;
+          const lat = Number(primera?.lat);
+          const lon = Number(primera?.lon);
+          return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+        } catch {
+          return null;
+        }
+      };
+      const [coordsOrigenFinal, coordsDestinoFinal] = await Promise.all([
+        resolverCoords(tripData.origen, origenCoords),
+        resolverCoords(tripData.destino, destinoCoords),
+      ]);
+
       const payload = {
         origen: tripData.origen,
         destino: tripData.destino,
@@ -1357,8 +1470,8 @@ export default function CoordinadorDashboard() {
         metodoPago: clientData.cuentaCorrienteHabilitada ? 'CUENTA_CORRIENTE' : undefined,
         prioridad: tripData.prioridad || 'NORMAL',
         choferId: tripData.choferId || undefined,
-        origenDetallado: origenCoords ? `${origenCoords.lat},${origenCoords.lon}` : undefined,
-        destinoDetallado: destinoCoords ? `${destinoCoords.lat},${destinoCoords.lon}` : undefined,
+        origenDetallado: coordsOrigenFinal ? `${coordsOrigenFinal.lat},${coordsOrigenFinal.lon}` : undefined,
+        destinoDetallado: coordsDestinoFinal ? `${coordsDestinoFinal.lat},${coordsDestinoFinal.lon}` : undefined,
         observaciones: tripData.observaciones
       };
 
@@ -2460,6 +2573,17 @@ export default function CoordinadorDashboard() {
                   <span>Cotizar ≥20km ({cotizacionesLargaDistancia.length})</span>
                 </button>
               )}
+
+              {/* Viajes de prueba: solo origen y destino, despacho automático */}
+              <button
+                type="button"
+                onClick={abrirViajePrueba}
+                className="bg-amber-500 text-white px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg flex items-center space-x-1.5 hover:bg-amber-600 transition-colors text-xs sm:text-sm font-semibold shadow-sm"
+                title="Crear un viaje de prueba sin datos del pasajero"
+              >
+                <span>🧪</span>
+                <span>Viajes de prueba</span>
+              </button>
 
               {/* Botón Nuevo Viaje Rápido (F2) */}
               <button 
@@ -4520,6 +4644,42 @@ export default function CoordinadorDashboard() {
                           </button>
                         ))}
                       </div>
+                    </div>
+                  )}
+
+                  {modalMode === 'viaje' && (
+                    <div className="pt-2 border-t border-gray-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          // Viaje telefónico sin datos del pasajero: solo origen y destino.
+                          // Sin chofer elegido, entra al despacho automático del sistema.
+                          setClientData({
+                            id: '',
+                            nombre: 'Pasajero',
+                            apellido: 'Telefónico',
+                            telefono: '',
+                            email: '',
+                            direccion: '',
+                            cuentaCorrienteHabilitada: false,
+                          });
+                          setClientFrequentPlaces([]);
+                          setFrequentAddresses({ origenes: [], destinos: [] });
+                          setPasajeroAutorizado('');
+                          setTripData((prev) => ({ ...prev, origen: '', destino: '', choferId: '' }));
+                          setOrigenCoords(null);
+                          setDestinoCoords(null);
+                          setIsOrigenSelected(false);
+                          setOrigenSuggestions([]);
+                          setModalStep(3);
+                        }}
+                        className="w-full py-3 px-3 rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors shadow-sm"
+                      >
+                        <span>📞 Viaje rápido — sin datos del pasajero</span>
+                      </button>
+                      <p className="text-[11px] text-gray-500 mt-1 text-center">
+                        Cargás solo origen y destino. El sistema se lo manda al chofer que corresponde.
+                      </p>
                     </div>
                   )}
 
