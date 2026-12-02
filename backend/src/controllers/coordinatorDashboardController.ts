@@ -631,11 +631,11 @@ export const coordinatorDashboardController = {
       const whereClause: any = {
         remiseriaId,
         estado: {
-          in: ['COMPLETADO', 'CANCELADO']
+          in: ['COMPLETADO', 'CANCELADO', 'IMPAGO']
         }
       };
 
-      if (estado && typeof estado === 'string' && ['COMPLETADO', 'CANCELADO'].includes(estado.toUpperCase())) {
+      if (estado && typeof estado === 'string' && ['COMPLETADO', 'CANCELADO', 'IMPAGO'].includes(estado.toUpperCase())) {
         whereClause.estado = estado.toUpperCase();
       }
 

@@ -29,6 +29,7 @@ export const DUENIO_CACHE_KEYS = {
   LIQUIDACIONES_SUMMARY: 'liquidaciones:summary',
   CLIENTES: (key: string) => `clientes:${key}`,
   GASTOS: (key: string) => `gastos:${key}`,
+  VIAJES_IMPAGOS: 'viajes-impagos:pendientes',
   INFORME_DIARIO: (remId: string) => `reportes:diario:${remId}`,
   INFORME_SEMANAL: (remId: string) => `reportes:semanal:${remId}`,
   INFORME_MENSUAL: (remId: string) => `reportes:mensual:${remId}`,

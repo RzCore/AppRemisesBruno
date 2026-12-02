@@ -67,6 +67,9 @@ let historialPageCache: {
   pasajerosBloqueados: PasajeroBloqueadoChofer[];
 } | null = null;
 
+// Solo los viajes completados suman a lo recaudado (los impagos y cancelados no se cobraron)
+const precioCobrado = (v: any) => (v.estado === 'COMPLETADO' ? Number(v.precio || 0) : 0);
+
 export default function ChoferHistorialPage() {
   const { user } = useAuth();
   const router = useRouter();
@@ -423,7 +426,7 @@ export default function ChoferHistorialPage() {
         year: 'numeric',
       });
 
-      const totalRecaudado = turnoViajes.reduce((sum, v) => sum + Number(v.precio || 0), 0);
+      const totalRecaudado = turnoViajes.reduce((sum, v) => sum + precioCobrado(v), 0);
       const kmConPas = turnoViajes.reduce((sum, v) => sum + Number(v.distanciaKmConPasajero || 0), 0);
       const kmSinPas = turnoViajes.reduce((sum, v) => sum + Number(v.distanciaKmSinPasajero || 0), 0);
       const kmTotal = turno.kmTotalConectado || kmConPas + kmSinPas;
@@ -456,7 +459,7 @@ export default function ChoferHistorialPage() {
 
     // Si hay viajes sin turno asignado, agregarlos al final
     if (viajesSinTurno.length > 0) {
-      const totalRec = viajesSinTurno.reduce((sum, v) => sum + Number(v.precio || 0), 0);
+      const totalRec = viajesSinTurno.reduce((sum, v) => sum + precioCobrado(v), 0);
       const kmCon = viajesSinTurno.reduce((sum, v) => sum + Number(v.distanciaKmConPasajero || 0), 0);
       const kmSin = viajesSinTurno.reduce((sum, v) => sum + Number(v.distanciaKmSinPasajero || 0), 0);
 
@@ -485,7 +488,7 @@ export default function ChoferHistorialPage() {
 
   // Métricas totales del período filtrado
   const metricasPeriodo = useMemo(() => {
-    const totalRecaudado = viajesFiltrados.reduce((sum, v) => sum + Number(v.precio || 0), 0);
+    const totalRecaudado = viajesFiltrados.reduce((sum, v) => sum + precioCobrado(v), 0);
     const totalKmConPas = viajesFiltrados.reduce(
       (sum, v) => sum + Number(v.distanciaKmConPasajero || 0),
       0
@@ -651,10 +654,16 @@ export default function ChoferHistorialPage() {
                   ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
                   : v.estado === 'CANCELADO'
                   ? 'bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400'
+                  : v.estado === 'IMPAGO'
+                  ? 'bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300'
                   : 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300'
               }`}
             >
-              {v.estado}
+              {v.estado === 'IMPAGO'
+                ? v.impagoResolucion === 'PERDIDA'
+                  ? 'IMPAGO (pérdida)'
+                  : 'IMPAGO (en revisión)'
+                : v.estado}
             </span>
             <span className="font-black text-gray-900 dark:text-white text-xs sm:text-sm">
               ${Number(v.precio || 0).toLocaleString('es-AR')}

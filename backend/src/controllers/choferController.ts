@@ -147,6 +147,105 @@ function estaChoferEnPausa(observaciones?: string | null): boolean {
   }
 }
 
+/**
+ * Al terminar un viaje (COMPLETADO o IMPAGO): si el chofer tiene un viaje encadenado ACEPTADO en cola,
+ * lo devuelve para que pase a ser su viaje activo; si no, lo reingresa a la Tabla:
+ *  - al FINAL (caso normal), o
+ *  - en el puesto #1 (`alPrincipio`), p. ej. cuando el pasajero no pagó: el chofer no cobró ese viaje,
+ *    así que recupera su lugar para salir primero.
+ */
+async function liberarChoferTrasFinViaje(
+  choferId: string,
+  viajeId: string,
+  opciones: { alPrincipio?: boolean; remiseriaId?: string } = {}
+) {
+  ofertasViajesMap.delete(viajeId);
+  const siguienteViajeEncadenado = await prisma.viaje.findFirst({
+    where: {
+      choferId,
+      estado: 'ACEPTADO',
+      artEmpresaId: null,
+      id: { not: viajeId },
+    },
+    include: {
+      cliente: {
+        select: {
+          id: true,
+          nombre: true,
+          apellido: true,
+          telefono: true,
+          fotoUrl: true,
+        },
+      },
+      vehiculo: {
+        select: {
+          id: true,
+          patente: true,
+          marca: true,
+          modelo: true,
+          color: true,
+        },
+      },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+
+  if (!siguienteViajeEncadenado) {
+    // La Tabla se ordena por paradaVirtualIngreso ASC: para quedar #1 basta con ingresar
+    // un segundo antes que el chofer que hoy encabeza la parada de su remisería.
+    let ingreso = new Date();
+    if (opciones.alPrincipio && opciones.remiseriaId) {
+      const primero = await prisma.chofer.findFirst({
+        where: {
+          remiseriaId: opciones.remiseriaId,
+          enParadaVirtual: true,
+          paradaVirtualIngreso: { not: null },
+          id: { not: choferId },
+        },
+        orderBy: { paradaVirtualIngreso: 'asc' },
+        select: { paradaVirtualIngreso: true },
+      });
+      const masAntiguo = Math.min(Date.now(), primero?.paradaVirtualIngreso?.getTime() ?? Date.now());
+      ingreso = new Date(masAntiguo - 1000);
+    }
+    await prisma.chofer.update({
+      where: { id: choferId },
+      data: {
+        enParadaVirtual: true,
+        paradaVirtualIngreso: ingreso,
+      },
+    });
+    if (opciones.alPrincipio) {
+      try {
+        const { invalidarChoferCache } = await import('../lib/socket');
+        invalidarChoferCache(choferId);
+      } catch {}
+    }
+  }
+  return siguienteViajeEncadenado;
+}
+
+/** Emite por socket el viaje encadenado que se activa o el reingreso del chofer a la Tabla. */
+function emitirLiberacionChofer(ioInstance: any, remiseriaId: string, choferId: string | null, siguienteViajeEncadenado: any) {
+  if (siguienteViajeEncadenado) {
+    ioInstance.to(remiseriaId).emit('viaje_estado_actualizado', {
+      viajeId: siguienteViajeEncadenado.id,
+      estado: 'ACEPTADO',
+      choferFinalizandoViajeAnterior: false,
+      mensaje: '¡Tu chofer ya finalizó su viaje anterior y se dirige hacia vos!',
+      viaje: {
+        ...siguienteViajeEncadenado,
+        choferFinalizandoViajeAnterior: false,
+      },
+    });
+  } else {
+    ioInstance.to(remiseriaId).emit('parada_virtual_actualizada', {
+      choferId,
+      accion: 'INGRESO_FIN_VIAJE',
+    });
+  }
+}
+
 export const choferController = {
   // Obtener todos los choferes
   async getAll(req: AuthenticatedRequest, res: Response) {
@@ -3023,46 +3122,7 @@ export const choferController = {
       // Si NO tiene viaje en cola, reingresa al FINAL de la Tabla.
       let siguienteViajeEncadenado: any = null;
       if (choferId && estado === 'COMPLETADO') {
-        ofertasViajesMap.delete(viaje.id);
-        siguienteViajeEncadenado = await prisma.viaje.findFirst({
-          where: {
-            choferId,
-            estado: 'ACEPTADO',
-            artEmpresaId: null,
-            id: { not: viaje.id },
-          },
-          include: {
-            cliente: {
-              select: {
-                id: true,
-                nombre: true,
-                apellido: true,
-                telefono: true,
-                fotoUrl: true,
-              },
-            },
-            vehiculo: {
-              select: {
-                id: true,
-                patente: true,
-                marca: true,
-                modelo: true,
-                color: true,
-              },
-            },
-          },
-          orderBy: { createdAt: 'asc' },
-        });
-
-        if (!siguienteViajeEncadenado) {
-          await prisma.chofer.update({
-            where: { id: choferId },
-            data: {
-              enParadaVirtual: true,
-              paradaVirtualIngreso: new Date(),
-            },
-          });
-        }
+        siguienteViajeEncadenado = await liberarChoferTrasFinViaje(choferId, viaje.id);
       }
 
       // Si el viaje finalizado es en Cuenta Corriente, sumamos al saldo adeudado del cliente
@@ -3092,23 +3152,7 @@ export const choferController = {
           viaje: viajeActualizado,
         });
         if (estado === 'COMPLETADO') {
-          if (siguienteViajeEncadenado) {
-            ioInstance.to(viaje.remiseriaId).emit('viaje_estado_actualizado', {
-              viajeId: siguienteViajeEncadenado.id,
-              estado: 'ACEPTADO',
-              choferFinalizandoViajeAnterior: false,
-              mensaje: '¡Tu chofer ya finalizó su viaje anterior y se dirige hacia vos!',
-              viaje: {
-                ...siguienteViajeEncadenado,
-                choferFinalizandoViajeAnterior: false,
-              },
-            });
-          } else {
-            ioInstance.to(viaje.remiseriaId).emit('parada_virtual_actualizada', {
-              choferId,
-              accion: 'INGRESO_FIN_VIAJE',
-            });
-          }
+          emitirLiberacionChofer(ioInstance, viaje.remiseriaId, choferId, siguienteViajeEncadenado);
         }
       } catch (errSocket) {
         // Sockets opcional
@@ -3273,6 +3317,152 @@ export const choferController = {
       });
     } catch (error) {
       console.error('Error reportando pasajero ausente:', error);
+      res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
+  // Reportar que el pasajero NO pagó el viaje (se bajó y salió corriendo, se bajó a buscar la plata y no volvió, etc.).
+  // El viaje pasa a IMPAGO: queda registrado para que el dueño lo resuelva, y mientras tanto
+  // NO entra en la liquidación (sin comisión para la agencia ni ganancia para el chofer).
+  async reportarViajeImpago(req: AuthenticatedRequest, res: Response) {
+    try {
+      const { viajeId } = req.params;
+      const { motivo, observaciones, distanciaKmConPasajero, distanciaKmSinPasajero, precioFinal } = req.body || {};
+
+      const motivosValidos = ['SE_ESCAPO', 'NO_VOLVIO', 'OTRO'];
+      if (!motivo || !motivosValidos.includes(motivo)) {
+        return res.status(400).json({ success: false, message: 'Indicá qué pasó con el pago del viaje.' });
+      }
+      const obs = typeof observaciones === 'string' ? observaciones.trim().slice(0, 500) : '';
+      if (motivo === 'OTRO' && !obs) {
+        return res.status(400).json({ success: false, message: 'Contá brevemente qué pasó.' });
+      }
+
+      let choferSolicitanteId = req.user?.chofer?.id;
+      if (!choferSolicitanteId && req.user?.id) {
+        const ch = await prisma.chofer.findFirst({ where: { userId: req.user.id }, select: { id: true } });
+        choferSolicitanteId = ch?.id;
+      }
+
+      const viaje = await prisma.viaje.findUnique({ where: { id: viajeId } });
+      if (!viaje) {
+        return res.status(404).json({ success: false, message: 'Viaje no encontrado' });
+      }
+      if (!choferSolicitanteId || viaje.choferId !== choferSolicitanteId) {
+        return res.status(403).json({ success: false, message: 'Este viaje no está asignado a vos' });
+      }
+      if (viaje.estado !== 'EN_CURSO') {
+        return res.status(400).json({
+          success: false,
+          message: 'Solo se puede marcar como impago un viaje en curso (con el pasajero ya a bordo).',
+        });
+      }
+      if (viaje.artEmpresaId || viaje.metodoPago === 'CUENTA_CORRIENTE') {
+        return res.status(400).json({
+          success: false,
+          message: 'Este viaje se factura a la empresa / cuenta corriente: no lo paga el pasajero en el momento.',
+        });
+      }
+
+      const distCon = distanciaKmConPasajero !== undefined ? parseFloat(distanciaKmConPasajero) : NaN;
+      const distSin = distanciaKmSinPasajero !== undefined ? parseFloat(distanciaKmSinPasajero) : NaN;
+
+      // Importe que quedó sin cobrar (mismo cálculo que al finalizar: tarifa recalculada + espera)
+      let precio =
+        precioFinal !== undefined && !isNaN(Number(precioFinal)) && Number(precioFinal) > 0
+          ? Math.round(Number(precioFinal) / 100) * 100
+          : Number(viaje.precio);
+      const updateData: any = {
+        estado: 'IMPAGO',
+        impagoMotivo: motivo,
+        impagoObservaciones: obs || null,
+        impagoReportadoEn: new Date(),
+        impagoResolucion: 'PENDIENTE',
+      };
+      if (!isNaN(distCon)) updateData.distanciaKmConPasajero = distCon;
+      if (!isNaN(distSin)) updateData.distanciaKmSinPasajero = distSin;
+
+      if (viaje.enEspera && viaje.inicioEsperaActual) {
+        const remiseriaObj = await prisma.remiseria.findUnique({ where: { id: viaje.remiseriaId } });
+        const valorHora = remiseriaObj?.valorHoraEspera || 12000;
+        const delta = Math.max(0, Math.round((Date.now() - new Date(viaje.inicioEsperaActual).getTime()) / 1000));
+        const totalSegundos = (viaje.tiempoEsperaSegundos || 0) + delta;
+        const costoEspera = Math.round(((totalSegundos / 3600) * valorHora) / 100) * 100;
+        const precioBase =
+          precioFinal !== undefined && !isNaN(Number(precioFinal)) && Number(precioFinal) > 0
+            ? precio
+            : Number(viaje.precio) - (Number(viaje.costoEspera) || 0);
+        updateData.tiempoEsperaSegundos = totalSegundos;
+        updateData.costoEspera = costoEspera;
+        precio = precioBase + costoEspera;
+      }
+      updateData.enEspera = false;
+      updateData.inicioEsperaActual = null;
+      updateData.precio = precio;
+      updateData.impagoMonto = precio;
+
+      const viajeActualizado = await prisma.viaje.update({
+        where: { id: viajeId },
+        data: updateData,
+        include: {
+          cliente: { select: { id: true, nombre: true, apellido: true, telefono: true } },
+          chofer: { select: { id: true, nombre: true, apellido: true, numeroChofer: true } },
+        },
+      });
+
+      viajeEnCaminoAtMap.delete(viaje.id);
+
+      // Los km se recorrieron igual: se suman al turno activo del chofer
+      const choferId = viaje.choferId as string;
+      if ((distCon > 0) || (distSin > 0)) {
+        const turnoActivo = await prisma.turnoChofer.findFirst({ where: { choferId, activo: true } });
+        if (turnoActivo) {
+          const deltaCon = distCon > 0 ? distCon : 0;
+          const deltaSin = distSin > 0 ? distSin : 0;
+          await prisma.turnoChofer.update({
+            where: { id: turnoActivo.id },
+            data: {
+              kmConPasajero: { increment: deltaCon },
+              kmSinPasajero: { increment: deltaSin },
+              kmTotalConectado: { increment: deltaCon + deltaSin },
+            },
+          });
+        }
+      }
+
+      // No cobró el viaje: vuelve a la Tabla en el puesto #1 para salir primero
+      const siguienteViajeEncadenado = await liberarChoferTrasFinViaje(choferId, viaje.id, {
+        alPrincipio: true,
+        remiseriaId: viaje.remiseriaId,
+      });
+
+      try {
+        const { getIO } = await import('../lib/socket');
+        const ioInstance = getIO();
+        ioInstance.to(viaje.remiseriaId).emit('viaje_estado_actualizado', {
+          viajeId: viaje.id,
+          estado: 'IMPAGO',
+          viaje: viajeActualizado,
+        });
+        ioInstance.to(viaje.remiseriaId).emit('viaje_impago_reportado', {
+          viajeId: viaje.id,
+          monto: precio,
+          motivo,
+          chofer: viajeActualizado.chofer,
+        });
+        emitirLiberacionChofer(ioInstance, viaje.remiseriaId, choferId, siguienteViajeEncadenado);
+      } catch {}
+
+      res.json({
+        success: true,
+        data: viajeActualizado,
+        siguienteViajeEncadenado,
+        message: siguienteViajeEncadenado
+          ? `Viaje registrado como impago ($${precio.toLocaleString('es-AR')}). No se te descuenta comisión. Se activó tu próximo viaje en cola.`
+          : `Viaje registrado como impago ($${precio.toLocaleString('es-AR')}). No se te descuenta comisión y volvés a la Tabla en el puesto #1.`,
+      });
+    } catch (error) {
+      console.error('Error reportando viaje impago:', error);
       res.status(500).json({ success: false, message: 'Error interno del servidor' });
     }
   },

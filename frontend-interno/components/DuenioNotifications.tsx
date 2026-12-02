@@ -19,6 +19,7 @@ import {
   choferService,
   vehiculoService,
   coordinadorDashboardService,
+  viajeImpagoService,
 } from '@/lib/api';
 import { evaluarDocumentacionClient } from '@/lib/documentacionUtils';
 import { useDuenioData, DUENIO_CACHE_KEYS } from '@/contexts/DuenioDataContext';
@@ -52,6 +53,7 @@ export default function DuenioNotifications() {
         choferesRes,
         vehiculosRes,
         liquidacionesRes,
+        impagosRes,
       ] = await Promise.allSettled([
         fetchResource(
           DUENIO_CACHE_KEYS.ART_EMPRESAS,
@@ -76,6 +78,11 @@ export default function DuenioNotifications() {
         fetchResource(
           DUENIO_CACHE_KEYS.LIQUIDACIONES_SUMMARY,
           () => coordinadorDashboardService.getHistorialDuenio({ summary: true }),
+          { staleTimeMs: 45_000, force }
+        ),
+        fetchResource(
+          DUENIO_CACHE_KEYS.VIAJES_IMPAGOS,
+          () => viajeImpagoService.listar('PENDIENTES'),
           { staleTimeMs: 45_000, force }
         ),
       ]);
@@ -287,6 +294,29 @@ export default function DuenioNotifications() {
             severity: 'info',
             category: 'CAJA',
             count: cierresPendientesRecibir.length,
+          });
+        }
+      }
+
+      // 6. Viajes impagos reportados por choferes, pendientes de resolver
+      if (impagosRes.status === 'fulfilled' && impagosRes.value.success) {
+        const impagos = impagosRes.value.data || [];
+        if (impagos.length > 0) {
+          const monto = impagos.reduce(
+            (acc: number, v: any) => acc + Number(v.impagoMonto ?? v.precio ?? 0),
+            0
+          );
+          items.push({
+            id: 'viajes-impagos',
+            title:
+              impagos.length === 1
+                ? '1 viaje impago por resolver'
+                : `${impagos.length} viajes impagos por resolver`,
+            description: `$${monto.toLocaleString('es-AR')} sin cobrar reportados por choferes.`,
+            href: '/duenio/impagos',
+            severity: 'warning',
+            category: 'CAJA',
+            count: impagos.length,
           });
         }
       }

@@ -505,11 +505,22 @@ model Viaje {
   // Rol de quien asignó manualmente el viaje ("DUENIO" | "COORDINADOR" | "ADMIN" | "SISTEMA")
   asignadoPorRol         String?
 
+  // Viaje impago reportado por el chofer (estado = IMPAGO mientras no se resuelva como cobrado)
+  impagoMotivo           String?   // 'SE_ESCAPO' | 'NO_VOLVIO' | 'OTRO'
+  impagoObservaciones    String?
+  impagoMonto            Float?    // Importe que quedó sin cobrar al momento del reporte
+  impagoReportadoEn      DateTime?
+  impagoResolucion       String?   // 'PENDIENTE' | 'COBRADO_CHOFER' | 'COBRADO_AGENCIA' | 'PERDIDA'
+  impagoResueltoEn       DateTime?
+  impagoResueltoPor      String?   // userId del dueño/admin que lo resolvió
+  impagoNotaResolucion   String?
+
   @@index([remiseriaId, estado])
   @@index([choferId, estado])
   @@index([clienteId])
   @@index([grupoViajeId])
   @@index([createdAt])
+  @@index([remiseriaId, impagoResolucion])
   @@map("viajes")
 }
 
@@ -683,6 +694,7 @@ enum ViajeEstado {
   EN_CURSO
   COMPLETADO
   CANCELADO
+  IMPAGO // El pasajero no pagó (se escapó / no volvió). No suma comisión ni ganancia hasta que el dueño lo resuelva
 }
 
 enum Prioridad {

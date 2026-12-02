@@ -7,6 +7,7 @@ import {
   toggleDuenioStatus 
 } from '../controllers/duenioController';
 import { duenioClientesController } from '../controllers/duenioClientesController';
+import { viajeImpagoController } from '../controllers/viajeImpagoController';
 import { authenticateToken, requireAdmin, requireRoles } from '../middleware/auth';
 import { body } from 'express-validator';
 
@@ -31,6 +32,10 @@ router.post('/clientes/empresa', authenticateToken, requireRoles('DUENIO', 'ADMI
 router.patch('/clientes/:id/cuenta-corriente', authenticateToken, requireRoles('DUENIO', 'ADMIN'), duenioClientesController.toggleCuentaCorriente);
 router.get('/clientes/:id/viajes', authenticateToken, requireRoles('DUENIO', 'ADMIN'), duenioClientesController.getViajesCliente);
 router.post('/clientes/:id/pago', authenticateToken, requireRoles('DUENIO', 'ADMIN'), duenioClientesController.registrarPago);
+
+// Viajes impagos reportados por los choferes (el dueño los resuelve)
+router.get('/viajes-impagos', authenticateToken, requireRoles('DUENIO', 'ADMIN'), viajeImpagoController.listar);
+router.patch('/viajes-impagos/:id/resolver', authenticateToken, requireRoles('DUENIO', 'ADMIN'), viajeImpagoController.resolver);
 
 // Rutas públicas (requieren autenticación)
 router.get('/', authenticateToken, getAllDuenios);

@@ -27,6 +27,7 @@ router.post('/viajes/:viajeId/paradas', choferController.agregarParada);
 router.post('/viajes/:viajeId/espera', choferController.controlarEspera);
 router.post('/viajes/:viajeId/chat', choferController.enviarMensajeChat);
 router.post('/viajes/:viajeId/pasajero-ausente', choferController.reportarPasajeroAusente);
+router.post('/viajes/:viajeId/impago', choferController.reportarViajeImpago);
 router.post('/deudas-cancelacion/:deudaId/cobrar', choferController.cobrarDeudaCancelacion);
 router.post('/viaje-calle', choferController.crearViajeCalle);
 

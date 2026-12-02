@@ -513,6 +513,8 @@ export default function CoordinadorDashboard() {
             ? 'Finalizado'
             : v.estado === 'CANCELADO'
             ? 'Anulado'
+            : v.estado === 'IMPAGO'
+            ? 'Impago'
             : v.estado;
 
         return {

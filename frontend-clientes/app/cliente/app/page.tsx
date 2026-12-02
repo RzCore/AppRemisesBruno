@@ -716,6 +716,14 @@ export default function ClienteApp() {
         } else {
           resetRequestState();
         }
+      } else if (data.estado === 'IMPAGO') {
+        // El chofer registró el viaje como no pagado: deja de estar activo
+        const restantes = activeViajesRef.current.filter((v) => v.id !== data.viajeId);
+        if (restantes.length > 0) {
+          aplicarListaViajesActivos(restantes, isSelected ? restantes[0].id : activeViajeRef.current?.id);
+        } else {
+          resetRequestState();
+        }
       } else if (data.estado === 'CANCELADO') {
         reproducirAlertaCancelacion();
         toast.error(data.mensaje || `${autoLabel}El viaje fue cancelado.`);

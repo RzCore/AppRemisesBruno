@@ -165,6 +165,11 @@ export default function ChoferApp() {
   const [observacionesPeajeChofer, setObservacionesPeajeChofer] = useState('');
   const [mostrarPeajesManual, setMostrarPeajesManual] = useState(false);
 
+  // Viaje impago: el pasajero se fue sin pagar (se escapó / se bajó a buscar la plata y no volvió)
+  const [modalImpagoOpen, setModalImpagoOpen] = useState(false);
+  const [impagoMotivo, setImpagoMotivo] = useState<'SE_ESCAPO' | 'NO_VOLVIO' | 'OTRO' | null>(null);
+  const [impagoObservaciones, setImpagoObservaciones] = useState('');
+
   // Gastos de cierre de turno — GNC seleccionado por defecto
   const [cierreCombustibleMonto, setCierreCombustibleMonto] = useState<string>('');
   const [cierreCombustibleSubtipo, setCierreCombustibleSubtipo] = useState<'NAFTA_GASOIL' | 'GNC'>('GNC');
@@ -897,6 +902,84 @@ export default function ChoferApp() {
         await sincronizarEstado(isActive);
       } else {
         toast.error(res.message || 'Error al finalizar el viaje');
+      }
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const abrirModalImpago = () => {
+    setImpagoMotivo(null);
+    setImpagoObservaciones('');
+    setModalFinalizarViaje(false);
+    setModalImpagoOpen(true);
+  };
+
+  const confirmarViajeImpago = async () => {
+    if (!viajeActual || actionLoading) return;
+    if (!impagoMotivo) {
+      toast.error('Elegí qué pasó con el pago.');
+      return;
+    }
+    if (impagoMotivo === 'OTRO' && !impagoObservaciones.trim()) {
+      toast.error('Contá brevemente qué pasó.');
+      return;
+    }
+
+    const limpiarModal = () => {
+      setModalImpagoOpen(false);
+      setImpagoMotivo(null);
+      setImpagoObservaciones('');
+      tripDistanceRef.current = { con: 0, sin: 0 };
+      tripDistanceInterruptedRef.current = false;
+    };
+
+    if (String(viajeActual.id).startsWith('viaje-test')) {
+      const vTest = viajeActual;
+      limpiarModal();
+      setViajeActual(null);
+      toast('Viaje de prueba registrado como impago (no se guardó nada).', { icon: '⚠️' });
+      setViajeParaCalificar(vTest);
+      setModalCalificarPasajeroOpen(true);
+      return;
+    }
+
+    setActionLoading(true);
+    try {
+      const distCon = tripDistanceRef.current.con > 0 ? Number(tripDistanceRef.current.con.toFixed(2)) : undefined;
+      const distSin = tripDistanceRef.current.sin > 0 ? Number(tripDistanceRef.current.sin.toFixed(2)) : undefined;
+      const res = await choferService.reportarViajeImpago(viajeActual.id, {
+        motivo: impagoMotivo,
+        observaciones: impagoObservaciones.trim() || undefined,
+        distanciaKmConPasajero: distCon,
+        distanciaKmSinPasajero: distSin,
+        precioFinal: montoFinalACobrar !== null ? montoFinalACobrar : undefined,
+      });
+
+      if (res.success) {
+        const viajeFin = viajeActual;
+        const siguienteEnc = (res as any).siguienteViajeEncadenado || null;
+        try {
+          localStorage.removeItem(`chofer_trip_dist_${viajeFin.id}`);
+        } catch {}
+        limpiarModal();
+        if (siguienteEnc) {
+          previousViajeIdRef.current = siguienteEnc.id;
+          viajeActualRef.current = siguienteEnc;
+          setViajeActual(siguienteEnc);
+          setViajeEnColaEncadenado(null);
+        } else {
+          previousViajeIdRef.current = null;
+          viajeActualRef.current = null;
+          setViajeActual(null);
+        }
+        toast.success(res.message || 'Viaje registrado como impago.', { duration: 6000 });
+        // Permitir calificar al pasajero (y marcarlo como conflictivo)
+        setViajeParaCalificar(viajeFin);
+        setModalCalificarPasajeroOpen(true);
+        await sincronizarEstado(isActive);
+      } else {
+        toast.error(res.message || 'No se pudo registrar el viaje impago');
       }
     } finally {
       setActionLoading(false);
@@ -2861,6 +2944,103 @@ export default function ChoferApp() {
                 className="flex-2 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md shadow-emerald-600/20 disabled:opacity-50 transition-all flex items-center justify-center gap-1.5"
               >
                 {actionLoading ? 'Finalizando...' : 'Confirmar y Finalizar'}
+              </button>
+            </div>
+
+            {/* El pasajero no pagó: queda registrado como IMPAGO para que lo resuelva el dueño */}
+            {!viajeActual.artEmpresaId && viajeActual.metodoPago !== 'CUENTA_CORRIENTE' && (
+              <button
+                type="button"
+                onClick={abrirModalImpago}
+                disabled={actionLoading}
+                className="w-full py-2.5 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 border border-red-200 dark:border-red-900/60 rounded-xl transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                <span>El pasajero no pagó</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Viaje Impago */}
+      {modalImpagoOpen && viajeActual && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 w-full max-w-md shadow-2xl border border-gray-100 dark:border-slate-800 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-gray-900 dark:text-white">Viaje impago</h3>
+                  <p className="text-xs text-gray-500 dark:text-slate-400">
+                    ${Number(montoFinalACobrar ?? viajeActual.precio ?? 0).toLocaleString('es-AR')} sin cobrar
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setModalImpagoOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-gray-700 dark:text-slate-300">¿Qué pasó?</p>
+              {[
+                { value: 'SE_ESCAPO' as const, label: 'Se bajó y salió corriendo' },
+                { value: 'NO_VOLVIO' as const, label: 'Se bajó a buscar la plata y no volvió' },
+                { value: 'OTRO' as const, label: 'Otro motivo' },
+              ].map((op) => (
+                <button
+                  key={op.value}
+                  type="button"
+                  onClick={() => setImpagoMotivo(op.value)}
+                  className={`w-full p-3 rounded-xl border text-left text-sm font-semibold transition-all ${
+                    impagoMotivo === op.value
+                      ? 'border-red-600 bg-red-600 text-white'
+                      : 'border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/60 text-gray-800 dark:text-slate-200 hover:border-red-300'
+                  }`}
+                >
+                  {op.label}
+                </button>
+              ))}
+            </div>
+
+            <textarea
+              value={impagoObservaciones}
+              onChange={(e) => setImpagoObservaciones(e.target.value)}
+              maxLength={500}
+              rows={2}
+              placeholder={impagoMotivo === 'OTRO' ? 'Contá qué pasó (obligatorio)' : 'Detalles para el dueño (opcional)'}
+              className="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500"
+            />
+
+            <p className="text-[11px] text-gray-500 dark:text-slate-400 leading-snug">
+              Queda registrado para que lo revise el dueño. Mientras tanto este viaje no se liquida: no pagás comisión
+              ni se te cuenta como ganancia. Volvés a la Tabla en el puesto #1 para salir primero.
+            </p>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setModalImpagoOpen(false);
+                  setModalFinalizarViaje(true);
+                }}
+                className="flex-1 py-3 text-xs font-semibold text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
+              >
+                Volver
+              </button>
+              <button
+                type="button"
+                onClick={confirmarViajeImpago}
+                disabled={actionLoading || !impagoMotivo}
+                className="flex-2 py-3 px-4 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl disabled:opacity-50 transition-all"
+              >
+                {actionLoading ? 'Registrando...' : 'Registrar como impago'}
               </button>
             </div>
           </div>

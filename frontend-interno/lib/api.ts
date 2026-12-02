@@ -796,6 +796,27 @@ export const choferService = {
     }
   },
 
+  reportarViajeImpago: async (
+    viajeId: string,
+    datos: {
+      motivo: 'SE_ESCAPO' | 'NO_VOLVIO' | 'OTRO';
+      observaciones?: string;
+      distanciaKmConPasajero?: number;
+      distanciaKmSinPasajero?: number;
+      precioFinal?: number;
+    }
+  ): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post(`/choferes/viajes/${viajeId}/impago`, datos);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.response?.data?.error || 'Error al registrar el viaje impago',
+      };
+    }
+  },
+
   reportarPasajeroAusente: async (viajeId: string, observaciones?: string): Promise<ApiResponse<any>> => {
     try {
       const response = await api.post(`/choferes/viajes/${viajeId}/pasajero-ausente`, { observaciones });
@@ -2841,6 +2862,54 @@ export const duenioClienteService = {
       };
     }
   }
+};
+
+// Viajes impagos reportados por los choferes (los resuelve el dueño)
+export type ResolucionImpago = 'COBRADO_CHOFER' | 'COBRADO_AGENCIA' | 'PERDIDA';
+export interface ImpagosPorChofer {
+  chofer: { id: string; nombre: string; apellido: string; numeroChofer: string };
+  total: number;
+  ultimos30Dias: number;
+  montoTotal: number;
+}
+export const viajeImpagoService = {
+  listar: async (
+    filtro: 'PENDIENTES' | 'RESUELTOS' | 'TODOS' = 'PENDIENTES'
+  ): Promise<
+    ApiResponse<any[]> & {
+      resumen?: { pendientes: number; montoPendiente: number };
+      porChofer?: ImpagosPorChofer[];
+    }
+  > => {
+    try {
+      const response = await api.get('/duenios/viajes-impagos', { params: { filtro } });
+      return {
+        ...handleApiResponse<any[]>(response),
+        resumen: response.data?.resumen,
+        porChofer: response.data?.porChofer || [],
+      };
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al obtener los viajes impagos',
+      };
+    }
+  },
+
+  resolver: async (
+    id: string,
+    data: { resolucion: ResolucionImpago; montoCobrado?: number; nota?: string }
+  ): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.patch(`/duenios/viajes-impagos/${id}/resolver`, data);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al resolver el viaje impago',
+      };
+    }
+  },
 };
 
 // Servicio de Notificaciones Web Push (VAPID)
