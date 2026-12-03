@@ -6117,7 +6117,7 @@ export const choferController = {
         return res.status(404).json({ success: false, message: 'Chofer no encontrado' });
       }
 
-      const { viajeId, lat, lon, mensaje } = req.body || {};
+      const { viajeId, lat, lon, mensaje, silenciosa } = req.body || {};
 
       let viajeActivo = null;
       if (viajeId) {
@@ -6166,6 +6166,8 @@ export const choferController = {
         clienteTelefono: viajeActivo?.clienteTelefono || undefined,
         coords,
         mensaje: mensaje ? String(mensaje).trim() : 'Alerta SOS disparada por el chofer',
+        // Botón de pánico oculto: el chofer no vio nada en pantalla y NO hay que llamarlo
+        silenciosa: silenciosa === true,
         timestamp,
       };
 

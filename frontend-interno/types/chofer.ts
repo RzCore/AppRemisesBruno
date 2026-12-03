@@ -135,6 +135,8 @@ export interface ChoferSosPayload {
   lat?: number;
   lon?: number;
   mensaje?: string;
+  /** Alerta disparada sin que el chofer vea nada (botón de pánico oculto). */
+  silenciosa?: boolean;
 }
 
 export interface ChoferCalcularPrecioPayload {

@@ -10,7 +10,6 @@ import ThemeToggle from '@/components/ThemeToggle';
 import HelpGuideButton from '@/components/HelpGuideButton';
 import LogoBruno from '@/components/LogoBruno';
 import ChoferIncomingTripModal from '@/components/chofer/ChoferIncomingTripModal';
-import ChoferSosButton from '@/components/chofer/ChoferSosButton';
 import { ThemeModuleProvider } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { ChoferProvider, useChofer } from '@/contexts/ChoferContext';
@@ -34,7 +33,6 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
     loadingEstado,
     isActive,
     viajeActual,
-    alertaViaje,
     sincronizarEstado,
   } = useChofer();
 
@@ -250,12 +248,8 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
       {/* Modal global de viaje entrante (visible desde cualquier pantalla del chofer) */}
       {estadoChofer === 'ACTIVO' && <ChoferIncomingTripModal />}
 
-      {/* Botón SOS flotante (mantener presionado 2s -> Alerta al Coordinador) */}
-      {estadoChofer === 'ACTIVO' && !alertaViaje && (
-        <div className="fixed bottom-20 right-3 z-40">
-          <ChoferSosButton />
-        </div>
-      )}
+      {/* El SOS ya no es un botón visible: es un botón de pánico oculto en el ícono "Perfil"
+          de la barra inferior (mantener presionado 3 s). Ver hooks/useSosSilencioso.ts */}
 
       {/* Solo mostrar la barra de navegación inferior si el chofer está activo */}
       {estadoChofer === 'ACTIVO' && <ChoferBottomNav />}

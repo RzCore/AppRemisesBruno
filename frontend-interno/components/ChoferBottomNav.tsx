@@ -1,13 +1,17 @@
 "use client";
 
+import type React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useChofer } from '@/contexts/ChoferContext';
+import { useSosSilencioso } from '@/hooks/useSosSilencioso';
 
 export default function ChoferBottomNav() {
   const pathname = usePathname();
   const { viajeActual, alertaViaje } = useChofer();
   const hayActividadViaje = Boolean(viajeActual || alertaViaje);
+  // Botón de pánico oculto: mantener presionado "Perfil" 3 s envía un SOS silencioso
+  const sosHandlers = useSosSilencioso();
 
   const navItems = [
     {
@@ -59,9 +63,16 @@ export default function ChoferBottomNav() {
         {navItems.map((item) => {
           const isActive = pathname === item.href || (item.href !== '/chofer/app' && pathname?.startsWith(item.href));
           return (
-            <Link 
-              key={item.name} 
+            <Link
+              key={item.name}
               href={item.href}
+              {...(item.name === 'Perfil'
+                ? {
+                    ...sosHandlers,
+                    draggable: false,
+                    style: { touchAction: 'none', WebkitTouchCallout: 'none', userSelect: 'none' } as React.CSSProperties,
+                  }
+                : {})}
               className={`relative flex flex-col items-center justify-center w-full h-full transition-colors ${
                 isActive 
                   ? 'text-emerald-400 font-semibold' 

@@ -1111,6 +1111,8 @@ export interface AlertaSosPayload {
   patente?: string;
   coords?: { lat: number; lon: number };
   mensaje?: string;
+  /** Botón de pánico oculto del chofer: no hay que llamarlo (podría estar con el agresor). */
+  silenciosa?: boolean;
   timestamp: string;
 }
 

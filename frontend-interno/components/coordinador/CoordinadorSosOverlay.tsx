@@ -84,6 +84,7 @@ export default function CoordinadorSosOverlay({ socket, connectOwnSocket = true 
           ? { lat: raw.coords.lat, lon: raw.coords.lon }
           : undefined,
       mensaje: raw.mensaje,
+      silenciosa: raw.silenciosa === true,
       timestamp: raw.timestamp || new Date().toISOString(),
     };
 
@@ -149,6 +150,7 @@ export default function CoordinadorSosOverlay({ socket, connectOwnSocket = true 
 
   const actual = alertas[0];
   const esChofer = actual.tipoEmisor === 'CHOFER';
+  const esAlertaSilenciosa = esChofer && actual.silenciosa === true;
   const telefonoPrincipal = esChofer
     ? actual.telefono || actual.clienteTelefono
     : actual.clienteTelefono || actual.telefono;
@@ -214,6 +216,17 @@ export default function CoordinadorSosOverlay({ socket, connectOwnSocket = true 
 
         {/* Detalle de la Emergencia */}
         <div className="p-5 space-y-4">
+          {esAlertaSilenciosa && (
+            <div className="bg-amber-100 border-2 border-amber-500 rounded-2xl p-4 text-amber-950">
+              <p className="font-black text-sm uppercase tracking-wide">⚠️ Alerta silenciosa: NO llames al chofer</p>
+              <p className="text-xs font-medium mt-1 leading-relaxed">
+                El chofer usó el botón de pánico oculto y en su celular no se ve nada. Puede estar con el
+                agresor: una llamada o un mensaje podrían delatarlo. Seguí su ubicación y, si corresponde,
+                avisá al 911.
+              </p>
+            </div>
+          )}
+
           <div className="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-2.5">
             {esChofer ? (
               <div className="flex items-start gap-2.5">
@@ -268,7 +281,16 @@ export default function CoordinadorSosOverlay({ socket, connectOwnSocket = true 
               </div>
             )}
 
-            {telefonoPrincipal && (
+            {telefonoPrincipal && esAlertaSilenciosa && (
+              <div className="flex items-center gap-2.5 text-sm text-slate-700">
+                <Phone className="w-4 h-4 text-slate-500 shrink-0" />
+                <span>
+                  <strong>Teléfono del chofer:</strong> {telefonoPrincipal} <em>(no llamar)</em>
+                </span>
+              </div>
+            )}
+
+            {telefonoPrincipal && !esAlertaSilenciosa && (
               <div className="flex items-center gap-2.5 text-sm">
                 <Phone className="w-4 h-4 text-red-600 shrink-0" />
                 <a
