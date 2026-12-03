@@ -1489,6 +1489,107 @@ export default function DuenioClientesPage() {
                 )}
               </div>
 
+              {/* LO QUE SE LE PAGA AL CHOFER */}
+              <div className="space-y-3 pt-3 border-t border-slate-100">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 block">🚗 Lo que se le paga al chofer</span>
+                    <span className="text-[11px] text-slate-500 block mt-0.5">
+                      Tarifa con la que se liquida al chofer los viajes de este cliente.
+                    </span>
+                  </div>
+                  <div className="flex gap-1 bg-slate-100 p-0.5 rounded-lg shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setConfigCCForm({ ...configCCForm, pagaChoferTipo: 'LISTA_NORMAL' })}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
+                        configCCForm.pagaChoferTipo === 'LISTA_NORMAL'
+                          ? 'bg-white text-primary-700 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-800'
+                      }`}
+                    >
+                      Tarifa Normal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfigCCForm({ ...configCCForm, pagaChoferTipo: 'PERSONALIZADO' })}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
+                        configCCForm.pagaChoferTipo === 'PERSONALIZADO'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-800'
+                      }`}
+                    >
+                      Personalizado
+                    </button>
+                  </div>
+                </div>
+
+                {configCCForm.pagaChoferTipo === 'PERSONALIZADO' && (
+                  <div className="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-4 animate-in fade-in duration-200">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-700 uppercase mb-1">
+                          Precio Tramo / Base ($) *
+                        </label>
+                        <div className="relative">
+                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">$</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            required
+                            placeholder="0"
+                            value={configCCForm.choferPrecioTramo || ''}
+                            onChange={(e) => setConfigCCForm({ ...configCCForm, choferPrecioTramo: parseFloat(e.target.value) || 0 })}
+                            className="w-full pl-6 pr-2 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
+                          />
+                        </div>
+                        <span className="text-[10px] text-slate-400 block mt-0.5">0 a 1 Km (bajada)</span>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-700 uppercase mb-1">
+                          Valor por Km ($) *
+                        </label>
+                        <div className="relative">
+                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">$</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            required
+                            placeholder="0"
+                            value={configCCForm.choferValorKm || ''}
+                            onChange={(e) => setConfigCCForm({ ...configCCForm, choferValorKm: parseFloat(e.target.value) || 0 })}
+                            className="w-full pl-6 pr-2 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
+                          />
+                        </div>
+                        <span className="text-[10px] text-slate-400 block mt-0.5">Km adicional</span>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-700 uppercase mb-1">
+                          Hora de Espera ($)
+                        </label>
+                        <div className="relative">
+                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">$</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder="0"
+                            value={configCCForm.choferValorHoraEspera || ''}
+                            onChange={(e) => setConfigCCForm({ ...configCCForm, choferValorHoraEspera: parseFloat(e.target.value) || 0 })}
+                            className="w-full pl-6 pr-2 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900"
+                          />
+                        </div>
+                        <span className="text-[10px] text-slate-400 block mt-0.5">Espera por hora</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Botones de acción */}
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
