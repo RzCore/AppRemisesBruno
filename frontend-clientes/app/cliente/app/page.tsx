@@ -304,33 +304,43 @@ export default function ClienteApp() {
   }, [user]);
 
   const handleAplicarDireccionFrecuente = async (dir: DireccionFrecuente) => {
-    if (!origen.trim()) {
-      setIsOrigenSelected(true);
-      setOrigen(dir.direccion);
-      setPresupuesto(null);
+    // Va al ORIGEN si el pasajero tocó "Cambiar" (aunque el GPS ya haya completado el origen)
+    // o si el origen está vacío; si no, va al DESTINO.
+    const aplicarEnOrigen = editandoOrigen || !origen.trim();
+
+    // Si el lugar frecuente ya tiene coordenadas guardadas, se usan directo (sin geocodificar)
+    const coordsGuardadas =
+      typeof dir.latitud === 'number' && typeof dir.longitud === 'number'
+        ? { lat: dir.latitud, lon: dir.longitud }
+        : null;
+    const obtenerCoords = async (): Promise<{ lat: number; lon: number } | null> => {
+      if (coordsGuardadas) return coordsGuardadas;
       try {
         const res = await coordinadorDashboardService.geocode(dir.direccion);
         if (res.success && res.data && res.data[0]) {
-          setOrigenCoords({
-            lat: parseFloat(res.data[0].lat),
-            lon: parseFloat(res.data[0].lon)
-          });
+          return { lat: parseFloat(res.data[0].lat), lon: parseFloat(res.data[0].lon) };
         }
       } catch {}
+      return null;
+    };
+
+    if (aplicarEnOrigen) {
+      setIsOrigenSelected(true);
+      setOrigen(dir.direccion);
+      setOrigenCoords(coordsGuardadas);
+      setPresupuesto(null);
+      // Vuelve a la vista compacta "Desde: ..." con el lugar elegido
+      setEditandoOrigen(false);
+      const coords = await obtenerCoords();
+      if (coords) setOrigenCoords(coords);
       toast.success(`Origen fijado: ${dir.alias}`);
     } else {
       setIsDestinoSelected(true);
       setDestino(dir.direccion);
+      setDestinoCoords(coordsGuardadas);
       setPresupuesto(null);
-      try {
-        const res = await coordinadorDashboardService.geocode(dir.direccion);
-        if (res.success && res.data && res.data[0]) {
-          setDestinoCoords({
-            lat: parseFloat(res.data[0].lat),
-            lon: parseFloat(res.data[0].lon)
-          });
-        }
-      } catch {}
+      const coords = await obtenerCoords();
+      if (coords) setDestinoCoords(coords);
       toast.success(`Destino fijado: ${dir.alias}`);
     }
   };
