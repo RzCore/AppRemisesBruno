@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma';
+import { getDuenioRemiseriasInfo } from '../lib/duenioLookupCache';
 import { AuthenticatedRequest } from '../types';
 import { emitirAlertaDocumentacionSiCorresponde, evaluarDocumentacionChoferYVehiculo } from '../services/documentacionService';
 
@@ -12,11 +13,7 @@ export const vehiculoController = {
       let whereClause: any = {};
 
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         whereClause = { remiseriaId: { in: remiseriaIds } };
       } else if (rol === 'COORDINADOR') {
         const coordinador = await prisma.coordinador.findFirst({
@@ -73,11 +70,7 @@ export const vehiculoController = {
 
       // Validar acceso a la remiseriaId
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         if (!remiseriaIds.includes(remiseriaId)) {
           return res.status(403).json({
             success: false,
@@ -179,11 +172,7 @@ export const vehiculoController = {
 
       // Validar acceso
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         if (!remiseriaIds.includes(vehiculo.remiseriaId)) {
           return res.status(403).json({
             success: false,
@@ -279,11 +268,7 @@ export const vehiculoController = {
         });
       }
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         if (!remiseriaIds.includes(remiseriaId)) {
           return res.status(403).json({
             success: false,
@@ -432,11 +417,7 @@ export const vehiculoController = {
         });
       }
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         if (!remiseriaIds.includes(existingVehiculo.remiseriaId)) {
           return res.status(403).json({
             success: false,
@@ -608,11 +589,7 @@ export const vehiculoController = {
         });
       }
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         if (!remiseriaIds.includes(vehiculo.remiseriaId)) {
           return res.status(403).json({
             success: false,
@@ -687,11 +664,7 @@ export const vehiculoController = {
         });
       }
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         if (!remiseriaIds.includes(vehiculo.remiseriaId)) {
           return res.status(403).json({
             success: false,

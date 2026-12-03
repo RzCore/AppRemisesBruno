@@ -1,19 +1,13 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../types';
+import { getDuenioRemiseriasInfo } from '../lib/duenioLookupCache';
 
 async function getDuenioRemiseriaId(userId?: string): Promise<string | null> {
   if (!userId) return null;
-  const duenio = await prisma.duenio.findFirst({
-    where: { userId },
-    include: {
-      remiserias: {
-        select: { remiseriaId: true }
-      }
-    }
-  });
-  if (duenio && duenio.remiserias.length > 0) {
-    return duenio.remiserias[0].remiseriaId;
+  const info = await getDuenioRemiseriasInfo(userId);
+  if (info && info.remiseriaIds.length > 0) {
+    return info.remiseriaIds[0];
   }
   const first = await prisma.remiseria.findFirst({ select: { id: true } });
   return first?.id || null;
@@ -271,49 +265,50 @@ export const duenioClientesController = {
     try {
       const { id } = req.params;
 
-      const cliente = await prisma.cliente.findUnique({
-        where: { id },
-        select: {
-          id: true,
-          nombre: true,
-          apellido: true,
-          telefono: true,
-          dni: true,
-          cuentaCorrienteHabilitada: true,
-          limiteCuentaCorriente: true,
-          saldoCuentaCorriente: true,
-          tipoTarifa: true,
-          tarifaValorKm: true,
-          tarifaPrecioTramo: true,
-          tarifaValorHoraEspera: true,
-          pagaChoferTipo: true,
-          choferValorKm: true,
-          choferPrecioTramo: true,
-          choferValorHoraEspera: true
-        }
-      });
+      // Las tres consultas son independientes: en paralelo para no sumar viajes a la base
+      const [cliente, viajes, pagos] = await Promise.all([
+        prisma.cliente.findUnique({
+          where: { id },
+          select: {
+            id: true,
+            nombre: true,
+            apellido: true,
+            telefono: true,
+            dni: true,
+            cuentaCorrienteHabilitada: true,
+            limiteCuentaCorriente: true,
+            saldoCuentaCorriente: true,
+            tipoTarifa: true,
+            tarifaValorKm: true,
+            tarifaPrecioTramo: true,
+            tarifaValorHoraEspera: true,
+            pagaChoferTipo: true,
+            choferValorKm: true,
+            choferPrecioTramo: true,
+            choferValorHoraEspera: true
+          }
+        }),
+        prisma.viaje.findMany({
+          where: { clienteId: id },
+          orderBy: { fecha: 'desc' },
+          include: {
+            chofer: {
+              select: { nombre: true, apellido: true, numeroChofer: true }
+            },
+            vehiculo: {
+              select: { patente: true, modelo: true }
+            }
+          }
+        }),
+        prisma.pagoCuentaCorriente.findMany({
+          where: { clienteId: id },
+          orderBy: { fecha: 'desc' }
+        })
+      ]);
 
       if (!cliente) {
         return res.status(404).json({ success: false, message: 'Cliente no encontrado' });
       }
-
-      const viajes = await prisma.viaje.findMany({
-        where: { clienteId: id },
-        orderBy: { fecha: 'desc' },
-        include: {
-          chofer: {
-            select: { nombre: true, apellido: true, numeroChofer: true }
-          },
-          vehiculo: {
-            select: { patente: true, modelo: true }
-          }
-        }
-      });
-
-      const pagos = await prisma.pagoCuentaCorriente.findMany({
-        where: { clienteId: id },
-        orderBy: { fecha: 'desc' }
-      });
 
       const totalGastadoCC = viajes
         .filter(v => v.estado === 'COMPLETADO' && v.metodoPago === 'CUENTA_CORRIENTE')

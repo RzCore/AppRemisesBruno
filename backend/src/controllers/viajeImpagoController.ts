@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../types';
+import { getDuenioRemiseriasInfo } from '../lib/duenioLookupCache';
 
 // Viajes que el chofer marcó como IMPAGOS (el pasajero no pagó).
 // Mientras estén en estado IMPAGO no entran en ninguna liquidación: ni comisión para la agencia
@@ -15,11 +16,8 @@ type Resolucion = (typeof RESOLUCIONES)[number];
 
 async function getRemiseriaIdsPermitidas(req: AuthenticatedRequest): Promise<string[] | null> {
   if (req.user?.rol === 'ADMIN') return null; // sin restricción
-  const duenio = await prisma.duenio.findFirst({
-    where: { userId: req.user?.id },
-    include: { remiserias: { select: { remiseriaId: true } } },
-  });
-  return duenio ? duenio.remiserias.map((r) => r.remiseriaId) : [];
+  const info = await getDuenioRemiseriasInfo(req.user?.id);
+  return info ? info.remiseriaIds : [];
 }
 
 export const viajeImpagoController = {

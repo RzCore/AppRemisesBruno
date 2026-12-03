@@ -209,11 +209,7 @@ export const liquidacionController = {
 
       // Validar acceso
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         if (!remiseriaIds.includes(chofer.remiseriaId)) {
           return res.status(403).json({
             success: false,
@@ -438,11 +434,7 @@ export const liquidacionController = {
 
       // Validar acceso
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         if (!remiseriaIds.includes(chofer.remiseriaId)) {
           return res.status(403).json({
             success: false,

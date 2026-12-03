@@ -62,6 +62,7 @@ export const artEmpresaController = {
 
       const listado = await prisma.artEmpresa.findMany({
         where: whereClause,
+        omit: { portalExternoPasswordEnc: true },
         include: esDuenioOAdmin
           ? {
               _count: {
@@ -1074,12 +1075,14 @@ export const artEmpresaController = {
       const viajes = await prisma.viaje.findMany({
         where: whereClause,
         include: {
-          artEmpresa: true,
+          artEmpresa: { omit: { portalExternoPasswordEnc: true } },
+          // Sin fotos base64: la pantalla de ART no las muestra
           chofer: {
+            omit: { fotoUrl: true },
             include: { vehiculo: true }
           },
           vehiculo: true,
-          cliente: true
+          cliente: { omit: { fotoUrl: true } }
         },
         orderBy: { fecha: 'asc' }
       });

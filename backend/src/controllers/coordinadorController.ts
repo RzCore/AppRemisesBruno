@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma';
+import { getDuenioRemiseriasInfo } from '../lib/duenioLookupCache';
 import { AuthenticatedRequest } from '../types';
 import bcrypt from 'bcryptjs';
 
@@ -12,11 +13,7 @@ export const coordinadorController = {
       let whereClause: any = {};
 
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         whereClause = { remiseriaId: { in: remiseriaIds } };
       } else if (rol === 'COORDINADOR') {
         const coordinador = await prisma.coordinador.findFirst({
@@ -27,6 +24,7 @@ export const coordinadorController = {
 
       const coordinadores = await prisma.coordinador.findMany({
         where: whereClause,
+        omit: { passwordHash: true },
         include: {
           remiseria: {
             select: {
@@ -61,11 +59,7 @@ export const coordinadorController = {
 
       // Validar acceso a la remiseriaId
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         if (!remiseriaIds.includes(remiseriaId)) {
           return res.status(403).json({
             success: false,
@@ -89,6 +83,7 @@ export const coordinadorController = {
           remiseriaId,
           activo: true,
         },
+        omit: { passwordHash: true },
         include: {
           remiseria: {
             select: {
@@ -126,6 +121,7 @@ export const coordinadorController = {
           id,
           activo: true,
         },
+        omit: { passwordHash: true },
         include: {
           remiseria: {
             select: {
@@ -145,11 +141,7 @@ export const coordinadorController = {
 
       // Validar acceso
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         if (!remiseriaIds.includes(coordinador.remiseriaId)) {
           return res.status(403).json({
             success: false,
@@ -193,11 +185,7 @@ export const coordinadorController = {
 
       // Si es DUENIO y no llegó remiseriaId, inferir automáticamente de sus remiserías asociadas
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         if (!remiseriaId && remiseriaIds.length > 0) {
           remiseriaId = remiseriaIds[0];
         }
@@ -333,11 +321,7 @@ export const coordinadorController = {
 
       // Validar acceso
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         if (!remiseriaIds.includes(existingCoordinador.remiseriaId)) {
           return res.status(403).json({
             success: false,
@@ -452,11 +436,7 @@ export const coordinadorController = {
 
       // Validar acceso
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         if (!remiseriaIds.includes(coordinador.remiseriaId)) {
           return res.status(403).json({
             success: false,
@@ -517,11 +497,7 @@ export const coordinadorController = {
 
       // Validar acceso
       if (rol === 'DUENIO') {
-        const duenio = await prisma.duenio.findUnique({
-          where: { userId },
-          include: { remiserias: { select: { remiseriaId: true } } }
-        });
-        const remiseriaIds = duenio?.remiserias.map(r => r.remiseriaId) || [];
+        const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         if (!remiseriaIds.includes(coordinador.remiseriaId)) {
           return res.status(403).json({
             success: false,
