@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { extensionNombrePropio } from './nombrePropio';
 
 // Campos privados que NO deben viajar por defecto en ninguna respuesta (chofer, coordinador,
 // pasajero). Para leerlos hay que pedirlos explícitamente: `omit: { precioEmpresa: false }` o `select`.
@@ -9,7 +10,8 @@ const crearPrismaClient = () =>
     omit: {
       viaje: { precioEmpresa: true },
     },
-  });
+    // Nombres de personas siempre en "Nombre Propio" (ver lib/nombrePropio.ts).
+  }).$extends(extensionNombrePropio);
 
 type PrismaClientApp = ReturnType<typeof crearPrismaClient>;
 
