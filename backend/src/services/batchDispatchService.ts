@@ -1,3 +1,4 @@
+import { isChoferConectadoEnApp } from '../lib/socket';
 import { prisma } from '../lib/prisma';
 import { getIO } from '../lib/socket';
 import { esParBloqueado, obtenerBloqueosActivosRemiseria } from '../lib/blockingUtils';
@@ -224,10 +225,21 @@ export const batchDispatchService = {
     });
 
     const choferesOcupadosIds = new Set(viajesActivosChoferes.map((v) => v.choferId));
+
+    // Choferes "fantasma": figuran en línea en la base (cerraron la app o apagaron el celular sin
+    // desconectarse) pero no responden. Ofrecerles un viaje lo deja trabado 25 s por oferta.
+    // Se considera alcanzable si tiene la app conectada al servidor o mandó GPS hace poco.
+    const GPS_RECIENTE_MS = 15 * 60 * 1000;
+    const esAlcanzable = (c: (typeof choferesActivos)[number]) => {
+      if (isChoferConectadoEnApp(c.id)) return true;
+      const ultima = c.vehiculo?.ultimaUbicacion ? new Date(c.vehiculo.ultimaUbicacion).getTime() : 0;
+      return ahora.getTime() - ultima < GPS_RECIENTE_MS;
+    };
     
     // Filtrar choferes disponibles: deben estar online, sin viaje en curso y NO estar en pausa (almuerzo/baño)
     const choferesDisponibles = choferesActivos.filter((c) => {
       if (choferesOcupadosIds.has(c.id)) return false;
+      if (!esAlcanzable(c)) return false;
       if (c.observaciones && c.observaciones.startsWith('{')) {
         try {
           const obs = JSON.parse(c.observaciones);
@@ -271,6 +283,7 @@ export const batchDispatchService = {
 
       const choferesEncadenables = choferesActivos.filter((c) => {
         if (!viajeEnCursoPorChofer.has(c.id)) return false;
+        if (!esAlcanzable(c)) return false;
         if (choferConViajeEnColaSet.has(c.id)) return false;
         if (c.observaciones && c.observaciones.startsWith('{')) {
           try {
@@ -614,9 +627,13 @@ export const batchDispatchService = {
         const cumpleRequisitos = !parBloqueado && cumplePreferenciaSexo && cumpleMascota && cumpleSillaRuedas;
 
         // Costo = ETA - (bonus espera pasajero) - (bonus desempate chofer: Criterio A fila + Criterio B recaudación + Criterio C parada)
-        // Si no cumple algún requisito, asignar costo prohibitivo (1e9) para que el algoritmo Húngaro nunca lo empareje
+        // Si no cumple algún requisito, asignar costo prohibitivo (1e9) para que el algoritmo Húngaro nunca lo empareje.
+        // Se suma una base fija (en vez de recortar en 0,01) para que los bonus no "aplanen" el costo:
+        // con el recorte, choferes en parada (bonus hasta 12 min) quedaban todos empatados en 0,01 y se
+        // elegía al primero de la lista aunque estuviera a 3 km y otro a 60 m.
+        const COSTO_BASE = 100;
         const costo = cumpleRequisitos
-          ? Math.max(0.01, etaMinutos - minutosEsperandoCliente * 0.4 - bonusDesempateChofer)
+          ? COSTO_BASE + etaMinutos - minutosEsperandoCliente * 0.4 - bonusDesempateChofer
           : 1e9;
 
         costMatrix[i][j] = costo;

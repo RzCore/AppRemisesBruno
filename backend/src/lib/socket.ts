@@ -657,6 +657,15 @@ export const wasChoferAppCloseRecentlyLogged = (choferId?: string | null): boole
   return Date.now() - last < APP_CLOSE_DEDUP_MS;
 };
 
+/**
+ * ¿El chofer tiene la app abierta y conectada al servidor? (socket registrado o GPS en vivo en memoria).
+ * Se vacía si el servidor se reinicia, hasta que las apps se reconectan (unos segundos).
+ */
+export const isChoferConectadoEnApp = (choferId?: string | null): boolean => {
+  if (!choferId) return false;
+  return activeChoferSockets.has(choferId) || liveGpsByChoferMap.has(choferId);
+};
+
 export const getLiveGpsSnapshot = () => {
   const byChofer: Record<string, LiveGpsEntry> = {};
   const byVehiculo: Record<string, LiveGpsEntry> = {};
