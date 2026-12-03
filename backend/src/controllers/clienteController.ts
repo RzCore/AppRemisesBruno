@@ -13,6 +13,7 @@ import { calcularVehiculosPorPasajeros } from '../lib/passengerUtils';
 import { calcularRutaAsfaltada } from '../lib/routingUtils';
 import { reverseGeocodeGoogle } from '../lib/googleMapsUtils';
 import { limiteViajeVigente } from '../lib/viajesAsignados';
+import { SELECT_TARIFA_EMPRESA, aplicaTarifaEmpresa, precioEmpresaParaDistancia, tarifasChofer } from '../lib/tarifaEmpresa';
 
 // Cache y Circuit Breaker para cotizaciones (Blindaje de Carga y Resiliencia QA)
 interface RouteCacheEntry {
@@ -1139,14 +1140,13 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       metodoPagoFinal = 'CUENTA_CORRIENTE';
     }
 
-    // Si el cliente tiene cuenta corriente habilitada con tarifa personalizada (similar a ART)
-    let customTarifas: { bajadaBandera?: number; valorKm?: number } | undefined = undefined;
-    if (metodoPagoFinal === 'CUENTA_CORRIENTE' && clienteActual?.cuentaCorrienteHabilitada && clienteActual.tipoTarifa === 'PERSONALIZADA') {
-      customTarifas = {
-        bajadaBandera: (clienteActual.tarifaPrecioTramo && clienteActual.tarifaPrecioTramo > 0) ? clienteActual.tarifaPrecioTramo : undefined,
-        valorKm: (clienteActual.tarifaValorKm && clienteActual.tarifaValorKm > 0) ? clienteActual.tarifaValorKm : undefined
-      };
-    }
+    // Cliente empresa con tarifa pactada por el dueño (cuenta corriente, igual que las ART):
+    // viaje.precio = lo que gana el chofer (tarifa especial del chofer o lista normal) y el precio
+    // de la empresa se guarda aparte en precioEmpresa (privado del dueño).
+    const esTarifaEmpresa = Boolean(
+      metodoPagoFinal === 'CUENTA_CORRIENTE' && clienteActual && aplicaTarifaEmpresa(clienteActual, metodoPagoFinal)
+    );
+    const customTarifas = esTarifaEmpresa && clienteActual ? tarifasChofer(clienteActual) : undefined;
 
     // Calcular precio considerando paradas intermedias y tarifas personalizadas
     const cotizacion = await calcularPrecioViaje(
@@ -1166,6 +1166,16 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
 
     let precio = cotizacion.precio;
     let cotizacionAprobadaId: string | null = null;
+
+    let precioEmpresa: number | null = null;
+    if (esTarifaEmpresa && clienteActual) {
+      const remTarifa = await prisma.remiseria.findFirst({ where: { estado: true }, select: { bajadaBandera: true, valorKm: true } });
+      precioEmpresa = precioEmpresaParaDistancia(clienteActual, cotizacion.distanciaKm, {
+        bajadaBanderaDefault: remTarifa?.bajadaBandera || 3500,
+        valorKmDefault: remTarifa?.valorKm || 1200,
+        cantidadParadas: Array.isArray(paradas) ? paradas.length : 0,
+      });
+    }
 
     const normalizarTextoRuta = (v?: string | null) =>
       String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -1336,6 +1346,7 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
             origen,
             destino,
             precio,
+            ...(precioEmpresa !== null ? { precioEmpresa } : {}),
             fecha: fechaViaje,
             estado: 'PENDIENTE',
             preferenciaSexoChofer: preferenciaSexoFinal,
@@ -1516,15 +1527,15 @@ export const calcularPrecio = async (req: Request, res: Response) => {
           telefono: cl.telefono,
         };
       }
-      const aplicaTarifaCC = (!metodoPago || metodoPago === 'CUENTA_CORRIENTE') && cl?.cuentaCorrienteHabilitada && cl?.tipoTarifa === 'PERSONALIZADA';
-      if (aplicaTarifaCC && cl) {
-        if (cl.tarifaPrecioTramo && cl.tarifaPrecioTramo > 0) {
-          bajadaBandera = cl.tarifaPrecioTramo;
+      // Empresa con tarifa pactada: el pasajero ve lo mismo que el chofer (tarifa del chofer o
+      // lista normal); lo pactado con la empresa es privado del dueño
+      if (cl && aplicaTarifaEmpresa(cl, metodoPago)) {
+        const tarifaChofer = tarifasChofer(cl);
+        if (tarifaChofer) {
+          if (tarifaChofer.bajadaBandera) bajadaBandera = tarifaChofer.bajadaBandera;
+          if (tarifaChofer.valorKm) valorKm = tarifaChofer.valorKm;
+          customTarifas = { bajadaBandera, valorKm };
         }
-        if (cl.tarifaValorKm && cl.tarifaValorKm > 0) {
-          valorKm = cl.tarifaValorKm;
-        }
-        customTarifas = { bajadaBandera, valorKm };
       }
     }
 
@@ -1749,10 +1760,7 @@ export const crearReserva = async (req: AuthenticatedRequest, res: Response) => 
       where: { id: clienteId },
       select: {
         preferenciaSexoChofer: true,
-        cuentaCorrienteHabilitada: true,
-        tipoTarifa: true,
-        tarifaPrecioTramo: true,
-        tarifaValorKm: true,
+        ...SELECT_TARIFA_EMPRESA,
       }
     });
     const preferenciaSexoReserva =
@@ -1760,19 +1768,9 @@ export const crearReserva = async (req: AuthenticatedRequest, res: Response) => 
         ? normalizarPreferenciaSexo(preferenciaSexoChofer)
         : normalizarPreferenciaSexo(clienteDb?.preferenciaSexoChofer);
 
-    let customTarifas: { bajadaBandera?: number; valorKm?: number } | undefined = undefined;
-    if (clienteDb?.cuentaCorrienteHabilitada && clienteDb.tipoTarifa === 'PERSONALIZADA') {
-      customTarifas = {
-        bajadaBandera:
-          clienteDb.tarifaPrecioTramo && clienteDb.tarifaPrecioTramo > 0
-            ? clienteDb.tarifaPrecioTramo
-            : undefined,
-        valorKm:
-          clienteDb.tarifaValorKm && clienteDb.tarifaValorKm > 0
-            ? clienteDb.tarifaValorKm
-            : undefined,
-      };
-    }
+    // Empresa con tarifa pactada: la reserva muestra lo que gana el chofer; el precio de la empresa
+    // se calcula al generarse el viaje (reservaSchedulerService)
+    const customTarifas = clienteDb && aplicaTarifaEmpresa(clienteDb) ? tarifasChofer(clienteDb) : undefined;
 
     let precioEstimadoReserva: number | null = null;
     let cotizacionAprobadaId: string | null = null;

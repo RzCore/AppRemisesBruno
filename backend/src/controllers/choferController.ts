@@ -13,6 +13,7 @@ import {
 } from '../lib/blockingUtils';
 import { limpiarGpsChofer, procesarActualizacionGpsChofer } from '../lib/socket';
 import { esViajeProgramado, formatearFechaHoraArgentina, limiteViajeVigente } from '../lib/viajesAsignados';
+import { SELECT_TARIFA_EMPRESA, costoEsperaEmpresa, precioEmpresaParaDistancia } from '../lib/tarifaEmpresa';
 
 // ============================================================================
 // SISTEMA DE TABLAS (COLA FIFO) + DESPACHO POR PROXIMIDAD (A POCAS CUADRAS)
@@ -3229,14 +3230,44 @@ export const choferController = {
         siguienteViajeEncadenado = await liberarChoferTrasFinViaje(choferId, viaje.id);
       }
 
-      // Si el viaje finalizado es en Cuenta Corriente, sumamos al saldo adeudado del cliente
+      // Si el viaje finalizado es en Cuenta Corriente, sumamos al saldo adeudado del cliente.
+      // Empresa con tarifa pactada: se carga el precio de la empresa (precioEmpresa), no lo que gana
+      // el chofer. Se recalcula con los km reales si el chofer ajustó el precio, y se suma la espera
+      // con la tarifa de espera de la empresa.
       if (estado === 'COMPLETADO' && viaje.clienteId && viajeActualizado.metodoPago === 'CUENTA_CORRIENTE') {
         try {
+          let montoCuentaCorriente = Number(viajeActualizado.precio || 0);
+          const privado = await prisma.viaje.findUnique({
+            where: { id: viaje.id },
+            select: { precioEmpresa: true, tiempoEsperaSegundos: true, remiseriaId: true },
+          });
+          if (privado?.precioEmpresa !== null && privado?.precioEmpresa !== undefined) {
+            const [clienteTarifa, remTarifa] = await Promise.all([
+              prisma.cliente.findUnique({ where: { id: viaje.clienteId }, select: SELECT_TARIFA_EMPRESA }),
+              prisma.remiseria.findUnique({
+                where: { id: privado.remiseriaId },
+                select: { bajadaBandera: true, valorKm: true, valorHoraEspera: true },
+              }),
+            ]);
+            let base = Number(privado.precioEmpresa);
+            const kmReales = distCon !== undefined && !isNaN(distCon) ? distCon : 0;
+            if (clienteTarifa && req.body.precioFinal !== undefined && kmReales > 0) {
+              base = precioEmpresaParaDistancia(clienteTarifa, kmReales, {
+                bajadaBanderaDefault: remTarifa?.bajadaBandera || 3500,
+                valorKmDefault: remTarifa?.valorKm || 1200,
+              });
+            }
+            const espera = clienteTarifa
+              ? costoEsperaEmpresa(clienteTarifa, privado.tiempoEsperaSegundos || 0, remTarifa?.valorHoraEspera || 12000)
+              : 0;
+            montoCuentaCorriente = base + espera;
+            await prisma.viaje.update({ where: { id: viaje.id }, data: { precioEmpresa: montoCuentaCorriente } });
+          }
           await prisma.cliente.update({
             where: { id: viaje.clienteId },
             data: {
               saldoCuentaCorriente: {
-                increment: Number(viajeActualizado.precio || 0)
+                increment: montoCuentaCorriente
               }
             }
           });

@@ -15,6 +15,8 @@ import { getDuenioRemiseriasInfo } from '../lib/duenioLookupCache';
 import { getStartOfTodayArgentina } from './liquidacionController';
 import { getCoordinadorByUserId, getRemiseriaCached, invalidateRemiseriaCache } from '../lib/coordinadorLookupCache';
 import { esViajeProgramado, limiteViajeVigente } from '../lib/viajesAsignados';
+import { SELECT_TARIFA_EMPRESA, aplicaTarifaEmpresa, precioEmpresaParaDistancia, tarifasChofer } from '../lib/tarifaEmpresa';
+import { calcularPrecioEmpresaViaje } from '../services/precioEmpresaService';
 
 const SOLO_LETRAS_REGEX = /^[a-zA-ZáéíóúÁÉÍÓÚàèìòùÀÈÌÒÙäëïöüÄËÏÖÜâêîôûÂÊÎÔÛãõÃÕçÇñÑ\s'´¨-]+$/;
 
@@ -1339,11 +1341,26 @@ export const coordinatorDashboardController = {
           ? String(clienteTelefono).trim()
           : null;
 
+      // Cliente empresa con tarifa pactada (cuenta corriente): precio aparte para la empresa,
+      // viaje.precio queda como lo que gana el chofer
+      const precioEmpresa = artEmpresaId
+        ? null
+        : await calcularPrecioEmpresaViaje({
+            clienteId: clienteId || null,
+            metodoPago: metodoPagoFinal,
+            remiseriaId: remiseriaIdFinal,
+            origen,
+            destino,
+            origenDetallado,
+            destinoDetallado,
+          });
+
       const viaje = await prisma.viaje.create({
         data: {
           origen,
           destino,
           precio: parseFloat(precio) || 0,
+          ...(precioEmpresa !== null ? { precioEmpresa } : {}),
           fecha: new Date(fecha),
           clienteNombre,
           clienteTelefono: telefonoLimpio,
@@ -1648,25 +1665,25 @@ export const coordinatorDashboardController = {
         }
       }
 
-      // Si no es ART y viene un clienteId, verificar si el cliente tiene tarifa personalizada en su Cuenta Corriente (Similar a ART)
+      // Cliente empresa con tarifa pactada por el dueño (igual que las ART): el precio del viaje es
+      // lo que gana el chofer (tarifa especial del chofer o lista normal). El precio de la empresa
+      // solo se le devuelve al dueño (precioEmpresaEstimado) y se guarda aparte al crear el viaje.
       let clienteTarifaAplicada: any = null;
+      let clienteEmpresaObj: any = null;
+      const bajadaBanderaRemiseria = bajadaBandera;
+      const valorKmRemiseria = valorKm;
       if (!artEmpresaId && clienteId) {
         const clienteObj = await prisma.cliente.findUnique({
-          where: { id: clienteId }
+          where: { id: clienteId },
+          select: { id: true, ...SELECT_TARIFA_EMPRESA }
         });
-        if (clienteObj && clienteObj.cuentaCorrienteHabilitada && clienteObj.tipoTarifa === 'PERSONALIZADA') {
-          clienteTarifaAplicada = {
-            id: clienteObj.id,
-            nombre: `${clienteObj.nombre} ${clienteObj.apellido}`,
-            tipoTarifa: clienteObj.tipoTarifa,
-            precioTramo: clienteObj.tarifaPrecioTramo,
-            valorKm: clienteObj.tarifaValorKm
-          };
-          if (clienteObj.tarifaPrecioTramo && clienteObj.tarifaPrecioTramo > 0) {
-            bajadaBandera = clienteObj.tarifaPrecioTramo;
-          }
-          if (clienteObj.tarifaValorKm && clienteObj.tarifaValorKm > 0) {
-            valorKm = clienteObj.tarifaValorKm;
+        if (clienteObj && aplicaTarifaEmpresa(clienteObj)) {
+          clienteEmpresaObj = clienteObj;
+          const tarifaChofer = tarifasChofer(clienteObj);
+          if (tarifaChofer) {
+            clienteTarifaAplicada = { id: clienteObj.id, tipoTarifa: 'PERSONALIZADA' };
+            if (tarifaChofer.bajadaBandera) bajadaBandera = tarifaChofer.bajadaBandera;
+            if (tarifaChofer.valorKm) valorKm = tarifaChofer.valorKm;
           }
         }
       }
@@ -1839,6 +1856,15 @@ export const coordinatorDashboardController = {
           : Math.round(distanciaFacturable * (artObj.valorKm || 0));
       }
 
+      // Precio confidencial del cliente empresa (solo se devuelve al DUENIO)
+      let precioEmpresaEstimado: number | undefined = undefined;
+      if (esDuenioSolicitante && clienteEmpresaObj) {
+        precioEmpresaEstimado = precioEmpresaParaDistancia(clienteEmpresaObj, distanciaFacturable, {
+          bajadaBanderaDefault: bajadaBanderaRemiseria,
+          valorKmDefault: valorKmRemiseria,
+        });
+      }
+
       const esLargaDistancia =
         distanciaFacturable >= UMBRAL_LARGA_DISTANCIA_KM ||
         distanciaKm >= UMBRAL_LARGA_DISTANCIA_KM;
@@ -1860,6 +1886,7 @@ export const coordinatorDashboardController = {
           precioEstimado,
           precioSugerido: precioEstimado,
           ...(precioArtEstimado !== undefined ? { precioArtEstimado } : {}),
+          ...(precioEmpresaEstimado !== undefined ? { precioEmpresaEstimado } : {}),
           bajadaBandera,
           valorKm,
           valorKmRuta: remiseriaActual?.valorKmRuta || 900,
@@ -3015,10 +3042,12 @@ export const coordinatorDashboardController = {
 
       let precioFinal = parseFloat(precio) || 0;
       if (precioFinal <= 0 && clienteId && !artEmpresaId) {
-        const clienteCC = await prisma.cliente.findUnique({ where: { id: clienteId } });
-        if (clienteCC && clienteCC.cuentaCorrienteHabilitada && clienteCC.tipoTarifa === 'PERSONALIZADA') {
-          const bBandera = (clienteCC.tarifaPrecioTramo && clienteCC.tarifaPrecioTramo > 0) ? clienteCC.tarifaPrecioTramo : (scope.remiseria.bajadaBandera || 3500);
-          const vKm = (clienteCC.tarifaValorKm && clienteCC.tarifaValorKm > 0) ? clienteCC.tarifaValorKm : (scope.remiseria.valorKm || 1200);
+        const clienteCC = await prisma.cliente.findUnique({ where: { id: clienteId }, select: SELECT_TARIFA_EMPRESA });
+        if (clienteCC && aplicaTarifaEmpresa(clienteCC)) {
+          // Lo que gana el chofer (tarifa especial del chofer o lista normal), nunca lo pactado con la empresa
+          const tarifaChofer = tarifasChofer(clienteCC);
+          const bBandera = tarifaChofer?.bajadaBandera || scope.remiseria.bajadaBandera || 3500;
+          const vKm = tarifaChofer?.valorKm || scope.remiseria.valorKm || 1200;
           const kmEst = parseFloat(req.body.distanciaKm) || 1.0;
           let pEst = bBandera;
           if (kmEst > 1) {

@@ -976,8 +976,14 @@ export default function DuenioClientesPage() {
 
                           <div className="text-right shrink-0">
                             <span className="text-base font-bold text-slate-900 block">
-                              ${Number(viaje.precio || 0).toLocaleString('es-AR')}
+                              ${Number(viaje.precioCobrado ?? viaje.precio ?? 0).toLocaleString('es-AR')}
                             </span>
+                            {viaje.precioCobrado !== undefined &&
+                              Number(viaje.precioCobrado) !== Number(viaje.precio || 0) && (
+                                <span className="text-[10px] text-slate-500 block">
+                                  Chofer: ${Number(viaje.precio || 0).toLocaleString('es-AR')}
+                                </span>
+                              )}
                           </div>
                         </div>
                       );

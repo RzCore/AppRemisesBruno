@@ -67,6 +67,7 @@ export const duenioClientesController = {
               origen: true,
               destino: true,
               precio: true,
+              precioEmpresa: true,
               estado: true,
               metodoPago: true
             }
@@ -78,7 +79,9 @@ export const duenioClientesController = {
       const clienteIds = clientes.map((c) => c.id);
 
       // Agregaciones exactas en PostgreSQL sobre TODO el historial (sin límite de 50 ni 1000 filas)
-      const [completadosPorCliente, ccPorCliente] = clienteIds.length > 0
+      // Lo cargado a cuenta corriente: precio pactado con la empresa (precioEmpresa) cuando existe;
+      // si no, el precio del viaje
+      const [completadosPorCliente, ccPorCliente, ccEmpresaPorCliente] = clienteIds.length > 0
         ? await Promise.all([
             prisma.viaje.groupBy({
               by: ['clienteId'],
@@ -97,9 +100,25 @@ export const duenioClientesController = {
               },
               _count: { _all: true },
               _sum: { precio: true }
+            }),
+            prisma.viaje.groupBy({
+              by: ['clienteId'],
+              where: {
+                clienteId: { in: clienteIds },
+                estado: 'COMPLETADO',
+                metodoPago: 'CUENTA_CORRIENTE',
+                precioEmpresa: { not: null }
+              },
+              _sum: { precio: true, precioEmpresa: true }
             })
           ])
-        : [[], []];
+        : [[], [], []];
+      const mapAjusteEmpresa = new Map<string, number>();
+      for (const row of ccEmpresaPorCliente) {
+        if (row.clienteId) {
+          mapAjusteEmpresa.set(row.clienteId, Number(row._sum.precioEmpresa || 0) - Number(row._sum.precio || 0));
+        }
+      }
 
       const mapCompletados = new Map<string, number>();
       for (const row of completadosPorCliente) {
@@ -111,7 +130,7 @@ export const duenioClientesController = {
         if (row.clienteId) {
           mapCC.set(row.clienteId, {
             count: row._count._all,
-            sum: Number(row._sum.precio || 0)
+            sum: Number(row._sum.precio || 0) + (mapAjusteEmpresa.get(row.clienteId) || 0)
           });
         }
       }
@@ -143,7 +162,9 @@ export const duenioClientesController = {
             fecha: ultimoViaje.fecha,
             origen: ultimoViaje.origen,
             destino: ultimoViaje.destino,
-            precio: ultimoViaje.precio,
+            precio: ultimoViaje.metodoPago === 'CUENTA_CORRIENTE' && ultimoViaje.precioEmpresa !== null
+              ? ultimoViaje.precioEmpresa
+              : ultimoViaje.precio,
             metodoPago: ultimoViaje.metodoPago
           } : null
         };
@@ -291,6 +312,8 @@ export const duenioClientesController = {
         prisma.viaje.findMany({
           where: { clienteId: id },
           orderBy: { fecha: 'desc' },
+          // El dueño ve lo pactado con la empresa (privado: omitido por defecto)
+          omit: { precioEmpresa: false },
           include: {
             chofer: {
               select: { nombre: true, apellido: true, numeroChofer: true }
@@ -310,9 +333,18 @@ export const duenioClientesController = {
         return res.status(404).json({ success: false, message: 'Cliente no encontrado' });
       }
 
-      const totalGastadoCC = viajes
+      // precioCobrado = lo que se le cobra al cliente (precio de la empresa si tiene tarifa pactada);
+      // precio = lo que gana el chofer
+      const viajesConCobro = viajes.map((v) => ({
+        ...v,
+        precioCobrado:
+          v.metodoPago === 'CUENTA_CORRIENTE' && v.precioEmpresa !== null && v.precioEmpresa !== undefined
+            ? Number(v.precioEmpresa)
+            : Number(v.precio || 0),
+      }));
+      const totalGastadoCC = viajesConCobro
         .filter(v => v.estado === 'COMPLETADO' && v.metodoPago === 'CUENTA_CORRIENTE')
-        .reduce((sum, v) => sum + Number(v.precio || 0), 0);
+        .reduce((sum, v) => sum + v.precioCobrado, 0);
 
       const totalAbonado = pagos.reduce((sum, p) => sum + Number(p.monto || 0), 0);
 
@@ -331,7 +363,7 @@ export const duenioClientesController = {
             totalGastadoCC,
             totalAbonado
           },
-          viajes,
+          viajes: viajesConCobro,
           pagos
         }
       });
@@ -362,7 +394,7 @@ export const duenioClientesController = {
                 estado: 'COMPLETADO',
                 metodoPago: 'CUENTA_CORRIENTE'
               },
-              select: { precio: true }
+              select: { precio: true, precioEmpresa: true }
             },
             pagosCuentaCorriente: {
               take: 1,
@@ -390,7 +422,7 @@ export const duenioClientesController = {
         let saldoAnterior = Math.max(0, Number(cliente.saldoCuentaCorriente || 0));
         // Auto-recuperación si nunca se inicializó saldoCuentaCorriente pero tiene viajes
         if (saldoAnterior === 0 && cliente.pagosCuentaCorriente.length === 0) {
-          const totalCC = cliente.viajes.reduce((sum, v) => sum + Number(v.precio || 0), 0);
+          const totalCC = cliente.viajes.reduce((sum, v) => sum + Number(v.precioEmpresa ?? v.precio ?? 0), 0);
           if (totalCC > 0) {
             saldoAnterior = totalCC;
           }

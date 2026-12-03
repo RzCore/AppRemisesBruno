@@ -354,6 +354,9 @@ export interface Viaje {
   artEmpresa?: ArtEmpresa | null;
   numeroSiniestro?: string | null;
   precioArt?: number | null;
+  // Solo para el dueño: precio pactado con el cliente empresa y lo efectivamente cobrado al cliente
+  precioEmpresa?: number | string | null;
+  precioCobrado?: number;
   precioFacturaArt?: number;
   pagaChofer?: number;
   gananciaNeta?: number;
