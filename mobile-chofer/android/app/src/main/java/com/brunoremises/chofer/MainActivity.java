@@ -1,6 +1,9 @@
 package com.brunoremises.chofer;
 
 import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
@@ -13,10 +16,16 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     private static final int REQUEST_POST_NOTIFICATIONS_CODE = 1001;
+    // Canal de la notificación fija del GPS en segundo plano (lo crea el plugin
+    // @capacitor-community/background-geolocation con el nombre de su paquete Java).
+    private static final String CANAL_GPS_SEGUNDO_PLANO = "com.equimaps.capacitor_background_geolocation";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Los plugins se cargan dentro de super.onCreate(): recién ahora existe el canal del GPS
+        minimizarNotificacionGps();
 
         int darkBg = Color.parseColor("#060B16");
         getWindow().getDecorView().setBackgroundColor(darkBg);
@@ -39,6 +48,34 @@ public class MainActivity extends BridgeActivity {
                         REQUEST_POST_NOTIFICATIONS_CODE
                 );
             }
+        }
+    }
+
+    /**
+     * Android exige una notificación visible mientras la app usa el GPS en segundo plano
+     * (servicio en primer plano): no se puede quitar sin que el sistema corte la ubicación.
+     * El plugin la crea con importancia DEFAULT (ícono arriba, al tope de la lista); acá se baja
+     * a MIN para que quede silenciosa, colapsada y al final de las notificaciones.
+     * Android solo permite BAJAR la importancia de un canal existente (y si el usuario no lo
+     * modificó a mano), así que también aplica a celulares que ya tenían la app instalada.
+     */
+    private void minimizarNotificacionGps() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        try {
+            NotificationManager manager =
+                    (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager == null) return;
+            NotificationChannel actual = manager.getNotificationChannel(CANAL_GPS_SEGUNDO_PLANO);
+            CharSequence nombre = actual != null ? actual.getName() : "Ubicación en turno activo";
+            NotificationChannel canal = new NotificationChannel(
+                    CANAL_GPS_SEGUNDO_PLANO, nombre, NotificationManager.IMPORTANCE_MIN);
+            canal.setShowBadge(false);
+            canal.enableLights(false);
+            canal.enableVibration(false);
+            canal.setSound(null, null);
+            manager.createNotificationChannel(canal);
+        } catch (Exception ignored) {
+            // Si falla, la notificación queda como la crea el plugin: no afecta al GPS
         }
     }
 }
