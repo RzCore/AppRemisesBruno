@@ -9,6 +9,7 @@ import { Chofer, CreateChoferData, Remiseria, Vehiculo } from '@/types';
 import { Truck, Car, Plus, Edit, Trash2, Eye, EyeOff, Search, Filter, ArrowLeft, User, Calendar, Phone, Mail, MapPin, FileText, CheckCircle, XCircle, Clock, ChevronRight, ChevronLeft, ChevronDown, Check, Sparkles, ShieldCheck, ShieldAlert, Bell, Download, UserPlus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { evaluarDocumentacionClient, getDocumentoBadgeClasses } from '@/lib/documentacionUtils';
+import SelectorDuenoVehiculo from '@/components/duenio/SelectorDuenoVehiculo';
 
 export default function ChoferesPage() {
   const { user } = useAuth();
@@ -1769,12 +1770,11 @@ export default function ChoferesPage() {
                               ))}
                             </div>
                             {nuevoVehiculo.propietarioTipo === 'TERCERO' && (
-                              <input
-                                type="text"
+                              <SelectorDuenoVehiculo
+                                vehiculos={vehiculos}
                                 value={nuevoVehiculo.propietarioNombre}
-                                onChange={(e) => setNuevoVehiculo({ ...nuevoVehiculo, propietarioNombre: e.target.value })}
-                                placeholder="Nombre del dueño del auto"
-                                className="w-full mt-2 px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm focus:ring-2 focus:ring-primary-500"
+                                onChange={(nombre) => setNuevoVehiculo({ ...nuevoVehiculo, propietarioNombre: nombre })}
+                                compacto
                               />
                             )}
                           </div>
@@ -2332,13 +2332,11 @@ export default function ChoferesPage() {
                       ))}
                     </div>
                     {quickAutoForm.propietarioTipo === 'TERCERO' && (
-                      <input
-                        type="text"
-                        required
+                      <SelectorDuenoVehiculo
+                        vehiculos={vehiculos}
                         value={quickAutoForm.propietarioNombre}
-                        onChange={(e) => setQuickAutoForm({ ...quickAutoForm, propietarioNombre: e.target.value })}
-                        placeholder="Nombre del dueño del auto"
-                        className="w-full mt-2 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-primary-500"
+                        onChange={(nombre) => setQuickAutoForm({ ...quickAutoForm, propietarioNombre: nombre })}
+                        required
                       />
                     )}
                   </div>
