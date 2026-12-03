@@ -977,8 +977,19 @@ export default function ClienteApp() {
     };
   }, [user?.id, authLoading, router]);
 
+  // El refresco periódico no trae la foto del chofer: se conserva la que ya se tenía del mismo chofer
+  const conservarFotoChofer = (v: any) => {
+    if (!v?.chofer || v.chofer.fotoUrl) return v;
+    const previo = activeViajesRef.current.find((p) => p.id === v.id) ||
+      (activeViajeRef.current?.id === v.id ? activeViajeRef.current : null);
+    const fotoPrevia = previo?.chofer?.id === v.chofer.id ? previo.chofer.fotoUrl : null;
+    return fotoPrevia ? { ...v, chofer: { ...v.chofer, fotoUrl: fotoPrevia } } : v;
+  };
+
   const aplicarListaViajesActivos = (lista: any[], preferId?: string) => {
-    const ordenados = [...lista].sort((a, b) => (a.vehiculoNumero || 1) - (b.vehiculoNumero || 1));
+    const ordenados = lista
+      .map(conservarFotoChofer)
+      .sort((a, b) => (a.vehiculoNumero || 1) - (b.vehiculoNumero || 1));
     activeViajesRef.current = ordenados;
     setActiveViajes(ordenados);
 
@@ -1049,7 +1060,10 @@ export default function ClienteApp() {
     const interval = setInterval(async () => {
       if (typeof document !== 'undefined' && document.hidden) return;
       try {
-        const res = await clienteService.getViajes();
+        // Si ya tenemos la foto de cada chofer asignado, no se vuelve a descargar cada 7 s
+        const seguidos = activeViajesRef.current.length > 0 ? activeViajesRef.current : [activeViajeRef.current];
+        const yaTieneFotos = seguidos.every((v: any) => !v?.chofer || Boolean(v.chofer.fotoUrl));
+        const res = await clienteService.getViajes({ sinFotoChofer: yaTieneFotos });
         if (res.success && res.data) {
           const trackedIds = new Set(
             activeViajesRef.current.length > 0

@@ -1836,9 +1836,12 @@ export const clienteService = {
   },
 
   // Obtener viajes del cliente
-  getViajes: async (): Promise<ApiResponse<ViajeCliente[]>> => {
+  getViajes: async (opts?: { sinFotoChofer?: boolean }): Promise<ApiResponse<ViajeCliente[]>> => {
     try {
-      const response = await api.get('/cliente/viajes');
+      // sinFotoChofer: para el refresco periódico, cuando la app ya tiene la foto (base64, pesada)
+      const response = await api.get('/cliente/viajes', {
+        params: opts?.sinFotoChofer ? { sinFotoChofer: 1 } : undefined,
+      });
       return handleApiResponse<ViajeCliente[]>(response);
     } catch (error: any) {
       return {

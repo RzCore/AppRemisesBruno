@@ -727,23 +727,15 @@ export const getClienteViajes = async (req: AuthenticatedRequest, res: Response)
       });
     }
 
-    const queryClienteId = req.query.clienteId as string | undefined;
+    // El middleware de auth ya trae el cliente del usuario (con caché): no hace falta buscarlo.
+    // Solo se devuelven los viajes del propio usuario (antes, sin cliente propio, caía en
+    // ?clienteId= o en "el primer cliente activo", lo que exponía viajes ajenos).
+    const cliente = req.user?.cliente?.id
+      ? { id: req.user.cliente.id }
+      : await prisma.cliente.findUnique({ where: { userId }, select: { id: true } });
 
-    let cliente = await prisma.cliente.findUnique({
-      where: { userId }
-    });
-
-    if (!cliente && queryClienteId) {
-      cliente = await prisma.cliente.findUnique({
-        where: { id: queryClienteId }
-      });
-    }
-
-    if (!cliente) {
-      cliente = await prisma.cliente.findFirst({
-        where: { activo: true }
-      });
-    }
+    // ?sinFotoChofer=1: el refresco periódico de la app ya tiene la foto del chofer y no la vuelve a pedir
+    const incluirFotoChofer = req.query.sinFotoChofer !== '1';
 
     if (!cliente) {
       return res.status(404).json({
@@ -761,7 +753,6 @@ export const getClienteViajes = async (req: AuthenticatedRequest, res: Response)
             nombre: true,
             apellido: true,
             telefono: true,
-            fotoUrl: true,
           }
         },
         chofer: {
@@ -771,7 +762,6 @@ export const getClienteViajes = async (req: AuthenticatedRequest, res: Response)
             apellido: true,
             sexo: true,
             telefono: true,
-            fotoUrl: true,
             vehiculo: {
               select: {
                 id: true,
@@ -820,7 +810,8 @@ export const getClienteViajes = async (req: AuthenticatedRequest, res: Response)
     const viajePendiente = viajes.find((v) => v.estado === 'PENDIENTE' && !v.artEmpresaId);
     let posicionEnCola: number | null = null;
     let disponibilidadSexoChofer: Awaited<ReturnType<typeof calcularDisponibilidadPorSexo>> | null = null;
-    if (viajePendiente) {
+    const calcularCola = async () => {
+      if (!viajePendiente) return;
       const colaPendientes = await prisma.viaje.findMany({
         where: {
           estado: 'PENDIENTE',
@@ -833,7 +824,10 @@ export const getClienteViajes = async (req: AuthenticatedRequest, res: Response)
       const idx = colaPendientes.findIndex((p) => p.id === viajePendiente.id);
       posicionEnCola = idx !== -1 ? idx + 1 : 1;
 
+    };
+    const calcularDisponibilidadSexo = async () => {
       if (
+        viajePendiente &&
         !viajePendiente.choferId &&
         viajePendiente.preferenciaSexoChofer &&
         viajePendiente.preferenciaSexoChofer !== 'INDISTINTO'
@@ -843,7 +837,7 @@ export const getClienteViajes = async (req: AuthenticatedRequest, res: Response)
           viajePendiente.preferenciaSexoChofer
         );
       }
-    }
+    };
 
     // Detectar si algún viaje ACEPTADO del cliente está encadenado (el chofer todavía está finalizando un viaje EN_CURSO anterior)
     const choferesViajesAceptados = Array.from(
@@ -854,7 +848,8 @@ export const getClienteViajes = async (req: AuthenticatedRequest, res: Response)
       )
     );
     const viajeAnteriorEnCursoPorChofer = new Map<string, { id: string; destinoDetallado: string | null }>();
-    if (choferesViajesAceptados.length > 0) {
+    const buscarViajesPreviosEnCurso = async () => {
+      if (choferesViajesAceptados.length === 0) return;
       const viajesPreviosEnCurso = await prisma.viaje.findMany({
         where: {
           choferId: { in: choferesViajesAceptados },
@@ -874,7 +869,32 @@ export const getClienteViajes = async (req: AuthenticatedRequest, res: Response)
           });
         }
       }
-    }
+    };
+
+    // Fotos de los choferes (base64, ~0,5 MB c/u): solo para los viajes activos, que es donde la app
+    // las muestra. Antes viajaban en los 25 viajes del historial (~11 MB por pedido).
+    const ESTADOS_ACTIVOS = ['PENDIENTE', 'ACEPTADO', 'EN_CAMINO', 'EN_CURSO'];
+    const choferesActivos = incluirFotoChofer
+      ? Array.from(
+          new Set(
+            viajes
+              .filter((v) => v.choferId && ESTADOS_ACTIVOS.includes(v.estado))
+              .map((v) => v.choferId as string)
+          )
+        )
+      : [];
+    const fotoPorChofer = new Map<string, string | null>();
+    const buscarFotosChoferes = async () => {
+      if (choferesActivos.length === 0) return;
+      const fotos = await prisma.chofer.findMany({
+        where: { id: { in: choferesActivos } },
+        select: { id: true, fotoUrl: true },
+      });
+      for (const f of fotos) fotoPorChofer.set(f.id, f.fotoUrl);
+    };
+
+    // Independientes entre sí: una sola "ola" de consultas en vez de hasta tres seguidas
+    await Promise.all([calcularCola(), calcularDisponibilidadSexo(), buscarViajesPreviosEnCurso(), buscarFotosChoferes()]);
 
     const calcularEtaRestanteMin = (
       lat1?: number | null,
@@ -903,6 +923,9 @@ export const getClienteViajes = async (req: AuthenticatedRequest, res: Response)
 
     const viajesConCola = viajes.map((v) => {
       const extra: Record<string, any> = {};
+      if (v.chofer && v.choferId && fotoPorChofer.has(v.choferId)) {
+        extra.chofer = { ...v.chofer, fotoUrl: fotoPorChofer.get(v.choferId) ?? null };
+      }
       if (v.estado === 'PENDIENTE' && !v.artEmpresaId) {
         extra.posicionEnCola = posicionEnCola;
         if (v.id === viajePendiente?.id && disponibilidadSexoChofer) {
