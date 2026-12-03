@@ -2,6 +2,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { prisma } from '../src/lib/prisma';
+import { invalidateCoordinadorLookupCache, invalidateRemiseriaCache } from '../src/lib/coordinadorLookupCache';
 import {
   normalizarTelefonoBloqueo,
   telefonosBloqueoCoinciden,
@@ -379,6 +380,7 @@ describe('Gate 2 Challenger Regression Tests', () => {
 
   test('BLOCKING-BUG-2: crearViajeExpress must reject mutual block with 409 unless forzarBloqueo=true', async () => {
     const origCoordFindFirst = prisma.coordinador.findFirst;
+    const origRemFindUniqueExpress = prisma.remiseria.findUnique;
     const origChoferFindUnique = prisma.chofer.findUnique;
     const origCliFindFirst = prisma.cliente.findFirst;
     const origCliCreate = prisma.cliente.create;
@@ -395,6 +397,10 @@ describe('Gate 2 Challenger Regression Tests', () => {
         email: 'coord@test.com',
         remiseria: { id: 'rem-reg-3' },
       });
+      // La remisería del coordinador se busca aparte (caché de coordinadorLookupCache)
+      invalidateCoordinadorLookupCache();
+      invalidateRemiseriaCache();
+      (prisma.remiseria as any).findUnique = async () => ({ id: 'rem-reg-3' });
       (prisma.chofer as any).findUnique = async () => ({
         id: 'ch-blk-reg',
         remiseriaId: 'rem-reg-3',
@@ -457,6 +463,9 @@ describe('Gate 2 Challenger Regression Tests', () => {
       );
     } finally {
       (prisma.coordinador as any).findFirst = origCoordFindFirst;
+      (prisma.remiseria as any).findUnique = origRemFindUniqueExpress;
+      invalidateCoordinadorLookupCache();
+      invalidateRemiseriaCache();
       (prisma.chofer as any).findUnique = origChoferFindUnique;
       (prisma.cliente as any).findFirst = origCliFindFirst;
       (prisma.cliente as any).create = origCliCreate;

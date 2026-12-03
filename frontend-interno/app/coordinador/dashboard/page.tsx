@@ -401,7 +401,36 @@ export default function CoordinadorDashboard() {
     destinos: []
   });
 
-  const fetchData = async () => {
+  // Coordinación de recargas: el dashboard se refresca cada 10 s y además con cada evento de socket.
+  // - Nunca hay dos tandas en paralelo: si llega un pedido mientras otra está en vuelo, se hace una
+  //   sola recarga más al terminar (los eventos en ráfaga se agrupan).
+  // - Los catálogos (todos los choferes, vehículos y ART) cambian poco: se piden como mucho cada 60 s.
+  // - El historial, en el refresco automático de 10 s, se pide como mucho cada 30 s; con eventos de
+  //   socket o cambios de filtro se pide siempre.
+  const fetchInFlightRef = useRef(false);
+  const fetchPendingRef = useRef<{ fromInterval: boolean } | null>(null);
+  const catalogosActualizadosRef = useRef(0);
+  const historialActualizadoRef = useRef(0);
+
+  const fetchData = async (opts?: { fromInterval?: boolean }) => {
+    const fromInterval = Boolean(opts?.fromInterval);
+    if (fetchInFlightRef.current) {
+      // Un pedido explícito (no del intervalo) tiene prioridad sobre uno automático
+      fetchPendingRef.current = { fromInterval: (fetchPendingRef.current?.fromInterval ?? true) && fromInterval };
+      return;
+    }
+    fetchInFlightRef.current = true;
+    try {
+      await fetchDataNow(fromInterval);
+    } finally {
+      fetchInFlightRef.current = false;
+      const pending = fetchPendingRef.current;
+      fetchPendingRef.current = null;
+      if (pending) void fetchData(pending);
+    }
+  };
+
+  const fetchDataNow = async (fromInterval: boolean) => {
     try {
       const historialParams: {
         fechaDesde?: string;
@@ -429,6 +458,10 @@ export default function CoordinadorDashboard() {
         }
       }
 
+      const ahora = Date.now();
+      const pedirCatalogos = ahora - catalogosActualizadosRef.current > 60_000;
+      const pedirHistorial = !fromInterval || ahora - historialActualizadoRef.current > 30_000;
+
       // Ejecutar todas las consultas en paralelo y de forma resiliente (allSettled)
       // para que un fallo/timeout aislado (ej. historial) nunca impida ver viajes sin asignar
       const [
@@ -447,11 +480,13 @@ export default function CoordinadorDashboard() {
         coordinadorDashboardService.getViajesEnCurso(),
         coordinadorDashboardService.getViajesSinAsignar(),
         coordinadorDashboardService.getViajesReservados(),
-        coordinadorDashboardService.getViajesHistorial(Object.keys(historialParams).length > 0 ? historialParams : undefined),
+        pedirHistorial
+          ? coordinadorDashboardService.getViajesHistorial(Object.keys(historialParams).length > 0 ? historialParams : undefined)
+          : Promise.resolve(null),
         coordinadorDashboardService.getChoferesTiempoReal(),
-        choferService.getAll(),
-        vehiculoService.getAll(),
-        artEmpresaService.getAll({ activas: true }),
+        pedirCatalogos ? choferService.getAll() : Promise.resolve(null),
+        pedirCatalogos ? vehiculoService.getAll() : Promise.resolve(null),
+        pedirCatalogos ? artEmpresaService.getAll({ activas: true }) : Promise.resolve(null),
         coordinadorDashboardService.getCotizacionesLargaDistanciaPendientes(),
       ]);
 
@@ -472,6 +507,13 @@ export default function CoordinadorDashboard() {
 
       if (allArtsRes?.success && allArtsRes.data) {
         setArtList(allArtsRes.data);
+      }
+
+      if (pedirCatalogos && allChoferesRes?.success && allVehiculosRes?.success) {
+        catalogosActualizadosRef.current = ahora;
+      }
+      if (pedirHistorial && historialRes?.success) {
+        historialActualizadoRef.current = ahora;
       }
 
       if (allChoferesRes?.success && allChoferesRes.data) {
@@ -1139,7 +1181,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
     cargarEstadoCentral();
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      fetchData();
+      fetchData({ fromInterval: true });
     }, 10000);
     const onVisibilityChange = () => {
       if (typeof document !== 'undefined' && !document.hidden) {

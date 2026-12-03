@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { getDuenioRemiseriasInfo } from '../lib/duenioLookupCache';
+import { invalidateCoordinadorLookupCache } from '../lib/coordinadorLookupCache';
 import { AuthenticatedRequest } from '../types';
 import bcrypt from 'bcryptjs';
 
@@ -398,6 +399,7 @@ export const coordinadorController = {
 
         return coordinador;
       });
+      invalidateCoordinadorLookupCache();
 
       res.json({
         success: true,
@@ -464,6 +466,7 @@ export const coordinadorController = {
           });
         }
       });
+      invalidateCoordinadorLookupCache();
 
       res.json({
         success: true,
@@ -536,6 +539,7 @@ export const coordinadorController = {
 
         return coord;
       });
+      invalidateCoordinadorLookupCache();
 
       res.json({
         success: true,

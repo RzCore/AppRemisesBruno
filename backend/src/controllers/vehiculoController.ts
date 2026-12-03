@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma';
+import { getCoordinadorByUserId } from '../lib/coordinadorLookupCache';
 import { getDuenioRemiseriasInfo } from '../lib/duenioLookupCache';
 import { AuthenticatedRequest } from '../types';
 import { emitirAlertaDocumentacionSiCorresponde, evaluarDocumentacionChoferYVehiculo } from '../services/documentacionService';
@@ -16,9 +17,7 @@ export const vehiculoController = {
         const remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
         whereClause = { remiseriaId: { in: remiseriaIds } };
       } else if (rol === 'COORDINADOR') {
-        const coordinador = await prisma.coordinador.findFirst({
-          where: { userId }
-        });
+        const coordinador = await getCoordinadorByUserId(userId);
         whereClause = { remiseriaId: coordinador?.remiseriaId || '' };
       }
 
@@ -78,9 +77,7 @@ export const vehiculoController = {
           });
         }
       } else if (rol === 'COORDINADOR') {
-        const coordinador = await prisma.coordinador.findFirst({
-          where: { userId }
-        });
+        const coordinador = await getCoordinadorByUserId(userId);
         if (coordinador?.remiseriaId !== remiseriaId) {
           return res.status(403).json({
             success: false,
@@ -180,9 +177,7 @@ export const vehiculoController = {
           });
         }
       } else if (rol === 'COORDINADOR') {
-        const coordinador = await prisma.coordinador.findFirst({
-          where: { userId }
-        });
+        const coordinador = await getCoordinadorByUserId(userId);
         if (coordinador?.remiseriaId !== vehiculo.remiseriaId) {
           return res.status(403).json({
             success: false,

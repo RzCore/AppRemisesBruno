@@ -12,6 +12,7 @@ import { verificarBloqueoMutuoDb } from '../lib/blockingUtils';
 import { enviarAvisoViajeAsignadoOffline } from '../services/driverAssignmentNotificationService';
 import { getLiveGpsSnapshot } from '../lib/socket';
 import { getDuenioRemiseriasInfo } from '../lib/duenioLookupCache';
+import { getCoordinadorByUserId, getRemiseriaCached, invalidateRemiseriaCache } from '../lib/coordinadorLookupCache';
 
 const SOLO_LETRAS_REGEX = /^[a-zA-ZáéíóúÁÉÍÓÚàèìòùÀÈÌÒÙäëïöüÄËÏÖÜâêîôûÂÊÎÔÛãõÃÕçÇñÑ\s'´¨-]+$/;
 
@@ -469,14 +470,12 @@ export async function resolveRemiseriaScope(req: AuthenticatedRequest): Promise<
     (req.query?.remiseriaId && String(req.query.remiseriaId).trim()) ||
     null;
 
-  const coord = await prisma.coordinador.findFirst({
-    where: { userId },
-    include: { remiseria: true },
-  });
-  if (coord?.remiseria) {
+  const coord = await getCoordinadorByUserId(userId);
+  const coordRemiseria = coord ? await getRemiseriaCached(coord.remiseriaId) : null;
+  if (coord && coordRemiseria) {
     return {
       remiseriaId: coord.remiseriaId,
-      remiseria: coord.remiseria,
+      remiseria: coordRemiseria,
       userEmail: coord.email || req.user?.email || 'coordinador@remisesbruno.com',
     };
   }
@@ -576,7 +575,7 @@ export const coordinatorDashboardController = {
               modelo: true
             }
           },
-          artEmpresa: true
+          artEmpresa: { omit: { portalExternoPasswordEnc: true } }
         },
         orderBy: {
           fecha: 'desc'
@@ -609,10 +608,7 @@ export const coordinatorDashboardController = {
       }
 
       let remiseriaId: string | null = null;
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId },
-        include: { remiseria: true }
-      });
+      const coordinador = await getCoordinadorByUserId(coordinadorId);
       if (coordinador) {
         remiseriaId = coordinador.remiseriaId;
       } else if ((req.user as any)?.remiseriaId) {
@@ -703,7 +699,7 @@ export const coordinatorDashboardController = {
               modelo: true
             }
           },
-          artEmpresa: true
+          artEmpresa: { omit: { portalExternoPasswordEnc: true } }
         },
         orderBy: {
           fecha: 'desc'
@@ -1204,10 +1200,7 @@ export const coordinatorDashboardController = {
         });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId },
-        include: { remiseria: true }
-      });
+      const coordinador = await getCoordinadorByUserId(coordinadorId);
 
       let remiseriaIdFinal: string | null = coordinador?.remiseriaId || null;
       const userEmailAudit: string = coordinador?.email || req.user?.email || 'sistema@remisesbruno.com';
@@ -1364,7 +1357,7 @@ export const coordinatorDashboardController = {
         },
         include: {
           cliente: true,
-          artEmpresa: true,
+          artEmpresa: { omit: { portalExternoPasswordEnc: true } },
           chofer: true,
           vehiculo: true
         }
@@ -2454,10 +2447,7 @@ export const coordinatorDashboardController = {
         });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId },
-        include: { remiseria: true }
-      });
+      const coordinador = await getCoordinadorByUserId(coordinadorId);
 
       if (!coordinador) {
         return res.status(404).json({
@@ -2478,6 +2468,8 @@ export const coordinatorDashboardController = {
             estado: 'ACTIVO',
             isOnline: true
           },
+          // Sin la foto base64 (~190 KB por chofer): este endpoint se consulta cada 10 s
+          omit: { fotoUrl: true },
           include: {
             vehiculo: {
               select: {
@@ -2578,10 +2570,7 @@ export const coordinatorDashboardController = {
         });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId },
-        include: { remiseria: true }
-      });
+      const coordinador = await getCoordinadorByUserId(coordinadorId);
 
       if (!coordinador) {
         return res.status(404).json({
@@ -2684,9 +2673,7 @@ export const coordinatorDashboardController = {
         });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId }
-      });
+      const coordinador = await getCoordinadorByUserId(coordinadorId);
 
       if (!coordinador) {
         return res.status(404).json({
@@ -2717,9 +2704,7 @@ export const coordinatorDashboardController = {
         });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId }
-      });
+      const coordinador = await getCoordinadorByUserId(coordinadorId);
 
       if (!coordinador) {
         return res.status(404).json({
@@ -2766,9 +2751,7 @@ export const coordinatorDashboardController = {
         return res.json({ success: true, data: [] });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId }
-      });
+      const coordinador = await getCoordinadorByUserId(coordinadorId);
 
       let remiseriaIdScope: string | null = coordinador?.remiseriaId || null;
       if (!remiseriaIdScope && req.user?.rol === 'DUENIO') {
@@ -3342,9 +3325,7 @@ export const coordinatorDashboardController = {
         return res.status(401).json({ success: false, message: 'Usuario no autenticado' });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId }
-      });
+      const coordinador = await getCoordinadorByUserId(coordinadorId);
 
       let remiseriaIdScope: string | null = coordinador?.remiseriaId || null;
       if (!remiseriaIdScope && req.user?.rol === 'DUENIO') {
@@ -3488,9 +3469,7 @@ export const coordinatorDashboardController = {
         return res.status(401).json({ success: false, message: 'Usuario no autenticado' });
       }
 
-      const coordinador = await prisma.coordinador.findFirst({
-        where: { userId: coordinadorId }
-      });
+      const coordinador = await getCoordinadorByUserId(coordinadorId);
 
       let remiseriaIdScope: string | null = coordinador?.remiseriaId || null;
       if (!remiseriaIdScope && req.user?.rol === 'DUENIO') {
@@ -3518,6 +3497,8 @@ export const coordinatorDashboardController = {
         where: { id: remiseriaIdScope },
         data: dataToUpdate
       });
+
+      invalidateRemiseriaCache(updatedRemiseria.id);
 
       try {
         const { getIO } = await import('../lib/socket');
@@ -3628,6 +3609,8 @@ export const coordinatorDashboardController = {
         where: { id: targetRemiseriaId },
         data: dataToUpdate
       });
+
+      invalidateRemiseriaCache(updatedRemiseria.id);
 
       // Emitir actualización en vivo a App de Clientes, Panel Dueño y otros Coordinadores
       try {

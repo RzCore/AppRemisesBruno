@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma';
 import { CreateRemiseriaRequest, UpdateRemiseriaRequest, AuthenticatedRequest, ApiResponse } from '../types';
 import { checkAgenciaEstado } from '../services/agencyScheduleService';
 import { getDuenioRemiseriasInfo, invalidateDuenioLookupCache } from '../lib/duenioLookupCache';
+import { invalidateRemiseriaCache } from '../lib/coordinadorLookupCache';
 
 export const getRemiseriaActiva = async (req: Request, res: Response) => {
   try {
@@ -517,6 +518,7 @@ export const updateRemiseria = async (req: AuthenticatedRequest, res: Response) 
       where: { id },
       data: updateData
     });
+    invalidateRemiseriaCache(id);
 
     // Notificar en tiempo real a clientes, coordinadores y choferes el cambio de estado de la agencia
     try {
@@ -591,6 +593,7 @@ export const deleteRemiseria = async (req: AuthenticatedRequest, res: Response) 
     await prisma.remiseria.delete({
       where: { id }
     });
+    invalidateRemiseriaCache(id);
 
     // Track deletion
     await prisma.appUsage.create({

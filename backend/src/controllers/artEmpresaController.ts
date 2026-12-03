@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma';
+import { getCoordinadorByUserId } from '../lib/coordinadorLookupCache';
 import { AuthenticatedRequest } from '../types';
 import { redondearKmArt } from '../lib/pricingUtils';
 import { encryptPortalPassword, sincronizarPortalArt } from '../services/felevalSyncService';
@@ -25,10 +26,7 @@ async function resolveRemiseriaId(req: AuthenticatedRequest): Promise<string | n
   }
 
   if (rol === 'COORDINADOR' && userId) {
-    const coord = await prisma.coordinador.findFirst({
-      where: { userId },
-      select: { remiseriaId: true }
-    });
+    const coord = await getCoordinadorByUserId(userId);
     if (coord) {
       return coord.remiseriaId;
     }

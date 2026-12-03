@@ -52,6 +52,7 @@ import {
 } from '../src/services/pushNotificationService';
 import { procesarReservasProgramadas } from '../src/services/reservaSchedulerService';
 import { invalidateDuenioLookupCache } from '../src/lib/duenioLookupCache';
+import { invalidateCoordinadorLookupCache, invalidateRemiseriaCache } from '../src/lib/coordinadorLookupCache';
 import { requireRoles } from '../src/middleware/auth';
 import { prisma } from '../src/lib/prisma';
 
@@ -102,6 +103,8 @@ async function withPatches(
   patches: Array<[any, string, any]>,
   fn: () => Promise<void> | void
 ) {
+  invalidateCoordinadorLookupCache();
+  invalidateRemiseriaCache();
   const restores: RestoreFn[] = [];
   for (const [obj, key, replacement] of patches) {
     restores.push(patchMethod(obj, key, replacement));
@@ -112,6 +115,8 @@ async function withPatches(
     for (let i = restores.length - 1; i >= 0; i--) {
       restores[i]();
     }
+    invalidateCoordinadorLookupCache();
+    invalidateRemiseriaCache();
   }
 }
 
@@ -1603,6 +1608,20 @@ test('R4 getVehiculosTiempoReal fusiona coordenadas live GPS para vehículos reg
           }),
         ],
         [
+          prisma.remiseria,
+          'findUnique',
+          async () => ({
+            id: 'rem-1',
+            nombreFantasia: 'Bruno',
+            razonSocial: 'Bruno SRL',
+            cuit: '30-11111111-1',
+            direccion: 'Sarmiento 271',
+            telefono: '2346427637',
+            latitud: -34.9011,
+            longitud: -60.0138,
+          }),
+        ],
+        [
           prisma.vehiculo,
           'findMany',
           async () => [
@@ -1847,6 +1866,7 @@ test('R5 coordinatorDashboardController.responderCotizacionLargaDistancia guarda
             remiseria: { id: 'rem-1' },
           }),
         ],
+        [prisma.remiseria, 'findUnique', async () => ({ id: 'rem-1' })],
         [
           prisma.cotizacionLargaDistancia,
           'findUnique',
