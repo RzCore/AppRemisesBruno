@@ -83,6 +83,8 @@ export default function DuenioNuevoViajeModal({
   const [destinoSel, setDestinoSel] = useState(false);
   const [focus, setFocus] = useState<'origen' | 'destino' | null>(null);
   const [precio, setPrecio] = useState('');
+  // Precio pactado con el cliente empresa (solo lo ve el dueño; el viaje lleva la tarifa del chofer)
+  const [precioEmpresaEstimado, setPrecioEmpresaEstimado] = useState<number | null>(null);
   const [distanciaKm, setDistanciaKm] = useState<number | null>(null);
   const [calculando, setCalculando] = useState(false);
   const [tipoViaje, setTipoViaje] = useState<'inmediato' | 'programado'>('inmediato');
@@ -158,6 +160,7 @@ export default function DuenioNuevoViajeModal({
     setOrigenSel(false);
     setDestinoSel(false);
     setPrecio('');
+    setPrecioEmpresaEstimado(null);
     setDistanciaKm(null);
     setTipoViaje('inmediato');
     setFecha(new Date().toISOString().split('T')[0]);
@@ -187,6 +190,8 @@ export default function DuenioNuevoViajeModal({
         const nuevo = res.data.precio ?? res.data.precioEstimado ?? res.data.precioSugerido;
         if (nuevo !== undefined && nuevo !== null) setPrecio(String(nuevo));
         if (res.data.distanciaKm !== undefined) setDistanciaKm(Number(res.data.distanciaKm));
+        const empresa = (res.data as any).precioEmpresaEstimado;
+        setPrecioEmpresaEstimado(empresa !== undefined && empresa !== null ? Number(empresa) : null);
       } else if (!silencioso) {
         toast.error(res.message || 'No se pudo calcular la tarifa');
       }
@@ -201,7 +206,7 @@ export default function DuenioNuevoViajeModal({
       calcularPrecio(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [origenSel, destinoSel, origenCoords, destinoCoords, open]);
+  }, [origenSel, destinoSel, origenCoords, destinoCoords, open, clienteId]);
 
   if (!open) return null;
 
@@ -642,6 +647,11 @@ export default function DuenioNuevoViajeModal({
               />
               {distanciaKm !== null && (
                 <p className="text-[11px] text-emerald-700 mt-1">🛣️ Distancia estimada: {distanciaKm} km</p>
+              )}
+              {precioEmpresaEstimado !== null && metodoPago === 'CUENTA_CORRIENTE' && (
+                <p className="text-[11px] text-indigo-700 mt-1 font-semibold">
+                  🏢 A la empresa (cuenta corriente): ${precioEmpresaEstimado.toLocaleString('es-AR')} · el chofer ve la tarifa de arriba
+                </p>
               )}
             </div>
 
