@@ -12,6 +12,7 @@ import { verificarBloqueoMutuoDb } from '../lib/blockingUtils';
 import { enviarAvisoViajeAsignadoOffline } from '../services/driverAssignmentNotificationService';
 import { getLiveGpsSnapshot } from '../lib/socket';
 import { getDuenioRemiseriasInfo } from '../lib/duenioLookupCache';
+import { getStartOfTodayArgentina } from './liquidacionController';
 import { getCoordinadorByUserId, getRemiseriaCached, invalidateRemiseriaCache } from '../lib/coordinadorLookupCache';
 
 const SOLO_LETRAS_REGEX = /^[a-zA-ZáéíóúÁÉÍÓÚàèìòùÀÈÌÒÙäëïöüÄËÏÖÜâêîôûÂÊÎÔÛãõÃÕçÇñÑ\s'´¨-]+$/;
@@ -746,6 +747,11 @@ export const coordinatorDashboardController = {
           OR: [
             { remiseriaId: scope.remiseriaId },
             { clienteId: { not: null } }
+          ],
+          // Los viajes de ART pendientes de días anteriores ya no le sirven al coordinador:
+          // solo se muestran los de hoy (día de Argentina) en adelante.
+          AND: [
+            { OR: [{ artEmpresaId: null }, { fecha: { gte: getStartOfTodayArgentina() } }] }
           ]
         },
         include: {
