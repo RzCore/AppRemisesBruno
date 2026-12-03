@@ -85,7 +85,9 @@ export default function ChoferPedidoPropioModal({
   } | null>(null);
 
   const [metodoPago, setMetodoPago] = useState<'EFECTIVO' | 'TRANSFERENCIA'>('EFECTIVO');
-  const [yaAbordo, setYaAbordo] = useState(true);
+  // Por defecto el viaje se crea para ir a buscar al pasajero (ACEPTADO): los choferes suelen cargar el
+  // pedido antes de llegar al origen. Si ya está arriba, marcan la casilla y arranca EN_CURSO.
+  const [yaAbordo, setYaAbordo] = useState(false);
   const [observaciones, setObservaciones] = useState('');
 
   // Campos de reserva propia
@@ -247,7 +249,7 @@ export default function ChoferPedidoPropioModal({
     setPrecioInput('');
     setCotizacionInfo(null);
     setMetodoPago('EFECTIVO');
-    setYaAbordo(true);
+    setYaAbordo(false);
     setObservaciones('');
   };
 

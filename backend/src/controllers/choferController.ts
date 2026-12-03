@@ -1311,6 +1311,7 @@ export const choferController = {
 
       if (!choferId) {
         const fallbackChofer = await prisma.chofer.findFirst({
+          omit: { fotoUrl: true },
           where: { estado: 'ACTIVO' },
         });
         choferId = fallbackChofer?.id;
@@ -1331,6 +1332,7 @@ export const choferController = {
       }
 
       const choferActual = await prisma.chofer.findUnique({
+        omit: { fotoUrl: true },
         where: { id: choferId },
         include: {
           vehiculo: {
@@ -1640,8 +1642,12 @@ export const choferController = {
         });
       }
 
+      // Viajes programados de ART/Empresa asignados a este chofer (en cola de espera): van en el
+      // mismo grupo paralelo para no sumar otro viaje a la base
+      const hace24hs = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
       // Ejecutar en paralelo las consultas de estado del chofer y de la flota
-      const [viajesActivosChofer, viajesEnCursoRemiseria, choferesOnlineRemiseria, turnoActivo, bloqueosActivos, reservasPropias] =
+      const [viajesActivosChofer, viajesEnCursoRemiseria, choferesOnlineRemiseria, turnoActivo, bloqueosActivos, reservasPropias, viajesProgramados] =
         await Promise.all([
           prisma.viaje.findMany({
             where: {
@@ -1737,6 +1743,23 @@ export const choferController = {
               artEmpresaId: null,
             },
             orderBy: { fechaInicio: 'asc' },
+          }),
+          prisma.viaje.findMany({
+            where: {
+              choferId: chofer.id,
+              artEmpresaId: { not: null },
+              estado: { in: ['ACEPTADO', 'PENDIENTE'] },
+              fecha: { gte: hace24hs }
+            },
+            include: {
+              // Sin la contraseña cifrada del portal de la ART ni la foto base64 del pasajero
+              artEmpresa: { omit: { portalExternoPasswordEnc: true } },
+              vehiculo: true,
+              cliente: { omit: { fotoUrl: true } }
+            },
+            orderBy: {
+              fecha: 'asc'
+            }
           }),
         ]);
 
@@ -2191,25 +2214,6 @@ export const choferController = {
         }
       }
 
-      // Buscar viajes programados de ART/Empresa asignados a este chofer (en cola de espera)
-      const hace24hs = new Date(Date.now() - 24 * 60 * 60 * 1000);
-
-      const viajesProgramados = await prisma.viaje.findMany({
-        where: {
-          choferId: chofer.id,
-          artEmpresaId: { not: null },
-          estado: { in: ['ACEPTADO', 'PENDIENTE'] },
-          fecha: { gte: hace24hs }
-        },
-        include: {
-          artEmpresa: true,
-          vehiculo: true,
-          cliente: true
-        },
-        orderBy: {
-          fecha: 'asc'
-        }
-      });
 
       // Evaluar estado de vencimientos de documentación
       const documentacion = evaluarDocumentacionChoferYVehiculo(chofer, chofer.vehiculo);
@@ -3817,11 +3821,11 @@ export const choferController = {
         where: whereClause,
         include: {
           cliente: {
+            // Sin fotoUrl: el historial no la muestra y es base64 (~190 KB por pasajero con foto)
             select: {
               nombre: true,
               apellido: true,
               telefono: true,
-              fotoUrl: true,
             },
           },
           vehiculo: {
@@ -3971,6 +3975,7 @@ export const choferController = {
 
       if (!choferId) {
         const fallbackChofer = await prisma.chofer.findFirst({
+          omit: { fotoUrl: true },
           where: { estado: 'ACTIVO' },
         });
         choferId = fallbackChofer?.id;
@@ -4279,6 +4284,7 @@ export const choferController = {
 
       if (!choferId) {
         const fallbackChofer = await prisma.chofer.findFirst({
+          omit: { fotoUrl: true },
           where: { estado: 'ACTIVO' },
         });
         choferId = fallbackChofer?.id;
@@ -4298,7 +4304,7 @@ export const choferController = {
 
       if (!turnoActivo) {
         // Si no tiene turno activo pero está sumando km, creamos uno
-        const chofer = await prisma.chofer.findUnique({ where: { id: choferId } });
+        const chofer = await prisma.chofer.findUnique({ omit: { fotoUrl: true }, where: { id: choferId } });
         turnoActivo = await prisma.turnoChofer.create({
           data: {
             choferId,
@@ -4555,6 +4561,7 @@ export const choferController = {
 
       if (!choferId) {
         const fallbackChofer = await prisma.chofer.findFirst({
+          omit: { fotoUrl: true },
           where: { estado: 'ACTIVO' },
         });
         choferId = fallbackChofer?.id;
@@ -4568,6 +4575,7 @@ export const choferController = {
       }
 
       const chofer = await prisma.chofer.findUnique({
+        omit: { fotoUrl: true },
         where: { id: choferId },
       });
 
@@ -4586,32 +4594,42 @@ export const choferController = {
       const fechaDesde = req.query.fechaDesde ? new Date(req.query.fechaDesde as string) : inicioMes;
       const fechaHasta = req.query.fechaHasta ? new Date(req.query.fechaHasta as string) : finMes;
 
-      // 1. Viajes completados en el período
-      const viajes = await prisma.viaje.findMany({
-        where: {
-          choferId,
-          estado: 'COMPLETADO',
-          fecha: {
-            gte: fechaDesde,
-            lte: fechaHasta,
+      // Viajes completados, gastos y turnos del período: independientes entre sí, van en paralelo
+      const [viajes, gastos, turnos] = await Promise.all([
+        prisma.viaje.findMany({
+          where: {
+            choferId,
+            estado: 'COMPLETADO',
+            fecha: {
+              gte: fechaDesde,
+              lte: fechaHasta,
+            },
           },
-        },
-      });
+        }),
+        prisma.gastoChofer.findMany({
+          where: {
+            choferId,
+            fecha: {
+              gte: fechaDesde,
+              lte: fechaHasta,
+            },
+          },
+        }),
+        prisma.turnoChofer.findMany({
+          where: {
+            choferId,
+            fechaInicio: {
+              gte: fechaDesde,
+              lte: fechaHasta,
+            },
+          },
+        }),
+      ]);
 
       const totalRecaudado = viajes.reduce((sum, v) => sum + Number(v.precio || 0), 0);
       const comisionPorcentaje = chofer.comisionPorcentaje || 30;
       const gananciaChoferEstimada = (totalRecaudado * (100 - comisionPorcentaje)) / 100;
 
-      // 2. Gastos en el período
-      const gastos = await prisma.gastoChofer.findMany({
-        where: {
-          choferId,
-          fecha: {
-            gte: fechaDesde,
-            lte: fechaHasta,
-          },
-        },
-      });
 
       let totalCombustible = 0;
       let totalNaftaGasoil = 0;
@@ -4644,16 +4662,6 @@ export const choferController = {
       const totalGastos = totalCombustible + totalReparaciones + totalMantenimiento + totalOtros;
       const gananciaNetaReal = gananciaChoferEstimada - totalGastos;
 
-      // 3. Turnos y Kilómetros en el período
-      const turnos = await prisma.turnoChofer.findMany({
-        where: {
-          choferId,
-          fechaInicio: {
-            gte: fechaDesde,
-            lte: fechaHasta,
-          },
-        },
-      });
 
       const kmTotalConectado = turnos.reduce((sum, t) => sum + (t.kmTotalConectado || 0), 0);
       const kmConPasajero = turnos.reduce((sum, t) => sum + (t.kmConPasajero || 0), 0);
@@ -5288,45 +5296,61 @@ export const choferController = {
 
   // Helper interno para cálculo de Arqueo y Cierre de Turno
   async calcularArqueoInterno(choferId: string, turnoId?: string) {
-    const chofer = await prisma.chofer.findUnique({
-      where: { id: choferId },
-      include: { remiseria: true, vehiculo: true },
-    });
+    // El chofer y el turno se buscan en paralelo (son independientes)
+    const [chofer, turno] = await Promise.all([
+      prisma.chofer.findUnique({
+        where: { id: choferId },
+        omit: { fotoUrl: true },
+        include: { remiseria: true, vehiculo: true },
+      }),
+      (async () => {
+        let t = null;
+        if (turnoId) {
+          t = await prisma.turnoChofer.findUnique({
+            where: { id: turnoId },
+            include: { vehiculo: true },
+          });
+        }
+        if (!t) {
+          t = await prisma.turnoChofer.findFirst({
+            where: { choferId, activo: true },
+            orderBy: { fechaInicio: 'desc' },
+            include: { vehiculo: true },
+          });
+        }
+        if (!t) {
+          t = await prisma.turnoChofer.findFirst({
+            where: { choferId },
+            orderBy: { fechaInicio: 'desc' },
+            include: { vehiculo: true },
+          });
+        }
+        return t;
+      })(),
+    ]);
     if (!chofer) return null;
-
-    let turno = null;
-    if (turnoId) {
-      turno = await prisma.turnoChofer.findUnique({
-        where: { id: turnoId },
-        include: { vehiculo: true },
-      });
-    }
-    if (!turno) {
-      turno = await prisma.turnoChofer.findFirst({
-        where: { choferId, activo: true },
-        orderBy: { fechaInicio: 'desc' },
-        include: { vehiculo: true },
-      });
-    }
-    if (!turno) {
-      turno = await prisma.turnoChofer.findFirst({
-        where: { choferId },
-        orderBy: { fechaInicio: 'desc' },
-        include: { vehiculo: true },
-      });
-    }
 
     const inicioTurno = turno?.fechaInicio || new Date(new Date().setHours(0, 0, 0, 0));
     const finTurno = turno?.fechaFin || new Date();
 
-    const viajes = await prisma.viaje.findMany({
-      where: {
-        choferId,
-        estado: 'COMPLETADO',
-        fecha: { gte: inicioTurno, lte: finTurno },
-      },
-      orderBy: { fecha: 'asc' },
-    });
+    // Viajes y gastos del turno en paralelo
+    const [viajes, gastos] = await Promise.all([
+      prisma.viaje.findMany({
+        where: {
+          choferId,
+          estado: 'COMPLETADO',
+          fecha: { gte: inicioTurno, lte: finTurno },
+        },
+        orderBy: { fecha: 'asc' },
+      }),
+      prisma.gastoChofer.findMany({
+        where: {
+          choferId,
+          fecha: { gte: inicioTurno, lte: finTurno },
+        },
+        orderBy: { fecha: 'desc' },
+      }),
+    ]);
 
     let totalEfectivo = 0;
     let totalTransferencia = 0;
@@ -5374,13 +5398,6 @@ export const choferController = {
     comisionAgencia15 = round2(comisionAgencia15);
     const comisionRemiseria = round2(comisionAgencia20 + comisionAgencia15);
 
-    const gastos = await prisma.gastoChofer.findMany({
-      where: {
-        choferId,
-        fecha: { gte: inicioTurno, lte: finTurno },
-      },
-      orderBy: { fecha: 'desc' },
-    });
 
     const totalCombustible = round2(
       gastos.filter((g) => g.tipo === 'COMBUSTIBLE').reduce((sum, g) => sum + Number(g.monto || 0), 0)
@@ -5493,6 +5510,7 @@ export const choferController = {
       let choferId: string | undefined = req.user?.chofer?.id || (req.query?.choferId as string | undefined);
       if (!choferId) {
         const fallbackChofer = await prisma.chofer.findFirst({
+          omit: { fotoUrl: true },
           where: { userId: req.user?.id },
         });
         choferId = fallbackChofer?.id;
@@ -5586,12 +5604,13 @@ export const choferController = {
     try {
       let choferId = req.user?.chofer?.id || req.body?.choferId;
       if (!choferId) {
-        const chofer = await prisma.chofer.findFirst({ where: { userId: req.user?.id } });
+        const chofer = await prisma.chofer.findFirst({ omit: { fotoUrl: true }, where: { userId: req.user?.id } });
         choferId = chofer?.id || (await resolverChoferFallbackId());
       }
       if (!choferId) return res.status(401).json({ success: false, message: 'Chofer no autenticado' });
 
       const chofer = await prisma.chofer.findUnique({
+        omit: { fotoUrl: true },
         where: { id: choferId },
         include: { vehiculo: true, remiseria: true },
       });
@@ -5652,6 +5671,7 @@ export const choferController = {
       } catch {}
 
       const cola = await prisma.chofer.findMany({
+        omit: { fotoUrl: true },
         where: {
           remiseriaId: chofer.remiseriaId,
           enParadaVirtual: true,
@@ -5692,12 +5712,12 @@ export const choferController = {
     try {
       let choferId = req.user?.chofer?.id;
       if (!choferId) {
-        const chofer = await prisma.chofer.findFirst({ where: { userId: req.user?.id } });
+        const chofer = await prisma.chofer.findFirst({ omit: { fotoUrl: true }, where: { userId: req.user?.id } });
         choferId = chofer?.id;
       }
       if (!choferId) return res.status(401).json({ success: false, message: 'Chofer no autenticado' });
 
-      const chofer = await prisma.chofer.findUnique({ where: { id: choferId } });
+      const chofer = await prisma.chofer.findUnique({ omit: { fotoUrl: true }, where: { id: choferId } });
       if (!chofer) return res.status(404).json({ success: false, message: 'Chofer no encontrado' });
 
       await prisma.chofer.update({
@@ -5737,15 +5757,16 @@ export const choferController = {
     try {
       let choferId = req.user?.chofer?.id;
       if (!choferId) {
-        const chofer = await prisma.chofer.findFirst({ where: { userId: req.user?.id } });
+        const chofer = await prisma.chofer.findFirst({ omit: { fotoUrl: true }, where: { userId: req.user?.id } });
         choferId = chofer?.id;
       }
       if (!choferId) return res.status(401).json({ success: false, message: 'Chofer no autenticado' });
 
-      const chofer = await prisma.chofer.findUnique({ where: { id: choferId } });
+      const chofer = await prisma.chofer.findUnique({ omit: { fotoUrl: true }, where: { id: choferId } });
       if (!chofer) return res.status(404).json({ success: false, message: 'Chofer no encontrado' });
 
       const cola = await prisma.chofer.findMany({
+        omit: { fotoUrl: true },
         where: {
           remiseriaId: chofer.remiseriaId,
           enParadaVirtual: true,

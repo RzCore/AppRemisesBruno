@@ -167,6 +167,7 @@ export async function procesarActualizacionGpsChofer({
       let cached = choferMetaCache.get(choferId);
       if (!cached || ahora - cached.updatedAt > 25000) {
         const choferActual = await prisma.chofer.findUnique({
+          omit: { fotoUrl: true },
           where: { id: choferId },
           include: {
             vehiculo: true,
@@ -548,6 +549,7 @@ export const initSocket = (server: HttpServer): Server => {
 
           try {
             const chofer = await prisma.chofer.findUnique({
+              omit: { fotoUrl: true },
               where: { id: cId },
               include: {
                 user: { select: { id: true, email: true } },

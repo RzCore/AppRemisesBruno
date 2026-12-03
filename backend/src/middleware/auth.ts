@@ -64,8 +64,9 @@ export const authenticateToken = async (req: AuthenticatedRequest, res: Response
       include: {
         duenio: true,
         coordinador: true,
-        cliente: true,
-        chofer: true
+        // Sin las fotos base64 (~190 KB): se recarga cada 20 s por usuario y nadie las lee de req.user
+        cliente: { omit: { fotoUrl: true } },
+        chofer: { omit: { fotoUrl: true } }
       }
     });
 
@@ -103,7 +104,6 @@ export const authenticateToken = async (req: AuthenticatedRequest, res: Response
         direccion: user.cliente.direccion,
         fechaNacimiento: user.cliente.fechaNacimiento,
         genero: user.cliente.genero || undefined,
-        fotoUrl: user.cliente.fotoUrl,
         direccionesFrecuentes: user.cliente.direccionesFrecuentes,
         activo: user.cliente.activo,
         userId: user.cliente.userId
@@ -115,7 +115,6 @@ export const authenticateToken = async (req: AuthenticatedRequest, res: Response
         apellido: user.chofer.apellido,
         remiseriaId: user.chofer.remiseriaId,
         vehiculoId: user.chofer.vehiculoId,
-        fotoUrl: user.chofer.fotoUrl,
         estado: user.chofer.estado,
         motivoRechazo: user.chofer.motivoRechazo
       } : undefined
