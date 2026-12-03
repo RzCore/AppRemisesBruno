@@ -8,7 +8,7 @@ const mayus = (s: string) => s.toLocaleUpperCase(LOCALE);
 const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'da', 'do', 'dos', 'van', 'von']);
 
 // Textos que pone el propio sistema y se dejan tal cual.
-const ETIQUETAS_SISTEMA = new Set(['Pasajero propio']);
+const ETIQUETAS_SISTEMA = new Set(['Pasajero propio', 'Pasajero de la central']);
 
 // Marcadores de apellido de clientes empresa: su "nombre" es una razón social y no se toca.
 export const APELLIDOS_EMPRESA = new Set(['(Empresa)', '(Institución)']);

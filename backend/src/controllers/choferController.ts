@@ -35,6 +35,9 @@ const RADIO_CERCANIA_METROS = 600; // ~5 a 6 cuadras del pedido
 const VENTAJA_MINIMA_CERCANIA_METROS = 250; // Al menos 2.5 cuadras más cerca que el #1 de la tabla
 const RADIO_FIN_VIAJE_ENCADENADO_METROS = 2000; // Máx. 2 km restantes para terminar viaje EN_CURSO (~4-5 min)
 const RADIO_DESTINO_ENCADENADO_METROS = 1500; // Máx. 1.5 km entre el destino del viaje actual y el nuevo pasajero
+// Nota de los viajes que la central le pasa al chofer por teléfono y él carga desde su app
+// (ej. corte de luz). Se guardan con asignadoPorRol = 'CENTRAL': son de la remisería, no pedidos propios.
+const NOTA_VIAJE_CENTRAL = '[Viaje de la central]';
 export const ESPERA_GRACIA_SEGUNDOS = 180; // 3 minutos de cortesía luego de llegar a la puerta
 
 export const ofertasViajesMap = new Map<string, OfertaViajeState>();
@@ -6540,7 +6543,11 @@ export const choferController = {
         precio,
         observaciones,
         yaAbordo,
+        deLaCentral,
       } = req.body || {};
+      // Viaje que la central le pasó al chofer por teléfono (ej. corte de luz): es de la remisería, no del chofer
+      const esDeLaCentral = deLaCentral === true;
+      const rolCreador = esDeLaCentral ? 'CENTRAL' : 'CHOFER';
 
       if (!origen || !String(origen).trim()) {
         return res.status(400).json({ success: false, message: 'El origen es requerido' });
@@ -6587,7 +6594,7 @@ export const choferController = {
 
       const estadoInicial = Boolean(yaAbordo) ? 'EN_CURSO' : 'ACEPTADO';
       const metodoPagoFinal = metodoPago === 'TRANSFERENCIA' ? 'TRANSFERENCIA' : 'EFECTIVO';
-      const notaBase = '[Pedido propio chofer]';
+      const notaBase = esDeLaCentral ? NOTA_VIAJE_CENTRAL : '[Pedido propio chofer]';
       const obsFinal = observaciones && String(observaciones).trim()
         ? `${notaBase} ${String(observaciones).trim()}`
         : notaBase;
@@ -6597,7 +6604,9 @@ export const choferController = {
           remiseriaId: chofer.remiseriaId,
           choferId: chofer.id,
           vehiculoId: chofer.vehiculoId || null,
-          clienteNombre: clienteNombre && String(clienteNombre).trim() ? String(clienteNombre).trim() : 'Pasajero propio',
+          clienteNombre: clienteNombre && String(clienteNombre).trim()
+            ? String(clienteNombre).trim()
+            : esDeLaCentral ? 'Pasajero de la central' : 'Pasajero propio',
           clienteTelefono: clienteTelefono && String(clienteTelefono).trim() ? String(clienteTelefono).trim() : null,
           origen: String(origen).trim(),
           destino: destinoStr || 'A indicar por el pasajero',
@@ -6610,7 +6619,7 @@ export const choferController = {
           metodoPago: metodoPagoFinal,
           esViajeCalle: !destinoStr,
           observaciones: obsFinal,
-          asignadoPorRol: 'CHOFER',
+          asignadoPorRol: rolCreador,
         },
         include: {
           chofer: true,
@@ -6651,7 +6660,7 @@ export const choferController = {
         io.to(chofer.remiseriaId).emit('viaje_estado_actualizado', {
           viajeId: nuevoViaje.id,
           estado: estadoInicial,
-          asignadoPorRol: 'CHOFER',
+          asignadoPorRol: rolCreador,
           viaje: nuevoViaje,
         });
         io.to(chofer.remiseriaId).emit('vehiculo_movido', {
@@ -6705,7 +6714,9 @@ export const choferController = {
         clienteTelefono,
         observaciones,
         precioEstimado,
+        deLaCentral,
       } = req.body || {};
+      const esDeLaCentral = deLaCentral === true;
 
       if (!origen || !destino || !fechaInicio || !horaInicio) {
         return res.status(400).json({
@@ -6723,16 +6734,19 @@ export const choferController = {
         return res.status(400).json({ success: false, message: 'Fecha de reserva inválida' });
       }
 
+      const notaReserva = esDeLaCentral ? NOTA_VIAJE_CENTRAL : '[Reserva propia chofer]';
       const obsFinal = observaciones && String(observaciones).trim()
-        ? `[Reserva propia chofer] ${String(observaciones).trim()}`
-        : '[Reserva propia chofer]';
+        ? `${notaReserva} ${String(observaciones).trim()}`
+        : notaReserva;
 
       const reserva = await prisma.reserva.create({
         data: {
           remiseriaId: chofer.remiseriaId,
           choferId: chofer.id,
           vehiculoId: chofer.vehiculoId || null,
-          clienteNombre: clienteNombre && String(clienteNombre).trim() ? String(clienteNombre).trim() : 'Pasajero propio',
+          clienteNombre: clienteNombre && String(clienteNombre).trim()
+            ? String(clienteNombre).trim()
+            : esDeLaCentral ? 'Pasajero de la central' : 'Pasajero propio',
           clienteTelefono: clienteTelefono && String(clienteTelefono).trim() ? String(clienteTelefono).trim() : '',
           origen: String(origen).trim(),
           destino: String(destino).trim(),
@@ -6814,6 +6828,7 @@ export const choferController = {
           ? reserva.precioEstimado
           : Number(chofer.remiseria?.bajadaBandera || 3500);
 
+      const rolReserva = reserva.observaciones?.startsWith(NOTA_VIAJE_CENTRAL) ? 'CENTRAL' : 'CHOFER';
       const nuevoViaje = await prisma.$transaction(async (tx) => {
         const v = await tx.viaje.create({
           data: {
@@ -6834,7 +6849,7 @@ export const choferController = {
             conMascota: Boolean(reserva.conMascota),
             conSillaRuedas: Boolean(reserva.conSillaRuedas),
             observaciones: reserva.observaciones || '[Reserva propia chofer]',
-            asignadoPorRol: 'CHOFER',
+            asignadoPorRol: rolReserva,
           },
           include: {
             chofer: true,
@@ -6870,7 +6885,7 @@ export const choferController = {
         io.to(reserva.remiseriaId).emit('viaje_estado_actualizado', {
           viajeId: nuevoViaje.id,
           estado: 'ACEPTADO',
-          asignadoPorRol: 'CHOFER',
+          asignadoPorRol: rolReserva,
           viaje: nuevoViaje,
         });
       } catch {}

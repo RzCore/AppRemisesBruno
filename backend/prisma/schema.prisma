@@ -514,7 +514,8 @@ model Viaje {
   // Deuda por cancelación / pasajero ausente originada en este viaje
   deudaCancelacion       DeudaCancelacion? @relation("DeudaViajeOrigen")
 
-  // Rol de quien asignó manualmente el viaje ("DUENIO" | "COORDINADOR" | "ADMIN" | "SISTEMA")
+  // Rol de quien asignó manualmente el viaje ("DUENIO" | "COORDINADOR" | "ADMIN" | "SISTEMA" | "CHOFER" = pedido propio |
+  // "CENTRAL" = viaje de la central que el chofer cargó desde su app, ej. en un corte de luz)
   asignadoPorRol         String?
 
   // Viaje impago reportado por el chofer (estado = IMPAGO mientras no se resuelva como cobrado)

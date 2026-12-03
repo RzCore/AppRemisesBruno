@@ -88,6 +88,8 @@ export default function ChoferPedidoPropioModal({
   // Por defecto el viaje se crea para ir a buscar al pasajero (ACEPTADO): los choferes suelen cargar el
   // pedido antes de llegar al origen. Si ya está arriba, marcan la casilla y arranca EN_CURSO.
   const [yaAbordo, setYaAbordo] = useState(false);
+  // Viaje que pasó la central por teléfono (ej. corte de luz): queda como viaje de la remisería
+  const [deLaCentral, setDeLaCentral] = useState(false);
   const [observaciones, setObservaciones] = useState('');
 
   // Campos de reserva propia
@@ -250,6 +252,7 @@ export default function ChoferPedidoPropioModal({
     setCotizacionInfo(null);
     setMetodoPago('EFECTIVO');
     setYaAbordo(false);
+    setDeLaCentral(false);
     setObservaciones('');
   };
 
@@ -259,6 +262,11 @@ export default function ChoferPedidoPropioModal({
       toast.error('Ingresá el lugar de origen');
       return;
     }
+    if (deLaCentral && !clienteNombre.trim()) {
+      toast.error('Ingresá el nombre del pasajero que te pasó la central');
+      return;
+    }
+    const nombrePorDefecto = deLaCentral ? 'Pasajero de la central' : 'Pasajero propio';
 
     if (modo === 'INMEDIATO') {
       if (viajeActual) {
@@ -277,12 +285,13 @@ export default function ChoferPedidoPropioModal({
           destinoDetallado: destinoCoords
             ? JSON.stringify({ lat: destinoCoords.lat, lng: destinoCoords.lon })
             : undefined,
-          clienteNombre: clienteNombre.trim() || 'Pasajero propio',
+          clienteNombre: clienteNombre.trim() || nombrePorDefecto,
           clienteTelefono: clienteTelefono.trim() || undefined,
           metodoPago,
           precio: precioNum && !isNaN(precioNum) && precioNum > 0 ? precioNum : undefined,
           observaciones: observaciones.trim() || undefined,
           yaAbordo,
+          deLaCentral,
         });
 
         if (res.success && res.data) {
@@ -298,7 +307,11 @@ export default function ChoferPedidoPropioModal({
             emitirUbicacionGps(lastCoordsRef.current[0], lastCoordsRef.current[1], 'en_viaje');
           }
           toast.success(
-            yaAbordo
+            deLaCentral
+              ? yaAbordo
+                ? '¡Viaje de la central iniciado con pasajero a bordo!'
+                : '¡Viaje de la central creado! Dirigite al origen.'
+              : yaAbordo
               ? '¡Pedido propio iniciado con pasajero a bordo!'
               : '¡Pedido propio creado! Dirigite al origen.'
           );
@@ -329,9 +342,10 @@ export default function ChoferPedidoPropioModal({
           destino: destino.trim(),
           fechaInicio,
           horaInicio,
-          clienteNombre: clienteNombre.trim() || 'Pasajero propio',
+          clienteNombre: clienteNombre.trim() || nombrePorDefecto,
           clienteTelefono: clienteTelefono.trim() || undefined,
           observaciones: observaciones.trim() || undefined,
+          deLaCentral,
           origenDetallado: origenCoords
             ? JSON.stringify({ lat: origenCoords.lat, lng: origenCoords.lon })
             : undefined,
@@ -447,18 +461,37 @@ export default function ChoferPedidoPropioModal({
             </div>
           )}
 
+          {/* Viaje pasado por la central (ej. corte de luz): es de la remisería, no un pedido propio */}
+          <label className="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={deLaCentral}
+              onChange={(e) => setDeLaCentral(e.target.checked)}
+              className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500"
+            />
+            <div>
+              <p className="font-bold text-amber-900 dark:text-amber-200">Viaje de la central</p>
+              <p className="text-[10px] text-amber-700 dark:text-amber-400">
+                {deLaCentral
+                  ? 'Te lo pasó el coordinador por teléfono: queda como viaje de la remisería.'
+                  : 'Marcalo si el coordinador te pasó el viaje por teléfono (ej. corte de luz).'}
+              </p>
+            </div>
+          </label>
+
           {/* Pasajero y Teléfono */}
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="text-[11px] font-bold text-gray-700 dark:text-slate-300 flex items-center gap-1 mb-1">
                 <User className="w-3 h-3 text-gray-400" />
-                Pasajero (opcional)
+                {deLaCentral ? 'Pasajero *' : 'Pasajero (opcional)'}
               </label>
               <input
                 type="text"
                 value={clienteNombre}
                 onChange={(e) => setClienteNombre(e.target.value)}
-                placeholder="Pasajero propio"
+                required={deLaCentral}
+                placeholder={deLaCentral ? 'Nombre y apellido' : 'Pasajero propio'}
                 className="w-full p-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-xs text-gray-900 dark:text-white"
               />
             </div>

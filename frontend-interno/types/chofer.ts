@@ -195,9 +195,12 @@ export interface PedidoPropioPayload {
   precio?: number;
   observaciones?: string;
   yaAbordo?: boolean;
+  /** Viaje que la central le pasó por teléfono (ej. corte de luz): es de la remisería, no propio. */
+  deLaCentral?: boolean;
 }
 
 export interface ReservaPropiaPayload {
+  deLaCentral?: boolean;
   origen: string;
   destino: string;
   fechaInicio: string;
