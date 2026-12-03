@@ -470,10 +470,22 @@ export const choferController = {
       } = req.body;
 
       // Validar campos requeridos
-      if (!numeroChofer || !nombre || !apellido || !dni || !telefono || !categoriaLicencia || !vtoLicencia || !remiseriaId) {
+      const faltantes = [
+        [numeroChofer, 'número de chofer'],
+        [nombre, 'nombre'],
+        [apellido, 'apellido'],
+        [dni, 'DNI'],
+        [telefono, 'teléfono'],
+        [categoriaLicencia, 'categoría de licencia'],
+        [vtoLicencia, 'vencimiento de licencia'],
+        [remiseriaId, 'remisería'],
+      ]
+        .filter(([valor]) => !String(valor ?? '').trim())
+        .map(([, etiqueta]) => etiqueta);
+      if (faltantes.length > 0) {
         return res.status(400).json({
           success: false,
-          message: 'Los campos número de chofer, nombre, apellido, DNI, teléfono, categoría de licencia, vencimiento de licencia y remisería son requeridos',
+          message: `Falta completar: ${faltantes.join(', ')}`,
         });
       }
 

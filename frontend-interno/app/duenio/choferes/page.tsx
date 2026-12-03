@@ -221,6 +221,12 @@ export default function ChoferesPage() {
       setSavingChofer(true);
       let vehiculoIdFinal = formData.vehiculoId || '';
       const remiseriaIdFinal = formData.remiseriaId || remiserias[0]?.id || '';
+      if (!remiseriaIdFinal) {
+        toast.error('No se pudo cargar la remisería. Recargá la página e intentá de nuevo.');
+        loadRemiserias();
+        setSavingChofer(false);
+        return;
+      }
 
       // Si el dueño eligió cargar el auto nuevo en el mismo paso, lo creamos primero
       if (vehiculoMode === 'nuevo') {
@@ -1228,7 +1234,23 @@ export default function ChoferesPage() {
         };
         const onNext = isEdit ? handleEditNextStep : handleNextStep;
         const onPrev = isEdit ? handleEditPrevStep : handlePrevStep;
-        const onSubmit = isEdit ? handleEdit : handleCreate;
+        // Enter (o "Ir" en el teclado del celular) en los pasos 1 a 3 avanza de paso en vez de
+        // enviar el formulario incompleto; al final se revisan todos los pasos antes de guardar
+        const onSubmit = (e: React.FormEvent) => {
+          e.preventDefault();
+          if (currentStep < 4) {
+            onNext();
+            return;
+          }
+          for (const paso of [1, 2, 3]) {
+            if (!validateChoferStep(paso)) {
+              if (isEdit) setEditStep(paso);
+              else setCreateStep(paso);
+              return;
+            }
+          }
+          return isEdit ? handleEdit(e) : handleCreate(e);
+        };
 
         return (
           <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs overflow-y-auto h-full w-full z-50 flex items-center justify-center p-3 sm:p-4 animate-in fade-in">
