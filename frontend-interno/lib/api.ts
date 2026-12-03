@@ -887,16 +887,25 @@ export const choferService = {
     }
   },
 
+  // Con `limit` el backend pagina (cursor = id del último viaje recibido) y, en la primera página,
+  // devuelve los totales del período en `resumen`. `desde`/`hasta` aceptan YYYY-MM-DD o ISO con hora.
   getMisViajes: async (
     choferId?: string,
-    filters?: { fecha?: string; desde?: string; hasta?: string }
-  ): Promise<ApiResponse<any[]>> => {
+    filters?: { fecha?: string; desde?: string; hasta?: string; limit?: number; cursor?: string }
+  ): Promise<
+    ApiResponse<any[]> & {
+      paginacion?: { hayMas: boolean; siguienteCursor: string | null };
+      resumen?: { totalViajes: number; totalRecaudado: number; totalKmConPas: number };
+    }
+  > => {
     try {
       const params: any = {};
       if (choferId) params.choferId = choferId;
       if (filters?.fecha) params.fecha = filters.fecha;
       if (filters?.desde) params.desde = filters.desde;
       if (filters?.hasta) params.hasta = filters.hasta;
+      if (filters?.limit) params.limit = filters.limit;
+      if (filters?.cursor) params.cursor = filters.cursor;
 
       const response = await api.get('/choferes/mis-viajes', { params });
       return handleApiResponse<any[]>(response);

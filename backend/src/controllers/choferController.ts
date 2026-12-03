@@ -3804,21 +3804,42 @@ export const choferController = {
         if (desde && typeof desde === 'string') {
           const parts = desde.split('-');
           whereClause.fecha.gte =
-            parts.length === 3
+            parts.length === 3 && !desde.includes('T')
               ? new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 0, 0, 0, 0)
               : new Date(desde);
         }
         if (hasta && typeof hasta === 'string') {
           const parts = hasta.split('-');
           whereClause.fecha.lte =
-            parts.length === 3
+            parts.length === 3 && !hasta.includes('T')
               ? new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 23, 59, 59, 999)
               : new Date(hasta);
         }
       }
 
-      const viajes = await prisma.viaje.findMany({
+      // Paginación (opcional): ?limit=N&cursor=<id del último viaje recibido>. Sin limit devuelve todo
+      // (compatibilidad). Orden estable por fecha e id para que el cursor no saltee ni repita viajes.
+      const limitNum = Math.min(Math.max(parseInt(String(req.query.limit || '0'), 10) || 0, 0), 500);
+      const cursor = typeof req.query.cursor === 'string' && req.query.cursor ? req.query.cursor : null;
+
+      // Los totales del período se calculan en la base (solo en la primera página), así el historial
+      // muestra la recaudación y los km correctos aunque no estén cargados todos los viajes.
+      const resumenPromise =
+        limitNum && !cursor
+          ? Promise.all([
+              prisma.viaje.count({ where: whereClause }),
+              prisma.viaje.aggregate({
+                where: { ...whereClause, estado: 'COMPLETADO' },
+                _sum: { precio: true },
+              }),
+              prisma.viaje.aggregate({ where: whereClause, _sum: { distanciaKmConPasajero: true } }),
+            ])
+          : Promise.resolve(null);
+
+      const viajesPromise = prisma.viaje.findMany({
         where: whereClause,
+        ...(limitNum ? { take: limitNum + 1 } : {}),
+        ...(limitNum && cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         include: {
           cliente: {
             // Sin fotoUrl: el historial no la muestra y es base64 (~190 KB por pasajero con foto)
@@ -3836,14 +3857,33 @@ export const choferController = {
             },
           },
         },
-        orderBy: {
-          fecha: 'desc',
-        },
+        orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
       });
+
+      const [viajesPagina, resumen] = await Promise.all([viajesPromise, resumenPromise]);
+      const hayMas = Boolean(limitNum) && viajesPagina.length > limitNum;
+      const viajes = hayMas ? viajesPagina.slice(0, limitNum) : viajesPagina;
 
       res.json({
         success: true,
         data: viajes,
+        ...(limitNum
+          ? {
+              paginacion: {
+                hayMas,
+                siguienteCursor: hayMas ? viajes[viajes.length - 1]?.id ?? null : null,
+              },
+            }
+          : {}),
+        ...(resumen
+          ? {
+              resumen: {
+                totalViajes: resumen[0],
+                totalRecaudado: Number(resumen[1]._sum.precio || 0),
+                totalKmConPas: Number(resumen[2]._sum.distanciaKmConPasajero || 0),
+              },
+            }
+          : {}),
       });
     } catch (error) {
       console.error('Error obteniendo viajes del chofer:', error);

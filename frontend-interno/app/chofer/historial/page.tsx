@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { coordinadorDashboardService, choferService } from '@/lib/api';
@@ -59,9 +59,17 @@ const toLocalYMD = (d: Date): string => {
   return `${year}-${month}-${day}`;
 };
 
+// Viajes por página del historial (el backend pagina con cursor)
+const VIAJES_POR_PAGINA = 50;
+
+type ResumenViajes = { totalViajes: number; totalRecaudado: number; totalKmConPas: number };
+
 let historialPageCache: {
   choferId?: string;
   viajes: any[];
+  hayMas?: boolean;
+  cursor?: string | null;
+  resumen?: ResumenViajes | null;
   turnos: any[];
   liquidaciones: any[];
   pasajerosBloqueados: PasajeroBloqueadoChofer[];
@@ -87,6 +95,15 @@ export default function ChoferHistorialPage() {
 
   // Datos
   const [viajes, setViajes] = useState<any[]>(() => (cacheHit ? historialPageCache!.viajes : []));
+  // Paginación: se cargan VIAJES_POR_PAGINA viajes por vez; los totales del período vienen del servidor
+  const [hayMasViajes, setHayMasViajes] = useState<boolean>(() => (cacheHit ? Boolean(historialPageCache!.hayMas) : false));
+  const [cursorViajes, setCursorViajes] = useState<string | null>(() => (cacheHit ? historialPageCache!.cursor ?? null : null));
+  const [resumenViajes, setResumenViajes] = useState<ResumenViajes | null>(() =>
+    cacheHit ? historialPageCache!.resumen ?? null : null
+  );
+  const [cargandoMasViajes, setCargandoMasViajes] = useState(false);
+  // Evita que una respuesta vieja (filtro anterior) pise a la del filtro actual
+  const pedidoViajesRef = useRef(0);
   const [turnos, setTurnos] = useState<any[]>(() => (cacheHit ? historialPageCache!.turnos : []));
   const [loadingViajes, setLoadingViajes] = useState(!cacheHit);
   const [liquidaciones, setLiquidaciones] = useState<any[]>(() =>
@@ -119,24 +136,115 @@ export default function ChoferHistorialPage() {
     loadCierres(tieneCache);
   }, [user?.id, user?.chofer?.id]);
 
+  const rangoDelFiltro = (): { desde?: string; hasta?: string } => {
+    const inicioDia = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+    const finDia = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+    const desdeYmd = (ymd: string) => new Date(ymd + 'T00:00:00');
+    const hastaYmd = (ymd: string) => new Date(ymd + 'T23:59:59.999');
+    const hoy = new Date();
+    switch (filterType) {
+      case 'HOY':
+        return { desde: inicioDia(hoy).toISOString(), hasta: finDia(hoy).toISOString() };
+      case 'AYER': {
+        const ayer = new Date();
+        ayer.setDate(ayer.getDate() - 1);
+        return { desde: inicioDia(ayer).toISOString(), hasta: finDia(ayer).toISOString() };
+      }
+      case 'SEMANA': {
+        const semana = new Date();
+        semana.setDate(semana.getDate() - 7);
+        return { desde: inicioDia(semana).toISOString() };
+      }
+      case 'FECHA_EXACTA':
+        return fechaExacta
+          ? { desde: desdeYmd(fechaExacta).toISOString(), hasta: hastaYmd(fechaExacta).toISOString() }
+          : {};
+      case 'PERIODO':
+        return {
+          ...(fechaDesde ? { desde: desdeYmd(fechaDesde).toISOString() } : {}),
+          ...(fechaHasta ? { hasta: hastaYmd(fechaHasta).toISOString() } : {}),
+        };
+      default:
+        return {};
+    }
+  };
+
+  // Primera página de viajes del filtro actual (reemplaza la lista)
+  const cargarPrimeraPaginaViajes = async () => {
+    const pedido = ++pedidoViajesRef.current;
+    const res = await choferService.getMisViajes(user?.chofer?.id, {
+      ...rangoDelFiltro(),
+      limit: VIAJES_POR_PAGINA,
+    });
+    if (pedido !== pedidoViajesRef.current) return null; // llegó tarde: ya se pidió otro filtro
+    if (res.success && res.data) {
+      setViajes(res.data);
+      setHayMasViajes(Boolean(res.paginacion?.hayMas));
+      setCursorViajes(res.paginacion?.siguienteCursor ?? null);
+      setResumenViajes(res.resumen ?? null);
+    }
+    return res;
+  };
+
+  const cargarMasViajes = async () => {
+    if (!cursorViajes || cargandoMasViajes) return;
+    setCargandoMasViajes(true);
+    const pedido = pedidoViajesRef.current;
+    try {
+      const res = await choferService.getMisViajes(user?.chofer?.id, {
+        ...rangoDelFiltro(),
+        limit: VIAJES_POR_PAGINA,
+        cursor: cursorViajes,
+      });
+      if (pedido !== pedidoViajesRef.current) return; // cambió el filtro mientras tanto
+      if (res.success && res.data) {
+        const nuevos = res.data;
+        setViajes((prev) => {
+          const ids = new Set(prev.map((v: any) => v.id));
+          return [...prev, ...nuevos.filter((v: any) => !ids.has(v.id))];
+        });
+        setHayMasViajes(Boolean(res.paginacion?.hayMas));
+        setCursorViajes(res.paginacion?.siguienteCursor ?? null);
+      } else {
+        toast.error('No se pudieron cargar más viajes');
+      }
+    } catch {
+      toast.error('No se pudieron cargar más viajes');
+    } finally {
+      setCargandoMasViajes(false);
+    }
+  };
+
+  // Al cambiar el filtro de período se piden al servidor solo los viajes de ese período
+  const primerRenderFiltroRef = useRef(true);
+  useEffect(() => {
+    if (primerRenderFiltroRef.current) {
+      primerRenderFiltroRef.current = false;
+      return;
+    }
+    if (!user?.chofer?.id) return;
+    setLoadingViajes(true);
+    cargarPrimeraPaginaViajes()
+      .catch(() => toast.error('Error al cargar los viajes del período'))
+      .finally(() => setLoadingViajes(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterType, fechaExacta, fechaDesde, fechaHasta]);
+
   const loadData = async (silencioso?: boolean | unknown) => {
     const isSilencioso = silencioso === true;
     try {
       if (!isSilencioso) setLoadingViajes(true);
       const choferId = user?.chofer?.id;
       const [viajesRes, turnosRes, bloqRes] = await Promise.all([
-        choferService.getMisViajes(choferId),
+        cargarPrimeraPaginaViajes(),
         choferService.getMisTurnos(choferId),
         choferExtraService.getPasajerosBloqueados(),
       ]);
 
-      const nextViajes = viajesRes.success && viajesRes.data ? viajesRes.data : viajes;
+      const nextViajes = viajesRes?.success && viajesRes.data ? viajesRes.data : viajes;
       const nextBloq = bloqRes.success && Array.isArray(bloqRes.data) ? bloqRes.data : pasajerosBloqueados;
       const nextTurnos = turnosRes.success && turnosRes.data ? turnosRes.data : turnos;
 
-      if (viajesRes.success && viajesRes.data) {
-        setViajes(nextViajes);
-      }
       if (bloqRes.success && Array.isArray(bloqRes.data)) {
         setPasajerosBloqueados(nextBloq);
       }
@@ -157,9 +265,14 @@ export default function ChoferHistorialPage() {
       }
 
       const prevCache = historialPageCache?.choferId === choferId ? historialPageCache : null;
+      // La caché de la pantalla corresponde al filtro inicial ("Todos")
+      const viajesCache = filterType === 'TODOS' && viajesRes?.success ? viajesRes : null;
       historialPageCache = {
         choferId,
-        viajes: nextViajes,
+        viajes: viajesCache ? nextViajes : prevCache?.viajes ?? [],
+        hayMas: viajesCache ? Boolean(viajesCache.paginacion?.hayMas) : prevCache?.hayMas,
+        cursor: viajesCache ? viajesCache.paginacion?.siguienteCursor ?? null : prevCache?.cursor,
+        resumen: viajesCache ? viajesCache.resumen ?? null : prevCache?.resumen,
         turnos: nextTurnos,
         liquidaciones: prevCache ? prevCache.liquidaciones : liquidaciones,
         pasajerosBloqueados: nextBloq,
@@ -320,6 +433,16 @@ export default function ChoferHistorialPage() {
     });
   }, [viajes, filterType, fechaExacta, fechaDesde, fechaHasta, searchTerm]);
 
+  // Fecha del viaje más antiguo cargado (para no mostrar turnos de páginas todavía no cargadas)
+  const fechaViajeMasAntiguo = useMemo(() => {
+    let min: number | null = null;
+    for (const v of viajes) {
+      const t = new Date(v.fecha).getTime();
+      if (!isNaN(t) && (min === null || t < min)) min = t;
+    }
+    return min === null ? null : new Date(min);
+  }, [viajes]);
+
   // Agrupación de Viajes por Turno
   const turnosAgrupados = useMemo(() => {
     // Ordenar turnos del más reciente al más antiguo
@@ -394,6 +517,18 @@ export default function ChoferHistorialPage() {
 
       // Si no cae en el filtro de fecha y tampoco tiene viajes filtrados, ignorar
       if (!turnoInDate && turnoViajes.length === 0) {
+        return;
+      }
+
+      // Si todavía hay páginas sin cargar, los turnos más viejos que el viaje más antiguo cargado
+      // se verían vacíos ($0): se muestran recién al tocar "Cargar más viajes"
+      if (
+        hayMasViajes &&
+        fechaViajeMasAntiguo &&
+        turnoViajes.length === 0 &&
+        !turno.activo &&
+        new Date(turno.fechaFin || turno.fechaInicio) < fechaViajeMasAntiguo
+      ) {
         return;
       }
 
@@ -484,7 +619,7 @@ export default function ChoferHistorialPage() {
     }
 
     return result;
-  }, [turnos, viajesFiltrados, filterType, fechaExacta, fechaDesde, fechaHasta, searchTerm]);
+  }, [turnos, viajesFiltrados, filterType, fechaExacta, fechaDesde, fechaHasta, searchTerm, hayMasViajes, fechaViajeMasAntiguo]);
 
   // Métricas totales del período filtrado
   const metricasPeriodo = useMemo(() => {
@@ -495,13 +630,22 @@ export default function ChoferHistorialPage() {
     );
     const cantTurnos = turnosAgrupados.filter((g) => !g.isCustomGroup).length;
 
+    if (resumenViajes && !searchTerm.trim()) {
+      return {
+        totalRecaudado: resumenViajes.totalRecaudado,
+        totalViajes: resumenViajes.totalViajes,
+        cantTurnos,
+        totalKmConPas: resumenViajes.totalKmConPas,
+      };
+    }
+
     return {
       totalRecaudado,
       totalViajes: viajesFiltrados.length,
       cantTurnos,
       totalKmConPas,
     };
-  }, [viajesFiltrados, turnosAgrupados]);
+  }, [viajesFiltrados, turnosAgrupados, resumenViajes, searchTerm]);
 
   // Filtrado de Cierres de Caja en tiempo real
   const liquidacionesFiltradas = useMemo(() => {
@@ -948,6 +1092,11 @@ export default function ChoferHistorialPage() {
             <strong>
               {activeTab === 'viajes' ? viajesFiltrados.length : liquidacionesFiltradas.length}
             </strong>
+            {activeTab === 'viajes' && hayMasViajes && (
+              <span className="block text-[10px] text-gray-400 dark:text-slate-500">
+                Busca entre los viajes cargados. Tocá &quot;Cargar más viajes&quot; para buscar en los anteriores.
+              </span>
+            )}
           </span>
           <button
             onClick={() => setSearchTerm('')}
@@ -1153,6 +1302,17 @@ export default function ChoferHistorialPage() {
             <div className="space-y-3">
               {viajesFiltrados.map((v) => renderViajeCard(v))}
             </div>
+          )}
+
+          {hayMasViajes && (
+            <button
+              type="button"
+              onClick={cargarMasViajes}
+              disabled={cargandoMasViajes}
+              className="w-full py-3 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-primary-600 dark:text-primary-400 hover:bg-gray-50 dark:hover:bg-slate-800 disabled:opacity-60 transition-colors"
+            >
+              {cargandoMasViajes ? 'Cargando viajes...' : 'Cargar más viajes'}
+            </button>
           )}
         </div>
       ) : (
