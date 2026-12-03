@@ -892,6 +892,34 @@ ${v.origen || ''} → ${v.destino || ''}`,
       }
     });
 
+    // Viajes asignados por la central que el chofer no respondió o rechazó: hay que reasignarlos
+    const avisarOfertaDirecta = (data: any, titulo: string, fondo: string) => {
+      reproducirAlarmaNuevoViaje();
+      toast(
+        (t) => (
+          <span onClick={() => toast.dismiss(t.id)} className="cursor-pointer">
+            <strong>{titulo}</strong>
+            <br />
+            {data?.mensaje || 'Reasigná el viaje a otro chofer.'}
+            <br />
+            <span style={{ fontSize: 11, opacity: 0.8 }}>Tocá para cerrar</span>
+          </span>
+        ),
+        {
+          id: `oferta-directa-${data?.viajeId}`,
+          duration: 60000,
+          style: { background: fondo, color: '#fff', fontWeight: 'bold', whiteSpace: 'pre-line' },
+        }
+      );
+      fetchData();
+    };
+    socket.on('oferta_directa_sin_respuesta', (data: any) => {
+      avisarOfertaDirecta(data, '⏰ Chofer sin responder', '#92400e');
+    });
+    socket.on('oferta_directa_rechazada', (data: any) => {
+      avisarOfertaDirecta(data, '❌ Viaje rechazado por el chofer', '#991b1b');
+    });
+
     socket.on('nuevo_viaje_recibido', (viaje: any) => {
       if (viaje?.id) {
         viajesSinAsignarIdsRef.current.add(viaje.id);

@@ -14,6 +14,7 @@ import { getLiveGpsSnapshot } from '../lib/socket';
 import { getDuenioRemiseriasInfo } from '../lib/duenioLookupCache';
 import { getStartOfTodayArgentina } from './liquidacionController';
 import { getCoordinadorByUserId, getRemiseriaCached, invalidateRemiseriaCache } from '../lib/coordinadorLookupCache';
+import { esViajeProgramado, limiteViajeVigente } from '../lib/viajesAsignados';
 
 const SOLO_LETRAS_REGEX = /^[a-zA-ZáéíóúÁÉÍÓÚàèìòùÀÈÌÒÙäëïöüÄËÏÖÜâêîôûÂÊÎÔÛãõÃÕçÇñÑ\s'´¨-]+$/;
 
@@ -880,6 +881,11 @@ export const coordinatorDashboardController = {
           remiseriaId: scope.remiseriaId,
           estado: 'ACEPTADO',
           asignadoPorRol: rolAsignador,
+          // Asignación confirmada por la central. Si es programado, se le avisa al chofer cuando
+          // entre en su ventana (ofertaRecordatorioEn null = aviso pendiente)
+          ofertaDirectaEn: new Date(),
+          ofertaRecordatorioEn: esViajeProgramado(viaje.fecha) ? null : new Date(),
+          ofertaAvisoDuenioEn: null,
           clienteNombre: viaje.clienteNombre || (viaje.cliente ? `${viaje.cliente.nombre} ${viaje.cliente.apellido}` : undefined),
           clienteTelefono: viaje.clienteTelefono || viaje.cliente?.telefono || undefined,
           clienteEmail: viaje.clienteEmail || viaje.cliente?.email || undefined
@@ -943,7 +949,7 @@ export const coordinatorDashboardController = {
 
       // Al asignarle un viaje inmediato desde la central, sacarlo de la Tabla de espera
       // (si es un viaje programado de ART, mantenerlo en la Tabla para que siga recibiendo viajes normales)
-      if (chofer.enParadaVirtual && !viaje.artEmpresaId) {
+      if (chofer.enParadaVirtual && !viaje.artEmpresaId && !esViajeProgramado(viaje.fecha)) {
         await prisma.chofer.update({
           where: { id: chofer.id },
           data: { enParadaVirtual: false, paradaVirtualIngreso: null }
@@ -1359,7 +1365,9 @@ export const coordinatorDashboardController = {
           numeroSiniestro: numeroSiniestro ? String(numeroSiniestro).trim() : null,
           remiseriaId: remiseriaIdFinal,
           estado: estadoInicial,
-          asignadoPorRol: choferIdLimpio ? rolCreador : null
+          asignadoPorRol: choferIdLimpio ? rolCreador : null,
+          // Asignado por la central a un chofer: queda en cola esperando que acepte o rechace
+          ...(choferIdLimpio && !artEmpresaId ? { ofertaDirectaEn: new Date() } : {})
         },
         include: {
           cliente: true,
@@ -2301,7 +2309,7 @@ export const coordinatorDashboardController = {
           remiseriaId: scope.remiseriaId,
           OR: [
             { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-            { estado: 'ACEPTADO', artEmpresaId: null }
+            { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } }
           ]
         },
         select: { choferId: true, vehiculoId: true }
@@ -2497,7 +2505,7 @@ export const coordinatorDashboardController = {
             choferId: { not: null },
             OR: [
               { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-              { estado: 'ACEPTADO', artEmpresaId: null }
+              { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } }
             ]
           },
           select: { choferId: true }
@@ -2599,7 +2607,7 @@ export const coordinatorDashboardController = {
             remiseriaId: coordinador.remiseriaId,
             OR: [
               { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-              { estado: 'ACEPTADO', artEmpresaId: null }
+              { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } }
             ]
           }
         }),
@@ -3074,6 +3082,8 @@ export const coordinatorDashboardController = {
           choferId: choferIdLimpio,
           vehiculoId: choferVehiculoId,
           asignadoPorRol: choferIdLimpio ? rolAsignador : null,
+          // Asignado por la central a un chofer: queda en cola esperando que acepte o rechace
+          ...(choferIdLimpio ? { ofertaDirectaEn: new Date() } : {}),
           recargoTipo: null,
           recargoMonto: 0,
           artEmpresaId: artEmpresaId || null,
@@ -3230,7 +3240,10 @@ export const coordinatorDashboardController = {
           choferAnteriorId: choferAnteriorId || undefined,
           motivoReasignacion: motivo || 'Reasignación operativa por central',
           estado: 'ACEPTADO',
-          asignadoPorRol: rolAsignador
+          asignadoPorRol: rolAsignador,
+          ofertaDirectaEn: new Date(),
+          ofertaRecordatorioEn: esViajeProgramado(viaje.fecha) ? null : new Date(),
+          ofertaAvisoDuenioEn: null
         },
         include: {
           cliente: true,

@@ -1,6 +1,7 @@
 import { Server as HttpServer } from 'http';
 import { Server, Socket } from 'socket.io';
 import { prisma } from './prisma';
+import { limiteViajeVigente } from './viajesAsignados';
 
 let io: Server | null = null;
 
@@ -185,7 +186,7 @@ export async function procesarActualizacionGpsChofer({
               choferId,
               OR: [
                 { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-                { estado: 'ACEPTADO', artEmpresaId: null },
+                { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } },
               ],
             },
             select: { id: true },

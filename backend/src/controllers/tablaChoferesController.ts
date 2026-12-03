@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../types';
 import { resolveRemiseriaScope } from './coordinatorDashboardController';
+import { limiteViajeVigente } from '../lib/viajesAsignados';
 
 // ==============================================================================
 // ORDEN MANUAL DE LA TABLA DE CHOFERES (cola FIFO de choferes libres)
@@ -43,7 +44,7 @@ async function cargarTabla(remiseriaId: string) {
       where: {
         remiseriaId,
         choferId: { not: null },
-        OR: [{ estado: { in: ['EN_CAMINO', 'EN_CURSO'] } }, { estado: 'ACEPTADO', artEmpresaId: null }],
+        OR: [{ estado: { in: ['EN_CAMINO', 'EN_CURSO'] } }, { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } }],
       },
       select: { choferId: true },
     }),

@@ -12,6 +12,7 @@ import {
   verificarBloqueoMutuoDb,
 } from '../lib/blockingUtils';
 import { limpiarGpsChofer, procesarActualizacionGpsChofer } from '../lib/socket';
+import { esViajeProgramado, formatearFechaHoraArgentina, limiteViajeVigente } from '../lib/viajesAsignados';
 
 // ============================================================================
 // SISTEMA DE TABLAS (COLA FIFO) + DESPACHO POR PROXIMIDAD (A POCAS CUADRAS)
@@ -63,7 +64,7 @@ async function resolverChoferFallbackId(): Promise<string | undefined> {
       choferId: { not: null },
       OR: [
         { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-        { estado: 'ACEPTADO', artEmpresaId: null },
+        { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } },
       ],
     },
     orderBy: { updatedAt: 'desc' },
@@ -1012,7 +1013,7 @@ export const choferController = {
           choferId: chofer.id,
           OR: [
             { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-            { estado: 'ACEPTADO', artEmpresaId: null },
+            { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } },
           ],
         },
         select: { id: true, estado: true },
@@ -1387,7 +1388,7 @@ export const choferController = {
               choferId: { in: otrosIds },
               OR: [
                 { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-                { estado: 'ACEPTADO', artEmpresaId: null },
+                { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } },
               ],
             },
             include: {
@@ -1647,14 +1648,14 @@ export const choferController = {
       const hace24hs = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
       // Ejecutar en paralelo las consultas de estado del chofer y de la flota
-      const [viajesActivosChofer, viajesEnCursoRemiseria, choferesOnlineRemiseria, turnoActivo, bloqueosActivos, reservasPropias, viajesProgramados] =
+      const [viajesActivosChofer, viajesEnCursoRemiseria, choferesOnlineRemiseria, turnoActivo, bloqueosActivos, reservasPropias, viajesProgramados, viajesAsignados] =
         await Promise.all([
           prisma.viaje.findMany({
             where: {
               choferId: chofer.id,
               OR: [
                 { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-                { estado: 'ACEPTADO', artEmpresaId: null }
+                { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } }
               ]
             },
             include: {
@@ -1687,7 +1688,7 @@ export const choferController = {
               choferId: { not: null },
               OR: [
                 { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-                { estado: 'ACEPTADO', artEmpresaId: null },
+                { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } },
               ],
             },
             select: {
@@ -1761,6 +1762,37 @@ export const choferController = {
               fecha: 'asc'
             }
           }),
+          // Viajes asignados por la central: los que esperan que el chofer acepte/rechace (cola) y
+          // los programados ya aceptados que todavía no entraron en su ventana de activación
+          prisma.viaje.findMany({
+            where: {
+              choferId: chofer.id,
+              artEmpresaId: null,
+              OR: [
+                { estado: 'PENDIENTE', ofertaDirectaEn: { not: null } },
+                { estado: 'ACEPTADO', fecha: { gt: limiteViajeVigente() } },
+              ],
+            },
+            select: {
+              id: true,
+              estado: true,
+              fecha: true,
+              origen: true,
+              destino: true,
+              observaciones: true,
+              clienteNombre: true,
+              clienteTelefono: true,
+              precio: true,
+              metodoPago: true,
+              cantidadPasajeros: true,
+              conMascota: true,
+              conSillaRuedas: true,
+              asignadoPorRol: true,
+              ofertaDirectaEn: true,
+            },
+            orderBy: { fecha: 'asc' },
+            take: 30,
+          }),
         ]);
 
       // Resolver viajeActual (prioridad: EN_CURSO > EN_CAMINO > ACEPTADO más antiguo)
@@ -1773,6 +1805,10 @@ export const choferController = {
       const viajesActivosOrdenados = [...viajesActivosChofer].sort((a, b) => {
         const diff = (prioridadEstadoViaje[b.estado] || 0) - (prioridadEstadoViaje[a.estado] || 0);
         if (diff !== 0) return diff;
+        // Entre aceptados, primero el de horario más temprano (un programado que entra en su ventana
+        // no le gana a un viaje para ahora aceptado después)
+        const diffFecha = new Date(a.fecha).getTime() - new Date(b.fecha).getTime();
+        if (diffFecha !== 0) return diffFecha;
         return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
       });
       const viajeActual = viajesActivosOrdenados[0] || null;
@@ -1867,9 +1903,10 @@ export const choferController = {
                   OR: [
                     // 1. Asignado específicamente a este chofer
                     { choferId: chofer.id },
-                    // 2. O pedido pendiente sin chofer asignado
+                    // 2. O pedido pendiente sin chofer asignado (los programados recién en su ventana)
                     {
                       choferId: null,
+                      fecha: { lte: limiteViajeVigente() },
                       OR: [
                         { remiseriaId: chofer.remiseriaId },
                         { clienteId: { not: null } },
@@ -1929,6 +1966,9 @@ export const choferController = {
           }
         }
 
+        // Asignaciones directas de la central esperando respuesta (se agregan al final de la lista)
+        const ofertasDirectasEnCola: any[] = [];
+
         // Control para despacho paralelo (1 oferta simultánea por chofer libre de la Tabla)
         // Así si entran 5 pedidos juntos y hay 5 autos en la Tabla, salen los 5 en paralelo (#1, #2, #3, #4, #5)
         const choferesConOfertaActiva = new Set<string>();
@@ -1936,7 +1976,22 @@ export const choferController = {
         for (const v of candidatosViajes) {
           // Si fue asignado explícitamente a este chofer, mostrarlo directo (incluso estando desconectado)
           if (v.choferId === chofer.id) {
-            viajesDisponibles.push({
+            // Asignación directa de la central: va en cola, DESPUÉS de las ofertas normales (que vencen
+            // en segundos) para que el chofer pueda tomar otro viaje mientras decide. Se le mandan los
+            // datos del viaje para que pueda decidir (horario, origen y destino).
+            const esDirecta = Boolean(v.ofertaDirectaEn);
+            (esDirecta ? ofertasDirectasEnCola : viajesDisponibles).push({
+              ...(esDirecta
+                ? {
+                    esAsignacionDirecta: true,
+                    esProgramado: esViajeProgramado(v.fecha),
+                    fechaTexto: formatearFechaHoraArgentina(v.fecha),
+                    origen: v.origen,
+                    destino: v.destino,
+                    observaciones: v.observaciones,
+                    clienteNombre: v.clienteNombre,
+                  }
+                : {}),
               id: v.id,
               estado: v.estado,
               prioridad: v.prioridad,
@@ -2212,6 +2267,8 @@ export const choferController = {
             };
           }
         }
+
+        viajesDisponibles.push(...ofertasDirectasEnCola);
       }
 
 
@@ -2252,6 +2309,11 @@ export const choferController = {
           viajesDisponibles,
           viajeEnColaTabla,
           viajesProgramados,
+          viajesAsignados: viajesAsignados.map((v) => ({
+            ...v,
+            esProgramado: esViajeProgramado(v.fecha),
+            fechaTexto: formatearFechaHoraArgentina(v.fecha),
+          })),
           reservasPropias,
           turnoActivo,
           enPausa,
@@ -2303,7 +2365,7 @@ export const choferController = {
             choferId,
             OR: [
               { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-              { estado: 'ACEPTADO', artEmpresaId: null }
+              { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } }
             ]
           }
         });
@@ -2494,23 +2556,26 @@ export const choferController = {
           id: { not: viajeId },
           OR: [
             { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-            { estado: 'ACEPTADO', artEmpresaId: null },
+            { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } },
           ],
         },
         select: { id: true, estado: true },
       });
 
+      // Viaje programado (horario fuera de la ventana de activación): se confirma sin tocar lo que el
+      // chofer está haciendo ahora; pasa a ser su viaje actual recién cerca del horario.
+      const esProgramado = esViajeProgramado(viaje.fecha);
       const tieneViajeEnCurso = viajesActivosDelChofer.some((va) => va.estado === 'EN_CURSO');
       const yaTieneViajeEnCola = viajesActivosDelChofer.some((va) => va.estado === 'ACEPTADO');
 
-      if (tieneViajeEnCurso && yaTieneViajeEnCola) {
+      if (!esProgramado && tieneViajeEnCurso && yaTieneViajeEnCola) {
         return res.status(409).json({
           success: false,
           message: 'Ya tenés un próximo viaje en cola. Completá tu viaje actual antes de aceptar otro.',
         });
       }
 
-      const esViajeEncadenado = tieneViajeEnCurso;
+      const esViajeEncadenado = !esProgramado && tieneViajeEnCurso;
 
       // ATOMIC UPDATE (Blindaje Concurrencia QA):
       // Garantiza a nivel de PostgreSQL que si dos choferes aceptan en el mismo milisegundo,
@@ -2527,6 +2592,8 @@ export const choferController = {
           choferId: chofer.id,
           vehiculoId: chofer.vehiculoId || viaje.vehiculoId || null,
           estado: 'ACEPTADO',
+          // Programado: queda pendiente el aviso de "ya es hora" (lo manda ofertasDirectasService)
+          ...(viaje.ofertaDirectaEn ? { ofertaRecordatorioEn: esProgramado ? null : new Date() } : {}),
         },
       });
 
@@ -2608,6 +2675,34 @@ export const choferController = {
 
       // Al tomar el viaje, sale de la Tabla y limpiamos la oferta activa y cualquier otra oferta apuntando a este chofer
       ofertasViajesMap.delete(viajeId);
+      if (esProgramado) {
+        // Viaje para más adelante: el chofer sigue disponible (Tabla, ofertas, conexión) como estaba
+        await prisma.chofer.update({ where: { id: chofer.id }, data: { rechazosConsecutivos: 0 } });
+        try {
+          const { getIO, invalidarChoferCache } = await import('../lib/socket');
+          invalidarChoferCache(chofer.id);
+          const io = getIO();
+          if (io && viaje.remiseriaId) {
+            io.to(viaje.remiseriaId).emit('viaje_estado_actualizado', {
+              viajeId: viajeActualizado.id,
+              estado: 'ACEPTADO',
+              asignadoPorRol: viajeActualizado.asignadoPorRol ?? null,
+              esProgramado: true,
+              mensaje: `${chofer.nombre} ${chofer.apellido}`.trim() + ' confirmó el viaje programado para el ' + formatearFechaHoraArgentina(viaje.fecha) + ' hs.',
+              viaje: viajeActualizado,
+            });
+          }
+        } catch (wsErr) {
+          console.warn('Aviso socket al aceptar viaje programado:', wsErr);
+        }
+        return res.json({
+          success: true,
+          esViajeEncadenado: false,
+          esProgramado: true,
+          data: { ...viajeActualizado, esViajeEncadenado: false, esProgramado: true },
+          message: 'Viaje programado confirmado para el ' + formatearFechaHoraArgentina(viaje.fecha) + ' hs. Te vamos a avisar cuando sea la hora.',
+        });
+      }
       for (const st of ofertasViajesMap.values()) {
         if (st.choferOfertadoId === chofer.id) {
           st.choferOfertadoId = '';
@@ -2762,6 +2857,47 @@ export const choferController = {
 
       if (!viaje) {
         return res.status(404).json({ success: false, message: 'Viaje no encontrado' });
+      }
+
+      // Viaje asignado por la central (dueño/coordinador) a este chofer: rechazarlo no suma a la
+      // sanción por rechazos seguidos. Vuelve a quedar sin chofer y se le avisa al dueño para que
+      // lo reasigne (si es para ahora, también entra al despacho automático).
+      if (viaje.estado === 'PENDIENTE' && viaje.ofertaDirectaEn && choferId && viaje.choferId === choferId) {
+        const liberado = await prisma.viaje.updateMany({
+          where: { id: viajeId, estado: 'PENDIENTE', choferId },
+          data: {
+            choferId: null,
+            vehiculoId: null,
+            choferAnteriorId: choferId,
+            asignadoPorRol: null,
+            ofertaDirectaEn: null,
+            ofertaRecordatorioEn: null,
+            ofertaAvisoDuenioEn: null,
+          },
+        });
+        if (liberado.count > 0) {
+          try {
+            const { getIO } = await import('../lib/socket');
+            const io = getIO();
+            if (io && viaje.remiseriaId) {
+              const viajeLiberado = await prisma.viaje.findUnique({ where: { id: viajeId }, include: { cliente: { omit: { fotoUrl: true } } } });
+              io.to(viaje.remiseriaId).emit('viaje_estado_actualizado', { viajeId, estado: 'PENDIENTE', viaje: viajeLiberado });
+            }
+          } catch (sErr) {
+            console.warn('Socket error rechazarViaje (asignación directa):', sErr);
+          }
+          if (viaje.chofer) {
+            const { avisarRechazoOfertaDirecta } = await import('../services/ofertasDirectasService');
+            avisarRechazoOfertaDirecta(viaje, viaje.chofer).catch(() => {});
+          }
+        }
+        return res.json({
+          success: true,
+          sancionAplicada: false,
+          rechazosConsecutivos: viaje.chofer?.rechazosConsecutivos ?? 0,
+          esAsignacionDirecta: true,
+          message: 'Viaje rechazado. Le avisamos a la central para que lo reasigne.',
+        });
       }
 
       // Registrar el rechazo en el gestor de la Tabla para que pase inmediatamente al siguiente chofer
@@ -5662,7 +5798,7 @@ export const choferController = {
           choferId,
           OR: [
             { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-            { estado: 'ACEPTADO', artEmpresaId: null }
+            { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } }
           ]
         },
         select: { id: true },
@@ -5865,7 +6001,7 @@ export const choferController = {
           choferId,
           OR: [
             { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-            { estado: 'ACEPTADO', artEmpresaId: null }
+            { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } }
           ]
         },
       });
@@ -6192,7 +6328,7 @@ export const choferController = {
             choferId: chofer.id,
             OR: [
               { estado: { in: ['EN_CURSO', 'EN_CAMINO'] } },
-              { estado: 'ACEPTADO', artEmpresaId: null },
+              { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } },
             ],
           },
           select: { id: true, clienteNombre: true, clienteTelefono: true },
@@ -6338,7 +6474,7 @@ export const choferController = {
           choferId: chofer.id,
           OR: [
             { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-            { estado: 'ACEPTADO', artEmpresaId: null },
+            { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } },
           ],
         },
         select: { id: true },
@@ -6610,7 +6746,7 @@ export const choferController = {
           choferId,
           OR: [
             { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-            { estado: 'ACEPTADO', artEmpresaId: null },
+            { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } },
           ],
         },
         select: { id: true },

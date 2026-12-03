@@ -59,6 +59,34 @@ export interface ViajeDisponibleChofer {
   etaTotalEncadenadoMin?: number | null;
   esEncadenado?: boolean;
   segundosParaAceptar?: number;
+  // Asignación directa de la central (en cola hasta que el chofer acepte o rechace)
+  esAsignacionDirecta?: boolean;
+  esProgramado?: boolean;
+  fechaTexto?: string;
+  origen?: string;
+  destino?: string;
+  observaciones?: string | null;
+  clienteNombre?: string | null;
+}
+
+/** Viaje asignado por la central: esperando respuesta (PENDIENTE) o programado ya aceptado (ACEPTADO). */
+export interface ViajeAsignadoChofer {
+  id: string;
+  estado: 'PENDIENTE' | 'ACEPTADO' | string;
+  fecha: string;
+  fechaTexto?: string;
+  esProgramado?: boolean;
+  origen: string;
+  destino: string;
+  observaciones?: string | null;
+  clienteNombre?: string | null;
+  clienteTelefono?: string | null;
+  precio?: number | string | null;
+  metodoPago?: string | null;
+  cantidadPasajeros?: number | null;
+  conMascota?: boolean;
+  conSillaRuedas?: boolean;
+  asignadoPorRol?: string | null;
 }
 
 export interface ViajeActualChofer extends Partial<Viaje> {
@@ -114,6 +142,7 @@ export interface ChoferMiEstadoResponse {
   viajeActual: ViajeActualChofer | null;
   viajeEnColaEncadenado?: any | null;
   viajesDisponibles: ViajeDisponibleChofer[];
+  viajesAsignados?: ViajeAsignadoChofer[];
   viajeEnColaTabla?: {
     viajeId: string;
     puestoOfertado: number;

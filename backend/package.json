@@ -7,7 +7,7 @@
     "dev": "nodemon",
     "postinstall": "prisma generate",
     "build": "prisma generate && tsc",
-    "test": "ts-node tests/core.test.ts && ts-node tests/mejoras.test.ts && ts-node tests/challenger_regressions.test.ts",
+    "test": "ts-node tests/core.test.ts && ts-node tests/mejoras.test.ts && ts-node tests/challenger_regressions.test.ts && ts-node tests/ofertasDirectas.test.ts",
     "start": "node dist/index.js",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",

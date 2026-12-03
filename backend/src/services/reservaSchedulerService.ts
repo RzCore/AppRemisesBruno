@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma';
 import { getIO } from '../lib/socket';
 import { calcularVehiculosPorPasajeros } from '../lib/passengerUtils';
 import { verificarBloqueoMutuoDb } from '../lib/blockingUtils';
+import { limiteViajeVigente } from '../lib/viajesAsignados';
 
 // Anticipación por defecto en minutos para disparar el viaje antes de la hora reservada
 const ANTICIPACION_MINUTOS = 15;
@@ -354,7 +355,7 @@ export async function procesarReservasProgramadas() {
                 choferId: { not: null },
                 OR: [
                   { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-                  { estado: 'ACEPTADO', artEmpresaId: null },
+                  { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } },
                 ],
               },
               select: { choferId: true },

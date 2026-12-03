@@ -437,6 +437,12 @@ model Viaje {
   // Viaje espontáneo de calle y taxímetro
   esViajeCalle                  Boolean   @default(false)
 
+  // Viaje asignado por la central (dueño o coordinador) a un chofer, esperando que acepte o rechace.
+  // Mientras espera, NO bloquea al chofer: puede seguir tomando otros viajes.
+  ofertaDirectaEn       DateTime? // cuándo se le asignó (null = no es una asignación directa pendiente)
+  ofertaRecordatorioEn  DateTime? // último recordatorio enviado al chofer (o aviso de inicio si es programado)
+  ofertaAvisoDuenioEn   DateTime? // cuándo se avisó al dueño que el chofer no respondió
+
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -522,6 +528,7 @@ model Viaje {
   @@index([grupoViajeId])
   @@index([createdAt])
   @@index([remiseriaId, impagoResolucion])
+  @@index([estado, ofertaDirectaEn])
   @@map("viajes")
 }
 

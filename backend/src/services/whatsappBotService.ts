@@ -5,6 +5,7 @@ import { transcriptionService } from './transcriptionService';
 import { checkAgenciaEstado } from './agencyScheduleService';
 import { calcularAjusteOrigenRemoto, UMBRAL_LARGA_DISTANCIA_KM } from '../lib/pricingUtils';
 import crypto from 'crypto';
+import { limiteViajeVigente } from '../lib/viajesAsignados';
 
 // ==============================================================================
 // MÁQUINA DE ESTADOS Y CONTROLADOR CONVERSACIONAL DEL BOT DE WHATSAPP
@@ -3026,7 +3027,7 @@ export const whatsappBotService = {
                 choferId: { not: null },
                 OR: [
                   { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-                  { estado: 'ACEPTADO', artEmpresaId: null },
+                  { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } },
                 ],
               },
               select: { choferId: true },

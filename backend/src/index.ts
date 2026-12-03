@@ -13,6 +13,7 @@ import { iniciarServicioRecordatorioART } from './services/artReminderService';
 import { iniciarServicioReservasAutomaticas } from './services/reservaSchedulerService';
 import { iniciarServicioSyncFeleval } from './services/felevalSyncService';
 import { iniciarDespachoOptimoAutomatico } from './services/batchDispatchService';
+import { iniciarServicioOfertasDirectas } from './services/ofertasDirectasService';
 
 // Importar rutas
 import authRoutes from './routes/auth';
@@ -50,6 +51,9 @@ iniciarServicioSyncFeleval();
 
 // Iniciar despacho inteligente automático por lotes (solo cuando hay viajes pendientes)
 iniciarDespachoOptimoAutomatico();
+
+// Cola de viajes asignados por la central: recordatorios al chofer y aviso al dueño si no responde
+iniciarServicioOfertasDirectas();
 
 const PORT = process.env.PORT || 3001;
 

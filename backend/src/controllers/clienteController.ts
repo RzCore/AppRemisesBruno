@@ -12,6 +12,7 @@ import { normalizarTelefonoBloqueo } from '../lib/blockingUtils';
 import { calcularVehiculosPorPasajeros } from '../lib/passengerUtils';
 import { calcularRutaAsfaltada } from '../lib/routingUtils';
 import { reverseGeocodeGoogle } from '../lib/googleMapsUtils';
+import { limiteViajeVigente } from '../lib/viajesAsignados';
 
 // Cache y Circuit Breaker para cotizaciones (Blindaje de Carga y Resiliencia QA)
 interface RouteCacheEntry {
@@ -290,7 +291,7 @@ async function calcularDisponibilidadPorSexo(
         choferId: { not: null },
         OR: [
           { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-          { estado: 'ACEPTADO', artEmpresaId: null },
+          { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } },
         ],
       },
       select: { choferId: true },
@@ -3074,7 +3075,7 @@ export const getDisponibilidad = async (req: Request, res: Response) => {
         where: {
           OR: [
             { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-            { estado: 'ACEPTADO', artEmpresaId: null }
+            { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } }
           ]
         },
         select: {

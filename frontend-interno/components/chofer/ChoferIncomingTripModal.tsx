@@ -20,6 +20,9 @@ export default function ChoferIncomingTripModal() {
   const esEncadenado =
     alertaViaje?.motivoOferta === 'ENCADENADO' || Boolean(alertaViaje?.esEncadenado);
   const esDuenio = alertaViaje?.asignadoPorRol === 'DUENIO';
+  // Asignado por la central: se muestran horario y recorrido para que el chofer pueda decidir,
+  // y rechazar no suma a la sanción por rechazos seguidos
+  const esAsignacionDirecta = Boolean(alertaViaje?.esAsignacionDirecta);
 
   return (
     <>
@@ -75,12 +78,33 @@ export default function ChoferIncomingTripModal() {
                   <Car className="w-5 h-5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-gray-900 dark:text-white">
-                    Solicitud lista para despachar
-                  </p>
-                  <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5 leading-snug">
-                    Aceptá el viaje para ver los datos completos del pasajero, origen, destino y tarifa.
-                  </p>
+                  {esAsignacionDirecta ? (
+                    <>
+                      <p className="text-xs font-bold text-gray-900 dark:text-white">
+                        {alertaViaje.esProgramado ? `Programado: ${alertaViaje.fechaTexto} hs` : 'Viaje para ahora'}
+                      </p>
+                      <p className="text-[11px] text-gray-600 dark:text-slate-300 mt-0.5 leading-snug break-words">
+                        📍 {alertaViaje.origen}
+                      </p>
+                      <p className="text-[11px] text-gray-500 dark:text-slate-400 leading-snug break-words">
+                        🏁 {alertaViaje.destino}
+                      </p>
+                      {alertaViaje.observaciones && (
+                        <p className="text-[11px] italic text-gray-500 dark:text-slate-400 mt-0.5 break-words">
+                          “{alertaViaje.observaciones}”
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-xs font-bold text-gray-900 dark:text-white">
+                        Solicitud lista para despachar
+                      </p>
+                      <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5 leading-snug">
+                        Aceptá el viaje para ver los datos completos del pasajero, origen, destino y tarifa.
+                      </p>
+                    </>
+                  )}
                   {(alertaViaje.conMascota ||
                     alertaViaje.conSillaRuedas ||
                     (alertaViaje.cantidadPasajeros && alertaViaje.cantidadPasajeros > 1)) && (
@@ -105,7 +129,7 @@ export default function ChoferIncomingTripModal() {
                 </div>
               </div>
 
-              {rechazosConsecutivos >= 1 && (
+              {rechazosConsecutivos >= 1 && !esAsignacionDirecta && (
                 <div className="flex items-start gap-2 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 p-2.5 rounded-xl text-[11px] text-amber-900 dark:text-amber-200 font-semibold">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <span>

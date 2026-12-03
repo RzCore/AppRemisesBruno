@@ -1,4 +1,5 @@
 import { isChoferConectadoEnApp } from '../lib/socket';
+import { limiteViajeVigente } from '../lib/viajesAsignados';
 import { prisma } from '../lib/prisma';
 import { getIO } from '../lib/socket';
 import { esParBloqueado, obtenerBloqueosActivosRemiseria } from '../lib/blockingUtils';
@@ -188,7 +189,9 @@ export const batchDispatchService = {
         remiseriaId,
         estado: 'PENDIENTE',
         choferId: null,
-        artEmpresaId: null
+        artEmpresaId: null,
+        // Los programados para más adelante entran al despacho recién en su ventana de activación
+        fecha: { lte: limiteViajeVigente() }
       },
       include: {
         cliente: true
@@ -218,7 +221,11 @@ export const batchDispatchService = {
         choferId: { not: null },
         OR: [
           { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-          { estado: { in: ['PENDIENTE', 'ACEPTADO'] }, artEmpresaId: null }
+          // Oferta del despacho esperando respuesta (las asignaciones directas de la central quedan
+          // en cola y NO ocupan al chofer: puede tomar otros viajes mientras decide)
+          { estado: 'PENDIENTE', artEmpresaId: null, ofertaDirectaEn: null },
+          // Viaje aceptado que ya es "para ahora" (los programados no lo ocupan hasta su ventana)
+          { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } }
         ]
       },
       select: { id: true, choferId: true, estado: true, destinoDetallado: true, artEmpresaId: true }
@@ -937,7 +944,8 @@ export async function ejecutarCicloDespachoInteligente() {
       where: {
         estado: 'PENDIENTE',
         choferId: null,
-        artEmpresaId: null
+        artEmpresaId: null,
+        fecha: { lte: limiteViajeVigente() }
       },
       select: { remiseriaId: true },
       distinct: ['remiseriaId']

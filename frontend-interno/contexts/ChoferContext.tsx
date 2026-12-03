@@ -25,6 +25,7 @@ import { ResumenDocumentacion } from '@/types';
 import {
   ReservaPropiaItem,
   ViajeActualChofer,
+  ViajeAsignadoChofer,
   ViajeDisponibleChofer,
 } from '@/types/chofer';
 
@@ -62,6 +63,10 @@ interface ChoferContextValue {
   setAlertaViaje: React.Dispatch<React.SetStateAction<ViajeDisponibleChofer | null>>;
   viajesProgramados: any[];
   setViajesProgramados: React.Dispatch<React.SetStateAction<any[]>>;
+  // Viajes asignados por la central: en cola esperando respuesta + programados ya aceptados
+  viajesAsignados: ViajeAsignadoChofer[];
+  responderViajeAsignado: (viajeId: string, accion: 'aceptar' | 'rechazar') => Promise<boolean>;
+  respondiendoViajeAsignadoId: string | null;
   reservasPropias: ReservaPropiaItem[];
   setReservasPropias: React.Dispatch<React.SetStateAction<ReservaPropiaItem[]>>;
   alertaViajeArtProgramado: any | null;
@@ -194,6 +199,8 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [viajeActual, setViajeActual] = useState<ViajeActualChofer | null>(null);
   const [alertaViaje, setAlertaViaje] = useState<ViajeDisponibleChofer | null>(null);
   const [viajesProgramados, setViajesProgramados] = useState<any[]>([]);
+  const [viajesAsignados, setViajesAsignados] = useState<ViajeAsignadoChofer[]>([]);
+  const [respondiendoViajeAsignadoId, setRespondiendoViajeAsignadoId] = useState<string | null>(null);
   const [reservasPropias, setReservasPropias] = useState<ReservaPropiaItem[]>([]);
   const [alertaViajeArtProgramado, setAlertaViajeArtProgramado] = useState<any | null>(null);
   const [alertaRecordatorioSalidaArt, setAlertaRecordatorioSalidaArt] = useState<any | null>(null);
@@ -469,6 +476,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // ==========================================
   // AUDIO & ALERTS HELPERS
   // ==========================================
+  const reproducirAlertaViajeEntranteRef = useRef<(() => void) | null>(null);
   const reproducirAlertaViajeEntrante = useCallback(() => {
     try {
       const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
@@ -497,6 +505,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       } catch {}
     }
   }, []);
+  reproducirAlertaViajeEntranteRef.current = reproducirAlertaViajeEntrante;
 
   const reproducirAlertaEsperaMovimiento = useCallback((autoPausada = false) => {
     try {
@@ -764,6 +773,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         viajesDisponibles,
         turnoActivo: turno,
         viajesProgramados: prog,
+        viajesAsignados: asignados,
         reservasPropias: resPropias,
         documentacion,
       } = dataEstado;
@@ -802,6 +812,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (Array.isArray(prog)) {
         setViajesProgramados(prog);
       }
+      setViajesAsignados(Array.isArray(asignados) ? asignados : []);
       if (Array.isArray(resPropias)) {
         setReservasPropias(resPropias);
       }
@@ -1269,6 +1280,24 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!viajeActualRef.current) {
         sincronizarEstadoRef.current?.();
       }
+    });
+
+    // Recordatorio de un viaje asignado por la central que el chofer todavía no respondió
+    // (o aviso de que un programado ya aceptado entró en su horario)
+    socket.on('oferta_directa_recordatorio', (data: any) => {
+      const myChoferId = choferIdRef.current || userRef.current?.chofer?.id;
+      if (!data?.choferId || !myChoferId || data.choferId !== myChoferId) return;
+      reproducirAlertaViajeEntranteRef.current?.();
+      try {
+        navigator.vibrate?.([400, 150, 400]);
+      } catch {}
+      toast(
+        data?.esActivacion
+          ? '🚕 Es hora de tu viaje programado: ya figura como tu viaje actual.'
+          : '⏰ Tenés un viaje asignado sin responder. Aceptalo o rechazalo.',
+        { icon: data?.esActivacion ? '🚕' : '⏰', duration: 7000 }
+      );
+      sincronizarEstadoRef.current?.();
     });
 
     socket.on('viaje_asignado', (data: any) => {
@@ -1947,6 +1976,15 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     actionLoadingRef.current = true;
     try {
       const res = await choferService.aceptarViaje(alertaViaje.id, choferIdRef.current);
+      if (res.success && res.data && ((res as any).esProgramado || res.data?.esProgramado)) {
+        // Viaje programado: queda confirmado en "Viajes asignados"; el chofer sigue disponible
+        setAlertaViaje(null);
+        setRechazosConsecutivos(0);
+        toast.success(res.message || 'Viaje programado confirmado.', { duration: 6000 });
+        actionLoadingRef.current = false;
+        await sincronizarEstado();
+        return;
+      }
       if (res.success && res.data) {
         const esEncadenado = Boolean((res as any).esViajeEncadenado || res.data?.esViajeEncadenado);
         setAlertaViaje(null);
@@ -1998,8 +2036,9 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const rechazarViaje = useCallback(
     async (confirmadoSancion = false) => {
       if (!alertaViaje) return;
+      const esAsignacionDirecta = Boolean(alertaViaje.esAsignacionDirecta);
 
-      if (rechazosConsecutivos >= 1 && !confirmadoSancion) {
+      if (!esAsignacionDirecta && rechazosConsecutivos >= 1 && !confirmadoSancion) {
         setModalConfirmarRechazoOpen(true);
         return;
       }
@@ -2015,6 +2054,11 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       try {
         const res: any = await choferService.rechazarViaje(viajeId);
+        if (esAsignacionDirecta || res?.esAsignacionDirecta) {
+          toast(res?.message || 'Viaje rechazado. Le avisamos a la central.', { icon: '↩️', duration: 5000 });
+          await sincronizarEstado();
+          return;
+        }
         if (res?.sancionAplicada) {
           setRechazosConsecutivos(0);
           toast.error(
@@ -2038,6 +2082,44 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     },
     [alertaViaje, rechazosConsecutivos, sincronizarEstado]
+  );
+
+  // Aceptar / rechazar un viaje asignado por la central desde la lista "Viajes asignados"
+  // (sirve también estando en otro viaje: así el chofer decide sin esperar a quedar libre)
+  const responderViajeAsignado = useCallback(
+    async (viajeId: string, accion: 'aceptar' | 'rechazar'): Promise<boolean> => {
+      if (respondiendoViajeAsignadoId) return false;
+      setRespondiendoViajeAsignadoId(viajeId);
+      try {
+        const res: any =
+          accion === 'aceptar'
+            ? await choferService.aceptarViaje(viajeId, choferIdRef.current)
+            : await choferService.rechazarViaje(viajeId);
+        if (!res?.success) {
+          toast.error(res?.message || 'No se pudo responder el viaje. Probá de nuevo.');
+          await sincronizarEstado();
+          return false;
+        }
+        setAlertaViaje((prev) => (prev?.id === viajeId ? null : prev));
+        if (accion === 'aceptar') {
+          setRechazosConsecutivos(0);
+          toast.success(res.message || 'Viaje aceptado.', { duration: 6000 });
+        } else {
+          toast(res.message || 'Viaje rechazado. Le avisamos a la central.', { icon: '↩️', duration: 5000 });
+        }
+        await sincronizarEstado();
+        if (accion === 'aceptar' && !res.esProgramado && !res.esViajeEncadenado) {
+          navigateToTripScreenIfNeeded();
+        }
+        return true;
+      } catch {
+        toast.error('No se pudo responder el viaje. Revisá la conexión.');
+        return false;
+      } finally {
+        setRespondiendoViajeAsignadoId(null);
+      }
+    },
+    [respondiendoViajeAsignadoId, sincronizarEstado, navigateToTripScreenIfNeeded]
   );
 
   const iniciarViajeArt = useCallback(
@@ -2103,6 +2185,9 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setAlertaViaje,
         viajesProgramados,
         setViajesProgramados,
+        viajesAsignados,
+        responderViajeAsignado,
+        respondiendoViajeAsignadoId,
         reservasPropias,
         setReservasPropias,
         alertaViajeArtProgramado,

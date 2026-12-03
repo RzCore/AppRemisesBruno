@@ -54,6 +54,7 @@ import { choferService, coordinadorDashboardService } from '@/lib/api';
 import { choferExtraService } from '@/lib/choferApi';
 import { subscribeToPushNotifications } from '@/lib/pushNotifications';
 import ChoferPedidoPropioModal from '@/components/chofer/ChoferPedidoPropioModal';
+import ChoferViajesAsignados from '@/components/chofer/ChoferViajesAsignados';
 
 const ChoferRouteMap = dynamic(() => import('@/components/ChoferRouteMap'), {
   ssr: false,
@@ -1599,6 +1600,9 @@ export default function ChoferApp() {
       )}
 
       {/* Estado / Toggle Activo */}
+      {/* Viajes asignados por la central (en cola esperando respuesta + programados confirmados) */}
+      {estadoInicializado && <ChoferViajesAsignados />}
+
       {!estadoInicializado ? (
         <div className="bg-slate-900/90 rounded-2xl p-6 border border-white/10 flex flex-col items-center justify-center min-h-[40vh]">
           <div className="animate-spin rounded-full h-9 w-9 border-2 border-slate-700 border-t-emerald-400 mb-3" />
