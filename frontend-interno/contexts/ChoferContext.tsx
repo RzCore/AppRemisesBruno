@@ -16,7 +16,6 @@ import { choferService, getApiBaseUrl, getSocketUrl, pushService } from '@/lib/a
 import { choferExtraService } from '@/lib/choferApi';
 import { extractCoordsFromLocation } from '@/lib/mapsLinkUtils';
 import {
-  getCurrentPushSubscription,
   getNotificationPermissionState,
   isPushNotificationSupported,
   subscribeToPushNotifications,
@@ -434,13 +433,14 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const perm = getNotificationPermissionState();
       setPushStatus(perm === 'unsupported' ? 'unsupported' : perm);
 
-      const sub = await getCurrentPushSubscription();
-      setIsPushSubscribed(Boolean(sub));
-
+      // Con permiso otorgado se re-sincroniza la suscripción con el servidor en cada ingreso
+      // (renueva la clave VAPID si cambió). Solo cuenta como suscripto si el servidor la guardó.
       if (perm === 'granted') {
-        subscribeToPushNotifications().then((res) => {
-          if (res.success) setIsPushSubscribed(true);
-        });
+        const res = await subscribeToPushNotifications();
+        setIsPushSubscribed(res.success);
+        if (!res.success) console.warn('Push no activado:', res.message);
+      } else {
+        setIsPushSubscribed(false);
       }
     };
     checkPush();

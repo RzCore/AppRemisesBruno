@@ -14,6 +14,18 @@ function urlBase64ToUint8Array(base64String: string) {
   return outputArray;
 }
 
+// Compara la clave con la que se creó una suscripción contra la clave actual del servidor.
+// Si el navegador no expone la clave, se asume que coincide.
+function mismaClave(actual: ArrayBuffer | null | undefined, esperada: Uint8Array): boolean {
+  if (!actual) return true;
+  const a = new Uint8Array(actual);
+  if (a.length !== esperada.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== esperada[i]) return false;
+  }
+  return true;
+}
+
 export function isPushNotificationSupported(): boolean {
   if (typeof window === 'undefined') return false;
   return 'serviceWorker' in navigator && 'Notification' in window;
@@ -125,8 +137,14 @@ export async function subscribeToPushNotifications(): Promise<{
 
     const applicationServerKey = urlBase64ToUint8Array(pubKey);
 
-    // 4. Suscribir con el PushManager del navegador
+    // 4. Suscribir con el PushManager del navegador.
+    // Si la suscripción existente se creó con otra clave VAPID (el servidor cambió de claves),
+    // el servicio push rechaza los envíos: hay que darla de baja y crear una nueva.
     let subscription = await registration.pushManager.getSubscription();
+    if (subscription && !mismaClave(subscription.options?.applicationServerKey, applicationServerKey)) {
+      await subscription.unsubscribe().catch(() => {});
+      subscription = null;
+    }
     if (!subscription) {
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,

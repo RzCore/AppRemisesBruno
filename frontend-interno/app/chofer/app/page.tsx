@@ -1572,8 +1572,8 @@ export default function ChoferApp() {
         </div>
       )}
 
-      {/* Banner compacto de Notificaciones Push (desaparece apenas otorga permiso) */}
-      {!isPushSubscribed && pushStatus !== 'granted' && pushStatus !== 'unsupported' && (
+      {/* Banner compacto de Notificaciones Push (desaparece cuando el servidor guardó la suscripción) */}
+      {!isPushSubscribed && pushStatus !== 'unsupported' && (
         <div className="rounded-xl px-3 py-2 bg-sky-500/10 border border-sky-400/20 text-slate-200 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-7 h-7 rounded-lg bg-sky-500/15 text-sky-300 flex items-center justify-center shrink-0">

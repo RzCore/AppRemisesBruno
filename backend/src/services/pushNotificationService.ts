@@ -141,8 +141,9 @@ export const pushNotificationService = {
           await webpush.sendNotification(pushConfig, formattedPayload);
           enviados += 1;
         } catch (error: any) {
-          // Si el endpoint expiró o fue revocado por el navegador (404 o 410)
-          if (error.statusCode === 404 || error.statusCode === 410) {
+          // 404/410: endpoint vencido o revocado. 403: creado con otra clave VAPID; el navegador
+          // genera una nueva suscripción la próxima vez que el chofer abre la app.
+          if (error.statusCode === 404 || error.statusCode === 410 || error.statusCode === 403) {
             await db.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});
           } else {
             console.warn(`Aviso enviando Push a Chofer (${sub.id}):`, error.message);
@@ -200,7 +201,7 @@ export const pushNotificationService = {
         try {
           await webpush.sendNotification(pushConfig, formattedPayload);
         } catch (error: any) {
-          if (error.statusCode === 404 || error.statusCode === 410) {
+          if (error.statusCode === 404 || error.statusCode === 410 || error.statusCode === 403) {
             await db.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});
           } else {
             console.warn(`Aviso enviando Push a Usuario (${sub.id}):`, error.message);
