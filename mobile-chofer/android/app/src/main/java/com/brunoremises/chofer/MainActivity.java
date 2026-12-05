@@ -24,6 +24,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Plugin propio del proyecto: debe registrarse antes de super.onCreate()
+        registerPlugin(RastreoChoferPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Los plugins se cargan dentro de super.onCreate(): recién ahora existe el canal del GPS

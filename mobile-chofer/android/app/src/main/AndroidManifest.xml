@@ -24,6 +24,13 @@
 
         </activity>
 
+        <!-- Rastreo GPS del chofer conectado: sigue enviando la ubicación con la app cerrada -->
+        <service
+            android:name=".RastreoService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

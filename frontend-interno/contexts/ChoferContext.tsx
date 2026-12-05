@@ -21,6 +21,12 @@ import {
   subscribeToPushNotifications,
 } from '@/lib/pushNotifications';
 import { getNativePermissionState, isNativeApp } from '@/lib/nativePush';
+import {
+  detenerRastreoNativo,
+  escucharUbicacionNativa,
+  iniciarRastreoNativo,
+  isRastreoNativoDisponible,
+} from '@/lib/rastreoNativo';
 import { ResumenDocumentacion } from '@/types';
 import {
   ReservaPropiaItem,
@@ -689,6 +695,9 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [getCapacitorRuntime]
   );
 
+  // true mientras el servicio nativo de la APK (1.0.4+) envía la ubicación por su cuenta
+  const rastreoNativoActivoRef = useRef(false);
+
   const emitirUbicacionGps = useCallback(
     (lat: number, lon: number, estadoOverride?: string) => {
       const chofer = choferDataRef.current || userRef.current?.chofer;
@@ -721,6 +730,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const enSegundoPlano = typeof document !== 'undefined' && document.visibilityState === 'hidden';
       const necesitaHttp =
         Boolean(cap) &&
+        !rastreoNativoActivoRef.current &&
         isActiveRef.current &&
         (!socketConectado || enSegundoPlano || ahora - lastHttpGpsEmitRef.current >= 15000);
 
@@ -1818,9 +1828,43 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
   }, [user?.id, user?.rol, procesarCoordenadaGps]);
 
+  // APK 1.0.4+: rastreo con servicio nativo propio. Envía la ubicación al servidor aunque
+  // el chofer cierre la app, y se apaga al desconectarse.
+  useEffect(() => {
+    if (!isRastreoNativoDisponible() || user?.rol !== 'CHOFER' || !estadoInicializado) return;
+    if (isActive) {
+      iniciarRastreoNativo().then((ok) => {
+        rastreoNativoActivoRef.current = ok;
+      });
+    } else {
+      rastreoNativoActivoRef.current = false;
+      detenerRastreoNativo();
+    }
+  }, [user?.id, user?.rol, isActive, estadoInicializado]);
+
+  // Mientras la app está abierta, las ubicaciones del servicio alimentan la lógica del viaje
+  useEffect(() => {
+    if (!isRastreoNativoDisponible() || user?.rol !== 'CHOFER' || !isActive) return;
+    let cancelado = false;
+    let dejarDeEscuchar = () => {};
+    escucharUbicacionNativa((loc) => {
+      if (Number.isFinite(loc.latitude) && Number.isFinite(loc.longitude)) {
+        procesarCoordenadaGps(loc.latitude, loc.longitude, loc.accuracy ?? null, loc.speed ?? null);
+      }
+    }).then((quitar) => {
+      if (cancelado) quitar();
+      else dejarDeEscuchar = quitar;
+    });
+    return () => {
+      cancelado = true;
+      dejarDeEscuchar();
+    };
+  }, [user?.id, user?.rol, isActive, procesarCoordenadaGps]);
+
+  // APK anteriores a 1.0.4: plugin BackgroundGeolocation (se corta al cerrar la app)
   useEffect(() => {
     const cap = getCapacitorRuntime();
-    if (!cap || !user || user.rol !== 'CHOFER' || !isActive) {
+    if (!cap || !user || user.rol !== 'CHOFER' || !isActive || isRastreoNativoDisponible()) {
       return;
     }
 

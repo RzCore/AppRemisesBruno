@@ -1,0 +1,127 @@
+package com.brunoremises.chofer;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import android.Manifest;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+/**
+ * Puente entre la página del chofer y RastreoService.
+ *
+ * - iniciar({ apiUrl, accessToken, refreshToken }): guarda la sesión y arranca el rastreo
+ *   (al conectarse el chofer). Llamarlo otra vez solo actualiza la sesión.
+ * - detener(): al desconectarse o cerrar sesión.
+ * - estado(): { activo }.
+ * - Evento 'ubicacion' ({ latitude, longitude, accuracy, speed }) mientras la página está abierta,
+ *   para la lógica del viaje en curso (espera, distancia, etc.).
+ */
+@CapacitorPlugin(
+        name = "RastreoChofer",
+        permissions = {
+                @Permission(
+                        alias = "location",
+                        strings = {
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                        }
+                )
+        }
+)
+public class RastreoChoferPlugin extends Plugin {
+
+    @Override
+    public void load() {
+        RastreoService.escucha = location -> {
+            JSObject ret = new JSObject();
+            ret.put("latitude", location.getLatitude());
+            ret.put("longitude", location.getLongitude());
+            ret.put("accuracy", location.hasAccuracy() ? location.getAccuracy() : null);
+            ret.put("speed", location.hasSpeed() ? location.getSpeed() : null);
+            notifyListeners("ubicacion", ret);
+        };
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        // La página se va (app cerrada); el servicio sigue enviando por su cuenta
+        RastreoService.escucha = null;
+        super.handleOnDestroy();
+    }
+
+    @PluginMethod
+    public void iniciar(PluginCall call) {
+        String apiUrl = call.getString("apiUrl", "");
+        String accessToken = call.getString("accessToken", "");
+        String refreshToken = call.getString("refreshToken", "");
+        if (apiUrl == null || apiUrl.isEmpty() || accessToken == null || accessToken.isEmpty()) {
+            call.reject("Faltan apiUrl o accessToken");
+            return;
+        }
+        // Android 14 no deja iniciar un servicio de ubicación sin el permiso: pedirlo primero
+        if (getPermissionState("location") != PermissionState.GRANTED) {
+            requestPermissionForAlias("location", call, "permisoUbicacion");
+            return;
+        }
+        arrancar(call, apiUrl, accessToken, refreshToken);
+    }
+
+    @PermissionCallback
+    private void permisoUbicacion(PluginCall call) {
+        if (getPermissionState("location") != PermissionState.GRANTED) {
+            call.reject("Permiso de ubicación denegado");
+            return;
+        }
+        arrancar(
+                call,
+                call.getString("apiUrl", ""),
+                call.getString("accessToken", ""),
+                call.getString("refreshToken", "")
+        );
+    }
+
+    private void arrancar(PluginCall call, String apiUrl, String accessToken, String refreshToken) {
+        Context ctx = getContext();
+        SharedPreferences.Editor ed = ctx.getSharedPreferences(RastreoService.PREFS, Context.MODE_PRIVATE).edit();
+        ed.putString("apiUrl", apiUrl.replaceAll("/+$", ""));
+        ed.putString("accessToken", accessToken);
+        if (refreshToken != null && !refreshToken.isEmpty()) {
+            ed.putString("refreshToken", refreshToken);
+        }
+        ed.putBoolean("activo", true);
+        ed.apply();
+
+        try {
+            RastreoService.iniciar(ctx);
+        } catch (Exception e) {
+            call.reject("No se pudo iniciar el rastreo: " + e.getMessage());
+            return;
+        }
+        JSObject ret = new JSObject();
+        ret.put("activo", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void detener(PluginCall call) {
+        RastreoService.detener(getContext());
+        JSObject ret = new JSObject();
+        ret.put("activo", false);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void estado(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("activo", RastreoService.corriendo);
+        call.resolve(ret);
+    }
+}
