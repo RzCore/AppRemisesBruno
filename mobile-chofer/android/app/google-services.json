@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "500204189092",
+    "project_id": "remisesbruno",
+    "storage_bucket": "remisesbruno.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:500204189092:android:62cd164ccd90319ae0fd31",
+        "android_client_info": {
+          "package_name": "com.brunoremises.chofer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA0YP4eScAPUZW4liLLKw1oh01DsqsK3GM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

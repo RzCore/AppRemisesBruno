@@ -19,6 +19,8 @@ public class MainActivity extends BridgeActivity {
     // Canal de la notificación fija del GPS en segundo plano (lo crea el plugin
     // @capacitor-community/background-geolocation con el nombre de su paquete Java).
     private static final String CANAL_GPS_SEGUNDO_PLANO = "com.equimaps.capacitor_background_geolocation";
+    // Canal de los avisos de viajes que llegan por Firebase (el backend lo envía como channelId "viajes")
+    private static final String CANAL_VIAJES = "viajes";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -26,6 +28,7 @@ public class MainActivity extends BridgeActivity {
 
         // Los plugins se cargan dentro de super.onCreate(): recién ahora existe el canal del GPS
         minimizarNotificacionGps();
+        crearCanalViajes();
 
         int darkBg = Color.parseColor("#060B16");
         getWindow().getDecorView().setBackgroundColor(darkBg);
@@ -48,6 +51,29 @@ public class MainActivity extends BridgeActivity {
                         REQUEST_POST_NOTIFICATIONS_CODE
                 );
             }
+        }
+    }
+
+    /**
+     * Canal de importancia ALTA para los avisos de viajes nuevos: suena, vibra y aparece
+     * arriba de la pantalla aunque el celular esté bloqueado.
+     */
+    private void crearCanalViajes() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        try {
+            NotificationManager manager =
+                    (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager == null) return;
+            NotificationChannel canal = new NotificationChannel(
+                    CANAL_VIAJES, "Viajes", NotificationManager.IMPORTANCE_HIGH);
+            canal.setDescription("Avisos de viajes nuevos y asignados por la central");
+            canal.enableVibration(true);
+            canal.setVibrationPattern(new long[]{0, 300, 150, 300, 150, 400});
+            canal.enableLights(true);
+            canal.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+            manager.createNotificationChannel(canal);
+        } catch (Exception ignored) {
+            // Sin canal propio Android usa el canal por defecto del plugin
         }
     }
 

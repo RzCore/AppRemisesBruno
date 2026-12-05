@@ -2970,6 +2970,28 @@ export const pushService = {
       };
     }
   },
+
+  // Token de Firebase de la APK del chofer (push nativo)
+  registrarTokenFcm: async (token: string): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post('/push/fcm-token', { token, plataforma: 'android' });
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al guardar el token de notificaciones',
+      };
+    }
+  },
+
+  eliminarTokenFcm: async (token: string): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post('/push/fcm-token/eliminar', { token });
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return { success: false, message: 'Error al eliminar el token de notificaciones' };
+    }
+  },
 };
 
 // Servicio de Gastos Operativos y Fijos de la Remisería (Panel del Dueño)

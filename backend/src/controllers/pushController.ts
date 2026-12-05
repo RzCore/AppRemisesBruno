@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { AuthenticatedRequest } from '../types';
 import { pushNotificationService } from '../services/pushNotificationService';
 import { prisma } from '../lib/prisma';
+import { fcmService } from '../services/fcmService';
 
 export const pushController = {
   /**
@@ -100,6 +101,61 @@ export const pushController = {
         message: 'Error al eliminar suscripción push',
         error: error.message,
       });
+    }
+  },
+
+  /**
+   * Guardar el token FCM de la APK nativa (Capacitor) del chofer
+   */
+  async registrarTokenFcm(req: AuthenticatedRequest, res: Response) {
+    try {
+      const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+      if (!token || token.length > 4096) {
+        return res.status(400).json({ success: false, message: 'Token FCM inválido' });
+      }
+
+      const userId = req.user?.id || null;
+      let choferId = req.user?.chofer?.id || null;
+      if (!choferId && userId) {
+        const choferEncontrado = await prisma.chofer.findFirst({
+          where: { userId },
+          select: { id: true },
+        });
+        choferId = choferEncontrado?.id || null;
+      }
+
+      await fcmService.guardarToken({
+        token,
+        choferId,
+        userId,
+        plataforma: typeof req.body?.plataforma === 'string' ? req.body.plataforma : 'android',
+      });
+
+      console.log(`📱 Token FCM guardado para chofer: ${choferId || 'N/A'}, usuario: ${userId || 'N/A'}`);
+      res.json({ success: true, message: 'Notificaciones de la app activadas' });
+    } catch (error: any) {
+      console.error('Error al guardar token FCM:', error);
+      res.status(500).json({
+        success: false,
+        message: 'No se pudo guardar el token de notificaciones',
+        error: error.message,
+      });
+    }
+  },
+
+  /**
+   * Borrar el token FCM (ej. al cerrar sesión en la APK)
+   */
+  async eliminarTokenFcm(req: AuthenticatedRequest, res: Response) {
+    try {
+      const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+      if (!token) {
+        return res.status(400).json({ success: false, message: 'Token requerido' });
+      }
+      await fcmService.eliminarToken(token);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: 'Error al eliminar token FCM' });
     }
   },
 

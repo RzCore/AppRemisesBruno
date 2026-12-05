@@ -10,6 +10,9 @@ router.get('/public-key', pushController.getPublicKey);
 // Endpoints protegidos para gestionar la suscripción
 router.post('/subscribe', authenticateToken, pushController.subscribe);
 router.post('/unsubscribe', authenticateToken, pushController.unsubscribe);
+router.post('/fcm-token', authenticateToken, pushController.registrarTokenFcm);
+// Público: conocer el token del teléfono alcanza para darlo de baja (se usa al cerrar sesión)
+router.post('/fcm-token/eliminar', pushController.eliminarTokenFcm);
 router.post('/test', authenticateToken, pushController.enviarPrueba);
 
 export default router;

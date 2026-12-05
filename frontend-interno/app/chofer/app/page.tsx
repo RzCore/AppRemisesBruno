@@ -53,6 +53,7 @@ import {
 import { choferService, coordinadorDashboardService } from '@/lib/api';
 import { choferExtraService } from '@/lib/choferApi';
 import { subscribeToPushNotifications } from '@/lib/pushNotifications';
+import { isNativeApp } from '@/lib/nativePush';
 import ChoferPedidoPropioModal from '@/components/chofer/ChoferPedidoPropioModal';
 import ChoferViajesAsignados from '@/components/chofer/ChoferViajesAsignados';
 
@@ -612,7 +613,10 @@ export default function ChoferApp() {
   const handleToggleClick = async () => {
     if (!isActive) {
       // Si el navegador soporta notificaciones y aún no se suscribió, solicitarlo al conectar
-      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission !== 'denied') {
+      if (
+        isNativeApp() ||
+        (typeof window !== 'undefined' && 'Notification' in window && Notification.permission !== 'denied')
+      ) {
         subscribeToPushNotifications().catch(() => {});
       }
       await confirmarToggleStatus(undefined);
@@ -1596,6 +1600,26 @@ export default function ChoferApp() {
           >
             {subscribingPush ? 'Activando...' : 'Activar'}
           </button>
+        </div>
+      )}
+
+      {/* Sin push posible: APK vieja sin Firebase o navegador sin soporte. Antes no se mostraba nada
+          y parecía que las alertas estaban activas. */}
+      {pushStatus === 'unsupported' && (
+        <div className="rounded-xl px-3 py-2 bg-amber-500/10 border border-amber-400/25 text-slate-200 flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0">
+            <Bell className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-amber-100 leading-tight">
+              {isNativeApp() ? 'Actualizá la app de choferes' : 'Este navegador no recibe alertas'}
+            </p>
+            <p className="text-[11px] text-slate-400 leading-tight">
+              {isNativeApp()
+                ? 'Esta versión no avisa los viajes con el celular bloqueado. Pedile la nueva a la central.'
+                : 'Con el celular bloqueado no te van a llegar los viajes. Usá la app de choferes o Chrome.'}
+            </p>
+          </div>
         </div>
       )}
 

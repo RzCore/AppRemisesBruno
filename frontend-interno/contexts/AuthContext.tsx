@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User } from '@/types';
+import { olvidarPushNativo } from '@/lib/nativePush';
 
 interface AuthContextType {
   user: User | null;
@@ -166,6 +167,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    // En la APK, el teléfono deja de recibir avisos de viajes de este chofer
+    olvidarPushNativo();
     setUser(null);
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem(STORAGE_USER_KEY);

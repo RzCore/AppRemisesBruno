@@ -1,4 +1,5 @@
 import { pushService } from './api';
+import { isNativeApp, registrarPushNativo } from './nativePush';
 
 // Convierte clave pública Base64 a Uint8Array requerido por el navegador
 function urlBase64ToUint8Array(base64String: string) {
@@ -94,6 +95,11 @@ export async function subscribeToPushNotifications(): Promise<{
   message?: string;
   subscription?: PushSubscription;
 }> {
+  // Dentro de la APK (WebView) no hay Web Push: los avisos llegan por Firebase
+  if (isNativeApp()) {
+    return registrarPushNativo();
+  }
+
   if (!isPushNotificationSupported()) {
     return {
       success: false,

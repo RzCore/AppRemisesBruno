@@ -20,6 +20,7 @@ import {
   isPushNotificationSupported,
   subscribeToPushNotifications,
 } from '@/lib/pushNotifications';
+import { getNativePermissionState, isNativeApp } from '@/lib/nativePush';
 import { ResumenDocumentacion } from '@/types';
 import {
   ReservaPropiaItem,
@@ -426,6 +427,20 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     if (user?.rol !== 'CHOFER') return;
     const checkPush = async () => {
+      // APK: avisos por Firebase. Una APK vieja sin el plugin queda como 'unsupported'
+      // y la pantalla le pide actualizar la app.
+      if (isNativeApp()) {
+        const permNativo = await getNativePermissionState();
+        setPushStatus(permNativo);
+        if (permNativo === 'granted') {
+          const res = await subscribeToPushNotifications();
+          setIsPushSubscribed(res.success);
+          if (!res.success) console.warn('Push nativo no activado:', res.message);
+        } else {
+          setIsPushSubscribed(false);
+        }
+        return;
+      }
       if (!isPushNotificationSupported()) {
         setPushStatus('unsupported');
         return;
@@ -450,7 +465,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setSubscribingPush(true);
     try {
       const res = await subscribeToPushNotifications();
-      const perm = getNotificationPermissionState();
+      const perm = isNativeApp() ? await getNativePermissionState() : getNotificationPermissionState();
       if (perm === 'granted') {
         setPushStatus('granted');
       } else if (perm !== 'unsupported') {

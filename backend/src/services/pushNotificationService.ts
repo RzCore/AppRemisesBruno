@@ -1,6 +1,7 @@
 import webpush from 'web-push';
 import { prisma } from '../lib/prisma';
 import { esParBloqueado, obtenerBloqueosActivosRemiseria } from '../lib/blockingUtils';
+import { fcmService } from './fcmService';
 
 // Claves VAPID configuradas exclusivamente por variables de entorno (sin fallbacks hardcodeados)
 export const VAPID_PUBLIC_KEY = (process.env.VAPID_PUBLIC_KEY || '').trim();
@@ -102,6 +103,27 @@ export const pushNotificationService = {
    */
   async enviarAChofer(choferId: string, payload: PushNotificationPayload): Promise<boolean> {
     if (!choferId) return false;
+
+    // Push nativo a la APK (FCM) y push web a navegadores, en paralelo
+    const [enviadosApk, enviadoWeb] = await Promise.all([
+      fcmService
+        .enviarAChofer(choferId, {
+          title: payload.title,
+          body: payload.body,
+          url: payload.url || '/chofer/app',
+          tag: payload.tag,
+          data: payload.data,
+        })
+        .catch(() => 0),
+      this.enviarWebPushAChofer(choferId, payload),
+    ]);
+    return enviadosApk > 0 || enviadoWeb;
+  },
+
+  /**
+   * Envía Web Push (VAPID) a los navegadores donde el chofer activó las alertas
+   */
+  async enviarWebPushAChofer(choferId: string, payload: PushNotificationPayload): Promise<boolean> {
     if (!isVapidConfigured) {
       console.warn('⚠️ Push Web omitido en enviarAChofer: VAPID no configurado.');
       return false;
@@ -144,6 +166,9 @@ export const pushNotificationService = {
           // 404/410: endpoint vencido o revocado. 403: creado con otra clave VAPID; el navegador
           // genera una nueva suscripción la próxima vez que el chofer abre la app.
           if (error.statusCode === 404 || error.statusCode === 410 || error.statusCode === 403) {
+            console.warn(
+              `Push web rechazado (${error.statusCode}) para chofer ${choferId}, se borra la suscripción ${sub.id}: ${String(error.body || '').slice(0, 200)}`
+            );
             await db.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});
           } else {
             console.warn(`Aviso enviando Push a Chofer (${sub.id}):`, error.message);
