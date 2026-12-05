@@ -142,3 +142,34 @@ body:has(.chofer-module)::-webkit-scrollbar,
 .dark .cliente-module::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* Comprobante de viaje: al imprimir / guardar PDF se ve solo el comprobante */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #comprobante-viaje,
+  #comprobante-viaje * {
+    visibility: visible;
+    color: #000 !important;
+  }
+  #comprobante-viaje {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    background: #fff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* iOS: con la letra de los campos menor a 16px, Safari hace zoom al tocarlos.
+   Como ahora se permite el zoom con los dedos, se fuerza 16px solo en iOS. */
+@supports (-webkit-touch-callout: none) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

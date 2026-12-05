@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import { getIO } from '../lib/socket';
+import { pushNotificationService } from './pushNotificationService';
 import { calcularVehiculosPorPasajeros } from '../lib/passengerUtils';
 import { verificarBloqueoMutuoDb } from '../lib/blockingUtils';
 import { limiteViajeVigente } from '../lib/viajesAsignados';
@@ -323,6 +324,19 @@ export async function procesarReservasProgramadas() {
       console.log(
         `📅 [Reserva Automática] ${cantidadVehiculos} viaje(s) generado(s) (#${nuevoViaje.id}) para ${reserva.clienteNombre} (${cantidadPasajeros} pas., ${candidato.ymd} ${reserva.horaInicio} hs)`
       );
+
+      // 4b. Recordatorio al pasajero: su reserva ya está en marcha
+      if (reserva.clienteId) {
+        pushNotificationService
+          .enviarACliente(reserva.clienteId, {
+            title: '📅 Tu reserva está en marcha',
+            body: `Estamos asignando tu remís de las ${reserva.horaInicio} hs. Te avisamos cuando el chofer esté en camino.`,
+            url: '/cliente/app',
+            tag: `reserva-${reserva.id}`,
+            requireInteraction: false,
+          })
+          .catch(() => {});
+      }
 
       // 5. Notificar en tiempo real a la central y a los choferes conectados
       if (io) {

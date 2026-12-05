@@ -53,6 +53,11 @@ self.addEventListener('notificationclick', (event) => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if (client.url && 'focus' in client) {
+          // Lleva la app abierta a la pantalla del aviso (antes solo la traía al frente)
+          const destino = new URL(targetUrl, self.location.origin).href;
+          if (client.url !== destino && 'navigate' in client) {
+            return client.focus().then((c) => (c || client).navigate(destino));
+          }
           return client.focus();
         }
       }

@@ -13,8 +13,8 @@ const inter = Inter({ subsets: ['latin'] })
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  // Se permite hacer zoom con los dedos (accesibilidad). El zoom automático de iOS
+  // al tocar un campo se evita en globals.css con letra de 16px en los inputs.
   themeColor: '#059669',
 }
 

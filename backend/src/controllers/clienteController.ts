@@ -332,6 +332,19 @@ async function calcularDisponibilidadPorSexo(
   };
 }
 
+/**
+ * Para cambiar el PIN o el correo, el pasajero confirma con su PIN actual: así nadie que agarre
+ * el celular con la sesión abierta puede quedarse con la cuenta. Si la cuenta todavía tiene un PIN
+ * por defecto (no propio), no se exige.
+ */
+async function pinActualValido(passwordHash: string, pinActual: unknown): Promise<boolean> {
+  for (const def of ['123456', 'RemisDefault123!']) {
+    if (await bcrypt.compare(def, passwordHash)) return true;
+  }
+  const limpio = String(pinActual ?? '').replace(/\D/g, '');
+  return !!limpio && bcrypt.compare(limpio, passwordHash);
+}
+
 export const updateClienteProfile = async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user?.id;
@@ -432,6 +445,17 @@ export const updateClienteProfile = async (req: AuthenticatedRequest, res: Respo
             error: 'Ese correo electrónico ya está asociado a otra cuenta',
             message: 'Ese correo electrónico ya está asociado a otra cuenta'
           });
+        }
+        if (req.user?.rol === 'CLIENTE') {
+          const userActual = await prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true } });
+          if (!userActual || !(await pinActualValido(userActual.passwordHash, req.body?.pinActual))) {
+            return res.status(400).json({
+              success: false,
+              code: 'PIN_ACTUAL_REQUERIDO',
+              error: 'Para cambiar el correo ingresá tu PIN actual',
+              message: 'Para cambiar el correo ingresá tu PIN actual'
+            });
+          }
         }
         nuevoEmailValidado = cleanEmail;
         updateData.email = cleanEmail;
@@ -595,8 +619,8 @@ export const updateClientePin = async (req: AuthenticatedRequest, res: Response)
     if (!/^\d{4,6}$/.test(cleanPin)) {
       return res.status(400).json({
         success: false,
-        error: 'El PIN debe contener 4 dígitos numéricos',
-        message: 'El PIN debe contener 4 dígitos numéricos'
+        error: 'El PIN debe tener entre 4 y 6 números',
+        message: 'El PIN debe tener entre 4 y 6 números'
       });
     }
 
@@ -625,6 +649,15 @@ export const updateClientePin = async (req: AuthenticatedRequest, res: Response)
         success: false,
         error: 'Usuario no encontrado',
         message: 'Usuario no encontrado'
+      });
+    }
+
+    if (!(await pinActualValido(user.passwordHash, req.body?.pinActual))) {
+      return res.status(400).json({
+        success: false,
+        code: 'PIN_ACTUAL_INCORRECTO',
+        error: 'El PIN actual no es correcto',
+        message: 'El PIN actual no es correcto'
       });
     }
 
@@ -3506,5 +3539,47 @@ export const getCotizacionLargaDistancia = async (req: AuthenticatedRequest, res
   } catch (error) {
     console.error('Error obteniendo cotización larga distancia:', error);
     return res.status(500).json({ success: false, error: 'Error al consultar cotización' });
+  }
+};
+
+/**
+ * GET /api/cliente/deudas-pendientes
+ * Cargos pendientes del pasajero (cancelación tardía o pasajero ausente) que el chofer
+ * le cobra en el próximo viaje. Se muestran en la app para que no se entere recién al pagar.
+ */
+export const getDeudasPendientesCliente = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ success: false, error: 'Usuario no autenticado' });
+
+    const cliente = await prisma.cliente.findUnique({
+      where: { userId },
+      select: { id: true, telefono: true, remiseriaId: true },
+    });
+    if (!cliente || !cliente.remiseriaId) {
+      return res.json({ success: true, data: { total: 0, deudas: [] } });
+    }
+
+    const { obtenerDeudasPendientesPasajero } = await import('../services/deudaCancelacionService');
+    const deudas = await obtenerDeudasPendientesPasajero({
+      remiseriaId: cliente.remiseriaId,
+      clienteId: cliente.id,
+      clienteTelefono: cliente.telefono,
+    });
+
+    const lista = deudas.map((d: any) => ({
+      id: d.id,
+      monto: Number(d.monto) || 0,
+      motivo: d.motivo,
+      fecha: d.viajeOrigen?.fecha || d.createdAt,
+      origen: d.viajeOrigen?.origen || null,
+      destino: d.viajeOrigen?.destino || null,
+    }));
+    const total = lista.reduce((acc: number, d: { monto: number }) => acc + d.monto, 0);
+
+    return res.json({ success: true, data: { total, deudas: lista } });
+  } catch (error) {
+    console.error('Error consultando deudas pendientes del cliente:', error);
+    return res.status(500).json({ success: false, error: 'Error al consultar tus saldos pendientes' });
   }
 };

@@ -46,6 +46,7 @@ import {
 } from 'lucide-react';
 import { DireccionFrecuente, ParadaIntermedia } from '@/types';
 import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl } from '@/lib/api';
+import AvisoDeudasPendientes from '@/components/AvisoDeudasPendientes';
 import { subscribeToPushNotifications } from '@/lib/pushNotifications';
 import Link from 'next/link';
 
@@ -178,6 +179,44 @@ export default function ClienteApp() {
   const [editandoOrigen, setEditandoOrigen] = useState(false);
   const [detectandoGps, setDetectandoGps] = useState(false);
   const gpsAutoIntentadoRef = useRef(false);
+
+  // "Repetir viaje" desde Mis Viajes: /cliente/app?repetirOrigen=...&repetirDestino=...
+  // Carga el mismo recorrido y lo cotiza. Va antes del GPS automático para que no pise el origen.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const o = params.get('repetirOrigen');
+    const d = params.get('repetirDestino');
+    if (!o || !d) return;
+    gpsAutoIntentadoRef.current = true;
+    window.history.replaceState(null, '', window.location.pathname);
+
+    const ubicar = async (dir: string): Promise<{ lat: number; lon: number } | null> => {
+      const gps = dir.match(/\((-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\)/);
+      if (gps) return { lat: parseFloat(gps[1]), lon: parseFloat(gps[2]) };
+      try {
+        const res = await coordinadorDashboardService.geocode(dir);
+        if (res.success && res.data && res.data[0]) {
+          return { lat: parseFloat(res.data[0].lat), lon: parseFloat(res.data[0].lon) };
+        }
+      } catch {}
+      return null;
+    };
+
+    setOrigen(o);
+    setDestino(d);
+    setIsOrigenSelected(true);
+    setIsDestinoSelected(true);
+    setEditandoOrigen(false);
+    (async () => {
+      const [co, cd] = await Promise.all([ubicar(o), ubicar(d)]);
+      if (co) setOrigenCoords(co);
+      if (cd) setDestinoCoords(cd);
+      if (co && cd) toast.success('Cargamos el mismo recorrido. Revisalo y pedí tu remís.', { icon: '🔁' });
+      else toast.error('No pudimos ubicar alguna de las direcciones. Revisalas antes de pedir.');
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   
   // Coordenadas
   const [origenCoords, setOrigenCoords] = useState<{ lat: number; lon: number } | null>(null);
@@ -1780,6 +1819,9 @@ export default function ClienteApp() {
       {/* CONTROLES SUPERIORES (Paso 1: Ingreso de dirección — solo se oculta cuando ya hay presupuesto válido) */}
       {estadoViaje === 'IDLE' && (!estadoAgencia.abierta || !presupuesto) && (
         <div className="relative z-20 p-4 pb-2 w-full max-w-lg mx-auto">
+          {/* Cargos pendientes (cancelación tardía / pasajero ausente) que se cobran en este viaje */}
+          <AvisoDeudasPendientes className="mb-3.5 shadow-md" />
+
           {/* Banner de Aviso: Agencia Cerrada por Horario Especial o Festividades */}
           {!estadoAgencia.abierta && (
             <div className="mb-3.5 bg-gradient-to-r from-amber-500/15 via-rose-500/15 to-amber-500/15 border-2 border-amber-500/40 rounded-2xl p-4 text-amber-900 dark:text-amber-200 shadow-md">

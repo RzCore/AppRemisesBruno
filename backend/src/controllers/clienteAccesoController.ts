@@ -201,10 +201,8 @@ export const clienteAccesoController = {
       const conPin = await tienePinPropio(cliente.user.passwordHash, dni);
       return res.json({
         success: true,
-        data: {
-          estado: conPin ? 'CON_PIN' : 'SIN_PIN',
-          nombre: cliente.nombre,
-        },
+        // Sin el nombre: este endpoint es público y no debe revelar de quién es un DNI
+        data: { estado: conPin ? 'CON_PIN' : 'SIN_PIN' },
       });
     } catch (error) {
       console.error('Error en estado de cliente:', error);

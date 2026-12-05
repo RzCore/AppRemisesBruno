@@ -25,6 +25,8 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
+import AvisoDeudasPendientes from '@/components/AvisoDeudasPendientes';
+import DetalleViajeModal, { contactarCentralPorViaje, fechaHoraAR, urlRepetirViaje } from '@/components/DetalleViajeModal';
 
 export default function MisViajesPage() {
   const { user, loading: authLoading } = useAuth();
@@ -46,6 +48,7 @@ export default function MisViajesPage() {
     accion: 'bloquear' | 'desbloquear';
   } | null>(null);
   const [isProcesandoBloqueo, setIsProcesandoBloqueo] = useState(false);
+  const [viajeDetalle, setViajeDetalle] = useState<ViajeCliente | null>(null);
 
   useEffect(() => {
     if (authLoading) return;
@@ -210,6 +213,8 @@ export default function MisViajesPage() {
       </div>
 
       <div className="max-w-4xl mx-auto px-4 py-6">
+        <AvisoDeudasPendientes className="mb-4" />
+
         {/* Pestañas */}
         <div className="flex bg-white dark:bg-slate-900 rounded-xl p-1 shadow-sm border border-gray-100 dark:border-slate-800 mb-6 transition-colors">
           <button
@@ -288,7 +293,7 @@ export default function MisViajesPage() {
                                 <h3 className="font-bold text-gray-900 dark:text-white text-sm">Viaje Inmediato</h3>
                                 <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center">
                                   <Clock className="w-3.5 h-3.5 mr-1" />
-                                  {new Date(viaje.fecha).toLocaleString()}
+                                  {fechaHoraAR(viaje.fecha)}
                                 </p>
                               </div>
                             </div>
@@ -380,7 +385,7 @@ export default function MisViajesPage() {
                                 </h3>
                                 <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center">
                                   <Clock className="w-3.5 h-3.5 mr-1" />
-                                  {new Date(reserva.fechaInicio).toLocaleDateString()} a las {reserva.horaInicio} hs
+                                  {new Date(reserva.fechaInicio).toLocaleDateString('es-AR')} a las {reserva.horaInicio} hs
                                 </p>
                               </div>
                             </div>
@@ -393,7 +398,7 @@ export default function MisViajesPage() {
                               <span className="font-medium mr-1">Días:</span> {reserva.diasSemana ? reserva.diasSemana.join(', ') : ''}
                               {reserva.fechaFin && (
                                 <span className="ml-2 pl-2 border-l border-emerald-200 dark:border-emerald-800">
-                                  <span className="font-medium">Hasta:</span> {new Date(reserva.fechaFin).toLocaleDateString()}
+                                  <span className="font-medium">Hasta:</span> {new Date(reserva.fechaFin).toLocaleDateString('es-AR')}
                                 </span>
                               )}
                             </div>
@@ -421,7 +426,7 @@ export default function MisViajesPage() {
 
                           {/* Footer */}
                           <div className="flex justify-between items-center pt-3 border-t border-gray-100 dark:border-slate-800">
-                            <span className="text-xs text-gray-400 dark:text-slate-400">Creada el {new Date(reserva.createdAt).toLocaleDateString()}</span>
+                            <span className="text-xs text-gray-400 dark:text-slate-400">Creada el {new Date(reserva.createdAt).toLocaleDateString('es-AR')}</span>
                             <button
                               onClick={() => openCancelModal(reserva.id, 'reserva')}
                               className="text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 text-xs font-semibold flex items-center gap-1 py-2 px-3 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors"
@@ -481,7 +486,7 @@ export default function MisViajesPage() {
                                   </h4>
                                   <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center">
                                     <Clock className="w-3.5 h-3.5 mr-1" />
-                                    {isViaje ? new Date(item.fecha).toLocaleString() : new Date(item.fechaInicio).toLocaleDateString() + ' ' + item.horaInicio}
+                                    {isViaje ? fechaHoraAR(item.fecha) : new Date(item.fechaInicio).toLocaleDateString('es-AR') + ' ' + item.horaInicio}
                                   </p>
                                 </div>
                               </div>
@@ -496,7 +501,9 @@ export default function MisViajesPage() {
 
                             <div className="flex flex-wrap justify-between items-center gap-2 pt-2.5 border-t border-gray-100 dark:border-slate-800 text-xs">
                               {isViaje ? (
-                                <span className="font-bold text-gray-800 dark:text-white">Costo: ${item.precio}</span>
+                                <span className="font-bold text-gray-800 dark:text-white">
+                                  Costo: ${Math.round(Number(item.precio) || 0).toLocaleString('es-AR')}
+                                </span>
                               ) : (
                                 <span className="text-gray-500 dark:text-slate-400">Reservada</span>
                               )}
@@ -543,6 +550,34 @@ export default function MisViajesPage() {
                                 );
                               })()}
                             </div>
+
+                            {isViaje && (
+                              <div className={`grid ${item.estado === 'COMPLETADO' ? 'grid-cols-3' : 'grid-cols-2'} gap-2 pt-3`}>
+                                <button
+                                  type="button"
+                                  onClick={() => setViajeDetalle(item as ViajeCliente)}
+                                  className="py-2 rounded-lg bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-[11px] font-bold hover:bg-gray-200 dark:hover:bg-slate-700"
+                                >
+                                  Detalle y ayuda
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => router.push(urlRepetirViaje(item as ViajeCliente))}
+                                  className="py-2 rounded-lg bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-300 text-[11px] font-bold hover:bg-primary-100 dark:hover:bg-primary-900/50"
+                                >
+                                  Repetir viaje
+                                </button>
+                                {item.estado === 'COMPLETADO' && (
+                                <button
+                                  type="button"
+                                  onClick={() => contactarCentralPorViaje(item as ViajeCliente, 'me olvidé algo en el auto')}
+                                  className="py-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-[11px] font-bold hover:bg-amber-100 dark:hover:bg-amber-900/40"
+                                >
+                                  Me olvidé algo
+                                </button>
+                                )}
+                              </div>
+                            )}
                           </div>
                         );
                       })
@@ -560,6 +595,8 @@ export default function MisViajesPage() {
           </div>
         )}
       </div>
+
+      {viajeDetalle && <DetalleViajeModal viaje={viajeDetalle} onClose={() => setViajeDetalle(null)} />}
 
       {/* CONFIRMATION DIALOG */}
       {cancelarId && (

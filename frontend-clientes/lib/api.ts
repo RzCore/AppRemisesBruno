@@ -2233,6 +2233,18 @@ export const clienteService = {
     }
   },
 
+  /** Cargos pendientes (cancelación tardía / pasajero ausente) que se cobran en el próximo viaje. */
+  getDeudasPendientes: async (): Promise<
+    ApiResponse<{ total: number; deudas: Array<{ id: string; monto: number; motivo: string; fecha: string; origen?: string | null; destino?: string | null }> }>
+  > => {
+    try {
+      const response = await api.get('/cliente/deudas-pendientes');
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.error || 'No pudimos consultar tus saldos pendientes' };
+    }
+  },
+
   /** Da de baja (anonimiza) la cuenta del pasajero. Requiere el PIN actual. */
   darDeBajaCuenta: async (pin: string, motivo?: string): Promise<ApiResponse<any>> => {
     try {
@@ -2247,9 +2259,13 @@ export const clienteService = {
     }
   },
 
-  updatePin: async (pin: string, confirmarPin: string): Promise<ApiResponse<{ tienePinPersonalizado: boolean }>> => {
+  updatePin: async (
+    pin: string,
+    confirmarPin: string,
+    pinActual?: string
+  ): Promise<ApiResponse<{ tienePinPersonalizado: boolean }>> => {
     try {
-      const response = await api.put('/cliente/pin', { pin, confirmarPin });
+      const response = await api.put('/cliente/pin', { pin, confirmarPin, pinActual });
       return handleApiResponse<{ tienePinPersonalizado: boolean }>(response);
     } catch (error: any) {
       return {

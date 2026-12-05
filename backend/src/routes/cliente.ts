@@ -26,7 +26,8 @@ import {
   getChoferesBloqueados,
   bloquearChofer,
   desbloquearChofer,
-  getCotizacionLargaDistancia
+  getCotizacionLargaDistancia,
+  getDeudasPendientesCliente
 } from '../controllers/clienteController';
 import { clienteAccesoController } from '../controllers/clienteAccesoController';
 import { authenticateToken, requireRoles } from '../middleware/auth';
@@ -38,7 +39,6 @@ router.post('/register', registerCliente);
 router.post('/viajes/calcular-precio', calcularPrecio);
 router.get('/geocode', geocodeCliente);
 router.get('/ruta', getRutaAsfaltada);
-router.get('/buscar-dni/:dni', buscarClientePorDni);
 router.get('/disponibilidad', getDisponibilidad);
 router.get('/tracking/:token', getViajeTracking);
 
@@ -62,6 +62,10 @@ router.post('/viajes/:id/chat', authenticateToken, enviarMensajeChat);
 router.post('/viajes/:id/sos', authenticateToken, enviarAlertaSOS);
 router.patch('/reservas/:id/cancelar', authenticateToken, cancelarReserva);
 router.get('/ubicacion-actual', authenticateToken, getUbicacionActual);
+router.get('/deudas-pendientes', authenticateToken, requireRoles('CLIENTE'), getDeudasPendientesCliente);
+
+// Solo la central: los datos de un cliente por DNI (nombre, teléfono, correo, domicilio) no son públicos
+router.get('/buscar-dni/:dni', authenticateToken, requireRoles('ADMIN', 'DUENIO', 'COORDINADOR'), buscarClientePorDni);
 
 // R1: Bloqueo de choferes por parte del cliente
 router.get('/choferes-bloqueados', authenticateToken, requireRoles('CLIENTE'), getChoferesBloqueados);

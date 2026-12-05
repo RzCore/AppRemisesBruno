@@ -137,6 +137,9 @@ export default function ClientePerfilPage() {
   const [tienePinPersonalizado, setTienePinPersonalizado] = useState<boolean | null>(null);
   const [nuevoPin, setNuevoPin] = useState('');
   const [confirmarPin, setConfirmarPin] = useState('');
+  const [pinActual, setPinActual] = useState('');
+  // PIN actual para confirmar un cambio de correo
+  const [pinCambioEmail, setPinCambioEmail] = useState('');
   const [mostrarPin, setMostrarPin] = useState(false);
   const [guardandoPin, setGuardandoPin] = useState(false);
 
@@ -173,6 +176,11 @@ export default function ClientePerfilPage() {
   } = useForm<ProfileFormData>();
 
   const direccionPrincipalWatch = watch('direccion');
+  const emailWatch = watch('email');
+  const emailRealActual =
+    user?.cliente && !esEmailAutogenerado(user.cliente.email) ? user.cliente.email.trim().toLowerCase() : '';
+  const cambiaEmail =
+    isEditing && !!emailRealActual && !!emailWatch && emailWatch.trim().toLowerCase() !== emailRealActual;
 
   useEffect(() => {
     if (user?.cliente) {
@@ -314,6 +322,13 @@ export default function ClientePerfilPage() {
     if (cleanEmail) {
       payload.email = cleanEmail;
     }
+    if (cambiaEmail) {
+      if (pinCambioEmail.length < 4) {
+        toast.error('Para cambiar el correo ingresá tu PIN actual');
+        return;
+      }
+      payload.pinActual = pinCambioEmail;
+    }
     if (cleanFechaNac) {
       payload.fechaNacimiento = cleanFechaNac;
     }
@@ -326,6 +341,7 @@ export default function ClientePerfilPage() {
       if (res.success && res.data) {
         toast.success('Perfil actualizado exitosamente');
         setIsEditing(false);
+        setPinCambioEmail('');
         setIsDomicilioSelected(true);
         setSugerenciasDomicilio([]);
         if (user && user.cliente) {
@@ -350,6 +366,7 @@ export default function ClientePerfilPage() {
   };
 
   const handleCancel = () => {
+    setPinCambioEmail('');
     reset();
     setSugerenciasDomicilio([]);
     setIsDomicilioSelected(true);
@@ -398,8 +415,16 @@ export default function ClientePerfilPage() {
     const cleanP = soloNumeros(nuevoPin);
     const cleanC = soloNumeros(confirmarPin);
 
-    if (cleanP.length !== 4) {
-      toast.error('El PIN debe tener exactamente 4 dígitos numéricos');
+    if (cleanP.length < 4 || cleanP.length > 6) {
+      toast.error('El PIN debe tener entre 4 y 6 números');
+      return;
+    }
+    if (cleanP === '123456') {
+      toast.error('Elegí un PIN distinto de 123456');
+      return;
+    }
+    if (tienePinPersonalizado && pinActual.length < 4) {
+      toast.error('Ingresá tu PIN actual');
       return;
     }
     if (cleanP !== cleanC) {
@@ -409,12 +434,13 @@ export default function ClientePerfilPage() {
 
     setGuardandoPin(true);
     try {
-      const res = await clienteService.updatePin(cleanP, cleanC);
+      const res = await clienteService.updatePin(cleanP, cleanC, pinActual || undefined);
       if (res.success) {
         toast.success(res.message || '¡Tu PIN de ingreso fue guardado exitosamente!');
         setTienePinPersonalizado(true);
         setNuevoPin('');
         setConfirmarPin('');
+        setPinActual('');
         setMostrarPin(false);
       } else {
         toast.error(res.message || 'Error al guardar tu PIN');
@@ -848,7 +874,7 @@ export default function ClientePerfilPage() {
           </div>
         </div>
 
-        {/* TARJETA: PIN DE INGRESO RÁPIDO (4 DÍGITOS) */}
+        {/* TARJETA: PIN DE INGRESO (4 A 6 DÍGITOS) */}
         <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 p-5 transition-colors space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -857,7 +883,7 @@ export default function ClientePerfilPage() {
               </div>
               <div>
                 <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                  Mi PIN de Ingreso (4 dígitos)
+                  Mi PIN de Ingreso
                 </h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400">
                   Cambiá tu PIN numérico para entrar con tu DNI. No vence nunca.
@@ -880,20 +906,39 @@ export default function ClientePerfilPage() {
           </div>
 
           <form onSubmit={handleGuardarPin} className="space-y-3 pt-1">
+            {tienePinPersonalizado && (
+              <div className="sm:w-1/2 sm:pr-1.5">
+                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1.5">PIN actual</label>
+                <div className="relative">
+                  <input
+                    type={mostrarPin ? 'text' : 'password'}
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={6}
+                    autoComplete="current-password"
+                    value={pinActual}
+                    onChange={(e) => setPinActual(soloNumeros(e.target.value).slice(0, 6))}
+                    placeholder="El que usás para entrar"
+                    className="w-full pl-9 pr-3 py-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-xl text-sm font-bold tracking-[0.3em] placeholder:tracking-normal placeholder:font-normal text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  />
+                  <Lock className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1.5">
-                  {tienePinPersonalizado ? 'Nuevo PIN (4 números)' : 'Elegí tu PIN (4 números)'}
+                  {tienePinPersonalizado ? 'Nuevo PIN (4 a 6 números)' : 'Elegí tu PIN (4 a 6 números)'}
                 </label>
                 <div className="relative">
                   <input
                     type={mostrarPin ? 'text' : 'password'}
                     inputMode="numeric"
                     pattern="[0-9]*"
-                    maxLength={4}
+                    maxLength={6}
                     required
                     value={nuevoPin}
-                    onChange={(e) => setNuevoPin(soloNumeros(e.target.value).slice(0, 4))}
+                    onChange={(e) => setNuevoPin(soloNumeros(e.target.value).slice(0, 6))}
                     placeholder="Ej: 1234"
                     className="w-full pl-9 pr-10 py-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-xl text-sm font-bold tracking-[0.3em] placeholder:tracking-normal placeholder:font-normal text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
@@ -918,11 +963,11 @@ export default function ClientePerfilPage() {
                     type={mostrarPin ? 'text' : 'password'}
                     inputMode="numeric"
                     pattern="[0-9]*"
-                    maxLength={4}
+                    maxLength={6}
                     required
                     value={confirmarPin}
-                    onChange={(e) => setConfirmarPin(soloNumeros(e.target.value).slice(0, 4))}
-                    placeholder="Repetí los 4 números"
+                    onChange={(e) => setConfirmarPin(soloNumeros(e.target.value).slice(0, 6))}
+                    placeholder="Repetí el PIN"
                     className="w-full pl-9 pr-10 py-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-xl text-sm font-bold tracking-[0.3em] placeholder:tracking-normal placeholder:font-normal text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                   <Lock className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
@@ -936,7 +981,12 @@ export default function ClientePerfilPage() {
               </p>
               <button
                 type="submit"
-                disabled={guardandoPin || nuevoPin.length !== 4 || confirmarPin.length !== 4}
+                disabled={
+                  guardandoPin ||
+                  nuevoPin.length < 4 ||
+                  confirmarPin.length < 4 ||
+                  (!!tienePinPersonalizado && pinActual.length < 4)
+                }
                 className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition-colors disabled:opacity-50 flex items-center gap-1.5 shadow-xs shrink-0"
               >
                 <Save className="w-3.5 h-3.5" />
@@ -1200,6 +1250,24 @@ export default function ClientePerfilPage() {
                     </div>
                     {errors.email && (
                       <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>
+                    )}
+                    {cambiaEmail && (
+                      <div className="mt-2">
+                        <label className="block text-[11px] font-bold text-amber-700 dark:text-amber-400 mb-1">
+                          Para cambiar el correo, ingresá tu PIN actual
+                        </label>
+                        <input
+                          type="password"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={6}
+                          autoComplete="current-password"
+                          value={pinCambioEmail}
+                          onChange={(e) => setPinCambioEmail(soloNumeros(e.target.value).slice(0, 6))}
+                          placeholder="Tu PIN"
+                          className="w-full px-3 py-2.5 border rounded-xl text-sm font-bold tracking-[0.3em] placeholder:tracking-normal placeholder:font-normal bg-white dark:bg-slate-800 text-gray-900 dark:text-white border-amber-300 dark:border-amber-700 focus:ring-2 focus:ring-amber-500"
+                        />
+                      </div>
                     )}
                   </>
                 ) : (
