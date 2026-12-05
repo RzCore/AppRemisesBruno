@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { VERSION_TERMINOS } from './terminos';
 import {
   LoginCredentials,
   RegisterData,
@@ -1241,9 +1242,13 @@ function crearMetodosAccesoCliente() {
     estadoCuenta: (dni: string) => llamar('/auth/cliente/estado', { dni }, 'No pudimos consultar tu DNI'),
     loginCliente: (dni: string, pin: string) => llamar('/auth/cliente/login', { dni, pin }, 'Error al ingresar'),
     registro: (data: { dni: string; nombre: string; apellido: string; telefono: string; email: string; pin: string; direccion?: string }) =>
-      llamar('/auth/cliente/registro', data, 'Error al crear la cuenta'),
+      llamar('/auth/cliente/registro', { ...data, aceptaTerminos: true, versionTerminos: VERSION_TERMINOS }, 'Error al crear la cuenta'),
     activarCuenta: (dni: string, email: string, pin: string) =>
-      llamar('/auth/cliente/activar', { dni, email, pin }, 'Error al activar la cuenta'),
+      llamar(
+        '/auth/cliente/activar',
+        { dni, email, pin, aceptaTerminos: true, versionTerminos: VERSION_TERMINOS },
+        'Error al activar la cuenta'
+      ),
     recuperarPin: (dni: string) => llamar('/auth/cliente/recuperar-pin', { dni }, 'No pudimos enviar el código'),
     restablecerPin: (dni: string, codigo: string, pin: string) =>
       llamar('/auth/cliente/restablecer-pin', { dni, codigo, pin }, 'No pudimos crear el PIN nuevo'),
@@ -2224,6 +2229,20 @@ export const clienteService = {
       return {
         success: false,
         message: error.response?.data?.message || error.response?.data?.error || 'Error al consultar estado de PIN',
+      };
+    }
+  },
+
+  /** Da de baja (anonimiza) la cuenta del pasajero. Requiere el PIN actual. */
+  darDeBajaCuenta: async (pin: string, motivo?: string): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post('/cliente/cuenta/baja', { pin, motivo });
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.error || error.response?.data?.message || 'No pudimos dar de baja la cuenta',
+        data: error.response?.data,
       };
     }
   },

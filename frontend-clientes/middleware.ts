@@ -45,7 +45,7 @@ export function middleware(request: NextRequest) {
   }
 
   // 6. Alias limpios sin prefijo /cliente
-  if (['/app', '/viajes', '/reserva', '/perfil'].includes(pathname)) {
+  if (['/app', '/viajes', '/reserva', '/perfil', '/terminos'].includes(pathname)) {
     url.pathname = `/cliente${pathname}`;
     return NextResponse.rewrite(url);
   }

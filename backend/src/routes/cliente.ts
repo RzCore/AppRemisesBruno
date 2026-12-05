@@ -28,6 +28,7 @@ import {
   desbloquearChofer,
   getCotizacionLargaDistancia
 } from '../controllers/clienteController';
+import { clienteAccesoController } from '../controllers/clienteAccesoController';
 import { authenticateToken, requireRoles } from '../middleware/auth';
 
 const router = express.Router();
@@ -46,6 +47,7 @@ router.get('/profile', authenticateToken, getClienteProfile);
 router.put('/profile', authenticateToken, updateClienteProfile);
 router.get('/pin', authenticateToken, getClientePinEstado);
 router.put('/pin', authenticateToken, updateClientePin);
+router.post('/cuenta/baja', authenticateToken, requireRoles('CLIENTE'), clienteAccesoController.darDeBaja);
 router.get('/viajes', authenticateToken, getClienteViajes);
 router.get('/reservas', authenticateToken, getClienteReservas);
 

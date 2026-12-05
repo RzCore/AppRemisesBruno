@@ -29,6 +29,32 @@ function Etiqueta({ children }: { children: React.ReactNode }) {
   return <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">{children}</label>;
 }
 
+function AceptoTerminos({ acepta, setAcepta }: { acepta: boolean; setAcepta: (v: boolean) => void }) {
+  return (
+    <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+      <input
+        type="checkbox"
+        checked={acepta}
+        onChange={(e) => setAcepta(e.target.checked)}
+        className="mt-0.5 w-4 h-4 shrink-0 accent-emerald-600 cursor-pointer"
+      />
+      <span className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+        Leí y acepto los{' '}
+        <a
+          href="/cliente/terminos"
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          className="font-bold text-emerald-700 dark:text-emerald-400 underline"
+        >
+          Términos y Condiciones
+        </a>
+        , incluido que la remisería no se hace cargo de objetos perdidos u olvidados en los vehículos.
+      </span>
+    </label>
+  );
+}
+
 function BotonPrincipal({ loading, disabled, children }: { loading: boolean; disabled?: boolean; children: React.ReactNode }) {
   return (
     <button
@@ -228,6 +254,9 @@ export default function ClienteLoginPage() {
   const [telefono, setTelefono] = useState('');
   const [direccion, setDireccion] = useState('');
 
+  // Términos y Condiciones (registro y activación)
+  const [aceptaTerminos, setAceptaTerminos] = useState(false);
+
   // Recuperación
   const [codigo, setCodigo] = useState('');
   const [emailEnmascarado, setEmailEnmascarado] = useState('');
@@ -351,6 +380,7 @@ export default function ClienteLoginPage() {
   const handleActivar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validarEmails() || !validarPinesNuevos()) return;
+    if (!aceptaTerminos) return void toast.error('Para continuar tenés que aceptar los Términos y Condiciones');
     setLoading(true);
     try {
       const res = await clienteAuthService.activarCuenta(dni, email.toLowerCase(), pinNuevo);
@@ -373,6 +403,7 @@ export default function ClienteLoginPage() {
     if (ape.length < 2) return void toast.error('Ingresá tu apellido');
     if (telefono.length < 8) return void toast.error('Ingresá tu celular con código de área (ej: 2346551234)');
     if (!validarEmails() || !validarPinesNuevos()) return;
+    if (!aceptaTerminos) return void toast.error('Para continuar tenés que aceptar los Términos y Condiciones');
 
     setLoading(true);
     try {
@@ -544,7 +575,8 @@ export default function ClienteLoginPage() {
             <form onSubmit={handleActivar} className="space-y-3">
               <CamposEmail email={email} setEmail={setEmail} email2={email2} setEmail2={setEmail2} />
               <CamposPinNuevo pin={pinNuevo} setPin={setPinNuevo} pin2={pinNuevo2} setPin2={setPinNuevo2} />
-              <BotonPrincipal loading={loading}>
+              <AceptoTerminos acepta={aceptaTerminos} setAcepta={setAceptaTerminos} />
+              <BotonPrincipal loading={loading} disabled={!aceptaTerminos}>
                 <span>Activar y pedir remís</span>
                 <ArrowRight className="w-4 h-4" />
               </BotonPrincipal>
@@ -617,7 +649,8 @@ export default function ClienteLoginPage() {
                   className={inputBase}
                 />
               </div>
-              <BotonPrincipal loading={loading}>
+              <AceptoTerminos acepta={aceptaTerminos} setAcepta={setAceptaTerminos} />
+              <BotonPrincipal loading={loading} disabled={!aceptaTerminos}>
                 <span>Crear cuenta y pedir remís</span>
                 <ArrowRight className="w-4 h-4" />
               </BotonPrincipal>
@@ -683,6 +716,18 @@ export default function ClienteLoginPage() {
         <div className="pt-2 flex justify-center">
           <InstallAppButton />
         </div>
+
+        <p className="pt-3 text-center text-[11px] text-slate-400 dark:text-slate-500">
+          Al usar la app aceptás los{' '}
+          <a
+            href="/cliente/terminos"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-bold text-slate-500 dark:text-slate-400 underline hover:text-emerald-600"
+          >
+            Términos y Condiciones
+          </a>
+        </p>
       </div>
 
       {/* Footer Desarrollador - RzCore */}

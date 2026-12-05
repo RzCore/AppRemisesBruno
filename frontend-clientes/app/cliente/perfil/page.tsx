@@ -35,8 +35,13 @@ import {
   EyeOff,
   ShieldCheck,
   Loader2,
+  FileText,
+  UserX,
+  AlertTriangle,
+  ChevronRight,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 interface ProfileFormData {
   nombre: string;
@@ -107,8 +112,16 @@ const soloLetras = (val: string) =>
 const soloNumeros = (val: string) => val.replace(/\D/g, '');
 
 export default function ClientePerfilPage() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, logout } = useAuth();
+  const router = useRouter();
   useAppTracking('CLIENTE_PROFILE_ACCESS');
+
+  // Baja de la cuenta
+  const [modalBaja, setModalBaja] = useState(false);
+  const [pinBaja, setPinBaja] = useState('');
+  const [motivoBaja, setMotivoBaja] = useState('');
+  const [confirmaBaja, setConfirmaBaja] = useState(false);
+  const [dandoDeBaja, setDandoDeBaja] = useState(false);
 
   const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -410,6 +423,34 @@ export default function ClientePerfilPage() {
       toast.error('Error de conexión al guardar el PIN');
     } finally {
       setGuardandoPin(false);
+    }
+  };
+
+  const cerrarModalBaja = () => {
+    if (dandoDeBaja) return;
+    setModalBaja(false);
+    setPinBaja('');
+    setMotivoBaja('');
+    setConfirmaBaja(false);
+  };
+
+  const handleDarDeBaja = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pinBaja.length < 4) return void toast.error('Ingresá tu PIN');
+    if (!confirmaBaja) return void toast.error('Confirmá que entendés que la baja no se puede deshacer');
+    setDandoDeBaja(true);
+    try {
+      const res = await clienteService.darDeBajaCuenta(pinBaja, motivoBaja.trim() || undefined);
+      if (!res.success) {
+        toast.error(res.message || 'No pudimos dar de baja la cuenta', { duration: 6000 });
+        if (res.data?.code === 'PIN_INCORRECTO') setPinBaja('');
+        return;
+      }
+      toast.success('Tu cuenta fue dada de baja. ¡Gracias por viajar con nosotros!', { duration: 6000 });
+      logout();
+      router.replace('/cliente/login');
+    } finally {
+      setDandoDeBaja(false);
     }
   };
 
@@ -1372,7 +1413,137 @@ export default function ClientePerfilPage() {
             )}
           </form>
         </div>
+
+        {/* TARJETA 5: LEGAL Y CUENTA */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 transition-colors divide-y divide-gray-100 dark:divide-slate-800">
+          <Link
+            href="/cliente/terminos"
+            className="flex items-center gap-3 p-4 hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-t-2xl transition-colors"
+          >
+            <div className="p-2 rounded-xl bg-primary-50 dark:bg-slate-800 text-primary-600 dark:text-primary-400">
+              <FileText className="w-5 h-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-gray-900 dark:text-white">Términos y Condiciones</p>
+              <p className="text-xs text-gray-500 dark:text-slate-400">
+                Uso de la app, objetos olvidados, responsabilidades y datos personales
+              </p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-gray-400" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => setModalBaja(true)}
+            className="w-full flex items-center gap-3 p-4 text-left hover:bg-red-50 dark:hover:bg-red-950/20 rounded-b-2xl transition-colors"
+          >
+            <div className="p-2 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400">
+              <UserX className="w-5 h-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-red-600 dark:text-red-400">Dar de baja mi cuenta</p>
+              <p className="text-xs text-gray-500 dark:text-slate-400">Borra tus datos personales de la app</p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-gray-400" />
+          </button>
+        </div>
       </div>
+
+      {/* MODAL: BAJA DE LA CUENTA */}
+      {modalBaja && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <form
+            onSubmit={handleDarDeBaja}
+            className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl border border-gray-100 dark:border-slate-800 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5 text-red-600 shrink-0" />
+                <h3 className="text-base font-black text-gray-900 dark:text-white">Dar de baja mi cuenta</h3>
+              </div>
+              <button
+                type="button"
+                onClick={cerrarModalBaja}
+                className="p-1 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800"
+                aria-label="Cerrar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 text-xs text-red-900 dark:text-red-100 space-y-1.5 leading-relaxed">
+              <p>Si das de baja tu cuenta:</p>
+              <ul className="list-disc pl-4 space-y-0.5">
+                <li>Se borran tu nombre, DNI, celular, correo, foto y direcciones guardadas.</li>
+                <li>Se cancelan tus reservas pendientes.</li>
+                <li>Se cierra tu sesión y no vas a poder volver a entrar con tu PIN.</li>
+              </ul>
+              <p>
+                <strong>No se puede deshacer.</strong> Podés volver a registrarte con tu DNI cuando quieras. Los viajes
+                ya hechos quedan en los registros de la remisería.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1">
+                ¿Por qué te vas? (opcional)
+              </label>
+              <textarea
+                value={motivoBaja}
+                onChange={(e) => setMotivoBaja(e.target.value.slice(0, 300))}
+                rows={2}
+                placeholder="Nos ayuda a mejorar"
+                className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-red-500 resize-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1">
+                Ingresá tu PIN para confirmar *
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                autoComplete="off"
+                value={pinBaja}
+                onChange={(e) => setPinBaja(soloNumeros(e.target.value).slice(0, 6))}
+                placeholder="••••"
+                className="w-full text-center py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-lg font-black tracking-[0.4em] text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-red-500"
+              />
+            </div>
+
+            <label className="flex items-start gap-2 text-xs text-gray-700 dark:text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={confirmaBaja}
+                onChange={(e) => setConfirmaBaja(e.target.checked)}
+                className="mt-0.5 w-4 h-4 shrink-0 accent-red-600"
+              />
+              <span>Entiendo que la baja es definitiva.</span>
+            </label>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={cerrarModalBaja}
+                disabled={dandoDeBaja}
+                className="flex-1 py-2.5 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 rounded-xl text-xs font-bold hover:bg-gray-200 dark:hover:bg-slate-700 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={dandoDeBaja || pinBaja.length < 4 || !confirmaBaja}
+                className="flex-1 py-2.5 bg-red-600 text-white rounded-xl text-xs font-bold hover:bg-red-700 disabled:opacity-50 flex items-center justify-center gap-1.5"
+              >
+                {dandoDeBaja ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserX className="w-4 h-4" />}
+                <span>{dandoDeBaja ? 'Procesando...' : 'Dar de baja'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* MODAL 1: FOTO DE PERFIL */}
       {modalFoto && (

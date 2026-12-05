@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import { sendClientePinResetCode } from '../lib/mailer';
 import { AuthenticatedRequest } from '../types';
+import { invalidateAuthUserCache } from '../middleware/auth';
 
 // ==============================================================================
 // ACCESO DE PASAJEROS A LA APP (DNI + PIN, recuperación de PIN por correo)
@@ -152,6 +153,26 @@ async function buscarClientePorDni(dni: string) {
   return prisma.cliente.findUnique({ where: { dni }, include: CLIENTE_INCLUDE });
 }
 
+/** Deja constancia de que el pasajero aceptó los Términos y Condiciones (versión vigente en la app). */
+async function registrarAceptacionTerminos(req: Request, userId: string, email: string) {
+  if (req.body?.aceptaTerminos !== true) return;
+  const version = String(req.body?.versionTerminos ?? '').slice(0, 20) || null;
+  try {
+    await prisma.appUsage.create({
+      data: {
+        userId,
+        userEmail: email,
+        action: 'CLIENTE_ACEPTA_TERMINOS',
+        details: JSON.stringify({ version }),
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent') || null,
+      },
+    });
+  } catch {}
+}
+
+const ESTADOS_VIAJE_EN_CURSO = ['PENDIENTE', 'ACEPTADO', 'EN_CAMINO', 'EN_CURSO'] as const;
+
 // ------------------------------------------------------------------------------
 // Endpoints públicos (App de Clientes)
 // ------------------------------------------------------------------------------
@@ -297,6 +318,7 @@ export const clienteAccesoController = {
         });
       });
 
+      await registrarAceptacionTerminos(req, creado.userId, email);
       return emitirSesion(res, creado, '¡Cuenta creada! Ya podés pedir tu remís', 201);
     } catch (error: any) {
       if (error?.code === 'P2002') {
@@ -345,6 +367,7 @@ export const clienteAccesoController = {
 
       const actualizado = await buscarClientePorDni(dni);
       intentosPin.delete(dni);
+      await registrarAceptacionTerminos(req, cliente.userId, email);
       return emitirSesion(res, actualizado, `¡Listo ${cliente.nombre}! Tu cuenta quedó activada`);
     } catch (error: any) {
       if (error?.code === 'P2002') {
@@ -465,6 +488,114 @@ export const clienteAccesoController = {
     } catch (error) {
       console.error('Error restableciendo PIN de cliente:', error);
       return res.status(500).json({ success: false, error: 'Error al crear el PIN nuevo' });
+    }
+  },
+
+  /**
+   * POST /api/cliente/cuenta/baja  { pin }  (pasajero logueado)
+   *
+   * Da de baja la cuenta del pasajero. No borra la fila: la anonimiza, porque los viajes
+   * hechos se conservan para la contabilidad de la remisería y los choferes. Libera el DNI
+   * y el correo (puede volver a registrarse), cancela sus reservas activas, borra sus avisos
+   * push y corta la sesión. No se permite con un viaje en curso o con deudas pendientes.
+   */
+  async darDeBaja(req: AuthenticatedRequest, res: Response) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ success: false, error: 'Usuario no autenticado' });
+
+      const cliente = await prisma.cliente.findUnique({ where: { userId }, include: { user: true } });
+      if (!cliente || !cliente.user) {
+        return res.status(404).json({ success: false, error: 'No encontramos tu cuenta' });
+      }
+
+      const pin = limpiarPin(req.body?.pin);
+      if (!pin || !(await bcrypt.compare(pin, cliente.user.passwordHash))) {
+        return res.status(400).json({ success: false, code: 'PIN_INCORRECTO', error: 'El PIN no es correcto' });
+      }
+
+      const [viajeActivo, deudas, impagos] = await Promise.all([
+        prisma.viaje.findFirst({
+          where: { clienteId: cliente.id, estado: { in: [...ESTADOS_VIAJE_EN_CURSO] } },
+          select: { id: true },
+        }),
+        prisma.deudaCancelacion.count({ where: { clienteId: cliente.id, estado: 'PENDIENTE' } }),
+        prisma.viaje.count({ where: { clienteId: cliente.id, estado: 'IMPAGO' } }),
+      ]);
+      if (viajeActivo) {
+        return res.status(409).json({
+          success: false,
+          code: 'VIAJE_EN_CURSO',
+          error: 'Tenés un viaje pedido o en curso. Esperá a que termine (o cancelalo) para dar de baja la cuenta.',
+        });
+      }
+      if (deudas > 0 || impagos > 0 || (cliente.cuentaCorrienteHabilitada && cliente.saldoCuentaCorriente !== 0)) {
+        return res.status(409).json({
+          success: false,
+          code: 'SALDO_PENDIENTE',
+          error: 'Tu cuenta tiene saldos pendientes con la remisería. Comunicate con la central para regularizarlos antes de darla de baja.',
+        });
+      }
+
+      const emailBaja = `baja_${cliente.userId}@cliente.brunoremises.local`;
+      const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+
+      await prisma.$transaction([
+        prisma.reserva.updateMany({
+          where: { clienteId: cliente.id, estado: 'ACTIVA' },
+          data: { estado: 'CANCELADA' },
+        }),
+        prisma.pushSubscription.deleteMany({ where: { userId } }),
+        prisma.fcmToken.deleteMany({ where: { userId } }),
+        prisma.cliente.update({
+          where: { id: cliente.id },
+          data: {
+            nombre: 'Cuenta',
+            apellido: 'dada de baja',
+            dni: `BAJA-${cliente.id}`,
+            telefono: '',
+            email: emailBaja,
+            direccion: '',
+            genero: null,
+            fotoUrl: null,
+            direccionesFrecuentes: null,
+            observaciones: null,
+            activo: false,
+          },
+        }),
+        prisma.user.update({
+          where: { id: userId },
+          data: {
+            email: emailBaja,
+            passwordHash,
+            activo: false,
+            resetPasswordToken: null,
+            resetPasswordExpires: null,
+          },
+        }),
+      ]);
+
+      invalidateAuthUserCache(userId);
+      intentosPin.delete(cliente.dni);
+      intentosCodigo.delete(cliente.dni);
+
+      try {
+        await prisma.appUsage.create({
+          data: {
+            userId,
+            userEmail: emailBaja,
+            action: 'CLIENTE_BAJA_CUENTA',
+            details: JSON.stringify({ clienteId: cliente.id, motivo: String(req.body?.motivo ?? '').slice(0, 300) || null }),
+            ipAddress: req.ip,
+            userAgent: req.get('User-Agent') || null,
+          },
+        });
+      } catch {}
+
+      return res.json({ success: true, message: 'Tu cuenta fue dada de baja' });
+    } catch (error) {
+      console.error('Error dando de baja la cuenta del cliente:', error);
+      return res.status(500).json({ success: false, error: 'No pudimos dar de baja la cuenta' });
     }
   },
 

@@ -70,8 +70,8 @@ export default function ClienteLayout({
   const isPedirActive = pathname === '/cliente/app' || pathname === '/cliente/reserva';
   const isViajesActive = pathname === '/cliente/viajes';
 
-  // Si es la página de login exclusivo de clientes, renderizar limpio sin header ni nav de app
-  if (pathname === '/cliente/login') {
+  // Login y Términos (se abren también sin sesión): renderizar limpio sin header ni nav de app
+  if (pathname === '/cliente/login' || pathname === '/cliente/terminos') {
     return <ThemeModuleProvider>{children}</ThemeModuleProvider>;
   }
 
