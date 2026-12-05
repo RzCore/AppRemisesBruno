@@ -38,7 +38,8 @@ export function construirMensajesAsignacion(params: {
       ? `$${Number(params.precio).toLocaleString('es-AR')}`
       : null;
 
-  const pushBody = `${pasajero}${telStr} • ${params.origen} ➔ ${params.destino}${precioStr ? ` (${precioStr})` : ''}`;
+  // Sin recorrido, precio ni datos del pasajero: los ve en la app, recién al aceptar
+  const pushBody = `${params.esArt ? 'Viaje ART. ' : ''}Abrí la app para verlo y responder.`;
 
   const fechaStr = params.fecha
     ? new Date(params.fecha).toLocaleString('es-AR', {

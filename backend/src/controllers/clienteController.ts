@@ -1414,9 +1414,10 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
         conMascotaFinal ? '🐾 Mascota' : null,
         conSillaRuedasFinal ? '♿ Silla de ruedas' : null,
       ].filter(Boolean).join(' • ');
+      // Sin recorrido ni precio: el chofer los ve recién al aceptar, así no elige viajes
       const bodyPush = etiquetasEspeciales
-        ? `${etiquetasEspeciales} | ${origen} ➔ ${destino} ($${Number(precio).toLocaleString('es-AR')})`
-        : `${origen} ➔ ${destino} ($${Number(precio).toLocaleString('es-AR')})`;
+        ? `${etiquetasEspeciales} • Abrí la app para verlo y aceptarlo.`
+        : 'Abrí la app para verlo y aceptarlo.';
       pushNotificationService.enviarAChoferesDeRemiseria(remiseria.id, {
         title: cantidadVehiculos > 1
           ? `🚕 ¡Nuevo pedido grupal (${cantidadVehiculos} vehículos)!`
@@ -3259,7 +3260,7 @@ export const actualizarPreferenciaSexoViaje = async (req: AuthenticatedRequest, 
           viaje.remiseriaId,
           {
             title: '🚕 ¡Viaje disponible!',
-            body: `${viaje.origen} ➔ ${viaje.destino} ($${Number(viaje.precio).toLocaleString('es-AR')})`,
+            body: 'Abrí la app para verlo y aceptarlo.',
             url: '/chofer/app',
             tag: `nuevo-viaje-${viaje.id}`,
             data: { viajeId: viaje.id },

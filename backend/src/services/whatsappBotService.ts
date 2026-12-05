@@ -1503,7 +1503,7 @@ export const whatsappBotService = {
               viajePend.remiseriaId,
               {
                 title: '🚕 ¡Viaje disponible por WhatsApp!',
-                body: `${viajePend.origen} ➔ ${viajePend.destino} ($${Number(viajePend.precio).toLocaleString('es-AR')})`,
+                body: 'Abrí la app para verlo y aceptarlo.',
                 url: '/chofer/app',
                 tag: `whatsapp-viaje-${viajePend.id}`,
                 data: { viajeId: viajePend.id },
@@ -2994,8 +2994,8 @@ export const whatsappBotService = {
           {
             title: '🚕 ¡Nuevo viaje por WhatsApp!',
             body: tagsEspeciales
-              ? `${tagsEspeciales} | ${origen} ➔ ${destino} ($${precio.toLocaleString('es-AR')})`
-              : `${origen} ➔ ${destino} ($${precio.toLocaleString('es-AR')})`,
+              ? `${tagsEspeciales} • Abrí la app para verlo y aceptarlo.`
+              : 'Abrí la app para verlo y aceptarlo.',
             url: '/chofer/app',
             tag: `whatsapp-viaje-${viaje.id}`,
             data: { viajeId: viaje.id },

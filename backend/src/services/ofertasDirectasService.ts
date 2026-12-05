@@ -138,8 +138,8 @@ async function recordarAlChofer(viaje: ViajeResumen, choferId: string, programad
         ? `📅 Viaje programado ${esDuenio ? 'del Dueño ' : ''}sin responder`
         : `${esDuenio ? '👑' : '🎯'} Viaje asignado: respondé ahora`,
       body: programado
-        ? `${cuando} hs · ${recortar(viaje.origen)}. Aceptalo o rechazalo en la app.`
-        : `${recortar(viaje.origen)} → ${recortar(viaje.destino, 40)}. Tocá para aceptar o rechazar.`,
+        ? `${cuando} hs. Aceptalo o rechazalo en la app.`
+        : 'Tocá para aceptar o rechazar.',
       url: '/chofer/app',
       tag: `oferta-directa-${viaje.id}`,
       requireInteraction: true,
