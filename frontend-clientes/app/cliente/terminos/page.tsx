@@ -108,9 +108,13 @@ export default function TerminosPage() {
 
         <Seccion id="aceptacion" titulo="1. Aceptación">
           <p>
-            Para usar la app tenés que ser mayor de 18 años o contar con la autorización de tu madre, padre o tutor, que
-            se hace responsable del uso de la cuenta. Si no estás de acuerdo con estos términos, no uses la app: podés
-            seguir pidiendo tu remís por teléfono.
+            Si no estás de acuerdo con estos términos, no uses la app: podés seguir pidiendo tu remís por teléfono.
+          </p>
+          <p>
+            <strong>Menores de edad.</strong> Los menores pueden viajar y usar la app (por ejemplo, para ir y volver de
+            la escuela) con la autorización de su madre, padre o tutor. El adulto responsable acepta estos términos en
+            nombre del menor y responde por el uso de la cuenta, por los viajes que se pidan y por su pago. También puede
+            pedir los viajes del menor desde su propia cuenta o por teléfono.
           </p>
         </Seccion>
 
@@ -258,7 +262,10 @@ export default function TerminosPage() {
               Los registros de los viajes ya realizados se conservan el tiempo que exigen las obligaciones contables y
               legales de la remisería.
             </li>
-            <li>La baja no se puede deshacer, pero podés volver a registrarte con tu DNI cuando quieras.</li>
+            <li>
+              La baja no se puede deshacer. Podés volver a registrarte con tu DNI cuando quieras, pero vas a empezar con
+              una cuenta nueva, sin el historial de viajes anteriores.
+            </li>
           </ul>
           <p>
             No es posible dar de baja la cuenta mientras tengas un viaje pedido o en curso, o saldos pendientes con la

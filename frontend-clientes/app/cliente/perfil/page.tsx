@@ -1478,8 +1478,9 @@ export default function ClientePerfilPage() {
                 <li>Se cierra tu sesión y no vas a poder volver a entrar con tu PIN.</li>
               </ul>
               <p>
-                <strong>No se puede deshacer.</strong> Podés volver a registrarte con tu DNI cuando quieras. Los viajes
-                ya hechos quedan en los registros de la remisería.
+                <strong>No se puede deshacer.</strong> Podés volver a registrarte con tu DNI cuando quieras, pero vas a
+                empezar con una cuenta nueva, sin el historial de viajes anteriores. Los viajes ya hechos quedan en los
+                registros de la remisería.
               </p>
             </div>
 
