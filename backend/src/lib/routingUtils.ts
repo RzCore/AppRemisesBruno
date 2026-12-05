@@ -1,7 +1,7 @@
 /**
  * Motor centralizado de ruteo vehicular priorizando calles y rutas asfaltadas.
  *
- * Usa Valhalla (OpenStreetMap) con `exclude_unpaved: true`, `use_tracks: 0` y `use_highways: 1.0`
+ * Usa Valhalla (OpenStreetMap) con `exclude_unpaved: true`, `use_tracks: 0` y `shortest: true`
  * para evitar caminos rurales de tierra (comunes en provincia de Buenos Aires con OSRM estándar).
  * Si Valhalla no responde a tiempo, hace fallback automático a OSRM y luego a Haversine.
  */
@@ -155,7 +155,10 @@ export async function calcularRutaAsfaltada(
           auto: {
             exclude_unpaved: true,
             use_tracks: 0,
-            use_highways: 1.0,
+            // El viaje se cobra por km: buscar el camino más corto, no el más rápido.
+            // Con la ruta más rápida, un viaje urbano de ~5 km se iba por la circunvalación
+            // (RP30 + RN5) y se cobraba como 11 km.
+            shortest: true,
           },
         },
         directions_options: {
