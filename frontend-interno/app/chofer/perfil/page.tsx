@@ -27,9 +27,12 @@ import {
   LogOut,
   Accessibility,
   PawPrint,
+  Info,
+  Smartphone,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Vehiculo } from '@/types';
+import { obtenerVersionApp, type InfoVersionApp } from '@/lib/versionApp';
 import { evaluarDocumentacionClient, getDocumentoBadgeClasses } from '@/lib/documentacionUtils';
 
 let perfilResumenCache: { choferId?: string; resumen: any } | null = null;
@@ -50,6 +53,20 @@ export default function ChoferPerfilPage() {
     Boolean(choferData?.aceptaSillaRuedas ?? user?.chofer?.aceptaSillaRuedas)
   );
   const [guardandoPreferencia, setGuardandoPreferencia] = useState<'mascotas' | 'silla' | null>(null);
+
+  // Sección "Sobre la app": versión de la APK instalada
+  const [versionApp, setVersionApp] = useState<InfoVersionApp | null>(null);
+  useEffect(() => {
+    let activo = true;
+    obtenerVersionApp()
+      .then((info) => {
+        if (activo) setVersionApp(info);
+      })
+      .catch(() => {});
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (choferData) {
@@ -829,6 +846,53 @@ export default function ChoferPerfilPage() {
         </div>
         <ChevronRight className="w-5 h-5 text-gray-400 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors" />
       </Link>
+
+      {/* Sobre la app */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 space-y-3 transition-colors">
+        <div className="flex items-center gap-2 border-b border-gray-100 dark:border-slate-800 pb-2.5">
+          <Info className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
+          <h4 className="font-semibold text-xs text-gray-700 dark:text-slate-300 uppercase tracking-wider">
+            Sobre la app
+          </h4>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800/40 flex items-center justify-center shrink-0">
+            <Smartphone className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="font-bold text-sm text-gray-900 dark:text-white">Remises Bruno Choferes</p>
+            <p className="text-xs text-gray-400 dark:text-slate-400">
+              {versionApp === null
+                ? 'Leyendo versión…'
+                : versionApp.tipo === 'web'
+                  ? 'Usando la versión web (navegador)'
+                  : 'App para Android'}
+            </p>
+          </div>
+        </div>
+
+        {versionApp?.tipo === 'apk' && (
+          <div className="grid grid-cols-2 gap-2 text-center">
+            <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5">
+              <p className="text-[10px] text-slate-600 dark:text-slate-400 uppercase font-semibold">Versión instalada</p>
+              <p className="text-base font-black text-slate-900 dark:text-white">
+                {versionApp.exacta ? versionApp.version : `${versionApp.version} o anterior`}
+              </p>
+            </div>
+            <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5">
+              <p className="text-[10px] text-slate-600 dark:text-slate-400 uppercase font-semibold">Compilación</p>
+              <p className="text-base font-black text-slate-900 dark:text-white">{versionApp.build ?? '—'}</p>
+            </div>
+          </div>
+        )}
+
+        {versionApp?.tipo === 'apk' && !versionApp.exacta && (
+          <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-100 dark:border-amber-800/40 rounded-xl p-2.5">
+            Tu app está desactualizada: pedile a la central la última versión para recibir avisos de viajes y que el GPS siga funcionando con la app cerrada.
+          </p>
+        )}
+      </div>
 
       {/* Botón Salir de la Cuenta */}
       <button

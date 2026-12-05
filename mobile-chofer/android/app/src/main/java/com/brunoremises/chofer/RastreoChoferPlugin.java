@@ -2,6 +2,8 @@ package com.brunoremises.chofer;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.os.Build;
 
 import android.Manifest;
 
@@ -21,6 +23,7 @@ import com.getcapacitor.annotation.PermissionCallback;
  *   (al conectarse el chofer). Llamarlo otra vez solo actualiza la sesión.
  * - detener(): al desconectarse o cerrar sesión.
  * - estado(): { activo }.
+ * - infoApp(): { version, build } de la APK instalada (desde 1.0.5), para "Sobre la app".
  * - Evento 'ubicacion' ({ latitude, longitude, accuracy, speed }) mientras la página está abierta,
  *   para la lógica del viaje en curso (espera, distancia, etc.).
  */
@@ -123,5 +126,22 @@ public class RastreoChoferPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("activo", RastreoService.corriendo);
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void infoApp(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            PackageInfo info = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+            long build = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    ? info.getLongVersionCode()
+                    : info.versionCode;
+            JSObject ret = new JSObject();
+            ret.put("version", info.versionName);
+            ret.put("build", build);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("No se pudo leer la versión de la app: " + e.getMessage());
+        }
     }
 }
