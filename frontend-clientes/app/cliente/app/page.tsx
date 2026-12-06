@@ -1266,7 +1266,7 @@ export default function ClienteApp() {
     }
     const delayDebounceFn = setTimeout(async () => {
       try {
-        const res = await coordinadorDashboardService.geocode(origen);
+        const res = await clienteService.buscarSugerencias(origen, 'origen');
         if (res.success && res.data) {
           setOrigenSuggestions(res.data);
         }
@@ -1284,7 +1284,7 @@ export default function ClienteApp() {
     }
     const delayDebounceFn = setTimeout(async () => {
       try {
-        const res = await coordinadorDashboardService.geocode(destino);
+        const res = await clienteService.buscarSugerencias(destino, 'destino');
         if (res.success && res.data) {
           setDestinoSuggestions(res.data);
         }
@@ -1320,6 +1320,19 @@ export default function ClienteApp() {
 
     return () => clearTimeout(delayDebounceFn);
   }, [nuevaParadaDireccion, isNuevaParadaSelected, isAddStopModalOpen]);
+
+  // Al tocar una sugerencia: las de Google traen las coordenadas recién ahora (una sola consulta paga)
+  const elegirSugerencia = async (campo: 'origen' | 'destino', s: any) => {
+    if (campo === 'origen') setOrigenSuggestions([]);
+    else setDestinoSuggestions([]);
+    const completa = await clienteService.completarSugerencia(s, campo);
+    if (!completa) {
+      toast.error('No pudimos ubicar esa dirección. Probá con otra o marcala en el mapa.');
+      return;
+    }
+    if (campo === 'origen') handleSelectOrigen(completa);
+    else handleSelectDestino(completa);
+  };
 
   const handleSelectOrigen = (s: any) => {
     setIsOrigenSelected(true);
@@ -2237,7 +2250,7 @@ export default function ClienteApp() {
                         <button
                           type="button"
                           key={idx}
-                          onClick={() => handleSelectOrigen(s)}
+                          onClick={() => elegirSugerencia('origen', s)}
                           className="w-full text-left px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-slate-800 border-b border-gray-100 dark:border-slate-800 last:border-0 flex items-start gap-2.5"
                         >
                           <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />
@@ -2363,7 +2376,7 @@ export default function ClienteApp() {
                       <button
                         type="button"
                         key={idx}
-                        onClick={() => handleSelectDestino(s)}
+                        onClick={() => elegirSugerencia('destino', s)}
                         className="w-full text-left px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-slate-800 border-b border-gray-100 dark:border-slate-800 last:border-0 flex items-start gap-2.5"
                       >
                         <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />

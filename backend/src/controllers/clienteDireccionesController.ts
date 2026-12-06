@@ -124,3 +124,60 @@ export const getDireccionDesdeCoords = async (req: AuthenticatedRequest, res: Re
     return res.status(500).json({ success: false, error: 'No se pudo obtener la dirección' });
   }
 };
+
+const tokenSesionValido = (t: unknown) => (typeof t === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(t) ? t : undefined);
+
+/**
+ * GET /cliente/sugerencias?q=&sesion= : sugerencias mientras el pasajero escribe.
+ * Primero direcciones confirmadas por los autos, después Google Autocomplete (sesión gratuita);
+ * si Google no está disponible, OpenStreetMap. Las de Google vienen sin coordenadas (place_id):
+ * se completan con /cliente/sugerencias/detalle al elegir una.
+ */
+export const getSugerenciasDireccion = async (req: AuthenticatedRequest, res: Response) => {
+  const q = String(req.query.q || '').trim().slice(0, 120);
+  if (q.length < 3) return res.json({ success: true, data: [] });
+  const sesion = tokenSesionValido(req.query.sesion);
+  try {
+    const [{ buscarDireccionesConfirmadas }, { autocompletarGoogle }] = await Promise.all([
+      import('../services/direccionesConfirmadasService'),
+      import('../lib/googleMapsUtils'),
+    ]);
+    const [confirmadas, google] = await Promise.all([
+      buscarDireccionesConfirmadas(q, 3),
+      sesion ? autocompletarGoogle(q, sesion) : Promise.resolve(null),
+    ]);
+    let resto: any[];
+    if (google) {
+      resto = google;
+    } else {
+      const { searchNominatimCached } = await import('./coordinatorDashboardController');
+      resto = await searchNominatimCached(q, 5);
+    }
+    const vistas = new Set(confirmadas.map((c) => normalizarDireccion(c.display_name)));
+    const data = [
+      ...confirmadas,
+      ...(resto || []).filter((r: any) => !vistas.has(normalizarDireccion(r?.display_name || ''))),
+    ].slice(0, 6);
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error('Error en sugerencias de dirección:', error);
+    return res.json({ success: true, data: [] });
+  }
+};
+
+/** GET /cliente/sugerencias/detalle?id=&sesion= : coordenadas de una sugerencia de Google */
+export const getDetalleSugerencia = async (req: AuthenticatedRequest, res: Response) => {
+  const id = String(req.query.id || '');
+  if (!/^[A-Za-z0-9_-]{10,300}$/.test(id)) {
+    return res.status(400).json({ success: false, error: 'Lugar inválido' });
+  }
+  try {
+    const { detallesLugarGoogle } = await import('../lib/googleMapsUtils');
+    const data = await detallesLugarGoogle(id, tokenSesionValido(req.query.sesion));
+    if (!data) return res.status(502).json({ success: false, error: 'No pudimos ubicar esa dirección' });
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error('Error en detalle de sugerencia:', error);
+    return res.status(500).json({ success: false, error: 'No pudimos ubicar esa dirección' });
+  }
+};

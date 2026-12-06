@@ -215,8 +215,9 @@ export async function calcularRutaGoogleRoutes(
       headers: {
         'Content-Type': 'application/json',
         'X-Goog-Api-Key': getGoogleMapsKey(),
-        'X-Goog-FieldMask':
-          'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.travelAdvisory.tollInfo',
+        // Solo campos de la categoría básica (Essentials). Los peajes no se le piden a Google:
+        // se detectan con las cabinas de la zona sobre el recorrido (routingUtils).
+        'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline',
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
@@ -286,6 +287,136 @@ export async function reverseGeocodeGoogle(lat: number, lon: number): Promise<st
     return formatted || null;
   } catch (err: any) {
     registerGoogleError('Geocoding', err?.message || err);
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Autocomplete (New) con sesiones: mientras el pasajero escribe, las consultas son gratis
+// si llevan el mismo sessionToken y la sesión se cierra con un Place Details (Essentials),
+// que es lo único que se cobra. Mucho más barato que Text Search para sugerir direcciones.
+// ---------------------------------------------------------------------------
+
+const AUTOCOMPLETE_TTL_MS = 24 * 60 * 60 * 1000;
+const autocompleteCache = new Map<string, { data: any[]; expiresAt: number }>();
+const detallesCache = new Map<string, { data: any; expiresAt: number }>();
+
+const limpiarTextoGoogle = (t: string) =>
+  String(t || '')
+    .replace(/,\s*Argentina$/i, '')
+    .replace(/,\s*Provincia de Buenos Aires$/i, '')
+    .trim();
+
+function recortarCache(cache: Map<string, any>, max = 3000) {
+  if (cache.size >= max) {
+    const primera = cache.keys().next().value;
+    if (primera !== undefined) cache.delete(primera);
+  }
+}
+
+/**
+ * Sugerencias de Google Autocomplete. Devuelve null si Google no está disponible
+ * (sin clave, en pausa por errores o error), para que el que llama use OpenStreetMap.
+ * Las sugerencias no traen coordenadas: se piden con detallesLugarGoogle al elegir una.
+ */
+export async function autocompletarGoogle(input: string, sessionToken: string): Promise<any[] | null> {
+  if (!hasGoogleMapsKey()) return null;
+  const q = input.trim();
+  const claveCache = q.toLowerCase();
+  const cached = autocompleteCache.get(claveCache);
+  if (cached && cached.expiresAt > Date.now()) return cached.data;
+
+  try {
+    const res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': getGoogleMapsKey(),
+      },
+      body: JSON.stringify({
+        input: q,
+        sessionToken,
+        languageCode: 'es',
+        includedRegionCodes: ['ar'],
+        locationBias: {
+          circle: { center: { latitude: CHIVILCOY_LAT, longitude: CHIVILCOY_LON }, radius: 30000 },
+        },
+      }),
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) {
+      registerGoogleError('Autocomplete', `${res.status} ${(await res.text().catch(() => '')).slice(0, 160)}`);
+      return null;
+    }
+    registerGoogleSuccess();
+    const json = (await res.json()) as any;
+    const data = (Array.isArray(json?.suggestions) ? json.suggestions : [])
+      .map((s: any) => s?.placePrediction)
+      .filter((p: any) => p?.placeId && p?.text?.text)
+      .slice(0, 6)
+      .map((p: any) => ({
+        display_name: limpiarTextoGoogle(p.text.text),
+        place_id: p.placeId,
+        lat: '',
+        lon: '',
+      }));
+    recortarCache(autocompleteCache);
+    autocompleteCache.set(claveCache, { data, expiresAt: Date.now() + AUTOCOMPLETE_TTL_MS });
+    return data;
+  } catch (err: any) {
+    registerGoogleError('Autocomplete', err?.message || err);
+    return null;
+  }
+}
+
+/**
+ * Coordenadas y dirección prolija de una sugerencia elegida (cierra la sesión de Autocomplete).
+ * Solo pide campos de la categoría Essentials.
+ */
+export async function detallesLugarGoogle(
+  placeId: string,
+  sessionToken?: string
+): Promise<{ display_name: string; lat: string; lon: string } | null> {
+  const cached = detallesCache.get(placeId);
+  if (cached && cached.expiresAt > Date.now()) return cached.data;
+  if (!getGoogleMapsKey()) return null;
+
+  try {
+    const params = new URLSearchParams({ languageCode: 'es' });
+    if (sessionToken) params.set('sessionToken', sessionToken);
+    const res = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?${params}`, {
+      headers: {
+        'X-Goog-Api-Key': getGoogleMapsKey(),
+        'X-Goog-FieldMask': 'location,formattedAddress,addressComponents',
+      },
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) {
+      registerGoogleError('Place Details', res.status);
+      return null;
+    }
+    registerGoogleSuccess();
+    const json = (await res.json()) as any;
+    const lat = json?.location?.latitude;
+    const lon = json?.location?.longitude;
+    if (typeof lat !== 'number' || typeof lon !== 'number') return null;
+
+    const comp = (tipo: string) =>
+      (json.addressComponents || []).find((c: any) => Array.isArray(c.types) && c.types.includes(tipo))?.longText || '';
+    const calle = comp('route');
+    const altura = comp('street_number');
+    const ciudad = comp('locality') || comp('administrative_area_level_2');
+    // "Calle 123, Ciudad" sin código postal; si no es una dirección (comercio, plaza) se usa la de Google
+    const display_name = calle
+      ? `${calle}${altura ? ` ${altura}` : ''}${ciudad ? `, ${ciudad}` : ''}`
+      : limpiarTextoGoogle(json.formattedAddress || '');
+
+    const data = { display_name, lat: String(lat), lon: String(lon) };
+    recortarCache(detallesCache);
+    detallesCache.set(placeId, { data, expiresAt: Date.now() + AUTOCOMPLETE_TTL_MS });
+    return data;
+  } catch (err: any) {
+    registerGoogleError('Place Details', err?.message || err);
     return null;
   }
 }

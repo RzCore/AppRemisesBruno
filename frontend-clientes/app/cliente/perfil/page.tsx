@@ -161,6 +161,7 @@ export default function ClientePerfilPage() {
   const [sugerenciasDireccion, setSugerenciasDireccion] = useState<any[]>([]);
   const [buscandoDireccionModal, setBuscandoDireccionModal] = useState(false);
   const [isDireccionModalSelected, setIsDireccionModalSelected] = useState(false);
+  const [coordsDireccionModal, setCoordsDireccionModal] = useState<{ texto: string; lat: number; lon: number } | null>(null);
 
   // Autocompletado para Dirección Principal en Información Personal
   const [sugerenciasDomicilio, setSugerenciasDomicilio] = useState<any[]>([]);
@@ -237,7 +238,7 @@ export default function ClientePerfilPage() {
     setBuscandoDireccionModal(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await clienteService.geocode(direccionForm.trim());
+        const res = await clienteService.buscarSugerencias(direccionForm.trim(), 'perfil');
         if (res.success && Array.isArray(res.data)) {
           setSugerenciasDireccion(res.data.slice(0, 5));
         } else {
@@ -603,13 +604,19 @@ export default function ClientePerfilPage() {
     setGuardandoDireccion(true);
     try {
       let updatedList: DireccionFrecuente[] = [];
+      const coordsElegidas =
+        coordsDireccionModal && coordsDireccionModal.texto === direccionForm
+          ? { latitud: coordsDireccionModal.lat, longitud: coordsDireccionModal.lon }
+          : null;
 
       if (direccionEditando) {
-        // Editar existente
+        // Editar existente: si cambió la dirección, las coordenadas viejas ya no sirven
+        const cambioDireccion = direccionEditando.direccion.trim() !== direccionForm.trim();
         updatedList = direcciones.map((d) =>
           d.id === direccionEditando.id
             ? {
                 ...d,
+                ...(cambioDireccion ? { latitud: coordsElegidas?.latitud, longitud: coordsElegidas?.longitud } : {}),
                 alias: aliasForm.trim(),
                 icono: iconoForm,
                 direccion: direccionForm.trim(),
@@ -622,6 +629,7 @@ export default function ClientePerfilPage() {
         // Crear nueva
         const nuevaDir: DireccionFrecuente = {
           id: Date.now().toString(),
+          ...(coordsElegidas || {}),
           alias: aliasForm.trim(),
           icono: iconoForm,
           direccion: direccionForm.trim(),
@@ -1835,10 +1843,17 @@ export default function ClientePerfilPage() {
                       <button
                         key={idx}
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
                           setDireccionForm(sug.display_name);
                           setIsDireccionModalSelected(true);
                           setSugerenciasDireccion([]);
+                          // Se guardan también las coordenadas, así el lugar queda en el punto exacto
+                          const completa = await clienteService.completarSugerencia(sug, 'perfil');
+                          setCoordsDireccionModal(
+                            completa?.lat && completa?.lon
+                              ? { texto: sug.display_name, lat: parseFloat(completa.lat), lon: parseFloat(completa.lon) }
+                              : null
+                          );
                         }}
                         className="w-full px-3 py-2.5 text-left text-xs text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 flex items-start gap-2 transition-colors"
                       >

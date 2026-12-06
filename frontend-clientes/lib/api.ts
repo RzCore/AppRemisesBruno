@@ -1768,6 +1768,19 @@ export const duenioReportesService = {
 
 // Servicios del cliente
 
+// Sesiones de Google Autocomplete (una por campo): mientras se escribe las consultas son gratis
+// y solo se cobra la consulta final al elegir una sugerencia.
+const sesionesLugares: Record<string, string> = {};
+function tokenSesionLugares(campo: string): string {
+  if (!sesionesLugares[campo]) {
+    sesionesLugares[campo] =
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  }
+  return sesionesLugares[campo];
+}
+
 export const clienteService = {
   // Solicitud de viaje
   solicitarViaje: async (data: SolicitudViajeData): Promise<ApiResponse<ViajeCliente>> => {
@@ -2277,6 +2290,49 @@ export const clienteService = {
     } catch {
       return { success: false, data: null };
     }
+  },
+
+  /**
+   * Sugerencias mientras el pasajero escribe (Google Autocomplete por sesión, o OpenStreetMap).
+   * `campo` separa las sesiones de origen y destino: cada una se cierra al elegir una sugerencia.
+   * Las de Google vienen sin coordenadas: usar completarSugerencia() al elegir.
+   */
+  buscarSugerencias: async (q: string, campo = 'general'): Promise<ApiResponse<any[]>> => {
+    const texto = (q || '').trim();
+    if (texto.length < 3) return { success: true, data: [] };
+    try {
+      const response = await api.get('/cliente/sugerencias', {
+        params: { q: texto, sesion: tokenSesionLugares(campo) },
+        timeout: 6000,
+      });
+      const res = handleApiResponse<any[]>(response);
+      if (res.success && Array.isArray(res.data)) return res;
+    } catch {
+      // El servidor no respondió: se usa la búsqueda común (que tiene respaldo desde el celular)
+    }
+    return clienteService.geocode(texto);
+  },
+
+  /** Devuelve la sugerencia con lat/lon (las de Google las piden al servidor). null si no se pudo. */
+  completarSugerencia: async (s: any, campo = 'general'): Promise<any | null> => {
+    if (!s) return null;
+    if (!s.place_id || (s.lat && s.lon)) return s;
+    try {
+      const response = await api.get('/cliente/sugerencias/detalle', {
+        params: { id: s.place_id, sesion: sesionesLugares[campo] },
+        timeout: 6000,
+      });
+      const res = handleApiResponse<any>(response);
+      // La sesión termina al elegir: la próxima búsqueda de este campo arranca una nueva
+      delete sesionesLugares[campo];
+      if (res.success && res.data?.lat && res.data?.lon) {
+        return { ...s, lat: res.data.lat, lon: res.data.lon };
+      }
+    } catch {}
+    // Respaldo: buscar el texto de la sugerencia con la búsqueda común
+    const alt = await clienteService.geocode(s.display_name).catch(() => null);
+    const primero = alt && alt.success && Array.isArray(alt.data) ? alt.data[0] : null;
+    return primero?.lat && primero?.lon ? { ...s, lat: primero.lat, lon: primero.lon } : null;
   },
 
   /** Da de baja (anonimiza) la cuenta del pasajero. Requiere el PIN actual. */
