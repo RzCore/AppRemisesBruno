@@ -2061,7 +2061,9 @@ export const clienteService = {
     try {
       const response = await api.get('/cliente/geocode', { params: { q: queryString } });
       const res = handleApiResponse<any[]>(response);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+      // El servidor ya prueba Google, Nominatim y Photon: si respondió (aunque sea vacío) se respeta.
+      // El respaldo directo desde el celular queda solo para cuando el servidor no responde.
+      if (res.success && Array.isArray(res.data)) {
         return res;
       }
     } catch {
@@ -2257,13 +2259,20 @@ export const clienteService = {
     }
   },
 
-  /** Dirección confirmada por el GPS de los autos a menos de 30 m del punto (o null). */
-  getDireccionCercana: async (
+  /**
+   * Calle, altura y ciudad de un punto, resuelto en el servidor
+   * (direcciones confirmadas por los autos → Google → OpenStreetMap).
+   * success:false solo si el servidor no respondió.
+   */
+  getDireccionDesdeCoords: async (
     lat: number,
     lon: number
-  ): Promise<ApiResponse<{ direccion: string; latitud: number; longitud: number; confirmaciones: number; distanciaM: number } | null>> => {
+  ): Promise<ApiResponse<{ calle: string; altura: string; ciudad: string; fuente: string } | null>> => {
     try {
-      const response = await api.get('/cliente/direccion-cercana', { params: { lat, lon }, timeout: 3000 });
+      const response = await api.get('/cliente/direccion-desde-coords', {
+        params: { lat: lat.toFixed(6), lon: lon.toFixed(6) },
+        timeout: 9000,
+      });
       return handleApiResponse<any>(response);
     } catch {
       return { success: false, data: null };

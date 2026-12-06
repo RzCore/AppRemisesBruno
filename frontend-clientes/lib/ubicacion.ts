@@ -96,21 +96,18 @@ async function reverso(lat: number, lon: number, zoom: number): Promise<any | nu
   }
 }
 
-/** "Rodríguez Peña 277, Chivilcoy" -> { calle, altura, ciudad } */
-export function partirDireccion(texto: string): DireccionGps | null {
-  const [principal, ...resto] = String(texto || '').split(',');
-  const m = principal.trim().match(/^(.*\S)\s+(\d{1,5})$/);
-  if (!m) return null;
-  return { calle: m[1], altura: m[2], ciudad: resto.join(',').trim() || 'Chivilcoy' };
-}
-
-async function confirmadaCercana(lat: number, lon: number): Promise<DireccionGps | null> {
+async function desdeServidor(lat: number, lon: number): Promise<{ respondio: boolean; dir: DireccionGps | null }> {
   try {
     const { clienteService } = await import('./api');
-    const res = await clienteService.getDireccionCercana(lat, lon);
-    return res.success && res.data ? partirDireccion(res.data.direccion) : null;
+    const res = await clienteService.getDireccionDesdeCoords(lat, lon);
+    if (!res.success) return { respondio: false, dir: null };
+    const d = res.data;
+    return {
+      respondio: true,
+      dir: d && d.calle ? { calle: d.calle, altura: d.altura || '', ciudad: d.ciudad || 'Chivilcoy' } : null,
+    };
   } catch {
-    return null;
+    return { respondio: false, dir: null };
   }
 }
 
@@ -123,13 +120,12 @@ const ciudadDe = (a: any) => a?.city || a?.town || a?.village || a?.municipality
  * zoom 18 = edificio/casa más cercana (aporta la altura, pero puede ser de otra calle).
  */
 export async function direccionDesdeCoords(lat: number, lon: number): Promise<DireccionGps | null> {
-  const [confirmada, calleCercana, casaCercana] = await Promise.all([
-    confirmadaCercana(lat, lon),
-    reverso(lat, lon, 17),
-    reverso(lat, lon, 18),
-  ]);
-  // Una dirección confirmada por los autos en ese mismo punto gana: tiene la altura real
-  if (confirmada) return confirmada;
+  // 1) El servidor: direcciones confirmadas por los autos → Google → OpenStreetMap, con memoria
+  const delServidor = await desdeServidor(lat, lon);
+  if (delServidor.respondio) return delServidor.dir;
+
+  // 2) Último recurso, solo si el servidor no respondió: OpenStreetMap directo desde el celular
+  const [calleCercana, casaCercana] = await Promise.all([reverso(lat, lon, 17), reverso(lat, lon, 18)]);
 
   const aCalle = calleCercana?.address;
   const aCasa = casaCercana?.address;

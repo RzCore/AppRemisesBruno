@@ -105,14 +105,22 @@ export const getDireccionesRecientes = async (req: AuthenticatedRequest, res: Re
   }
 };
 
-/** GET /cliente/direccion-cercana?lat=&lon= : dirección confirmada por los autos a menos de 30 m */
-export const getDireccionCercana = async (req: AuthenticatedRequest, res: Response) => {
+/**
+ * GET /cliente/direccion-desde-coords?lat=&lon= : calle, altura y ciudad de un punto
+ * (GPS del pasajero o pin del mapa). Ver lib/geocodificacionInversa.ts para el orden de consulta.
+ */
+export const getDireccionDesdeCoords = async (req: AuthenticatedRequest, res: Response) => {
   const lat = parseFloat(String(req.query.lat || ''));
   const lon = parseFloat(String(req.query.lon || ''));
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
     return res.status(400).json({ success: false, error: 'Coordenadas inválidas' });
   }
-  const { direccionConfirmadaCercana } = await import('../services/direccionesConfirmadasService');
-  const data = await direccionConfirmadaCercana(lat, lon);
-  return res.json({ success: true, data });
+  try {
+    const { direccionDesdeCoordenadas } = await import('../lib/geocodificacionInversa');
+    const data = await direccionDesdeCoordenadas(lat, lon);
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error('Error en dirección desde coordenadas:', error);
+    return res.status(500).json({ success: false, error: 'No se pudo obtener la dirección' });
+  }
 };

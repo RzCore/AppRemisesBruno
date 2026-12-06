@@ -21,7 +21,7 @@ function getGoogleMapsKey(): string {
   return (process.env.GOOGLE_MAPS_API_KEY || '').trim();
 }
 
-function registerGoogleError(context: string, detail?: any) {
+export function registerGoogleError(context: string, detail?: any) {
   googleConsecutiveErrors++;
   console.warn(`⚠️ Google Maps (${context}) error #${googleConsecutiveErrors}:`, detail || '');
   if (googleConsecutiveErrors >= 4) {
@@ -30,7 +30,7 @@ function registerGoogleError(context: string, detail?: any) {
   }
 }
 
-function registerGoogleSuccess() {
+export function registerGoogleSuccess() {
   googleConsecutiveErrors = 0;
 }
 
