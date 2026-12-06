@@ -30,6 +30,7 @@ import {
   getDeudasPendientesCliente
 } from '../controllers/clienteController';
 import { clienteAccesoController } from '../controllers/clienteAccesoController';
+import { getDireccionCercana, getDireccionesRecientes } from '../controllers/clienteDireccionesController';
 import { authenticateToken, requireRoles } from '../middleware/auth';
 
 const router = express.Router();
@@ -62,6 +63,8 @@ router.post('/viajes/:id/chat', authenticateToken, enviarMensajeChat);
 router.post('/viajes/:id/sos', authenticateToken, enviarAlertaSOS);
 router.patch('/reservas/:id/cancelar', authenticateToken, cancelarReserva);
 router.get('/ubicacion-actual', authenticateToken, getUbicacionActual);
+router.get('/direcciones-recientes', authenticateToken, requireRoles('CLIENTE'), getDireccionesRecientes);
+router.get('/direccion-cercana', authenticateToken, requireRoles('CLIENTE'), getDireccionCercana);
 router.get('/deudas-pendientes', authenticateToken, requireRoles('CLIENTE'), getDeudasPendientesCliente);
 
 // Solo la central: los datos de un cliente por DNI (nombre, teléfono, correo, domicilio) no son públicos

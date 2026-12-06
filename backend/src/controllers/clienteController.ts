@@ -14,6 +14,8 @@ import { calcularRutaAsfaltada } from '../lib/routingUtils';
 import { reverseGeocodeGoogle } from '../lib/googleMapsUtils';
 import { limiteViajeVigente } from '../lib/viajesAsignados';
 import { SELECT_TARIFA_EMPRESA, aplicaTarifaEmpresa, precioEmpresaParaDistancia, tarifasChofer } from '../lib/tarifaEmpresa';
+import { buscarDireccionesConfirmadas } from '../services/direccionesConfirmadasService';
+import { normalizarDireccion } from './clienteDireccionesController';
 
 // Cache y Circuit Breaker para cotizaciones (Blindaje de Carga y Resiliencia QA)
 interface RouteCacheEntry {
@@ -701,8 +703,14 @@ export const geocodeCliente = async (req: Request, res: Response) => {
     if (!q || q.length < 3) {
       return res.json({ success: true, data: [] });
     }
-    const resultados = await searchNominatimCached(q, 5);
-    return res.json({ success: true, data: resultados });
+    // Primero las direcciones confirmadas por el GPS de los autos (tienen la altura exacta)
+    const [confirmadas, resultados] = await Promise.all([
+      buscarDireccionesConfirmadas(q, 3),
+      searchNominatimCached(q, 5),
+    ]);
+    const vistas = new Set(confirmadas.map((c) => normalizarDireccion(c.display_name)));
+    const resto = (resultados || []).filter((r: any) => !vistas.has(normalizarDireccion(r?.display_name || '')));
+    return res.json({ success: true, data: [...confirmadas, ...resto].slice(0, 6) });
   } catch (error) {
     console.error('Error en geocodeCliente:', error);
     return res.json({ success: true, data: [] });

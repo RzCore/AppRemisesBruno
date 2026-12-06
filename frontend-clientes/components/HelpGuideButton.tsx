@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   HelpCircle,
   X,
@@ -89,7 +90,13 @@ export default function HelpGuideButton({ className = '' }: { className?: string
       if (e.key === 'Escape') setOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    // Con la ayuda abierta, la página de atrás no se desplaza
+    const overflowPrevio = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = overflowPrevio;
+    };
   }, [open]);
 
   return (
@@ -97,21 +104,27 @@ export default function HelpGuideButton({ className = '' }: { className?: string
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-xs font-bold transition-colors ${className}`}
+        className={`flex items-center justify-center gap-1.5 h-9 min-w-9 px-2.5 rounded-full bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-700 text-sm font-bold transition-colors ${className}`}
         title="Ayuda: cómo funciona la app"
         aria-label="Abrir guía de ayuda"
       >
-        <HelpCircle className="w-3.5 h-3.5" />
+        <HelpCircle className="w-4 h-4" />
         <span className="hidden sm:inline">Ayuda</span>
       </button>
 
-      {open && (
+      {/* Se dibuja directo en <body>: si quedara dentro del encabezado (que tiene desenfoque de fondo),
+          la ventana se ubicaría respecto del encabezado y no de la pantalla. */}
+      {open && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs"
+          className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm"
+          style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
           onClick={() => setOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cómo usar Remises Bruno"
         >
           <div
-            className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full max-h-[86vh] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col animate-scale-up"
+            className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full max-h-[85dvh] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col animate-slide-up"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -208,7 +221,8 @@ export default function HelpGuideButton({ className = '' }: { className?: string
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

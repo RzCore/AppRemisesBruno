@@ -96,6 +96,24 @@ async function reverso(lat: number, lon: number, zoom: number): Promise<any | nu
   }
 }
 
+/** "Rodríguez Peña 277, Chivilcoy" -> { calle, altura, ciudad } */
+export function partirDireccion(texto: string): DireccionGps | null {
+  const [principal, ...resto] = String(texto || '').split(',');
+  const m = principal.trim().match(/^(.*\S)\s+(\d{1,5})$/);
+  if (!m) return null;
+  return { calle: m[1], altura: m[2], ciudad: resto.join(',').trim() || 'Chivilcoy' };
+}
+
+async function confirmadaCercana(lat: number, lon: number): Promise<DireccionGps | null> {
+  try {
+    const { clienteService } = await import('./api');
+    const res = await clienteService.getDireccionCercana(lat, lon);
+    return res.success && res.data ? partirDireccion(res.data.direccion) : null;
+  } catch {
+    return null;
+  }
+}
+
 const calleDe = (a: any) => a?.road || a?.pedestrian || a?.street || a?.residential || '';
 const ciudadDe = (a: any) => a?.city || a?.town || a?.village || a?.municipality || '';
 
@@ -105,7 +123,13 @@ const ciudadDe = (a: any) => a?.city || a?.town || a?.village || a?.municipality
  * zoom 18 = edificio/casa más cercana (aporta la altura, pero puede ser de otra calle).
  */
 export async function direccionDesdeCoords(lat: number, lon: number): Promise<DireccionGps | null> {
-  const [calleCercana, casaCercana] = await Promise.all([reverso(lat, lon, 17), reverso(lat, lon, 18)]);
+  const [confirmada, calleCercana, casaCercana] = await Promise.all([
+    confirmadaCercana(lat, lon),
+    reverso(lat, lon, 17),
+    reverso(lat, lon, 18),
+  ]);
+  // Una dirección confirmada por los autos en ese mismo punto gana: tiene la altura real
+  if (confirmada) return confirmada;
 
   const aCalle = calleCercana?.address;
   const aCasa = casaCercana?.address;
@@ -120,6 +144,37 @@ export async function direccionDesdeCoords(lat: number, lon: number): Promise<Di
     altura,
     ciudad: ciudadDe(aCalle) || ciudadDe(aCasa) || 'Chivilcoy',
   };
+}
+
+// ---- Última ubicación encontrada ----
+// Al volver a la pantalla de pedir no se vuelve a buscar el GPS si la última lectura es reciente.
+const CLAVE_ULTIMA = 'cliente_ultima_ubicacion';
+const VIGENCIA_MS = 5 * 60 * 1000;
+
+export interface UbicacionGuardada {
+  pos: PosicionPrecisa;
+  dir: DireccionGps | null;
+  texto: string;
+  guardadaEn: number;
+}
+
+export function guardarUltimaUbicacion(pos: PosicionPrecisa, dir: DireccionGps | null, texto: string) {
+  try {
+    const dato: UbicacionGuardada = { pos, dir, texto, guardadaEn: Date.now() };
+    sessionStorage.setItem(CLAVE_ULTIMA, JSON.stringify(dato));
+  } catch {}
+}
+
+export function leerUltimaUbicacion(): UbicacionGuardada | null {
+  try {
+    const raw = sessionStorage.getItem(CLAVE_ULTIMA);
+    if (!raw) return null;
+    const dato = JSON.parse(raw) as UbicacionGuardada;
+    if (!dato?.pos || Date.now() - dato.guardadaEn > VIGENCIA_MS) return null;
+    return dato;
+  } catch {
+    return null;
+  }
 }
 
 export function textoDireccion(d: DireccionGps): string {

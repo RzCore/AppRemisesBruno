@@ -14,6 +14,7 @@ import {
 import { limpiarGpsChofer, procesarActualizacionGpsChofer } from '../lib/socket';
 import { esViajeProgramado, formatearFechaHoraArgentina, limiteViajeVigente } from '../lib/viajesAsignados';
 import { SELECT_TARIFA_EMPRESA, costoEsperaEmpresa, precioEmpresaParaDistancia } from '../lib/tarifaEmpresa';
+import { registrarDireccionConfirmada } from '../services/direccionesConfirmadasService';
 
 // ============================================================================
 // SISTEMA DE TABLAS (COLA FIFO) + DESPACHO POR PROXIMIDAD (A POCAS CUADRAS)
@@ -3209,6 +3210,13 @@ export const choferController = {
         }
       } else if (estado === 'EN_CURSO' || estado === 'COMPLETADO' || estado === 'CANCELADO') {
         viajeEnCaminoAtMap.delete(viaje.id);
+      }
+
+      // Aprender dónde quedan realmente las direcciones: posición del auto al subir el pasajero
+      // (origen) y al terminar (destino). Sin await: no demora la respuesta al chofer.
+      if ((estado === 'EN_CURSO' && viaje.estado !== 'EN_CURSO') || (estado === 'COMPLETADO' && viaje.estado !== 'COMPLETADO')) {
+        const auto = (viajeActualizado as any).vehiculo || (viajeActualizado as any).chofer?.vehiculo;
+        void registrarDireccionConfirmada(viaje, estado === 'EN_CURSO' ? 'origen' : 'destino', auto);
       }
 
       const enCaminoAtMs = resolverEnCaminoAtMs(viajeActualizado);

@@ -29,6 +29,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import SugerenciaTexto from '@/components/SugerenciaDireccion';
+import ListaRecientes, { useDireccionesRecientes, type DireccionReciente } from '@/components/DireccionesRecientes';
 import { obtenerPosicionPrecisa, direccionDesdeCoords, textoDireccion } from '@/lib/ubicacion';
 import type { DireccionFrecuente } from '@/types';
 import Link from 'next/link';
@@ -84,6 +85,8 @@ export default function NuevaReserva() {
   const [paso, setPaso] = useState<1 | 2 | 3 | 4>(1);
   const [avanzando, setAvanzando] = useState(false);
   const [buscandoGps, setBuscandoGps] = useState(false);
+  const { recientes } = useDireccionesRecientes(Boolean(user));
+  const [campoEnfocado, setCampoEnfocado] = useState<'origen' | 'destino' | null>(null);
 
   const cotizacionReservaRef = useRef<CotizacionReservaState | null>(null);
   const socketRef = useRef<Socket | null>(null);
@@ -318,6 +321,29 @@ export default function NuevaReserva() {
     setIsOrigenSelected(true);
     setOrigenSuggestions([]);
     setCotizacionReserva(null);
+  };
+
+  const aplicarReciente = async (campo: 'origen' | 'destino', r: DireccionReciente) => {
+    setCampoEnfocado(null);
+    let lat = r.lat;
+    let lon = r.lon;
+    if (lat === null || lon === null) {
+      try {
+        const res = await coordinadorDashboardService.geocode(r.direccion);
+        if (res.success && res.data && res.data[0]) {
+          lat = parseFloat(res.data[0].lat);
+          lon = parseFloat(res.data[0].lon);
+        }
+      } catch {}
+    }
+    const item = { display_name: r.direccion, lat: String(lat ?? ''), lon: String(lon ?? '') };
+    if (campo === 'origen') {
+      handleSelectOrigen(item);
+      if (lat === null || lon === null) setOrigenCoords(null);
+    } else {
+      handleSelectDestino(item);
+      if (lat === null || lon === null) setDestinoCoords(null);
+    }
   };
 
   const handleSelectDestino = (item: any) => {
@@ -879,6 +905,8 @@ export default function NuevaReserva() {
                     type="text"
                     placeholder="Dirección de salida"
                     value={formData.origen}
+                    onFocus={() => setCampoEnfocado('origen')}
+                    onBlur={() => setCampoEnfocado((c) => (c === 'origen' ? null : c))}
                     onChange={(e) => {
                       setFormData((prev) => ({ ...prev, origen: e.target.value }));
                       setIsOrigenSelected(false);
@@ -887,6 +915,15 @@ export default function NuevaReserva() {
                     }}
                     className={`${inputCls} pl-11`}
                   />
+                  {campoEnfocado === 'origen' &&
+                    origenSuggestions.length === 0 &&
+                    (formData.origen.trim().length < 3 || isOrigenSelected) && (
+                      <ListaRecientes
+                        recientes={recientes}
+                        excluir={formData.destino}
+                        onElegir={(r) => aplicarReciente('origen', r)}
+                      />
+                    )}
                   {origenSuggestions.length > 0 && (
                     <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-xl z-50 max-h-56 overflow-y-auto">
                       {origenSuggestions.map((s, idx) => (
@@ -923,6 +960,8 @@ export default function NuevaReserva() {
                     type="text"
                     placeholder="¿A dónde vas?"
                     value={formData.destino}
+                    onFocus={() => setCampoEnfocado('destino')}
+                    onBlur={() => setCampoEnfocado((c) => (c === 'destino' ? null : c))}
                     onChange={(e) => {
                       setFormData((prev) => ({ ...prev, destino: e.target.value }));
                       setIsDestinoSelected(false);
@@ -931,6 +970,15 @@ export default function NuevaReserva() {
                     }}
                     className={`${inputCls} pl-11`}
                   />
+                  {campoEnfocado === 'destino' &&
+                    destinoSuggestions.length === 0 &&
+                    (formData.destino.trim().length < 3 || isDestinoSelected) && (
+                      <ListaRecientes
+                        recientes={recientes}
+                        excluir={formData.origen}
+                        onElegir={(r) => aplicarReciente('destino', r)}
+                      />
+                    )}
                   {destinoSuggestions.length > 0 && (
                     <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-xl z-50 max-h-56 overflow-y-auto">
                       {destinoSuggestions.map((s, idx) => (

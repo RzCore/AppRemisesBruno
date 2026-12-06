@@ -1082,3 +1082,20 @@ model CotizacionLargaDistancia {
 
 
  
+// Direcciones confirmadas en la calle: cuando el pasajero sube al auto (origen) o el viaje termina
+// (destino), se guarda la posición GPS del auto en ese momento para esa dirección.
+// Sirve para corregir las alturas que el mapa público no tiene (en Chivilcoy faltan muchas).
+// No guarda quién viajó: solo dirección y coordenadas.
+model DireccionConfirmada {
+  id             String   @id @default(cuid())
+  clave          String   @unique // dirección normalizada (sin tildes, minúsculas)
+  direccion      String
+  latitud        Float
+  longitud       Float
+  confirmaciones Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([latitud, longitud])
+  @@map("direcciones_confirmadas")
+}

@@ -51,11 +51,14 @@ import { DireccionFrecuente, ParadaIntermedia } from '@/types';
 import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl } from '@/lib/api';
 import AvisoDeudasPendientes from '@/components/AvisoDeudasPendientes';
 import SugerenciaTexto from '@/components/SugerenciaDireccion';
+import ListaRecientes, { useDireccionesRecientes, type DireccionReciente } from '@/components/DireccionesRecientes';
 import { subscribeToPushNotifications } from '@/lib/pushNotifications';
 import {
   obtenerPosicionPrecisa,
   direccionDesdeCoords,
   textoDireccion,
+  guardarUltimaUbicacion,
+  leerUltimaUbicacion,
   type PosicionPrecisa,
   type DireccionGps,
 } from '@/lib/ubicacion';
@@ -200,6 +203,12 @@ export default function ClienteApp() {
   const [origenGps, setOrigenGps] = useState<DireccionGps | null>(null);
   const [precisionGps, setPrecisionGps] = useState<number | null>(null);
   const [editandoAltura, setEditandoAltura] = useState(false);
+  // Últimas direcciones del pasajero (se muestran al tocar un campo de dirección)
+  const { recientes, recargar: recargarRecientes } = useDireccionesRecientes(Boolean(user));
+  const [campoEnfocado, setCampoEnfocado] = useState<'origen' | 'destino' | null>(null);
+  // Guardar la dirección corregida como lugar frecuente (con el punto GPS exacto)
+  const [eligiendoAliasLugar, setEligiendoAliasLugar] = useState(false);
+  const [guardandoLugar, setGuardandoLugar] = useState(false);
   const gpsAutoIntentadoRef = useRef(false);
 
   // "Repetir viaje" desde Mis Viajes: /cliente/app?repetirOrigen=...&repetirDestino=...
@@ -417,6 +426,40 @@ export default function ClienteApp() {
       const coords = await obtenerCoords();
       if (coords) setDestinoCoords(coords);
       toast.success(`Destino fijado: ${dir.alias}`);
+    }
+  };
+
+  const normDir = (t: string) => String(t || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const origenYaGuardado = direccionesFrecuentesList.some((d) => normDir(d.direccion) === normDir(origen));
+
+  const guardarOrigenComoLugar = async (alias: string, icono: string) => {
+    if (!user?.cliente || !origen.trim() || guardandoLugar) return;
+    setGuardandoLugar(true);
+    try {
+      const nuevo: DireccionFrecuente = {
+        id: Date.now().toString(),
+        alias,
+        icono,
+        direccion: origen.trim(),
+        ...(origenCoords ? { latitud: origenCoords.lat, longitud: origenCoords.lon } : {}),
+      };
+      // "Casa" y "Trabajo" son únicos: si ya existían, se reemplazan por la dirección nueva
+      const reemplaza = alias !== 'Otro' && direccionesFrecuentesList.some((d) => d.alias === alias);
+      const lista = reemplaza
+        ? direccionesFrecuentesList.map((d) => (d.alias === alias ? { ...nuevo, id: d.id } : d))
+        : [...direccionesFrecuentesList.filter((d) => d.id !== 'casa-def'), nuevo];
+      const res = await clienteService.updateProfile({ direccionesFrecuentes: lista });
+      if (res.success) {
+        updateUser({ ...user, cliente: { ...user.cliente, direccionesFrecuentes: lista } });
+        setEligiendoAliasLugar(false);
+        toast.success(reemplaza ? `Actualizamos "${alias}" en tus lugares` : `Guardado en tus lugares como "${alias}"`);
+      } else {
+        toast.error(res.message || 'No pudimos guardar el lugar');
+      }
+    } catch {
+      toast.error('No pudimos guardar el lugar');
+    } finally {
+      setGuardandoLugar(false);
     }
   };
 
@@ -1279,6 +1322,30 @@ export default function ClienteApp() {
     setPresupuesto(null);
   };
 
+  // Elegir una dirección reciente: si el viaje guardó las coordenadas se usan directo
+  const aplicarReciente = async (campo: 'origen' | 'destino', r: DireccionReciente) => {
+    setCampoEnfocado(null);
+    let lat = r.lat;
+    let lon = r.lon;
+    if (lat === null || lon === null) {
+      try {
+        const res = await coordinadorDashboardService.geocode(r.direccion);
+        if (res.success && res.data && res.data[0]) {
+          lat = parseFloat(res.data[0].lat);
+          lon = parseFloat(res.data[0].lon);
+        }
+      } catch {}
+    }
+    const item = { display_name: r.direccion, lat: String(lat ?? ''), lon: String(lon ?? '') };
+    if (campo === 'origen') {
+      handleSelectOrigen(item);
+      if (lat === null || lon === null) setOrigenCoords(null);
+    } else {
+      handleSelectDestino(item);
+      if (lat === null || lon === null) setDestinoCoords(null);
+    }
+  };
+
   const handleSelectDestino = (s: any) => {
     setIsDestinoSelected(true);
     setDestino(s.display_name);
@@ -1415,9 +1482,6 @@ export default function ClienteApp() {
       return;
     }
 
-    setDetectandoGps(true);
-    const toastId = silencioso ? undefined : toast.loading('Buscando tu ubicación…');
-
     const aplicarOrigenGps = (pos: PosicionPrecisa, dir: DireccionGps | null, texto: string) => {
       setOrigen(texto);
       setOrigenCoords({ lat: pos.lat, lon: pos.lon });
@@ -1427,6 +1491,19 @@ export default function ClienteApp() {
       setEditandoOrigen(false);
       setOrigenSuggestions([]);
     };
+
+    // Detección automática al volver a la pantalla: si hay una ubicación reciente, se reutiliza
+    if (silencioso) {
+      const guardada = leerUltimaUbicacion();
+      if (guardada) {
+        aplicarOrigenGps(guardada.pos, guardada.dir, guardada.texto);
+        setEditandoAltura(false);
+        return;
+      }
+    }
+
+    setDetectandoGps(true);
+    const toastId = silencioso ? undefined : toast.loading('Buscando tu ubicación…');
 
     (async () => {
       let pos: PosicionPrecisa;
@@ -1465,6 +1542,7 @@ export default function ClienteApp() {
         if (!texto) texto = 'Tu ubicación actual';
 
         aplicarOrigenGps(pos, dir, texto);
+        guardarUltimaUbicacion(pos, dir, texto);
         // Sin altura, si el pasajero tocó "usar mi ubicación" se abre la corrección directamente.
         // En la detección automática al abrir la app solo se avisa (no se abre el teclado solo).
         setEditandoAltura(Boolean(dir && !dir.altura && !silencioso));
@@ -1642,6 +1720,8 @@ export default function ClienteApp() {
         }
         // Asegurar que el cliente reciba alertas push cuando el auto llegue a la puerta
         subscribeToPushNotifications().catch(() => {});
+        // La dirección recién usada pasa a encabezar las recientes
+        recargarRecientes();
         // Si todavía no dio permiso de notificaciones, el layout le ofrece activarlas ahora (en contexto)
         try {
           localStorage.setItem('cliente_ya_pidio_viaje', '1');
@@ -1931,6 +2011,14 @@ export default function ClienteApp() {
                           const dir = { ...origenGps, altura: e.target.value.replace(/\D/g, '').slice(0, 5) };
                           setOrigenGps(dir);
                           setOrigen(textoDireccion(dir));
+                          // La altura corregida también queda recordada al volver a la pantalla
+                          if (origenCoords) {
+                            guardarUltimaUbicacion(
+                              { lat: origenCoords.lat, lon: origenCoords.lon, precisionM: precisionGps ?? 0 },
+                              dir,
+                              textoDireccion(dir)
+                            );
+                          }
                         }}
                         placeholder="Ej: 277"
                         className="w-20 px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-sm font-bold text-gray-900 dark:text-white text-center focus:outline-none focus:ring-2 focus:ring-primary-500"
@@ -1965,6 +2053,44 @@ export default function ClienteApp() {
                     </div>
                   )
                 )}
+
+                {/* Ofrecer guardar la dirección (ya corregida) como lugar frecuente */}
+                {!detectandoGps &&
+                  !editandoAltura &&
+                  origenGps &&
+                  origenGps.altura &&
+                  origen === textoDireccion(origenGps) &&
+                  !origenYaGuardado &&
+                  (eligiendoAliasLugar ? (
+                    <div className="flex items-center gap-1.5 px-1 animate-fade-in">
+                      <span className="text-xs text-gray-500 dark:text-slate-400 mr-0.5">Guardar como:</span>
+                      {[
+                        { alias: 'Casa', icono: 'home' },
+                        { alias: 'Trabajo', icono: 'briefcase' },
+                        { alias: 'Otro', icono: 'mappin' },
+                      ].map((op) => (
+                        <button
+                          key={op.alias}
+                          type="button"
+                          disabled={guardandoLugar}
+                          onClick={() => guardarOrigenComoLugar(op.alias, op.icono)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-gray-700 dark:text-slate-200 hover:border-primary-500 disabled:opacity-50"
+                        >
+                          {renderIconoDir(op.icono)}
+                          <span>{op.alias}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setEligiendoAliasLugar(true)}
+                      className="inline-flex items-center gap-1.5 px-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline"
+                    >
+                      <Bookmark className="w-3.5 h-3.5" />
+                      <span>Guardar en mis lugares</span>
+                    </button>
+                  ))}
                 </div>
               ) : (
                 <div className="relative z-40">
@@ -1982,6 +2108,8 @@ export default function ClienteApp() {
                           setOrigenCoords(null);
                           setPresupuesto(null);
                         }}
+                        onFocus={() => setCampoEnfocado('origen')}
+                        onBlur={() => setCampoEnfocado((c) => (c === 'origen' ? null : c))}
                         placeholder="¿Dónde te buscamos? (Origen)"
                         className="w-full bg-gray-50 dark:bg-slate-800 border-none rounded-xl p-3 pr-9 text-sm focus:ring-2 focus:ring-primary-500 text-gray-900 dark:text-white font-medium placeholder-gray-500 dark:placeholder-slate-400"
                       />
@@ -1994,6 +2122,15 @@ export default function ClienteApp() {
                       >
                         <Navigation className="w-4 h-4" />
                       </button>
+                      {campoEnfocado === 'origen' &&
+                        origenSuggestions.length === 0 &&
+                        (origen.trim().length < 3 || isOrigenSelected) && (
+                          <ListaRecientes
+                            recientes={recientes}
+                            excluir={destino}
+                            onElegir={(r) => aplicarReciente('origen', r)}
+                          />
+                        )}
                     </div>
                   </div>
 
@@ -2106,10 +2243,12 @@ export default function ClienteApp() {
                   <div className="w-4 h-4 rounded-full flex items-center justify-center shrink-0">
                     <div className="w-2.5 h-2.5 bg-rose-500 rounded-full"></div>
                   </div>
-                  <div className="flex-1">
+                  <div className="flex-1 relative">
                     <input 
                       type="text" 
                       value={destino}
+                      onFocus={() => setCampoEnfocado('destino')}
+                      onBlur={() => setCampoEnfocado((c) => (c === 'destino' ? null : c))}
                       onChange={(e) => {
                         setDestino(e.target.value);
                         setIsDestinoSelected(false);
@@ -2119,6 +2258,15 @@ export default function ClienteApp() {
                       placeholder="¿A dónde vas?"
                       className="w-full bg-gray-100 dark:bg-slate-800 border-none rounded-xl p-3.5 text-base focus:ring-2 focus:ring-primary-500 text-gray-900 dark:text-white font-semibold placeholder-gray-500 dark:placeholder-slate-400"
                     />
+                    {campoEnfocado === 'destino' &&
+                      destinoSuggestions.length === 0 &&
+                      (destino.trim().length < 3 || isDestinoSelected) && (
+                        <ListaRecientes
+                          recientes={recientes}
+                          excluir={origen}
+                          onElegir={(r) => aplicarReciente('destino', r)}
+                        />
+                      )}
                   </div>
                 </div>
 

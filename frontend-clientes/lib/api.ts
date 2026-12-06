@@ -2245,6 +2245,31 @@ export const clienteService = {
     }
   },
 
+  /** Últimas direcciones usadas por el pasajero (armadas desde su historial de viajes). */
+  getDireccionesRecientes: async (): Promise<
+    ApiResponse<Array<{ direccion: string; lat: number | null; lon: number | null; usos: number; ultimoUso: string }>>
+  > => {
+    try {
+      const response = await api.get('/cliente/direcciones-recientes');
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.error || 'No pudimos cargar tus direcciones recientes', data: [] };
+    }
+  },
+
+  /** Dirección confirmada por el GPS de los autos a menos de 30 m del punto (o null). */
+  getDireccionCercana: async (
+    lat: number,
+    lon: number
+  ): Promise<ApiResponse<{ direccion: string; latitud: number; longitud: number; confirmaciones: number; distanciaM: number } | null>> => {
+    try {
+      const response = await api.get('/cliente/direccion-cercana', { params: { lat, lon }, timeout: 3000 });
+      return handleApiResponse<any>(response);
+    } catch {
+      return { success: false, data: null };
+    }
+  },
+
   /** Da de baja (anonimiza) la cuenta del pasajero. Requiere el PIN actual. */
   darDeBajaCuenta: async (pin: string, motivo?: string): Promise<ApiResponse<any>> => {
     try {
