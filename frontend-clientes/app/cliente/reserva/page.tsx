@@ -1,23 +1,36 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppTracking } from '@/hooks/useAppTracking';
 import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl } from '@/lib/api';
 import { subscribeToPushNotifications } from '@/lib/pushNotifications';
 import { io, Socket } from 'socket.io-client';
-import { 
-  Calendar, 
-  MapPin, 
-  Clock, 
-  User, 
-  ArrowLeft, 
-  Loader2, 
-  Navigation, 
+import {
+  Calendar,
+  MapPin,
+  Clock,
+  ArrowLeft,
+  ArrowRight,
+  Loader2,
+  Navigation,
   Repeat,
   Car,
-  Search
+  Search,
+  Users,
+  Home,
+  Briefcase,
+  Dumbbell,
+  Heart,
+  GraduationCap,
+  Check,
+  PawPrint,
+  Accessibility,
+  MessageSquare,
 } from 'lucide-react';
+import SugerenciaTexto from '@/components/SugerenciaDireccion';
+import { obtenerPosicionPrecisa, direccionDesdeCoords, textoDireccion } from '@/lib/ubicacion';
+import type { DireccionFrecuente } from '@/types';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
@@ -67,6 +80,10 @@ export default function NuevaReserva() {
   const [isCalculandoCotizacion, setIsCalculandoCotizacion] = useState(false);
   const [cotizacionReserva, setCotizacionReserva] = useState<CotizacionReservaState | null>(null);
   const [remiseriaIdActiva, setRemiseriaIdActiva] = useState<string | null>(null);
+  // Reserva en pasos: 1 recorrido, 2 cuándo, 3 detalles, 4 confirmar
+  const [paso, setPaso] = useState<1 | 2 | 3 | 4>(1);
+  const [avanzando, setAvanzando] = useState(false);
+  const [buscandoGps, setBuscandoGps] = useState(false);
 
   const cotizacionReservaRef = useRef<CotizacionReservaState | null>(null);
   const socketRef = useRef<Socket | null>(null);
@@ -311,12 +328,12 @@ export default function NuevaReserva() {
     setCotizacionReserva(null);
   };
 
-  const calcularCotizacionReserva = async (silencioso = false) => {
+  const calcularCotizacionReserva = async (silencioso = false): Promise<boolean> => {
     if (!formData.origen.trim() || !formData.destino.trim()) {
       if (!silencioso) {
-        toast.error('Por favor ingresá origen y destino para cotizar');
+        toast.error('Ingresá el origen y el destino');
       }
-      return;
+      return false;
     }
 
     setIsCalculandoCotizacion(true);
@@ -369,6 +386,7 @@ export default function NuevaReserva() {
           cotizacionEstado: requiereCotizacion ? 'PENDIENTE_PRECIO' : null,
           notasCoordinador: null,
         });
+        return true;
       } else if (!silencioso) {
         setCotizacionReserva(null);
         toast.error(
@@ -379,11 +397,12 @@ export default function NuevaReserva() {
       }
     } catch {
       if (!silencioso) {
-        toast.error('Error al cotizar la ruta de la reserva');
+        toast.error('No pudimos calcular el precio. Probá de nuevo.');
       }
     } finally {
       setIsCalculandoCotizacion(false);
     }
+    return false;
   };
 
   useEffect(() => {
@@ -455,84 +474,153 @@ export default function NuevaReserva() {
     return { cerrada: false, mensaje: '' };
   };
 
-  const obtenerUbicacionActual = () => {
-    if (typeof window === 'undefined' || !navigator.geolocation) {
-      toast.error('Geolocalización no soportada por el dispositivo o navegador');
-      return;
-    }
-
-    const toastId = toast.loading('📍 Obteniendo tu ubicación GPS real...');
-
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const { latitude, longitude } = position.coords;
+  const obtenerUbicacionActual = async () => {
+    setBuscandoGps(true);
+    const toastId = toast.loading('Buscando tu ubicación…');
+    try {
+      const pos = await obtenerPosicionPrecisa();
+      const dir = await direccionDesdeCoords(pos.lat, pos.lon);
+      let texto = dir ? textoDireccion(dir) : '';
+      if (!texto) {
         try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&addressdetails=1`,
-            { headers: { 'Accept': 'application/json' } }
-          );
-          const data = await res.json();
-          let direccionFormateada = '';
-
-          if (data?.address) {
-            const road = data.address.road || data.address.pedestrian || data.address.street;
-            const houseNumber = data.address.house_number || '';
-            const city = data.address.city || data.address.town || data.address.village || 'Chivilcoy';
-            if (road) {
-              direccionFormateada = `${road} ${houseNumber}`.trim() + `, ${city}`;
-            } else if (data.display_name) {
-              direccionFormateada = data.display_name.split(',').slice(0, 3).join(',').trim();
-            }
-          }
-
-          if (!direccionFormateada) {
-            try {
-              const bRes = await clienteService.getUbicacionActual(latitude, longitude);
-              if (bRes.success && bRes.data?.direccion) {
-                direccionFormateada = bRes.data.direccion;
-              }
-            } catch (bErr) {
-              console.warn('Backend reverse geocode fallback:', bErr);
-            }
-          }
-
-          if (!direccionFormateada) {
-            direccionFormateada = `Ubicación GPS (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`;
-          }
-
-          setUbicacionActual({ lat: latitude, lng: longitude, direccion: direccionFormateada });
-          setFormData(prev => ({ ...prev, origen: direccionFormateada }));
-          setOrigenCoords({ lat: latitude, lon: longitude });
-          setIsOrigenSelected(true);
-          setOrigenSuggestions([]);
-          setCotizacionReserva(null);
-          toast.success(`📍 Ubicación real obtenida: ${direccionFormateada}`, { id: toastId, duration: 4000 });
-        } catch (error) {
-          console.error('Error al obtener dirección:', error);
-          const fallbackDir = `Ubicación GPS (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`;
-          setUbicacionActual({ lat: latitude, lng: longitude, direccion: fallbackDir });
-          setFormData(prev => ({ ...prev, origen: fallbackDir }));
-          setOrigenCoords({ lat: latitude, lon: longitude });
-          setIsOrigenSelected(true);
-          setOrigenSuggestions([]);
-          setCotizacionReserva(null);
-          toast.success('📍 Ubicación GPS obtenida', { id: toastId });
-        }
-      },
-      (error) => {
-        console.error('Error de geolocalización:', error);
-        if (error.code === error.PERMISSION_DENIED) {
-          toast.error('Permiso de GPS denegado. Habilitá la ubicación en tu navegador o celular.', { id: toastId });
-        } else {
-          toast.error('No se pudo obtener tu ubicación actual', { id: toastId });
-        }
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 0
+          const bRes = await clienteService.getUbicacionActual(pos.lat, pos.lon);
+          if (bRes.success && bRes.data?.direccion) texto = bRes.data.direccion;
+        } catch {}
       }
-    );
+      if (!texto) texto = 'Mi ubicación actual';
+
+      setUbicacionActual({ lat: pos.lat, lng: pos.lon, direccion: texto });
+      setFormData((prev) => ({ ...prev, origen: texto }));
+      setOrigenCoords({ lat: pos.lat, lon: pos.lon });
+      setIsOrigenSelected(true);
+      setOrigenSuggestions([]);
+      setCotizacionReserva(null);
+      toast.success(
+        dir && !dir.altura ? `Estás sobre ${dir.calle}. Si querés, agregá la altura.` : `Origen: ${texto}`,
+        { id: toastId, duration: 4000 }
+      );
+    } catch (error: any) {
+      toast.error(
+        error?.code === 1
+          ? 'No tenemos permiso para ver tu ubicación. Habilitalo en los ajustes del celular o escribí la dirección.'
+          : 'No pudimos encontrar tu ubicación. Escribí la dirección.',
+        { id: toastId, duration: 5000 }
+      );
+    } finally {
+      setBuscandoGps(false);
+    }
+  };
+
+  // Lugares frecuentes del perfil (Casa, Trabajo, etc.)
+  const direccionesFrecuentes: DireccionFrecuente[] = useMemo(() => {
+    const raw = user?.cliente?.direccionesFrecuentes;
+    if (!raw) {
+      return user?.cliente?.direccion
+        ? [{ id: 'casa-def', alias: 'Casa', direccion: user.cliente.direccion, icono: 'home' } as DireccionFrecuente]
+        : [];
+    }
+    try {
+      const lista = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return Array.isArray(lista) ? lista : [];
+    } catch {
+      return [];
+    }
+  }, [user]);
+
+  const iconoFrecuente = (icono?: string) => {
+    const cls = 'w-3.5 h-3.5';
+    switch (icono) {
+      case 'home': return <Home className={`${cls} text-emerald-500`} />;
+      case 'briefcase': return <Briefcase className={`${cls} text-blue-500`} />;
+      case 'dumbbell': return <Dumbbell className={`${cls} text-purple-500`} />;
+      case 'heart': return <Heart className={`${cls} text-rose-500`} />;
+      case 'graduation': return <GraduationCap className={`${cls} text-amber-500`} />;
+      default: return <MapPin className={`${cls} text-primary-500`} />;
+    }
+  };
+
+  // Va al origen si está vacío; si no, al destino
+  const aplicarFrecuente = async (dir: DireccionFrecuente) => {
+    const enOrigen = !formData.origen.trim();
+    let coords =
+      typeof dir.latitud === 'number' && typeof dir.longitud === 'number'
+        ? { lat: dir.latitud, lon: dir.longitud }
+        : null;
+    if (!coords) {
+      try {
+        const res = await coordinadorDashboardService.geocode(dir.direccion);
+        if (res.success && res.data && res.data[0]) {
+          coords = { lat: parseFloat(res.data[0].lat), lon: parseFloat(res.data[0].lon) };
+        }
+      } catch {}
+    }
+    setCotizacionReserva(null);
+    if (enOrigen) {
+      setFormData((prev) => ({ ...prev, origen: dir.direccion }));
+      setOrigenCoords(coords);
+      setIsOrigenSelected(true);
+      setOrigenSuggestions([]);
+    } else {
+      setFormData((prev) => ({ ...prev, destino: dir.direccion }));
+      setDestinoCoords(coords);
+      setIsDestinoSelected(true);
+      setDestinoSuggestions([]);
+    }
+  };
+
+  // ---- Validación por paso ----
+  const validarRecorrido = (): boolean => {
+    if (!formData.origen.trim()) return void toast.error('Ingresá desde dónde salís'), false;
+    if (!formData.destino.trim()) return void toast.error('Ingresá a dónde vas'), false;
+    if (cotizacionReserva?.cotizacionEstado === 'CANCELADA') {
+      toast.error('La cotización fue cancelada. Cambiá el recorrido o volvé a cotizar.');
+      return false;
+    }
+    return true;
+  };
+
+  const validarCuando = (): boolean => {
+    if (!formData.fechaInicio) return void toast.error('Elegí el día del viaje'), false;
+    if (!formData.horaInicio) return void toast.error('Elegí la hora del viaje'), false;
+    const fechaHora = new Date(`${formData.fechaInicio}T${formData.horaInicio}`);
+    if (fechaHora <= new Date()) return void toast.error('El día y la hora tienen que ser a futuro'), false;
+    const cierre = evaluarCierreEnFecha(fechaHora);
+    if (cierre.cerrada) {
+      toast.error(`La agencia está cerrada en ese horario: ${cierre.mensaje}`, { duration: 6000 });
+      return false;
+    }
+    if (formData.tipoReserva === 'periodica') {
+      if (formData.diasSemana.length === 0) return void toast.error('Elegí al menos un día de la semana'), false;
+      if (formData.fechaFin && new Date(formData.fechaFin) <= new Date(formData.fechaInicio)) {
+        toast.error('La fecha de fin tiene que ser posterior al inicio');
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const continuar = async () => {
+    if (paso === 1) {
+      if (!validarRecorrido()) return;
+      // Si escribió las direcciones sin elegirlas de la lista, se calcula el precio antes de seguir
+      if (!cotizacionReserva) {
+        setAvanzando(true);
+        const ok = await calcularCotizacionReserva(false);
+        setAvanzando(false);
+        if (!ok) return;
+      }
+      setPaso(2);
+    } else if (paso === 2) {
+      if (validarCuando()) setPaso(3);
+    } else if (paso === 3) {
+      setPaso(4);
+    }
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const volver = () => {
+    if (paso === 1) router.push('/cliente/app');
+    else setPaso((paso - 1) as 1 | 2 | 3);
   };
 
   const validarFormulario = () => {
@@ -555,20 +643,20 @@ export default function NuevaReserva() {
 
     const fechaHora = new Date(`${formData.fechaInicio}T${formData.horaInicio}`);
     if (fechaHora <= new Date()) {
-      toast.error('La fecha y hora deben ser futuras');
+      toast.error('El día y la hora tienen que ser a futuro');
       return false;
     }
 
     // Validar si cae en horario de fiestas o cierre de la agencia
     const checkCierre = evaluarCierreEnFecha(fechaHora);
     if (checkCierre.cerrada) {
-      toast.error(`⚠️ La agencia permanecerá cerrada en el horario solicitado: ${checkCierre.mensaje}`, { duration: 6000 });
+      toast.error(`La agencia está cerrada en ese horario: ${checkCierre.mensaje}`, { duration: 6000 });
       return false;
     }
 
     if (formData.tipoReserva === 'periodica') {
       if (formData.diasSemana.length === 0) {
-        toast.error('Debes seleccionar al menos un día de la semana');
+        toast.error('Elegí al menos un día de la semana');
         return false;
       }
       if (formData.fechaFin && new Date(formData.fechaFin) <= new Date(formData.fechaInicio)) {
@@ -597,6 +685,9 @@ export default function NuevaReserva() {
   };
 
   const crearReserva = async () => {
+    // Si algo de un paso anterior quedó mal, se vuelve directo a ese paso
+    if (!validarRecorrido()) return void setPaso(1);
+    if (!validarCuando()) return void setPaso(2);
     if (!validarFormulario()) return;
 
     setIsLoading(true);
@@ -625,7 +716,7 @@ export default function NuevaReserva() {
       const res = await clienteService.crearReserva(datosReserva);
 
       if (res.success) {
-        toast.success('Reserva creada exitosamente');
+        toast.success('¡Listo! Tu reserva quedó registrada.');
         router.push('/cliente/viajes');
       } else {
         if (
@@ -640,113 +731,173 @@ export default function NuevaReserva() {
           setCotizacionReserva(null);
           calcularCotizacionReserva(false);
         } else {
-          toast.error(res.message || 'Error al crear reserva');
+          toast.error(res.message || 'No pudimos registrar la reserva. Probá de nuevo.');
         }
       }
     } catch (error) {
-      toast.error('Error al crear reserva');
+      toast.error('No pudimos registrar la reserva. Revisá tu conexión y probá de nuevo.');
     } finally {
       setIsLoading(false);
     }
   };
 
+  // ---- Ayudas de presentación ----
+  const fechaLocal = (dias = 0) => {
+    const d = new Date();
+    d.setDate(d.getDate() + dias);
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${mm}-${dd}`;
+  };
+  const hoy = fechaLocal(0);
+  const manana = fechaLocal(1);
+
+  const fechaLarga = (iso?: string) => {
+    if (!iso) return '';
+    const [y, m, d] = iso.split('-').map(Number);
+    const texto = new Date(y, m - 1, d).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+  };
+
+  const DIAS_CORTOS: Record<string, string> = {
+    LUNES: 'L', MARTES: 'M', MIERCOLES: 'X', JUEVES: 'J', VIERNES: 'V', SABADO: 'S', DOMINGO: 'D',
+  };
+  const DIAS_HABILES = ['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES'];
+
+  const textoDias = () => {
+    const sel = diasSemana.filter((d) => formData.diasSemana.includes(d.value));
+    if (sel.length === 7) return 'Todos los días';
+    if (sel.length === 5 && DIAS_HABILES.every((d) => formData.diasSemana.includes(d))) return 'De lunes a viernes';
+    return sel.map((d) => d.label).join(', ');
+  };
+
+  const vehiculosNecesarios = Math.min(3, Math.ceil(formData.cantidadPasajeros / 4));
+  const esperandoPrecio = Boolean(
+    cotizacionReserva?.requiereCotizacionCoordinador && cotizacionReserva.cotizacionEstado === 'PENDIENTE_PRECIO'
+  );
+
+  const PASOS = ['Recorrido', 'Cuándo', 'Detalles', 'Confirmar'];
+  const inputCls =
+    'w-full px-3.5 py-3 border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 rounded-xl text-base text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent';
+  const tituloCls = 'text-lg font-extrabold text-gray-900 dark:text-white';
+  const etiquetaCls = 'block text-sm font-bold text-gray-700 dark:text-slate-300 mb-2';
+  const opcionCls = (activa: boolean) =>
+    `rounded-xl border-2 transition-all active:scale-[0.98] ${
+      activa
+        ? 'border-primary-500 bg-primary-50 dark:bg-primary-950/40 text-primary-900 dark:text-primary-100'
+        : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 text-gray-700 dark:text-slate-300 hover:border-gray-300 dark:hover:border-slate-600'
+    }`;
+
+  const filaResumen = (
+    icono: React.ReactNode,
+    titulo: string,
+    editarPaso: 1 | 2 | 3,
+    contenido: React.ReactNode
+  ) => (
+    <div className="flex items-start gap-3 py-3 border-b border-gray-100 dark:border-slate-800 last:border-0">
+      <div className="p-2 rounded-xl bg-primary-50 dark:bg-primary-950/50 text-primary-600 dark:text-primary-400 shrink-0">{icono}</div>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-slate-400">{titulo}</p>
+        <div className="text-sm text-gray-900 dark:text-white mt-0.5 space-y-0.5">{contenido}</div>
+      </div>
+      <button
+        type="button"
+        onClick={() => setPaso(editarPaso)}
+        className="text-sm font-bold text-primary-600 dark:text-primary-400 hover:underline shrink-0"
+      >
+        Editar
+      </button>
+    </div>
+  );
+
+  const etiquetaSinMargen = 'text-sm font-bold text-gray-700 dark:text-slate-300';
+
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-slate-100 transition-colors">
-      {/* Header */}
-      <div className="bg-white dark:bg-slate-900 shadow-sm border-b border-gray-200 dark:border-slate-800 transition-colors">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center py-4">
-            <div className="flex items-center space-x-3">
-              <Link 
-                href="/cliente/app"
-                className="p-2 text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </Link>
-              <div>
-                <h1 className="text-xl font-bold text-gray-900 dark:text-white">Nueva Reserva</h1>
-                <p className="text-sm text-gray-600 dark:text-slate-400">Programa tu viaje</p>
-              </div>
-            </div>
-            
-            <div className="flex items-center space-x-2">
-              <Link 
-                href="/cliente/perfil"
-                className="p-2 text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                <User className="h-5 w-5" />
-              </Link>
-            </div>
+    <div className="bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-slate-100 transition-colors pb-6">
+      <div className="max-w-lg mx-auto px-4 pt-4">
+        {/* Encabezado con progreso */}
+        <div className="flex items-center gap-3 mb-3">
+          <button
+            type="button"
+            onClick={volver}
+            aria-label={paso === 1 ? 'Volver al inicio' : 'Paso anterior'}
+            className="p-2 -ml-2 rounded-xl text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl font-extrabold text-gray-900 dark:text-white leading-tight">Nueva reserva</h1>
+            <p className="text-sm text-gray-500 dark:text-slate-400">
+              Paso {paso} de 4 · {PASOS[paso - 1]}
+            </p>
           </div>
         </div>
-      </div>
+        <div className="grid grid-cols-4 gap-1.5 mb-5" aria-hidden="true">
+          {PASOS.map((nombre, i) => (
+            <div
+              key={nombre}
+              className={`h-1.5 rounded-full transition-colors duration-300 ${
+                i < paso ? 'bg-primary-600 dark:bg-primary-400' : 'bg-gray-200 dark:bg-slate-800'
+              }`}
+            />
+          ))}
+        </div>
 
-      {/* Contenido principal */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Banner de Aviso de Horario Especial o Pausa */}
+        {/* Aviso de horario especial o pausa */}
         {!estadoAgencia.abierta && (
-          <div className="mb-6 bg-gradient-to-r from-amber-500/15 via-rose-500/15 to-amber-500/15 border-2 border-amber-500/40 rounded-2xl p-4 text-amber-900 dark:text-amber-200 shadow-sm">
+          <div className="mb-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-300/70 dark:border-amber-800/60 rounded-2xl p-4 text-amber-900 dark:text-amber-200">
             <div className="flex items-start gap-3">
-              <div className="p-2 bg-amber-500 text-white rounded-xl shrink-0 mt-0.5">
-                <Clock className="w-5 h-5" />
-              </div>
-              <div className="space-y-1 flex-1">
-                <h4 className="text-sm font-bold flex items-center gap-2">
-                  <span>Atención: horario especial, la central está en pausa</span>
-                </h4>
-                <p className="text-xs leading-relaxed text-slate-800 dark:text-slate-200 font-medium">
-                  {estadoAgencia.mensaje || 'La agencia permanecerá cerrada por festividades o receso programado.'}
+              <Clock className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
+              <div className="space-y-1">
+                <p className="text-sm font-bold">Horario especial: la central está en pausa</p>
+                <p className="text-sm leading-relaxed">
+                  {estadoAgencia.mensaje || 'La agencia está cerrada por festividades o receso programado.'}
                 </p>
                 {estadoAgencia.reaperturaEstimada && (
-                  <p className="text-xs font-bold text-amber-800 dark:text-amber-300">
-                    🚗 Reapertura estimada: {estadoAgencia.reaperturaEstimada}
-                  </p>
+                  <p className="text-sm font-bold">Reabrimos: {estadoAgencia.reaperturaEstimada}</p>
                 )}
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Podés programar reservas únicamente para fechas y horarios en los que la agencia ya se encuentre operativa.
+                <p className="text-xs text-amber-800 dark:text-amber-300">
+                  Podés reservar para días y horarios en los que la agencia esté atendiendo.
                 </p>
               </div>
             </div>
           </div>
         )}
 
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm p-6 border border-gray-200 dark:border-slate-800 transition-colors">
-          <div className="mb-6">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Crear Nueva Reserva</h2>
-            <p className="text-gray-600 dark:text-slate-400">Programa tu viaje para una fecha y hora específica</p>
-          </div>
+        <div key={paso} className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm p-5 border border-gray-200 dark:border-slate-800 transition-colors animate-fade-in">
+          {/* ============ PASO 1: RECORRIDO ============ */}
+          {paso === 1 && (
+            <div className="space-y-5">
+              <h2 className={tituloCls}>¿De dónde a dónde vas?</h2>
 
-          <div className="space-y-6">
-            {/* Origen y Destino */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
-                  Origen *
-                </label>
+                <label htmlFor="reserva-origen" className={etiquetaCls}>Desde</label>
                 <div className="relative">
+                  <MapPin className="absolute left-3.5 top-3.5 h-5 w-5 text-emerald-500 pointer-events-none" />
                   <input
+                    id="reserva-origen"
                     type="text"
-                    placeholder="¿Desde dónde?"
+                    placeholder="Dirección de salida"
                     value={formData.origen}
                     onChange={(e) => {
-                      setFormData(prev => ({ ...prev, origen: e.target.value }));
+                      setFormData((prev) => ({ ...prev, origen: e.target.value }));
                       setIsOrigenSelected(false);
                       setOrigenCoords(null);
                       setCotizacionReserva(null);
                     }}
-                    className="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500"
+                    className={`${inputCls} pl-11`}
                   />
-                  <MapPin className="absolute left-3 top-3.5 h-5 w-5 text-gray-400 dark:text-slate-500" />
                   {origenSuggestions.length > 0 && (
-                    <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-xl z-50 max-h-48 overflow-y-auto">
+                    <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-xl z-50 max-h-56 overflow-y-auto">
                       {origenSuggestions.map((s, idx) => (
                         <button
                           type="button"
                           key={idx}
                           onClick={() => handleSelectOrigen(s)}
-                          className="w-full text-left p-3 text-xs hover:bg-gray-50 dark:hover:bg-slate-800 border-b border-gray-100 dark:border-slate-800 last:border-0 text-gray-800 dark:text-slate-200 font-medium truncate block"
+                          className="w-full text-left px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-slate-800 border-b border-gray-100 dark:border-slate-800 last:border-0 flex items-start gap-2.5"
                         >
-                          {s.display_name}
+                          <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />
+                          <SugerenciaTexto nombre={s.display_name} />
                         </button>
                       ))}
                     </div>
@@ -755,493 +906,717 @@ export default function NuevaReserva() {
                 <button
                   type="button"
                   onClick={obtenerUbicacionActual}
-                  className="mt-2 text-sm text-blue-600 dark:text-primary-400 hover:text-blue-800 dark:hover:text-primary-300 flex items-center space-x-1"
+                  disabled={buscandoGps}
+                  className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-primary-600 dark:text-primary-400 hover:underline disabled:opacity-60"
                 >
-                  <MapPin className="h-4 w-4" />
-                  <span>Usar ubicación actual</span>
+                  {buscandoGps ? <Loader2 className="h-4 w-4 animate-spin" /> : <Navigation className="h-4 w-4" />}
+                  <span>{buscandoGps ? 'Buscando tu ubicación…' : 'Usar mi ubicación actual'}</span>
                 </button>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
-                  Destino *
-                </label>
+                <label htmlFor="reserva-destino" className={etiquetaCls}>Hasta</label>
                 <div className="relative">
+                  <MapPin className="absolute left-3.5 top-3.5 h-5 w-5 text-rose-500 pointer-events-none" />
                   <input
+                    id="reserva-destino"
                     type="text"
-                    placeholder="¿A dónde?"
+                    placeholder="¿A dónde vas?"
                     value={formData.destino}
                     onChange={(e) => {
-                      setFormData(prev => ({ ...prev, destino: e.target.value }));
+                      setFormData((prev) => ({ ...prev, destino: e.target.value }));
                       setIsDestinoSelected(false);
                       setDestinoCoords(null);
                       setCotizacionReserva(null);
                     }}
-                    className="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500"
+                    className={`${inputCls} pl-11`}
                   />
-                  <Navigation className="absolute left-3 top-3.5 h-5 w-5 text-gray-400 dark:text-slate-500" />
                   {destinoSuggestions.length > 0 && (
-                    <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-xl z-50 max-h-48 overflow-y-auto">
+                    <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-xl z-50 max-h-56 overflow-y-auto">
                       {destinoSuggestions.map((s, idx) => (
                         <button
                           type="button"
                           key={idx}
                           onClick={() => handleSelectDestino(s)}
-                          className="w-full text-left p-3 text-xs hover:bg-gray-50 dark:hover:bg-slate-800 border-b border-gray-100 dark:border-slate-800 last:border-0 text-gray-800 dark:text-slate-200 font-medium truncate block"
+                          className="w-full text-left px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-slate-800 border-b border-gray-100 dark:border-slate-800 last:border-0 flex items-start gap-2.5"
                         >
-                          {s.display_name}
+                          <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />
+                          <SugerenciaTexto nombre={s.display_name} />
                         </button>
                       ))}
                     </div>
                   )}
                 </div>
               </div>
-            </div>
 
-            {/* Cotización de ruta y flujo >= 20 km */}
-            {formData.origen.trim().length >= 3 && formData.destino.trim().length >= 3 && (
-              <div className="space-y-3">
-                {!cotizacionReserva && !isCalculandoCotizacion && (
-                  <button
-                    type="button"
-                    onClick={() => calcularCotizacionReserva(false)}
-                    className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <Search className="h-4 w-4 text-blue-600 dark:text-primary-400" />
-                    <span>Cotizar ruta estimada</span>
-                  </button>
-                )}
-
-                {isCalculandoCotizacion && (
-                  <div className="p-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/60 flex items-center gap-3 text-xs text-gray-700 dark:text-slate-300">
-                    <Loader2 className="h-4 w-4 animate-spin text-blue-600 dark:text-primary-400 shrink-0" />
-                    <span>Calculando distancia y tarifa de la reserva...</span>
-                  </div>
-                )}
-
-                {cotizacionReserva && !isCalculandoCotizacion && (() => {
-                  const vehiculosNec = Math.min(3, Math.ceil(formData.cantidadPasajeros / 4));
-                  const esperandoCotizacionManual = Boolean(
-                    cotizacionReserva.requiereCotizacionCoordinador &&
-                      (typeof cotizacionReserva.precio !== 'number' ||
-                        cotizacionReserva.precio <= 0 ||
-                        cotizacionReserva.cotizacionEstado === 'PENDIENTE_PRECIO')
-                  );
-                  const cotizacionCancelada = Boolean(
-                    cotizacionReserva.requiereCotizacionCoordinador &&
-                      cotizacionReserva.cotizacionEstado === 'CANCELADA'
-                  );
-                  const cotizacionConfirmada = Boolean(
-                    cotizacionReserva.requiereCotizacionCoordinador &&
-                      !esperandoCotizacionManual &&
-                      !cotizacionCancelada &&
-                      typeof cotizacionReserva.precio === 'number' &&
-                      cotizacionReserva.precio > 0
-                  );
-
-                  return (
-                    <div className="p-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 space-y-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="p-2 rounded-xl bg-blue-50 dark:bg-primary-950/60 text-blue-600 dark:text-primary-400 shrink-0">
-                            <Car className="h-5 w-5" />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold text-gray-900 dark:text-white">
-                              {cotizacionReserva.requiereCotizacionCoordinador
-                                ? `🛣️ Reserva de Larga Distancia (${cotizacionReserva.distancia})`
-                                : 'Tarifa estimada de reserva'}
-                            </p>
-                            <p className="text-xs text-gray-500 dark:text-slate-400">
-                              {cotizacionReserva.tiempo} • {cotizacionReserva.distancia}
-                            </p>
-                            {cotizacionReserva.esOrigenRemoto && (
-                              <p className="text-xs font-medium text-amber-600 dark:text-amber-400 mt-0.5">
-                                Incluye traslado desde Chivilcoy
-                              </p>
-                            )}
-                            {cotizacionReserva.tienePeajes && (
-                              <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
-                                🛣️ Este recorrido incluye peajes (se abonan aparte)
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="text-right shrink-0">
-                          {esperandoCotizacionManual ? (
-                            <>
-                              <span className="text-sm font-black text-amber-700 dark:text-amber-300 block">
-                                A confirmar
-                              </span>
-                              <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 block">
-                                Cotizando...
-                              </span>
-                            </>
-                          ) : cotizacionCancelada ? (
-                            <span className="text-sm font-black text-rose-600 dark:text-rose-400 block">
-                              Cancelada
-                            </span>
-                          ) : typeof cotizacionReserva.precio === 'number' && cotizacionReserva.precio > 0 ? (
-                            <>
-                              <span className="text-xl font-black text-gray-900 dark:text-white">
-                                ${(Number(cotizacionReserva.precio) * vehiculosNec).toLocaleString('es-AR')}
-                              </span>
-                              {vehiculosNec > 1 ? (
-                                <span className="text-xs font-bold text-blue-600 dark:text-primary-400 block">
-                                  {vehiculosNec} autos × ${Number(cotizacionReserva.precio).toLocaleString('es-AR')} c/u
-                                </span>
-                              ) : cotizacionConfirmada ? (
-                                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 block">
-                                  ✓ Precio confirmado por coordinación
-                                </span>
-                              ) : (
-                                <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 block">
-                                  Valor estimativo
-                                </span>
-                              )}
-                            </>
-                          ) : null}
-                        </div>
-                      </div>
-
-                      {esperandoCotizacionManual && (
-                        <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl flex items-start gap-3">
-                          <div className="animate-spin rounded-full h-4 w-4 border-2 border-amber-600 border-t-transparent shrink-0 mt-0.5" />
-                          <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
-                            <p className="font-bold">El coordinador está cotizando tu viaje...</p>
-                            <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                              Como es un viaje de 20 km o más, la central confirmará la tarifa exacta. Te avisaremos en pantalla apenas ingrese el importe para que puedas confirmar tu reserva.
-                            </p>
-                          </div>
-                        </div>
-                      )}
-
-                      {cotizacionConfirmada && cotizacionReserva.notasCoordinador && (
-                        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs text-emerald-900 dark:text-emerald-200">
-                          <span className="font-bold">Nota del coordinador:</span> {cotizacionReserva.notasCoordinador}
-                        </div>
-                      )}
-
-                      {cotizacionCancelada && (
-                        <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-xl text-xs text-rose-900 dark:text-rose-200 space-y-2">
-                          <p className="font-bold">Solicitud de cotización cancelada</p>
-                          <p className="text-xs text-rose-800 dark:text-rose-300">
-                            {cotizacionReserva.notasCoordinador || 'La coordinación canceló esta consulta. Podés cambiar la ruta, volver a cotizar o comunicarte a nuestros teléfonos fijos.'}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => calcularCotizacionReserva(false)}
-                            className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors"
-                          >
-                            Volver a cotizar
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-            )}
-
-            {/* Fecha y Hora */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
-                  Fecha de Inicio *
-                </label>
-                <div className="relative">
-                  <input
-                    type="date"
-                    value={formData.fechaInicio}
-                    onChange={(e) => setFormData(prev => ({ ...prev, fechaInicio: e.target.value }))}
-                    className="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
-                  <Calendar className="absolute left-3 top-3.5 h-5 w-5 text-gray-400 dark:text-slate-500" />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
-                  Hora de Inicio *
-                </label>
-                <div className="relative">
-                  <input
-                    type="time"
-                    value={formData.horaInicio}
-                    onChange={(e) => setFormData(prev => ({ ...prev, horaInicio: e.target.value }))}
-                    className="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
-                  <Clock className="absolute left-3 top-3.5 h-5 w-5 text-gray-400 dark:text-slate-500" />
-                </div>
-              </div>
-            </div>
-
-            {/* Tipo de Reserva */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
-                Tipo de Reserva *
-              </label>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <button
-                  type="button"
-                  onClick={() => setFormData(prev => ({ ...prev, tipoReserva: 'unica' }))}
-                  className={`p-4 border-2 rounded-xl text-left transition-colors ${
-                    formData.tipoReserva === 'unica'
-                      ? 'border-blue-500 dark:border-primary-500 bg-blue-50 dark:bg-primary-950/40 text-blue-900 dark:text-primary-200'
-                      : 'border-gray-300 dark:border-slate-700 hover:border-gray-400 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60 text-gray-700 dark:text-slate-300'
-                  }`}
-                >
-                  <Calendar className="h-6 w-6 text-blue-600 dark:text-primary-400 mb-2" />
-                  <h3 className="font-medium text-gray-900 dark:text-white">Reserva Única</h3>
-                  <p className="text-sm text-gray-600 dark:text-slate-400">Para una fecha y hora específica</p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setFormData(prev => ({ ...prev, tipoReserva: 'periodica' }))}
-                  className={`p-4 border-2 rounded-xl text-left transition-colors ${
-                    formData.tipoReserva === 'periodica'
-                      ? 'border-blue-500 dark:border-primary-500 bg-blue-50 dark:bg-primary-950/40 text-blue-900 dark:text-primary-200'
-                      : 'border-gray-300 dark:border-slate-700 hover:border-gray-400 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60 text-gray-700 dark:text-slate-300'
-                  }`}
-                >
-                  <Repeat className="h-6 w-6 text-blue-600 dark:text-primary-400 mb-2" />
-                  <h3 className="font-medium text-gray-900 dark:text-white">Reserva Periódica</h3>
-                  <p className="text-sm text-gray-600 dark:text-slate-400">Se repite en días específicos</p>
-                </button>
-              </div>
-            </div>
-
-            {/* Campos adicionales para reserva periódica */}
-            {formData.tipoReserva === 'periodica' && (
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
-                      Fecha de Fin
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="date"
-                        value={formData.fechaFin || ''}
-                        onChange={(e) => setFormData(prev => ({ ...prev, fechaFin: e.target.value }))}
-                        className="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
-                      <Calendar className="absolute left-3 top-3.5 h-5 w-5 text-gray-400 dark:text-slate-500" />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
-                      Hora de Fin
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="time"
-                        value={formData.horaFin || ''}
-                        onChange={(e) => setFormData(prev => ({ ...prev, horaFin: e.target.value }))}
-                        className="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
-                      <Clock className="absolute left-3 top-3.5 h-5 w-5 text-gray-400 dark:text-slate-500" />
-                    </div>
-                  </div>
-                </div>
-
+              {direccionesFrecuentes.length > 0 && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
-                    Días de la Semana *
-                  </label>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    {diasSemana.map((dia) => (
-                      <label key={dia.value} className="flex items-center space-x-2 p-2 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors">
-                        <input
-                          type="checkbox"
-                          checked={formData.diasSemana.includes(dia.value)}
-                          onChange={() => handleDiaSemanaChange(dia.value)}
-                          className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700"
-                        />
-                        <span className="text-sm text-gray-700 dark:text-slate-300">{dia.label}</span>
-                      </label>
+                  <p className="text-sm font-bold text-gray-500 dark:text-slate-400 mb-2">Tus lugares</p>
+                  <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                    {direccionesFrecuentes.map((dir, idx) => (
+                      <button
+                        key={dir.id || idx}
+                        type="button"
+                        onClick={() => aplicarFrecuente(dir)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 hover:border-primary-500 rounded-xl text-sm font-semibold text-gray-700 dark:text-slate-200 shrink-0 transition-all active:scale-95"
+                      >
+                        {iconoFrecuente(dir.icono)}
+                        <span>{dir.alias}</span>
+                      </button>
                     ))}
                   </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Cantidad de Pasajeros */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300">
-                  ¿Cuántas personas viajan?
-                </label>
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-primary-950/60 text-blue-800 dark:text-primary-200">
-                  {Math.ceil(formData.cantidadPasajeros / 4)}{' '}
-                  {Math.ceil(formData.cantidadPasajeros / 4) === 1 ? 'vehículo' : 'vehículos'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-3 p-3 rounded-xl border-2 border-gray-200 dark:border-slate-700 bg-gray-50/70 dark:bg-slate-800/60">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      cantidadPasajeros: Math.max(1, prev.cantidadPasajeros - 1),
-                    }))
-                  }
-                  disabled={formData.cantidadPasajeros <= 1}
-                  className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-600 text-lg font-black text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors"
-                >
-                  −
-                </button>
-                <div className="text-center">
-                  <div className="text-xl font-black text-gray-900 dark:text-white leading-none">
-                    {formData.cantidadPasajeros}{' '}
-                    <span className="text-xs font-semibold text-gray-500 dark:text-slate-400">
-                      {formData.cantidadPasajeros === 1 ? 'persona' : 'personas'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
-                    {formData.cantidadPasajeros <= 4
-                      ? 'Hasta 4 personas viajan en 1 vehículo'
-                      : formData.cantidadPasajeros <= 8
-                      ? 'De 5 a 8 personas: se enviarán 2 vehículos'
-                      : 'De 9 a 12 personas: se enviarán 3 vehículos (máx.)'}
-                  </p>
+              {/* Cotización de ruta y flujo >= 20 km */}
+              {formData.origen.trim().length >= 3 && formData.destino.trim().length >= 3 && (
+                <div className="space-y-3">
+                  {!cotizacionReserva && !isCalculandoCotizacion && (
+                    <button
+                      type="button"
+                      onClick={() => calcularCotizacionReserva(false)}
+                      className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <Search className="h-4 w-4 text-primary-600 dark:text-primary-400" />
+                      <span>Ver precio estimado</span>
+                    </button>
+                  )}
+
+                  {isCalculandoCotizacion && (
+                    <div className="p-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/60 flex items-center gap-3 text-xs text-gray-700 dark:text-slate-300">
+                      <Loader2 className="h-4 w-4 animate-spin text-primary-600 dark:text-primary-400 shrink-0" />
+                      <span>Calculando el precio…</span>
+                    </div>
+                  )}
+
+                  {cotizacionReserva && !isCalculandoCotizacion && (() => {
+                    const vehiculosNec = Math.min(3, Math.ceil(formData.cantidadPasajeros / 4));
+                    const esperandoCotizacionManual = Boolean(
+                      cotizacionReserva.requiereCotizacionCoordinador &&
+                        (typeof cotizacionReserva.precio !== 'number' ||
+                          cotizacionReserva.precio <= 0 ||
+                          cotizacionReserva.cotizacionEstado === 'PENDIENTE_PRECIO')
+                    );
+                    const cotizacionCancelada = Boolean(
+                      cotizacionReserva.requiereCotizacionCoordinador &&
+                        cotizacionReserva.cotizacionEstado === 'CANCELADA'
+                    );
+                    const cotizacionConfirmada = Boolean(
+                      cotizacionReserva.requiereCotizacionCoordinador &&
+                        !esperandoCotizacionManual &&
+                        !cotizacionCancelada &&
+                        typeof cotizacionReserva.precio === 'number' &&
+                        cotizacionReserva.precio > 0
+                    );
+
+                    return (
+                      <div className="p-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 space-y-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="p-2 rounded-xl bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 shrink-0">
+                              <Car className="h-5 w-5" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-gray-900 dark:text-white">
+                                {cotizacionReserva.requiereCotizacionCoordinador
+                                  ? 'Reserva de larga distancia'
+                                  : 'Precio estimado'}
+                              </p>
+                              <p className="text-xs text-gray-500 dark:text-slate-400">
+                                {cotizacionReserva.tiempo} • {cotizacionReserva.distancia}
+                              </p>
+                              {cotizacionReserva.esOrigenRemoto && (
+                                <p className="text-xs font-medium text-amber-600 dark:text-amber-400 mt-0.5">
+                                  Incluye traslado desde Chivilcoy
+                                </p>
+                              )}
+                              {cotizacionReserva.tienePeajes && (
+                                <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
+                                  Incluye peajes (se pagan aparte)
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="text-right shrink-0">
+                            {esperandoCotizacionManual ? (
+                              <>
+                                <span className="text-sm font-black text-amber-700 dark:text-amber-300 block">
+                                  A confirmar
+                                </span>
+                                <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 block">
+                                  Cotizando...
+                                </span>
+                              </>
+                            ) : cotizacionCancelada ? (
+                              <span className="text-sm font-black text-rose-600 dark:text-rose-400 block">
+                                Cancelada
+                              </span>
+                            ) : typeof cotizacionReserva.precio === 'number' && cotizacionReserva.precio > 0 ? (
+                              <>
+                                <span className="text-xl font-black text-gray-900 dark:text-white">
+                                  ${(Number(cotizacionReserva.precio) * vehiculosNec).toLocaleString('es-AR')}
+                                </span>
+                                {vehiculosNec > 1 ? (
+                                  <span className="text-xs font-bold text-primary-600 dark:text-primary-400 block">
+                                    {vehiculosNec} autos × ${Number(cotizacionReserva.precio).toLocaleString('es-AR')} c/u
+                                  </span>
+                                ) : cotizacionConfirmada ? (
+                                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 block">
+                                    Precio confirmado por la central
+                                  </span>
+                                ) : (
+                                  <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 block">
+                                    Valor estimativo
+                                  </span>
+                                )}
+                              </>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        {esperandoCotizacionManual && (
+                          <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl flex items-start gap-3">
+                            <div className="animate-spin rounded-full h-4 w-4 border-2 border-amber-600 border-t-transparent shrink-0 mt-0.5" />
+                            <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                              <p className="font-bold">La central está calculando el precio…</p>
+                              <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                                Como el viaje es de 20 km o más, la central confirma el precio. Te avisamos acá apenas esté, para que puedas confirmar la reserva.
+                              </p>
+                            </div>
+                          </div>
+                        )}
+
+                        {cotizacionConfirmada && cotizacionReserva.notasCoordinador && (
+                          <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs text-emerald-900 dark:text-emerald-200">
+                            <span className="font-bold">Nota de la central:</span> {cotizacionReserva.notasCoordinador}
+                          </div>
+                        )}
+
+                        {cotizacionCancelada && (
+                          <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-xl text-xs text-rose-900 dark:text-rose-200 space-y-2">
+                            <p className="font-bold">Solicitud de cotización cancelada</p>
+                            <p className="text-xs text-rose-800 dark:text-rose-300">
+                              {cotizacionReserva.notasCoordinador || 'La coordinación canceló esta consulta. Podés cambiar la ruta, volver a cotizar o comunicarte a nuestros teléfonos fijos.'}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => calcularCotizacionReserva(false)}
+                              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors"
+                            >
+                              Volver a cotizar
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      cantidadPasajeros: Math.min(12, prev.cantidadPasajeros + 1),
-                    }))
-                  }
-                  disabled={formData.cantidadPasajeros >= 12}
-                  className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-600 text-lg font-black text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors"
-                >
-                  +
-                </button>
-              </div>
+              )}
             </div>
+          )}
 
-            {/* Preferencia de Chofer */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
-                Preferencia de Chofer
-              </label>
-              <div className="grid grid-cols-3 gap-2.5">
+          {/* ============ PASO 2: CUÁNDO ============ */}
+          {paso === 2 && (
+            <div className="space-y-5">
+              <h2 className={tituloCls}>¿Cuándo viajás?</h2>
+
+              <div className="grid grid-cols-2 gap-2.5">
                 {[
-                  { value: 'INDISTINTO' as const, label: 'Indistinto', icon: '🚕' },
-                  { value: 'FEMENINO' as const, label: 'Chofer mujer', icon: '♀' },
-                  { value: 'MASCULINO' as const, label: 'Chofer hombre', icon: '♂' },
-                ].map((opt) => {
-                  const active = formData.preferenciaSexoChofer === opt.value;
-                  return (
+                  { valor: 'unica' as const, titulo: 'Una vez', detalle: 'Un día y una hora', Icono: Calendar },
+                  { valor: 'periodica' as const, titulo: 'Se repite', detalle: 'Ciertos días de la semana', Icono: Repeat },
+                ].map(({ valor, titulo, detalle, Icono }) => (
+                  <button
+                    key={valor}
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, tipoReserva: valor }))}
+                    className={`${opcionCls(formData.tipoReserva === valor)} p-3.5 text-left`}
+                  >
+                    <Icono className="h-5 w-5 text-primary-600 dark:text-primary-400 mb-1.5" />
+                    <span className="block text-sm font-bold">{titulo}</span>
+                    <span className="block text-xs text-gray-500 dark:text-slate-400">{detalle}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div>
+                <label htmlFor="reserva-fecha" className={etiquetaCls}>
+                  {formData.tipoReserva === 'periodica' ? 'A partir del' : 'Día'}
+                </label>
+                <div className="flex gap-2 mb-2">
+                  {[
+                    { valor: hoy, texto: 'Hoy' },
+                    { valor: manana, texto: 'Mañana' },
+                  ].map(({ valor, texto }) => (
+                    <button
+                      key={texto}
+                      type="button"
+                      onClick={() => setFormData((prev) => ({ ...prev, fechaInicio: valor }))}
+                      className={`${opcionCls(formData.fechaInicio === valor)} px-4 py-2 text-sm font-bold`}
+                    >
+                      {texto}
+                    </button>
+                  ))}
+                </div>
+                <div className="relative">
+                  <Calendar className="absolute left-3.5 top-3.5 h-5 w-5 text-gray-400 pointer-events-none" />
+                  <input
+                    id="reserva-fecha"
+                    type="date"
+                    min={hoy}
+                    value={formData.fechaInicio}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, fechaInicio: e.target.value }))}
+                    className={`${inputCls} pl-11`}
+                  />
+                </div>
+                {formData.fechaInicio && (
+                  <p className="text-sm text-gray-500 dark:text-slate-400 mt-1.5">{fechaLarga(formData.fechaInicio)}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="reserva-hora" className={etiquetaCls}>Hora en que te buscamos</label>
+                <div className="relative">
+                  <Clock className="absolute left-3.5 top-3.5 h-5 w-5 text-gray-400 pointer-events-none" />
+                  <input
+                    id="reserva-hora"
+                    type="time"
+                    value={formData.horaInicio}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, horaInicio: e.target.value }))}
+                    className={`${inputCls} pl-11`}
+                  />
+                </div>
+              </div>
+
+              {formData.tipoReserva === 'periodica' && (
+                <div className="space-y-5 animate-fade-in">
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className={etiquetaSinMargen}>Días</span>
+                      <button
+                        type="button"
+                        onClick={() => setFormData((prev) => ({ ...prev, diasSemana: [...DIAS_HABILES] }))}
+                        className="text-sm font-bold text-primary-600 dark:text-primary-400 hover:underline"
+                      >
+                        Lunes a viernes
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-7 gap-1.5">
+                      {diasSemana.map((dia) => {
+                        const activo = formData.diasSemana.includes(dia.value);
+                        return (
+                          <button
+                            key={dia.value}
+                            type="button"
+                            onClick={() => handleDiaSemanaChange(dia.value)}
+                            aria-pressed={activo}
+                            aria-label={dia.label}
+                            title={dia.label}
+                            className={`aspect-square rounded-xl text-sm font-bold border-2 transition-all active:scale-95 ${
+                              activo
+                                ? 'bg-primary-600 border-primary-600 text-white'
+                                : 'bg-white dark:bg-slate-800/60 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-300'
+                            }`}
+                          >
+                            {DIAS_CORTOS[dia.value]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {formData.diasSemana.length > 0 && (
+                      <p className="text-sm text-gray-500 dark:text-slate-400 mt-1.5">{textoDias()}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label htmlFor="reserva-fin" className={etiquetaCls}>
+                      Hasta el <span className="font-normal text-gray-500 dark:text-slate-400">(opcional)</span>
+                    </label>
+                    <div className="relative">
+                      <Calendar className="absolute left-3.5 top-3.5 h-5 w-5 text-gray-400 pointer-events-none" />
+                      <input
+                        id="reserva-fin"
+                        type="date"
+                        min={formData.fechaInicio || hoy}
+                        value={formData.fechaFin || ''}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, fechaFin: e.target.value }))}
+                        className={`${inputCls} pl-11`}
+                      />
+                    </div>
+                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-1.5">
+                      Si no elegís una fecha, se repite hasta que la canceles.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ============ PASO 3: DETALLES ============ */}
+          {paso === 3 && (
+            <div className="space-y-5">
+              <h2 className={tituloCls}>Detalles del viaje</h2>
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className={etiquetaSinMargen}>¿Cuántas personas viajan?</span>
+                  {vehiculosNecesarios > 1 && (
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950/60 text-primary-800 dark:text-primary-200">
+                      {vehiculosNecesarios} autos
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/60">
+                  <button
+                    type="button"
+                    aria-label="Una persona menos"
+                    onClick={() => setFormData((prev) => ({ ...prev, cantidadPasajeros: Math.max(1, prev.cantidadPasajeros - 1) }))}
+                    disabled={formData.cantidadPasajeros <= 1}
+                    className="w-11 h-11 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-600 text-xl font-black text-gray-700 dark:text-slate-200 disabled:opacity-40 active:scale-95 transition-all"
+                  >
+                    −
+                  </button>
+                  <div className="text-center">
+                    <p className="text-xl font-black text-gray-900 dark:text-white leading-none">
+                      {formData.cantidadPasajeros} {formData.cantidadPasajeros === 1 ? 'persona' : 'personas'}
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                      {formData.cantidadPasajeros <= 4
+                        ? 'Hasta 4 personas viajan en 1 auto'
+                        : `Se envían ${vehiculosNecesarios} autos (hasta 4 por auto)`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Una persona más"
+                    onClick={() => setFormData((prev) => ({ ...prev, cantidadPasajeros: Math.min(12, prev.cantidadPasajeros + 1) }))}
+                    disabled={formData.cantidadPasajeros >= 12}
+                    className="w-11 h-11 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-600 text-xl font-black text-gray-700 dark:text-slate-200 disabled:opacity-40 active:scale-95 transition-all"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <span className={etiquetaCls}>Preferencia de chofer</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { value: 'INDISTINTO' as const, label: 'Indistinto' },
+                    { value: 'FEMENINO' as const, label: 'Mujer' },
+                    { value: 'MASCULINO' as const, label: 'Hombre' },
+                  ].map((opt) => (
                     <button
                       key={opt.value}
                       type="button"
                       onClick={() => setFormData((prev) => ({ ...prev, preferenciaSexoChofer: opt.value }))}
-                      className={`py-2.5 px-3 rounded-xl border-2 text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                        active
-                          ? opt.value === 'FEMENINO'
-                            ? 'border-pink-500 bg-pink-50 dark:bg-pink-950/40 text-pink-800 dark:text-pink-200'
-                            : opt.value === 'MASCULINO'
-                            ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-200'
-                            : 'border-blue-500 bg-blue-50 dark:bg-primary-950/40 text-blue-900 dark:text-primary-200'
-                          : 'border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800/60 text-gray-700 dark:text-slate-300 hover:border-gray-400'
-                      }`}
+                      className={`${opcionCls(formData.preferenciaSexoChofer === opt.value)} py-2.5 text-sm font-bold`}
                     >
-                      <span>{opt.icon}</span>
-                      <span>{opt.label}</span>
+                      {opt.label}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <span className={etiquetaCls}>¿Necesitás avisar algo?</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    aria-pressed={formData.conMascota}
+                    onClick={() => setFormData((prev) => ({ ...prev, conMascota: !prev.conMascota }))}
+                    className={`${opcionCls(formData.conMascota)} py-3 px-3 text-sm font-bold flex items-center justify-center gap-2`}
+                  >
+                    <PawPrint className="w-4 h-4" />
+                    <span>Viajo con mascota</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={formData.conSillaRuedas}
+                    onClick={() => setFormData((prev) => ({ ...prev, conSillaRuedas: !prev.conSillaRuedas }))}
+                    className={`${opcionCls(formData.conSillaRuedas)} py-3 px-3 text-sm font-bold flex items-center justify-center gap-2`}
+                  >
+                    <Accessibility className="w-4 h-4" />
+                    <span>Silla de ruedas</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="reserva-obs" className={etiquetaCls}>
+                  Indicaciones para el chofer <span className="font-normal text-gray-500 dark:text-slate-400">(opcional)</span>
+                </label>
+                <textarea
+                  id="reserva-obs"
+                  rows={3}
+                  placeholder="Ej: portón verde, timbre B, llevo valijas"
+                  value={formData.observaciones}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, observaciones: e.target.value }))}
+                  className={inputCls}
+                />
               </div>
             </div>
+          )}
 
-            {/* Mascota y Silla de ruedas */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
-                ¿Necesitás avisar algo especial?
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setFormData((prev) => ({ ...prev, conMascota: !prev.conMascota }))}
-                  className={`py-3 px-4 rounded-xl border-2 text-xs font-bold transition-all flex items-center justify-center gap-2 ${
-                    formData.conMascota
-                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200'
-                      : 'border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800/60 text-gray-700 dark:text-slate-300 hover:border-gray-400'
-                  }`}
-                >
-                  <span>🐾</span>
-                  <span>Viajo con mascota</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFormData((prev) => ({ ...prev, conSillaRuedas: !prev.conSillaRuedas }))}
-                  className={`py-3 px-4 rounded-xl border-2 text-xs font-bold transition-all flex items-center justify-center gap-2 ${
-                    formData.conSillaRuedas
-                      ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200'
-                      : 'border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800/60 text-gray-700 dark:text-slate-300 hover:border-gray-400'
-                  }`}
-                >
-                  <span>♿</span>
-                  <span>Viajo con silla de ruedas</span>
-                </button>
-              </div>
-            </div>
+          {/* ============ PASO 4: CONFIRMAR ============ */}
+          {paso === 4 && (
+            <div className="space-y-4">
+              <h2 className={tituloCls}>Revisá tu reserva</h2>
 
-            {/* Observaciones */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
-                Observaciones
-              </label>
-              <textarea
-                rows={4}
-                placeholder="Información adicional (opcional)"
-                value={formData.observaciones}
-                onChange={(e) => setFormData(prev => ({ ...prev, observaciones: e.target.value }))}
-                className="w-full px-4 py-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-
-            {/* Botones */}
-            <div className="flex space-x-4 pt-6">
-              <Link
-                href="/cliente/app"
-                className="flex-1 bg-gray-600 dark:bg-slate-800 text-white px-6 py-3 rounded-lg font-medium hover:bg-gray-700 dark:hover:bg-slate-700 transition-colors text-center"
-              >
-                Cancelar
-              </Link>
-              <button
-                onClick={crearReserva}
-                disabled={
-                  isLoading ||
-                  Boolean(
-                    cotizacionReserva?.requiereCotizacionCoordinador &&
-                      cotizacionReserva.cotizacionEstado === 'PENDIENTE_PRECIO'
-                  )
-                }
-                className="flex-1 bg-blue-600 dark:bg-primary-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-blue-700 dark:hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
-              >
-                {isLoading ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                ) : (
-                  <Calendar className="h-5 w-5" />
+              <div>
+                {filaResumen(
+                  <MapPin className="w-4 h-4" />,
+                  'Recorrido',
+                  1,
+                  <>
+                    <p className="flex items-start gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 mt-1.5" />
+                      <span className="font-semibold">{formData.origen}</span>
+                    </p>
+                    <p className="flex items-start gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 mt-1.5" />
+                      <span className="font-semibold">{formData.destino}</span>
+                    </p>
+                  </>
                 )}
-                <span>
-                  {isLoading
-                    ? 'Creando...'
-                    : cotizacionReserva?.requiereCotizacionCoordinador &&
-                        cotizacionReserva.cotizacionEstado === 'PENDIENTE_PRECIO'
-                      ? 'Esperando cotización...'
-                      : 'Crear Reserva'}
-                </span>
-              </button>
+
+                {filaResumen(
+                  formData.tipoReserva === 'periodica' ? <Repeat className="w-4 h-4" /> : <Calendar className="w-4 h-4" />,
+                  'Cuándo',
+                  2,
+                  formData.tipoReserva === 'periodica' ? (
+                    <>
+                      <p className="font-semibold">
+                        {textoDias()} a las {formData.horaInicio} hs
+                      </p>
+                      <p className="text-gray-500 dark:text-slate-400">
+                        Desde el {fechaLarga(formData.fechaInicio).toLowerCase()}
+                        {formData.fechaFin ? ` hasta el ${fechaLarga(formData.fechaFin).toLowerCase()}` : ''}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="font-semibold">
+                      {fechaLarga(formData.fechaInicio)} a las {formData.horaInicio} hs
+                    </p>
+                  )
+                )}
+
+                {filaResumen(
+                  <Users className="w-4 h-4" />,
+                  'Detalles',
+                  3,
+                  <>
+                    <p className="font-semibold">
+                      {[
+                        `${formData.cantidadPasajeros} ${formData.cantidadPasajeros === 1 ? 'persona' : 'personas'}`,
+                        vehiculosNecesarios > 1 ? `${vehiculosNecesarios} autos` : null,
+                        formData.preferenciaSexoChofer === 'FEMENINO'
+                          ? 'Chofer mujer'
+                          : formData.preferenciaSexoChofer === 'MASCULINO'
+                          ? 'Chofer hombre'
+                          : null,
+                        formData.conMascota ? 'Con mascota' : null,
+                        formData.conSillaRuedas ? 'Silla de ruedas' : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                    {formData.observaciones.trim() && (
+                      <p className="text-gray-500 dark:text-slate-400 flex items-start gap-1.5">
+                        <MessageSquare className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>{formData.observaciones.trim()}</span>
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+
+              {/* Cotización de ruta y flujo >= 20 km */}
+              {formData.origen.trim().length >= 3 && formData.destino.trim().length >= 3 && (
+                <div className="space-y-3">
+                  {!cotizacionReserva && !isCalculandoCotizacion && (
+                    <button
+                      type="button"
+                      onClick={() => calcularCotizacionReserva(false)}
+                      className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <Search className="h-4 w-4 text-primary-600 dark:text-primary-400" />
+                      <span>Ver precio estimado</span>
+                    </button>
+                  )}
+
+                  {isCalculandoCotizacion && (
+                    <div className="p-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/60 flex items-center gap-3 text-xs text-gray-700 dark:text-slate-300">
+                      <Loader2 className="h-4 w-4 animate-spin text-primary-600 dark:text-primary-400 shrink-0" />
+                      <span>Calculando el precio…</span>
+                    </div>
+                  )}
+
+                  {cotizacionReserva && !isCalculandoCotizacion && (() => {
+                    const vehiculosNec = Math.min(3, Math.ceil(formData.cantidadPasajeros / 4));
+                    const esperandoCotizacionManual = Boolean(
+                      cotizacionReserva.requiereCotizacionCoordinador &&
+                        (typeof cotizacionReserva.precio !== 'number' ||
+                          cotizacionReserva.precio <= 0 ||
+                          cotizacionReserva.cotizacionEstado === 'PENDIENTE_PRECIO')
+                    );
+                    const cotizacionCancelada = Boolean(
+                      cotizacionReserva.requiereCotizacionCoordinador &&
+                        cotizacionReserva.cotizacionEstado === 'CANCELADA'
+                    );
+                    const cotizacionConfirmada = Boolean(
+                      cotizacionReserva.requiereCotizacionCoordinador &&
+                        !esperandoCotizacionManual &&
+                        !cotizacionCancelada &&
+                        typeof cotizacionReserva.precio === 'number' &&
+                        cotizacionReserva.precio > 0
+                    );
+
+                    return (
+                      <div className="p-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 space-y-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="p-2 rounded-xl bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 shrink-0">
+                              <Car className="h-5 w-5" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-gray-900 dark:text-white">
+                                {cotizacionReserva.requiereCotizacionCoordinador
+                                  ? 'Reserva de larga distancia'
+                                  : 'Precio estimado'}
+                              </p>
+                              <p className="text-xs text-gray-500 dark:text-slate-400">
+                                {cotizacionReserva.tiempo} • {cotizacionReserva.distancia}
+                              </p>
+                              {cotizacionReserva.esOrigenRemoto && (
+                                <p className="text-xs font-medium text-amber-600 dark:text-amber-400 mt-0.5">
+                                  Incluye traslado desde Chivilcoy
+                                </p>
+                              )}
+                              {cotizacionReserva.tienePeajes && (
+                                <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
+                                  Incluye peajes (se pagan aparte)
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="text-right shrink-0">
+                            {esperandoCotizacionManual ? (
+                              <>
+                                <span className="text-sm font-black text-amber-700 dark:text-amber-300 block">
+                                  A confirmar
+                                </span>
+                                <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 block">
+                                  Cotizando...
+                                </span>
+                              </>
+                            ) : cotizacionCancelada ? (
+                              <span className="text-sm font-black text-rose-600 dark:text-rose-400 block">
+                                Cancelada
+                              </span>
+                            ) : typeof cotizacionReserva.precio === 'number' && cotizacionReserva.precio > 0 ? (
+                              <>
+                                <span className="text-xl font-black text-gray-900 dark:text-white">
+                                  ${(Number(cotizacionReserva.precio) * vehiculosNec).toLocaleString('es-AR')}
+                                </span>
+                                {vehiculosNec > 1 ? (
+                                  <span className="text-xs font-bold text-primary-600 dark:text-primary-400 block">
+                                    {vehiculosNec} autos × ${Number(cotizacionReserva.precio).toLocaleString('es-AR')} c/u
+                                  </span>
+                                ) : cotizacionConfirmada ? (
+                                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 block">
+                                    Precio confirmado por la central
+                                  </span>
+                                ) : (
+                                  <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 block">
+                                    Valor estimativo
+                                  </span>
+                                )}
+                              </>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        {esperandoCotizacionManual && (
+                          <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl flex items-start gap-3">
+                            <div className="animate-spin rounded-full h-4 w-4 border-2 border-amber-600 border-t-transparent shrink-0 mt-0.5" />
+                            <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                              <p className="font-bold">La central está calculando el precio…</p>
+                              <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                                Como el viaje es de 20 km o más, la central confirma el precio. Te avisamos acá apenas esté, para que puedas confirmar la reserva.
+                              </p>
+                            </div>
+                          </div>
+                        )}
+
+                        {cotizacionConfirmada && cotizacionReserva.notasCoordinador && (
+                          <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs text-emerald-900 dark:text-emerald-200">
+                            <span className="font-bold">Nota de la central:</span> {cotizacionReserva.notasCoordinador}
+                          </div>
+                        )}
+
+                        {cotizacionCancelada && (
+                          <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-xl text-xs text-rose-900 dark:text-rose-200 space-y-2">
+                            <p className="font-bold">Solicitud de cotización cancelada</p>
+                            <p className="text-xs text-rose-800 dark:text-rose-300">
+                              {cotizacionReserva.notasCoordinador || 'La coordinación canceló esta consulta. Podés cambiar la ruta, volver a cotizar o comunicarte a nuestros teléfonos fijos.'}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => calcularCotizacionReserva(false)}
+                              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors"
+                            >
+                              Volver a cotizar
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
             </div>
-          </div>
+          )}
+        </div>
+
+        {/* Barra de acción fija abajo */}
+        <div
+          className="sticky z-10 -mx-4 px-4 pt-4 pb-1 mt-2 bg-gradient-to-t from-gray-50 via-gray-50 to-gray-50/0 dark:from-slate-950 dark:via-slate-950 dark:to-slate-950/0"
+          style={{ bottom: 'calc(4.25rem + env(safe-area-inset-bottom))' }}
+        >
+          {paso < 4 ? (
+            <button
+              type="button"
+              onClick={continuar}
+              disabled={avanzando || (paso === 1 && isCalculandoCotizacion)}
+              className="w-full py-4 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-base font-bold shadow-lg shadow-primary-600/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-60"
+            >
+              {avanzando || (paso === 1 && isCalculandoCotizacion) ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <span>Calculando precio…</span>
+                </>
+              ) : (
+                <>
+                  <span>Continuar</span>
+                  <ArrowRight className="h-5 w-5" />
+                </>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={crearReserva}
+              disabled={isLoading || esperandoPrecio}
+              className="w-full py-4 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-base font-bold shadow-lg shadow-primary-600/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : esperandoPrecio ? <Clock className="h-5 w-5" /> : <Check className="h-5 w-5" />}
+              <span>
+                {isLoading ? 'Reservando…' : esperandoPrecio ? 'Esperando el precio de la central…' : 'Confirmar reserva'}
+              </span>
+            </button>
+          )}
         </div>
       </div>
     </div>
