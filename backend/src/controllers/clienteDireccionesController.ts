@@ -181,3 +181,88 @@ export const getDetalleSugerencia = async (req: AuthenticatedRequest, res: Respo
     return res.status(500).json({ success: false, error: 'No pudimos ubicar esa dirección' });
   }
 };
+
+// Límite de reportes por pasajero (en memoria): evita que alguien llene la casilla
+const reportesPorUsuario = new Map<string, number[]>();
+const MAX_REPORTES_POR_HORA = 5;
+
+/** POST /cliente/reportar-problema : el pasajero cuenta qué falló; se le manda a RzCore por correo */
+export const reportarProblemaCliente = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ success: false, error: 'Usuario no autenticado' });
+
+    const mensaje = String(req.body?.mensaje || '').trim().slice(0, 2000);
+    if (mensaje.length < 5) {
+      return res.status(400).json({ success: false, error: 'Contanos un poco más qué pasó' });
+    }
+
+    const ahora = Date.now();
+    const recientes = (reportesPorUsuario.get(userId) || []).filter((t) => ahora - t < 60 * 60 * 1000);
+    if (recientes.length >= MAX_REPORTES_POR_HORA) {
+      return res.status(429).json({ success: false, error: 'Ya recibimos varios reportes tuyos. Si es urgente, llamá a la central.' });
+    }
+    reportesPorUsuario.set(userId, [...recientes, ahora]);
+
+    const cliente = await prisma.cliente.findUnique({
+      where: { userId },
+      select: {
+        id: true,
+        nombre: true,
+        apellido: true,
+        telefono: true,
+        dni: true,
+        user: { select: { email: true } },
+        remiseria: { select: { nombreFantasia: true } },
+      },
+    });
+    if (!cliente) return res.status(404).json({ success: false, error: 'Cliente no encontrado' });
+
+    // Último viaje del pasajero (de las últimas 24 h), para saber de qué viaje habla
+    const viaje = await prisma.viaje.findFirst({
+      where: { clienteId: cliente.id, createdAt: { gte: new Date(ahora - 24 * 60 * 60 * 1000) } },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        estado: true,
+        origen: true,
+        destino: true,
+        createdAt: true,
+        chofer: { select: { nombre: true, apellido: true } },
+      },
+    });
+
+    const { sendReporteProblemaCliente } = await import('../lib/mailer');
+    const { esEmailAutogeneradoCliente } = await import('./clienteAccesoController');
+    const email = (cliente as any).user?.email as string | undefined;
+    await sendReporteProblemaCliente({
+      mensaje,
+      cliente: {
+        nombre: `${cliente.nombre} ${cliente.apellido || ''}`.trim(),
+        telefono: cliente.telefono,
+        dni: (cliente as any).dni,
+        // Los correos que genera el sistema (cliente sin correo propio) no sirven para responder
+        email: email && !esEmailAutogeneradoCliente(email) ? email : null,
+      },
+      remiseria: (cliente as any).remiseria?.nombreFantasia || null,
+      pantalla: String(req.body?.pantalla || '').slice(0, 200) || null,
+      dispositivo: String(req.headers['user-agent'] || '').slice(0, 300) || null,
+      viaje: viaje
+        ? {
+            id: viaje.id,
+            estado: viaje.estado,
+            origen: viaje.origen,
+            destino: viaje.destino,
+            fecha: viaje.createdAt.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }),
+            chofer: viaje.chofer ? `${viaje.chofer.nombre} ${viaje.chofer.apellido || ''}`.trim() : null,
+          }
+        : null,
+    });
+
+    // Aunque falle el correo, el reporte queda en los registros del servidor: al pasajero se le confirma igual
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Error recibiendo reporte de problema:', error);
+    return res.status(500).json({ success: false, error: 'No pudimos enviar el reporte. Probá de nuevo.' });
+  }
+};

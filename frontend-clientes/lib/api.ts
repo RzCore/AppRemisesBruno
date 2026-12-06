@@ -2335,6 +2335,19 @@ export const clienteService = {
     return primero?.lat && primero?.lon ? { ...s, lat: primero.lat, lon: primero.lon } : null;
   },
 
+  /** El pasajero cuenta qué falló; le llega por correo a RzCore con sus datos y su último viaje. */
+  reportarProblema: async (mensaje: string, pantalla?: string): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post('/cliente/reportar-problema', { mensaje, pantalla });
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.error || 'No pudimos enviar el reporte. Probá de nuevo.',
+      };
+    }
+  },
+
   /** Da de baja (anonimiza) la cuenta del pasajero. Requiere el PIN actual. */
   darDeBajaCuenta: async (pin: string, motivo?: string): Promise<ApiResponse<any>> => {
     try {

@@ -35,6 +35,7 @@ import {
   getDireccionDesdeCoords,
   getDireccionesRecientes,
   getSugerenciasDireccion,
+  reportarProblemaCliente,
 } from '../controllers/clienteDireccionesController';
 import { authenticateToken, requireRoles } from '../middleware/auth';
 
@@ -72,6 +73,7 @@ router.get('/direcciones-recientes', authenticateToken, requireRoles('CLIENTE'),
 router.get('/direccion-desde-coords', authenticateToken, requireRoles('CLIENTE'), getDireccionDesdeCoords);
 router.get('/sugerencias', authenticateToken, requireRoles('CLIENTE'), getSugerenciasDireccion);
 router.get('/sugerencias/detalle', authenticateToken, requireRoles('CLIENTE'), getDetalleSugerencia);
+router.post('/reportar-problema', authenticateToken, requireRoles('CLIENTE'), reportarProblemaCliente);
 router.get('/deudas-pendientes', authenticateToken, requireRoles('CLIENTE'), getDeudasPendientesCliente);
 
 // Solo la central: los datos de un cliente por DNI (nombre, teléfono, correo, domicilio) no son públicos

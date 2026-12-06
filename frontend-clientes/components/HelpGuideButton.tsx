@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import ReportarProblema from '@/components/ReportarProblema';
 import {
   HelpCircle,
   X,
@@ -83,6 +84,7 @@ const CLIENTE_STEPS: HelpStep[] = [
 export default function HelpGuideButton({ className = '' }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const [expandedIndex, setExpandedIndex] = useState<number | null>(0);
+  const [reportando, setReportando] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -211,7 +213,17 @@ export default function HelpGuideButton({ className = '' }: { className?: string
             </div>
 
             {/* Footer */}
-            <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex justify-end bg-slate-50/50 dark:bg-slate-800/40">
+            <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-800/40">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  setReportando(true);
+                }}
+                className="text-xs font-bold text-slate-600 dark:text-slate-300 hover:underline"
+              >
+                ¿Algo no funciona? Reportalo
+              </button>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -224,6 +236,7 @@ export default function HelpGuideButton({ className = '' }: { className?: string
         </div>,
         document.body
       )}
+      <ReportarProblema abierto={reportando} onCerrar={() => setReportando(false)} />
     </>
   );
 }

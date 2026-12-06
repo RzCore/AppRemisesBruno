@@ -440,3 +440,82 @@ export async function sendClientePinResetCode(to: string, nombre: string, codigo
     throw new Error(`Error al enviar email: ${error.message}`);
   }
 }
+
+export interface ReporteProblemaClienteData {
+  mensaje: string;
+  cliente: { nombre: string; telefono?: string | null; email?: string | null; dni?: string | null };
+  remiseria?: string | null;
+  pantalla?: string | null;
+  dispositivo?: string | null;
+  viaje?: {
+    id: string;
+    estado: string;
+    origen: string;
+    destino: string;
+    fecha: string;
+    chofer?: string | null;
+  } | null;
+}
+
+const escaparHtml = (t: unknown) =>
+  String(t ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+/**
+ * Reporte de un problema enviado por un pasajero desde la app.
+ * Va a contacto@rzcore.dev (se puede cambiar con REPORTES_EMAIL). Si el correo falla,
+ * el reporte queda igual en los registros del servidor.
+ */
+export async function sendReporteProblemaCliente(data: ReporteProblemaClienteData): Promise<boolean> {
+  const destino = (process.env.REPORTES_EMAIL || 'contacto@rzcore.dev').trim();
+  const resumen = `[Reporte pasajero] ${data.cliente.nombre} (${data.cliente.telefono || 's/tel'}): ${data.mensaje}`;
+  console.log(resumen);
+
+  const fila = (k: string, v: unknown) =>
+    v ? `<tr><td style="padding:4px 12px 4px 0;color:#64748b;white-space:nowrap;vertical-align:top">${k}</td><td style="padding:4px 0;color:#0f172a">${escaparHtml(v)}</td></tr>` : '';
+
+  try {
+    const resend = getResendClient();
+    await resend.emails.send({
+      from: getSender(),
+      to: [destino],
+      ...(data.cliente.email ? { replyTo: data.cliente.email } : {}),
+      subject: `Problema reportado por ${data.cliente.nombre}${data.remiseria ? ` — ${data.remiseria}` : ''}`,
+      html: `
+        <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:640px;margin:0 auto;padding:24px">
+          <h2 style="margin:0 0 12px;color:#0f172a;font-size:18px">Problema reportado desde la app de pasajeros</h2>
+          <div style="background:#f1f5f9;border-radius:12px;padding:16px;margin-bottom:16px;color:#0f172a;font-size:15px;line-height:1.5;white-space:pre-wrap">${escaparHtml(data.mensaje)}</div>
+          <table style="font-size:14px;border-collapse:collapse">
+            ${fila('Pasajero', data.cliente.nombre)}
+            ${fila('Teléfono', data.cliente.telefono)}
+            ${fila('Correo', data.cliente.email)}
+            ${fila('DNI', data.cliente.dni)}
+            ${fila('Remisería', data.remiseria)}
+            ${fila('Pantalla', data.pantalla)}
+            ${fila('Celular', data.dispositivo)}
+            ${fila('Fecha', new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }))}
+          </table>
+          ${
+            data.viaje
+              ? `<h3 style="margin:20px 0 6px;color:#0f172a;font-size:15px">Último viaje</h3>
+                 <table style="font-size:14px;border-collapse:collapse">
+                   ${fila('Estado', data.viaje.estado)}
+                   ${fila('Desde', data.viaje.origen)}
+                   ${fila('Hasta', data.viaje.destino)}
+                   ${fila('Pedido', data.viaje.fecha)}
+                   ${fila('Chofer', data.viaje.chofer)}
+                   ${fila('ID', data.viaje.id)}
+                 </table>`
+              : ''
+          }
+        </div>`,
+    });
+    return true;
+  } catch (err) {
+    console.warn('No se pudo enviar el reporte del pasajero por correo. ' + resumen, err);
+    return false;
+  }
+}

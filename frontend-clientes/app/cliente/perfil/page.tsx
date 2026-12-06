@@ -40,7 +40,9 @@ import {
   AlertTriangle,
   ChevronRight,
   LogOut,
+  MessageSquare,
 } from 'lucide-react';
+import ReportarProblema from '@/components/ReportarProblema';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -161,6 +163,7 @@ export default function ClientePerfilPage() {
   const [sugerenciasDireccion, setSugerenciasDireccion] = useState<any[]>([]);
   const [buscandoDireccionModal, setBuscandoDireccionModal] = useState(false);
   const [isDireccionModalSelected, setIsDireccionModalSelected] = useState(false);
+  const [reportandoProblema, setReportandoProblema] = useState(false);
   const [coordsDireccionModal, setCoordsDireccionModal] = useState<{ texto: string; lat: number; lon: number } | null>(null);
 
   // Autocompletado para Dirección Principal en Información Personal
@@ -1508,6 +1511,21 @@ export default function ClientePerfilPage() {
             </div>
             <ChevronRight className="w-4 h-4 text-gray-400" />
           </Link>
+          <button
+            type="button"
+            onClick={() => setReportandoProblema(true)}
+            className="w-full flex items-center gap-3 p-4 text-left hover:bg-gray-50 dark:hover:bg-slate-800/60 transition-colors"
+          >
+            <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
+              <MessageSquare className="w-5 h-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-gray-900 dark:text-white">Reportar un problema</p>
+              <p className="text-xs text-gray-500 dark:text-slate-400">¿Algo no funcionó bien? Contanos y lo revisamos</p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-gray-400" />
+          </button>
+          <ReportarProblema abierto={reportandoProblema} onCerrar={() => setReportandoProblema(false)} />
           <button
             type="button"
             onClick={() => {
