@@ -17,7 +17,7 @@ import {
   Phone,
   Trash2,
   Calendar,
-  Compass,
+
   ArrowLeft,
   ArrowRight,
   Info,
@@ -42,7 +42,10 @@ import {
   ExternalLink,
   Key,
   ShieldCheck,
-  Users
+  Users,
+  Landmark,
+  SlidersHorizontal,
+  ChevronDown
 } from 'lucide-react';
 import { DireccionFrecuente, ParadaIntermedia } from '@/types';
 import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl } from '@/lib/api';
@@ -50,11 +53,45 @@ import AvisoDeudasPendientes from '@/components/AvisoDeudasPendientes';
 import { subscribeToPushNotifications } from '@/lib/pushNotifications';
 import Link from 'next/link';
 
+/**
+ * Muestra una dirección sugerida en dos líneas: "Av. Soárez 150" arriba y "Chivilcoy" abajo.
+ * El servidor la manda como "Lugar, Calle 123, Ciudad" o con el texto completo del mapa.
+ */
+function SugerenciaTexto({ nombre }: { nombre: string }) {
+  const partes = String(nombre || '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p && !/^argentina$/i.test(p) && !/^[A-Z]?\d{4}[A-Z]{0,3}$/i.test(p));
+  let principal = partes.join(', ');
+  let secundaria = '';
+  if (partes.length === 2 || partes.length === 3) {
+    principal = partes.slice(0, -1).join(', ');
+    secundaria = partes[partes.length - 1];
+  } else if (partes.length > 3) {
+    principal = partes.slice(0, 2).join(', ');
+    secundaria = partes.slice(2, 4).join(', ');
+  }
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block text-sm font-semibold text-gray-900 dark:text-slate-100 truncate">{principal}</span>
+      {secundaria && (
+        <span className="block text-xs text-gray-500 dark:text-slate-400 truncate">{secundaria}</span>
+      )}
+    </span>
+  );
+}
+
+// Mapa de la pantalla de inicio (sin SSR: Leaflet necesita el navegador)
+const InicioMapa = dynamic(() => import('@/components/InicioMapa'), {
+  ssr: false,
+  loading: () => <div className="w-full h-full bg-slate-200 dark:bg-slate-900" />,
+});
+
 const ClienteTrackingMap = dynamic(() => import('@/components/ClienteTrackingMap'), {
   ssr: false,
   loading: () => (
     <div className="w-full h-44 bg-slate-100 dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 flex flex-col items-center justify-center text-xs text-gray-500 animate-pulse">
-      Cargando mapa de seguimiento en vivo...
+      Cargando mapa…
     </div>
   ),
 });
@@ -249,6 +286,18 @@ export default function ClienteApp() {
   const [activeViaje, setActiveViaje] = useState<any | null>(null);
   const [estadoViaje, setEstadoViaje] = useState<'IDLE' | 'BUSCANDO' | 'ACEPTADO' | 'EN_CAMINO' | 'EN_CURSO'>('IDLE');
   const [choferLiveCoords, setChoferLiveCoords] = useState<[number, number] | null>(null);
+  // Tiempo estimado de llegada del auto al origen (solo con GPS real del chofer)
+  const [etaLlegada, setEtaLlegada] = useState<{ min: number; cuadras: number } | null>(null);
+  // Mientras se consulta si hay un viaje en curso, no se muestra el formulario de pedido
+  // (evita que al reabrir la app durante un viaje aparezca un instante "¿A dónde vas?")
+  const [cargandoViajeInicial, setCargandoViajeInicial] = useState(true);
+  // Opciones del viaje (pasajeros, preferencia, avisos, indicaciones) plegadas por defecto
+  const [opcionesAbiertas, setOpcionesAbiertas] = useState(false);
+
+  // El tiempo de llegada solo tiene sentido mientras el auto va a buscar al pasajero
+  useEffect(() => {
+    if (estadoViaje !== 'ACEPTADO') setEtaLlegada(null);
+  }, [estadoViaje]);
   const [isRequesting, setIsRequesting] = useState(false);
   const [isCanceling, setIsCanceling] = useState(false);
   const [estadoAgencia, setEstadoAgencia] = useState<{
@@ -964,7 +1013,7 @@ export default function ClienteApp() {
       router.replace('/cliente/login');
       return;
     }
-    buscarViajeActivo();
+    buscarViajeActivo().finally(() => setCargandoViajeInicial(false));
     cargarDisponibilidad();
 
     const refrescarPerfilCliente = async () => {
@@ -1006,12 +1055,13 @@ export default function ClienteApp() {
     window.addEventListener('focus', refrescarPerfilCliente);
     document.addEventListener('visibilitychange', handleFocusRefresh);
 
-    // Disponibilidad de flota cada 12s solo si la pestaña está visible y no está en medio de un viaje
+    // Disponibilidad de flota cada 30s solo si la pestaña está visible y no está en medio de un viaje
+    // (con miles de pasajeros con la app abierta, cada 12s cargaba de más al servidor)
     const dispInterval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       if (activeViajeRef.current) return;
       cargarDisponibilidad();
-    }, 12000);
+    }, 30000);
     return () => {
       clearInterval(dispInterval);
       window.removeEventListener('focus', refrescarPerfilCliente);
@@ -1482,7 +1532,7 @@ export default function ClienteApp() {
     opciones?: { soloImporte?: boolean }
   ) => {
     if (!origen || !destino) {
-      toast.error('Por favor ingresa un origen y un destino');
+      toast.error('Ingresá el origen y el destino del viaje');
       return;
     }
     
@@ -1622,13 +1672,18 @@ export default function ClienteApp() {
         }
         // Asegurar que el cliente reciba alertas push cuando el auto llegue a la puerta
         subscribeToPushNotifications().catch(() => {});
+        // Si todavía no dio permiso de notificaciones, el layout le ofrece activarlas ahora (en contexto)
+        try {
+          localStorage.setItem('cliente_ya_pidio_viaje', '1');
+          window.dispatchEvent(new Event('cliente:viaje-pedido'));
+        } catch {}
         const saludoCumple = (res as any).saludoCumpleanios;
         if (saludoCumple) {
           toast.success(saludoCumple, { duration: 7500, icon: '🎂' });
         } else if (creados.length > 1) {
           toast.success(`Buscando ${creados.length} vehículos para ${cantidadPasajeros} pasajeros...`, { duration: 5000 });
         } else {
-          toast.success('Buscando el auto más cercano...');
+          toast.success('Buscando el auto más cercano…');
         }
       } else {
         toast.error(
@@ -1798,33 +1853,31 @@ export default function ClienteApp() {
   if (!user) return null;
 
   return (
-    <div className="relative flex flex-col min-h-[calc(100vh-8rem)] pb-4 bg-gray-50 dark:bg-slate-950 transition-colors">
+    <div className="relative flex flex-col min-h-[calc(100dvh-8rem)] pb-4 bg-gray-50 dark:bg-slate-950 transition-colors">
       
-      {/* MAPA DE FONDO */}
-      <div className="absolute inset-0 bg-slate-100 dark:bg-slate-950 z-0">
+      {/* Carga inicial: se consulta si hay un viaje en curso antes de mostrar nada */}
+      {cargandoViajeInicial && (
+        <div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-3 py-24 text-slate-500 dark:text-slate-400 animate-fade-in">
+          <div className="w-9 h-9 border-[3px] border-primary-200 dark:border-primary-900 border-t-primary-600 dark:border-t-primary-400 rounded-full animate-spin" />
+          <p className="text-sm font-medium">Cargando…</p>
+        </div>
+      )}
+
+      {/* MAPA REAL (pantalla de pedido): muestra el origen y, al elegirlo, el destino */}
+      {!cargandoViajeInicial && estadoViaje === 'IDLE' && estadoAgencia.abierta && (
         <div
-          className="w-full h-full opacity-35 dark:opacity-20"
-          style={{
-            backgroundImage:
-              'radial-gradient(#94a3b8 1px, transparent 1px), linear-gradient(to right, #e2e8f0 1px, transparent 1px), linear-gradient(to bottom, #e2e8f0 1px, transparent 1px)',
-            backgroundSize: '20px 20px, 80px 80px, 80px 80px'
-          }}
-        ></div>
-        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/90 dark:from-slate-950/70 dark:via-transparent dark:to-slate-950/90"></div>
-        {estadoViaje === 'IDLE' && estadoAgencia.abierta && !presupuesto && !isCalculando && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 p-8 text-center select-none pointer-events-none">
-            <Compass className="w-16 h-16 mb-2 text-slate-300 dark:text-slate-600 animate-pulse" />
-            <h3 className="font-bold text-slate-700 dark:text-slate-200 text-sm">¿A dónde quieres ir hoy?</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mt-1">
-              Ingresa el origen, paradas intermedias si tienes mandados, y el destino
-            </p>
-          </div>
-        )}
-      </div>
+          className={`relative z-0 w-full overflow-hidden transition-[height] duration-300 ${
+            presupuesto ? 'h-[20vh] min-h-[130px]' : 'h-[30vh] min-h-[170px]'
+          } max-h-[320px]`}
+        >
+          <InicioMapa origen={origenCoords} destino={destinoCoords} />
+          <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-gray-50 dark:from-slate-950 to-transparent pointer-events-none z-[500]" />
+        </div>
+      )}
 
       {/* CONTROLES SUPERIORES (Paso 1: Ingreso de dirección — solo se oculta cuando ya hay presupuesto válido) */}
-      {estadoViaje === 'IDLE' && (!estadoAgencia.abierta || !presupuesto) && (
-        <div className="relative z-20 p-4 pb-2 w-full max-w-lg mx-auto">
+      {!cargandoViajeInicial && estadoViaje === 'IDLE' && (!estadoAgencia.abierta || !presupuesto) && (
+        <div className={`relative z-20 p-4 pb-2 w-full max-w-lg mx-auto ${estadoAgencia.abierta ? '-mt-10' : ''}`}>
           {/* Cargos pendientes (cancelación tardía / pasajero ausente) que se cobran en este viaje */}
           <AvisoDeudasPendientes className="mb-3.5 shadow-md" />
 
@@ -1838,9 +1891,9 @@ export default function ClienteApp() {
                 <div className="space-y-1 flex-1">
                   <div className="flex items-center justify-between">
                     <h4 className="font-bold text-xs uppercase tracking-wider text-amber-900 dark:text-amber-200">
-                      Agencia Cerrada Temporalmente
+                      Agencia cerrada
                     </h4>
-                    <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white shadow-xs">
+                    <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-rose-500 text-white shadow-xs">
                       Cerrado
                     </span>
                   </div>
@@ -1848,12 +1901,12 @@ export default function ClienteApp() {
                     {estadoAgencia.mensaje || 'La agencia permanecerá cerrada por festividades.'}
                   </p>
                   {estadoAgencia.reaperturaEstimada && (
-                    <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
-                      🚗 Reapertura estimada: {estadoAgencia.reaperturaEstimada}
+                    <p className="text-xs font-bold text-amber-800 dark:text-amber-300">
+                      Reabrimos: {estadoAgencia.reaperturaEstimada}
                     </p>
                   )}
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400 pt-1">
-                    La carga de viajes se habilitará automáticamente apenas retomemos la atención.
+                  <p className="text-xs text-slate-600 dark:text-slate-400 pt-1">
+                    Vas a poder pedir tu remís apenas volvamos a atender.
                   </p>
                 </div>
               </div>
@@ -1870,14 +1923,14 @@ export default function ClienteApp() {
                 <div className="flex items-center justify-between gap-2 px-3 py-2 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 rounded-xl">
                   <div className="flex items-center gap-2 min-w-0 flex-1">
                     <span className={`w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 ${detectandoGps ? 'animate-ping' : ''}`} />
-                    <span className="text-[11px] font-semibold text-emerald-900 dark:text-emerald-200 truncate">
+                    <span className="text-sm font-semibold text-emerald-900 dark:text-emerald-200 truncate">
                       {detectandoGps ? 'Detectando tu ubicación actual...' : `Desde: ${origen}`}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setEditandoOrigen(true)}
-                    className="text-[11px] font-bold text-primary-600 dark:text-primary-400 hover:underline shrink-0 px-1.5 py-0.5"
+                    className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline shrink-0 px-1.5 py-0.5"
                   >
                     Cambiar
                   </button>
@@ -1905,7 +1958,8 @@ export default function ClienteApp() {
                         type="button"
                         onClick={() => usarUbicacionActual(false)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-primary-600 dark:text-primary-400 hover:text-primary-800 transition-colors p-1"
-                        title="Usar mi ubicación GPS real"
+                        title="Usar mi ubicación actual"
+                        aria-label="Usar mi ubicación actual"
                       >
                         <Navigation className="w-4 h-4" />
                       </button>
@@ -1920,8 +1974,8 @@ export default function ClienteApp() {
                         onClick={() => usarUbicacionActual(false)}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 rounded-xl text-xs font-bold transition-all shadow-2xs active:scale-95"
                       >
-                        <Navigation className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 animate-pulse" />
-                        <span>📍 Usar mi ubicación actual (GPS real)</span>
+                        <Navigation className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span>Usar mi ubicación actual</span>
                       </button>
                     </div>
                   )}
@@ -1935,16 +1989,17 @@ export default function ClienteApp() {
                         className="w-full text-left p-2.5 text-xs bg-emerald-50/70 hover:bg-emerald-100/90 dark:bg-emerald-950/30 dark:hover:bg-emerald-900/50 border-b border-emerald-100 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-bold flex items-center gap-2 transition-colors"
                       >
                         <Navigation className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span>📍 Usar mi ubicación GPS actual en vivo</span>
+                        <span>Usar mi ubicación actual</span>
                       </button>
                       {origenSuggestions.map((s, idx) => (
                         <button
                           type="button"
                           key={idx}
                           onClick={() => handleSelectOrigen(s)}
-                          className="w-full text-left p-3 text-xs hover:bg-gray-50 dark:hover:bg-slate-800 border-b border-gray-100 dark:border-slate-800 last:border-0 text-gray-800 dark:text-slate-200 font-medium truncate block"
+                          className="w-full text-left px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-slate-800 border-b border-gray-100 dark:border-slate-800 last:border-0 flex items-start gap-2.5"
                         >
-                          {s.display_name}
+                          <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />
+                          <SugerenciaTexto nombre={s.display_name} />
                         </button>
                       ))}
                     </div>
@@ -1965,7 +2020,7 @@ export default function ClienteApp() {
                         type="text"
                         value={parada.direccion}
                         onChange={(e) => handleParadaChange(idx, e.target.value)}
-                        placeholder={`Parada intermedia #${idx + 1} (Ej: Farmacia, Banco)`}
+                        placeholder={`Parada ${idx + 1} (ej: farmacia, banco)`}
                         className="w-full bg-amber-50/50 dark:bg-slate-800/80 border border-amber-200/60 dark:border-amber-900/40 rounded-xl p-2.5 text-xs focus:ring-1 focus:ring-amber-500 text-gray-900 dark:text-white font-medium"
                       />
                       {parada.suggestions && parada.suggestions.length > 0 && (
@@ -1975,9 +2030,10 @@ export default function ClienteApp() {
                               type="button"
                               key={sIdx}
                               onClick={() => handleSelectParada(idx, sug)}
-                              className="w-full text-left p-2.5 text-xs hover:bg-gray-50 dark:hover:bg-slate-800 border-b border-gray-100 last:border-0 truncate block text-slate-800 dark:text-slate-200"
+                              className="w-full text-left px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-slate-800 border-b border-gray-100 dark:border-slate-800 last:border-0 flex items-start gap-2.5"
                             >
-                              {sug.display_name}
+                              <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />
+                              <SugerenciaTexto nombre={sug.display_name} />
                             </button>
                           ))}
                         </div>
@@ -1987,7 +2043,8 @@ export default function ClienteApp() {
                       type="button"
                       onClick={() => handleEliminarParada(idx)}
                       className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors"
-                      title="Eliminar parada"
+                      title="Quitar parada"
+                      aria-label="Quitar parada"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -2003,10 +2060,10 @@ export default function ClienteApp() {
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400 hover:text-amber-700 transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Agregar parada intermedia</span>
+                  <span>Agregar parada</span>
                 </button>
                 {paradas.length > 0 && (
-                  <span className="text-[11px] text-slate-400">{paradas.length}/3 paradas</span>
+                  <span className="text-xs text-slate-400">{paradas.length}/3 paradas</span>
                 )}
               </div>
 
@@ -2042,49 +2099,20 @@ export default function ClienteApp() {
                         type="button"
                         key={idx}
                         onClick={() => handleSelectDestino(s)}
-                        className="w-full text-left p-3 text-xs hover:bg-gray-50 dark:hover:bg-slate-800 border-b border-gray-100 dark:border-slate-800 last:border-0 text-gray-800 dark:text-slate-200 font-medium truncate block"
+                        className="w-full text-left px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-slate-800 border-b border-gray-100 dark:border-slate-800 last:border-0 flex items-start gap-2.5"
                       >
-                        {s.display_name}
+                        <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />
+                        <SugerenciaTexto nombre={s.display_name} />
                       </button>
                     ))}
                   </div>
                 )}
               </div>
 
-              {/* Botón explícito para cotizar (útil si el pasajero escribió la dirección sin tocar la lista) */}
-              {origen.trim().length >= 3 && destino.trim().length >= 3 && (
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => calcularPrecio()}
-                    disabled={isCalculando}
-                    className="w-full py-3 px-4 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-primary-500/20 active:scale-95 transition-all"
-                  >
-                    {isCalculando ? (
-                      <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
-                        <span>Calculando ruta y precio...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Search className="w-4 h-4" />
-                        <span>Cotizar viaje</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </>
-                    )}
-                  </button>
-                  {(!isOrigenSelected || !isDestinoSelected) && (
-                    <p className="text-[10px] text-center text-slate-400 dark:text-slate-500 mt-1.5">
-                      Tip: elegí una dirección de las sugerencias para mayor precisión, o tocá <strong>Cotizar viaje</strong>.
-                    </p>
-                  )}
-                </div>
-              )}
-
               {/* Lugares Frecuentes */}
               {direccionesFrecuentesList.length > 0 && (
                 <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-gray-500 dark:text-slate-400 mb-1.5 px-0.5">
+                  <div className="flex items-center justify-between text-xs font-bold text-gray-500 dark:text-slate-400 mb-1.5 px-0.5">
                     <span className="flex items-center gap-1">
                       <Bookmark className="w-3 h-3 text-primary-500" />
                       Tus lugares frecuentes:
@@ -2109,6 +2137,37 @@ export default function ClienteApp() {
                 </div>
               )}
 
+              {/* Botón explícito para cotizar (útil si el pasajero escribió la dirección sin tocar la lista) */}
+              {origen.trim().length >= 3 && destino.trim().length >= 3 && (
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => calcularPrecio()}
+                    disabled={isCalculando}
+                    className="w-full py-3 px-4 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-primary-500/20 active:scale-95 transition-all"
+                  >
+                    {isCalculando ? (
+                      <>
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+                        <span>Calculando precio…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Search className="w-4 h-4" />
+                        <span>Ver precio</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
+                  </button>
+                  {(!isOrigenSelected || !isDestinoSelected) && (
+                    <p className="text-xs text-center text-slate-400 dark:text-slate-500 mt-1.5">
+                      Para más precisión, elegí la dirección de la lista.
+                    </p>
+                  )}
+                </div>
+              )}
+
+
             </div>
           </div>
 
@@ -2125,7 +2184,7 @@ export default function ClienteApp() {
                 <p className="text-xs font-extrabold text-gray-900 dark:text-white">
                   Reservar para más tarde
                 </p>
-                <p className="text-[11px] text-gray-500 dark:text-slate-400 truncate">
+                <p className="text-xs text-gray-500 dark:text-slate-400 truncate">
                   Programá un viaje único o periódico con fecha y hora
                 </p>
               </div>
@@ -2148,12 +2207,10 @@ export default function ClienteApp() {
                     </span>
                     <div>
                       <p className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
-                        {disponibilidad.autosDisponibles === 1
-                          ? '1 auto disponible ahora'
-                          : `${disponibilidad.autosDisponibles} autos disponibles ahora`}
+                        Hay autos disponibles ahora
                       </p>
-                      <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
-                        Conductores activos en línea para asignarte de inmediato
+                      <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                        Te asignamos uno apenas pidas
                       </p>
                     </div>
                   </div>
@@ -2172,21 +2229,19 @@ export default function ClienteApp() {
                       </span>
                       <div>
                         <p className="text-xs font-bold text-amber-950 dark:text-amber-200">
-                          {disponibilidad.todosOcupados
-                            ? 'Todos los vehículos están ocupados en este momento'
-                            : 'No hay vehículos libres en línea en este instante'}
+                          Hay mucha demanda en este momento
                         </p>
-                        <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5">
+                        <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5">
                           {disponibilidad.todosOcupados
-                            ? `Hay ${disponibilidad.autosEnViaje} autos realizando viajes. Tu pedido será asignado apenas se libere una unidad.`
-                            : 'Puedes solicitar tu viaje igualmente y el coordinador en base te asignará una unidad.'}
+                            ? 'Podés pedir igual: te asignamos el primer auto que se libere.'
+                            : 'Podés pedir tu viaje igual: la central te asigna el primer auto que se libere.'}
                         </p>
                       </div>
                     </div>
 
                     {disponibilidad.todosOcupados && disponibilidad.demoraMin && disponibilidad.demoraMax && (
                       <div className="bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/60 rounded-xl px-3 py-1.5 text-right shrink-0 shadow-xs">
-                        <span className="block text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
+                        <span className="block text-xs font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
                           Demora aprox.
                         </span>
                         <span className="text-xs font-extrabold text-amber-950 dark:text-amber-200 flex items-center justify-end gap-1">
@@ -2206,7 +2261,11 @@ export default function ClienteApp() {
       )}
 
       {/* ÁREA INFERIOR / PASO 2 (Confirmación de Viaje o Estado del Viaje) */}
-      <div className={`${estadoViaje === 'IDLE' ? 'relative pt-3' : 'mt-auto'} z-10 w-full max-w-lg mx-auto px-4 pb-4 animate-slide-up`}>
+      <div
+        className={`${
+          estadoViaje === 'IDLE' ? `relative ${presupuesto && estadoAgencia.abierta ? '-mt-10' : 'pt-3'}` : 'mt-auto pt-4'
+        } z-10 w-full max-w-lg mx-auto px-4 pb-4 animate-slide-up`}
+      >
         
         {/* Caso 2: Calculando (solo al recalcular desde Paso 2; en Paso 1 el spinner va en el botón) */}
         {isCalculando && presupuesto && estadoAgencia.abierta && (
@@ -2242,9 +2301,9 @@ export default function ClienteApp() {
           );
 
           return (
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-200/80 dark:border-slate-800 overflow-hidden transition-colors">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-200/80 dark:border-slate-800 transition-colors">
             {/* Cabecera compacta con botón Volver + Resumen de Ruta */}
-            <div className="bg-slate-50 dark:bg-slate-800/70 px-4 py-3 border-b border-gray-100 dark:border-slate-800 space-y-2">
+            <div className="bg-slate-50 dark:bg-slate-800/70 rounded-t-2xl px-4 py-3 border-b border-gray-100 dark:border-slate-800 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
@@ -2256,7 +2315,7 @@ export default function ClienteApp() {
                 </button>
                 {disponibilidad && (
                   <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
                       disponibilidad.hayAutosDisponibles
                         ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
                         : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60'
@@ -2268,8 +2327,10 @@ export default function ClienteApp() {
                       }`}
                     />
                     {disponibilidad.hayAutosDisponibles
-                      ? `${disponibilidad.autosDisponibles} ${disponibilidad.autosDisponibles === 1 ? 'auto libre' : 'autos libres'}`
-                      : 'Alta demanda'}
+                      ? disponibilidad.demoraMin && disponibilidad.demoraMax
+                        ? `Sale en ${disponibilidad.demoraMin}–${disponibilidad.demoraMax} min`
+                        : 'Autos disponibles'
+                      : 'Mucha demanda'}
                   </span>
                 )}
               </div>
@@ -2280,10 +2341,12 @@ export default function ClienteApp() {
                   <span className="font-semibold text-gray-800 dark:text-slate-100 truncate">{origen}</span>
                 </div>
                 {paradas.filter((p) => p.direccion.trim()).length > 0 && (
-                  <div className="flex items-center gap-2 text-[11px] text-amber-700 dark:text-amber-400 pl-0.5">
+                  <div className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400 pl-0.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
                     <span className="font-semibold">
-                      +{paradas.filter((p) => p.direccion.trim()).length} parada(s) intermedia(s)
+                      {paradas.filter((p) => p.direccion.trim()).length === 1
+                        ? '+1 parada'
+                        : `+${paradas.filter((p) => p.direccion.trim()).length} paradas`}
                     </span>
                   </div>
                 )}
@@ -2304,21 +2367,21 @@ export default function ClienteApp() {
                   <div>
                     <h3 className="font-bold text-gray-900 dark:text-white text-sm">
                       {presupuesto.requiereCotizacionCoordinador
-                        ? `🛣️ Viaje de Larga Distancia (${presupuesto.distancia})`
-                        : 'Remís de la Agencia'}
+                        ? 'Viaje de larga distancia'
+                        : 'Remís'}
                     </h3>
                     <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
                       <Clock className="w-3.5 h-3.5" />
                       {presupuesto.tiempo} • {presupuesto.distancia}
                     </p>
                     {presupuesto.esOrigenRemoto && (
-                      <p className="text-[10px] font-medium text-amber-600 dark:text-amber-400 mt-0.5">
+                      <p className="text-xs font-medium text-amber-600 dark:text-amber-400 mt-0.5">
                         Incluye traslado desde Chivilcoy
                       </p>
                     )}
                     {presupuesto.tienePeajes && (
-                      <p className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
-                        🛣️ Este recorrido incluye peajes (se abonan aparte)
+                      <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
+                        Incluye peajes (se pagan aparte)
                       </p>
                     )}
                   </div>
@@ -2329,7 +2392,7 @@ export default function ClienteApp() {
                       <span className="text-sm font-black text-amber-700 dark:text-amber-300 block">
                         A confirmar
                       </span>
-                      <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 block">
+                      <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 block">
                         Cotizando...
                       </span>
                     </>
@@ -2347,17 +2410,17 @@ export default function ClienteApp() {
                         ${(Number(presupuesto.precio) * cantidadVehiculosNecesarios).toLocaleString('es-AR')}
                       </span>
                       {cantidadVehiculosNecesarios > 1 ? (
-                        <span className="text-[10px] font-bold text-primary-600 dark:text-primary-400 block">
+                        <span className="text-xs font-bold text-primary-600 dark:text-primary-400 block">
                           {cantidadVehiculosNecesarios} autos × ${Number(presupuesto.precio).toLocaleString('es-AR')} c/u
                         </span>
                       ) : cotizacionConfirmada ? (
-                        <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 block">
-                          ✓ Precio confirmado por coordinación
+                        <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 block">
+                          Precio confirmado por la central
                         </span>
                       ) : metodoPago === 'CUENTA_CORRIENTE' && (presupuesto.esTarifaDiferenciada || user?.cliente?.tipoTarifa === 'PERSONALIZADA') ? (
-                        <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 block">⭐ Tarifa Especial Cta. Cte.</span>
+                        <span className="text-xs font-bold text-amber-600 dark:text-amber-400 block">Tarifa especial</span>
                       ) : (
-                        <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 block" title="El importe final puede variar por desvíos, paradas o espera">
+                        <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 block" title="El importe final puede variar por desvíos, paradas o espera">
                           Valor estimativo
                         </span>
                       )}
@@ -2372,10 +2435,10 @@ export default function ClienteApp() {
                   <div className="animate-spin rounded-full h-4 w-4 border-2 border-amber-600 border-t-transparent shrink-0 mt-0.5" />
                   <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
                     <p className="font-bold">
-                      El coordinador está cotizando tu viaje...
+                      La central está calculando el precio…
                     </p>
-                    <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
-                      Como es un viaje de 20 km o más, la central confirmará la tarifa exacta. Te avisaremos en pantalla apenas ingrese el importe para que puedas pedir tu auto.
+                    <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                      Como el viaje es de 20 km o más, la central confirma el precio. Te avisamos acá apenas esté, para que puedas pedir tu auto.
                     </p>
                   </div>
                 </div>
@@ -2383,92 +2446,23 @@ export default function ClienteApp() {
 
               {cotizacionConfirmada && presupuesto.notasCoordinador && (
                 <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs text-emerald-900 dark:text-emerald-200">
-                  <span className="font-bold">Nota del coordinador:</span> {presupuesto.notasCoordinador}
+                  <span className="font-bold">Nota de la central:</span> {presupuesto.notasCoordinador}
                 </div>
               )}
 
               {cotizacionCancelada && (
                 <div className="p-3.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-xl text-xs text-rose-900 dark:text-rose-200 space-y-1">
                   <p className="font-bold">Solicitud de cotización cancelada</p>
-                  <p className="text-[11px] text-rose-800 dark:text-rose-300">
+                  <p className="text-xs text-rose-800 dark:text-rose-300">
                     {presupuesto.notasCoordinador || 'La coordinación canceló esta consulta. Podés cambiar la ruta o comunicarte a nuestros teléfonos fijos.'}
                   </p>
                 </div>
               )}
 
-              {/* CANTIDAD DE PASAJEROS (1-4: 1 auto, 5-8: 2 autos, 9-12: 3 autos máx.) */}
-              <div className="space-y-2 pb-2.5 border-b border-gray-100 dark:border-slate-800">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
-                    <span>¿Cuántas personas viajan?</span>
-                  </label>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
-                      cantidadVehiculosNecesarios === 1
-                        ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
-                        : cantidadVehiculosNecesarios === 2
-                        ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
-                        : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
-                    }`}
-                  >
-                    🚗 {cantidadVehiculosNecesarios} {cantidadVehiculosNecesarios === 1 ? 'vehículo' : 'vehículos'}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/80 border border-gray-200 dark:border-slate-700 rounded-xl p-2">
-                  <button
-                    type="button"
-                    onClick={() => setCantidadPasajeros((prev) => Math.max(1, prev - 1))}
-                    disabled={cantidadPasajeros <= 1}
-                    aria-label="Restar pasajero"
-                    className="w-9 h-9 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 font-black text-base text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:opacity-40 active:scale-95 transition-all"
-                  >
-                    −
-                  </button>
-                  <div className="text-center flex-1">
-                    <div className="text-sm font-black text-gray-900 dark:text-white leading-tight">
-                      {cantidadPasajeros} {cantidadPasajeros === 1 ? 'pasajero' : 'pasajeros'}
-                    </div>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                      {cantidadPasajeros <= 4
-                        ? 'Hasta 4 personas viajan en 1 vehículo'
-                        : cantidadPasajeros <= 8
-                        ? 'De 5 a 8 personas: se envían 2 vehículos'
-                        : 'De 9 a 12 personas: se envían 3 vehículos (máximo)'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setCantidadPasajeros((prev) => Math.min(12, prev + 1))}
-                    disabled={cantidadPasajeros >= 12}
-                    aria-label="Sumar pasajero"
-                    className="w-9 h-9 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 font-black text-base text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:opacity-40 active:scale-95 transition-all"
-                  >
-                    +
-                  </button>
-                </div>
-
-                {cantidadVehiculosNecesarios > 1 && (
-                  <p className="text-[11px] font-semibold text-blue-800 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/50 rounded-lg px-2.5 py-1.5">
-                    🚕 Se enviarán <strong>{cantidadVehiculosNecesarios} vehículos</strong> al mismo origen (máx. 4 personas por auto).
-                    {typeof presupuesto.precio === 'number' && presupuesto.precio > 0
-                      ? ` Cada chofer cobra su viaje individual ($${Number(presupuesto.precio).toLocaleString('es-AR')} c/u).`
-                      : ''}
-                  </p>
-                )}
-
-                {cantidadVehiculosNecesarios > 1 && disponibilidad && disponibilidad.autosDisponibles < cantidadVehiculosNecesarios && (
-                  <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5">
-                    ⚠️ Necesitás {cantidadVehiculosNecesarios} vehículos y hay {disponibilidad.autosDisponibles} {disponibilidad.autosDisponibles === 1 ? 'libre' : 'libres'} ahora. Se irán asignando automáticamente a medida que se liberen unidades.
-                  </p>
-                )}
-              </div>
-
               {/* SELECCIÓN DE MÉTODO DE PAGO Y DETALLE DE CAMBIO */}
               <div className="space-y-2">
-                <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-300 uppercase tracking-wider">
-                  Método de Pago
+                <label className="block text-xs font-bold text-gray-600 dark:text-slate-300 uppercase tracking-wider">
+                  Forma de pago
                 </label>
                 <div className={`grid gap-2 ${user?.cliente?.cuentaCorrienteHabilitada ? 'grid-cols-3' : 'grid-cols-2'}`}>
                   <button
@@ -2520,7 +2514,8 @@ export default function ClienteApp() {
                           : 'border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-gray-50'
                       }`}
                     >
-                      <span>🏛️ Cta. Cte.</span>
+                      <Landmark className="w-4 h-4 text-amber-600" />
+                      <span>Cuenta cte.</span>
                     </button>
                   )}
                 </div>
@@ -2529,223 +2524,340 @@ export default function ClienteApp() {
                   <div className="p-3 bg-amber-50/80 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800/60 space-y-1">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-                        🏛️ Viaje con cargo a tu Cuenta Corriente
+                        Se carga a tu cuenta corriente
                       </span>
                       {user?.cliente?.tipoTarifa === 'PERSONALIZADA' && (
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-200 dark:bg-amber-800 text-amber-950 dark:text-amber-100">
+                        <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-amber-200 dark:bg-amber-800 text-amber-950 dark:text-amber-100">
                           Tarifa Especial
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                    <p className="text-xs text-amber-800 dark:text-amber-300">
                       {user?.cliente?.tipoTarifa === 'PERSONALIZADA'
-                        ? 'Estás cotizando con la tarifa especial preferencial acordada para tu cuenta corriente. No debés abonar al chofer.'
-                        : 'No debés abonar al chofer en este momento. El importe se imputará a tu cuenta mensual.'}
+                        ? 'Con la tarifa especial de tu cuenta. No le pagás al chofer.'
+                        : 'No le pagás al chofer: el importe se suma a tu cuenta del mes.'}
                     </p>
                   </div>
                 )}
               </div>
 
-              {/* Preferencia de Chofer (por viaje, pre-cargada del perfil) */}
-              <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-slate-800">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider">
-                    Preferencia de chofer
-                  </label>
-                  {user?.cliente?.preferenciaSexoChofer && user.cliente.preferenciaSexoChofer !== 'INDISTINTO' && (
-                    <span className="text-[10px] font-semibold text-pink-600 dark:text-pink-400">
-                      Según tu perfil
+              {/* OPCIONES DEL VIAJE: plegadas para que la confirmación sea corta */}
+              <div className="rounded-xl border border-gray-200 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setOpcionesAbiertas((v) => !v)}
+                  aria-expanded={opcionesAbiertas}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 text-left"
+                >
+                  <SlidersHorizontal className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold text-gray-900 dark:text-white">Opciones del viaje</span>
+                    <span className="block text-xs text-gray-500 dark:text-slate-400 truncate">
+                      {[
+                        `${cantidadPasajeros} ${cantidadPasajeros === 1 ? 'pasajero' : 'pasajeros'}`,
+                        preferenciaSexoChofer === 'FEMENINO'
+                          ? 'Chofer mujer'
+                          : preferenciaSexoChofer === 'MASCULINO'
+                          ? 'Chofer hombre'
+                          : null,
+                        conMascota ? 'Con mascota' : null,
+                        conSillaRuedas ? 'Silla de ruedas' : null,
+                        observaciones.trim() ? 'Con indicaciones' : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </span>
-                  )}
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { value: 'INDISTINTO' as const, label: 'Indistinto', icon: '🚕' },
-                    { value: 'FEMENINO' as const, label: 'Mujer', icon: '♀' },
-                    { value: 'MASCULINO' as const, label: 'Hombre', icon: '♂' },
-                  ].map((opt) => {
-                    const active = preferenciaSexoChofer === opt.value;
-                    return (
+                  </span>
+                  <span className="text-xs font-bold text-primary-600 dark:text-primary-400 shrink-0">
+                    {opcionesAbiertas ? 'Listo' : 'Cambiar'}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${opcionesAbiertas ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                {opcionesAbiertas && (
+                  <div className="px-3 pb-3 pt-1 space-y-3 border-t border-gray-100 dark:border-slate-800 animate-fade-in">
+                  {/* CANTIDAD DE PASAJEROS (1-4: 1 auto, 5-8: 2 autos, 9-12: 3 autos máx.) */}
+                  <div className="space-y-2 pb-1">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
+                        <span>¿Cuántas personas viajan?</span>
+                      </label>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-xs font-black border ${
+                          cantidadVehiculosNecesarios === 1
+                            ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                            : cantidadVehiculosNecesarios === 2
+                            ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                            : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+                        }`}
+                      >
+                        {cantidadVehiculosNecesarios} {cantidadVehiculosNecesarios === 1 ? 'auto' : 'autos'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/80 border border-gray-200 dark:border-slate-700 rounded-xl p-2">
                       <button
-                        key={opt.value}
                         type="button"
-                        onClick={() => setPreferenciaSexoChofer(opt.value)}
-                        className={`py-2 px-2 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1 ${
-                          active
-                            ? opt.value === 'FEMENINO'
-                              ? 'bg-pink-50 dark:bg-pink-950/40 border-pink-500 text-pink-800 dark:text-pink-200 ring-1 ring-pink-300'
-                              : opt.value === 'MASCULINO'
-                              ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-500 text-sky-800 dark:text-sky-200 ring-1 ring-sky-300'
-                              : 'bg-primary-50 dark:bg-primary-950/40 border-primary-500 text-primary-700 dark:text-primary-300 ring-1 ring-primary-300'
+                        onClick={() => setCantidadPasajeros((prev) => Math.max(1, prev - 1))}
+                        disabled={cantidadPasajeros <= 1}
+                        aria-label="Restar pasajero"
+                        className="w-9 h-9 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 font-black text-base text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:opacity-40 active:scale-95 transition-all"
+                      >
+                        −
+                      </button>
+                      <div className="text-center flex-1">
+                        <div className="text-sm font-black text-gray-900 dark:text-white leading-tight">
+                          {cantidadPasajeros} {cantidadPasajeros === 1 ? 'pasajero' : 'pasajeros'}
+                        </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {cantidadPasajeros <= 4
+                            ? 'Hasta 4 personas viajan en 1 vehículo'
+                            : cantidadPasajeros <= 8
+                            ? 'De 5 a 8 personas: se envían 2 vehículos'
+                            : 'De 9 a 12 personas: se envían 3 vehículos (máximo)'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setCantidadPasajeros((prev) => Math.min(12, prev + 1))}
+                        disabled={cantidadPasajeros >= 12}
+                        aria-label="Sumar pasajero"
+                        className="w-9 h-9 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 font-black text-base text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:opacity-40 active:scale-95 transition-all"
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    {cantidadVehiculosNecesarios > 1 && (
+                      <p className="text-xs font-semibold text-blue-800 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/50 rounded-lg px-2.5 py-1.5">
+                        Se envían <strong>{cantidadVehiculosNecesarios} autos</strong> al mismo lugar (hasta 4 personas por auto).
+                        {typeof presupuesto.precio === 'number' && presupuesto.precio > 0
+                          ? ` Cada chofer cobra su viaje individual ($${Number(presupuesto.precio).toLocaleString('es-AR')} c/u).`
+                          : ''}
+                      </p>
+                    )}
+
+                    {cantidadVehiculosNecesarios > 1 && disponibilidad && disponibilidad.autosDisponibles < cantidadVehiculosNecesarios && (
+                      <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5">
+                        Puede que los {cantidadVehiculosNecesarios} autos no salgan juntos: se asignan a medida que se liberan.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Preferencia de Chofer (por viaje, pre-cargada del perfil) */}
+                  <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-slate-800">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider">
+                        Preferencia de chofer
+                      </label>
+                      {user?.cliente?.preferenciaSexoChofer && user.cliente.preferenciaSexoChofer !== 'INDISTINTO' && (
+                        <span className="text-xs font-semibold text-pink-600 dark:text-pink-400">
+                          Según tu perfil
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { value: 'INDISTINTO' as const, label: 'Indistinto', icon: '🚕' },
+                        { value: 'FEMENINO' as const, label: 'Mujer', icon: '♀' },
+                        { value: 'MASCULINO' as const, label: 'Hombre', icon: '♂' },
+                      ].map((opt) => {
+                        const active = preferenciaSexoChofer === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setPreferenciaSexoChofer(opt.value)}
+                            className={`py-2 px-2 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1 ${
+                              active
+                                ? opt.value === 'FEMENINO'
+                                  ? 'bg-pink-50 dark:bg-pink-950/40 border-pink-500 text-pink-800 dark:text-pink-200 ring-1 ring-pink-300'
+                                  : opt.value === 'MASCULINO'
+                                  ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-500 text-sky-800 dark:text-sky-200 ring-1 ring-sky-300'
+                                  : 'bg-primary-50 dark:bg-primary-950/40 border-primary-500 text-primary-700 dark:text-primary-300 ring-1 ring-primary-300'
+                                : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
+                            }`}
+                          >
+                            <span>{opt.icon}</span>
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {preferenciaSexoChofer !== 'INDISTINTO' && disponibilidad && (() => {
+                      const esFem = preferenciaSexoChofer === 'FEMENINO';
+                      const libres = esFem
+                        ? (disponibilidad.autosDisponiblesFemenino ?? 0)
+                        : (disponibilidad.autosDisponiblesMasculino ?? 0);
+                      const online = esFem
+                        ? (disponibilidad.choferesFemeninoOnline ?? 0)
+                        : (disponibilidad.choferesMasculinoOnline ?? 0);
+
+                      if (libres > 0) {
+                        return (
+                          <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-lg px-2.5 py-1.5">
+                            {esFem ? 'Hay choferes mujeres disponibles ahora.' : 'Hay choferes hombres disponibles ahora.'}
+                          </p>
+                        );
+                      }
+                      if (online > 0) {
+                        return (
+                          <div className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-2 space-y-1">
+                            <p className="font-semibold">
+                              {esFem
+                                ? 'Las choferes mujeres están en viaje en este momento.'
+                                : 'Los choferes hombres están en viaje en este momento.'}
+                            </p>
+                            <p className="text-xs opacity-90">
+                              Podés pedir igual y esperar a que se libere, o elegir <strong>Indistinto</strong> por este viaje si preferís salir antes.
+                            </p>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="text-xs text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 rounded-lg px-2.5 py-2 space-y-1">
+                          <p className="font-semibold">
+                            {esFem ? 'No hay choferes mujeres trabajando en este momento.' : 'No hay choferes hombres trabajando en este momento.'}
+                          </p>
+                          <p className="text-xs opacity-90">
+                            Si querés salir ahora, podés elegir <strong>Indistinto</strong> solo para este viaje (tu preferencia del perfil no cambia).
+                          </p>
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Avisos especiales: Mascota y Silla de ruedas */}
+                  <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-slate-800">
+                    <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider block">
+                      ¿Necesitás avisar algo especial?
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setConMascota((prev) => !prev)}
+                        className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                          conMascota
+                            ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-800 dark:text-emerald-200 ring-1 ring-emerald-300'
                             : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
                         }`}
                       >
-                        <span>{opt.icon}</span>
-                        <span>{opt.label}</span>
+                        <span>🐾</span>
+                        <span>Viajo con mascota</span>
                       </button>
-                    );
-                  })}
-                </div>
-
-                {preferenciaSexoChofer !== 'INDISTINTO' && disponibilidad && (() => {
-                  const esFem = preferenciaSexoChofer === 'FEMENINO';
-                  const libres = esFem
-                    ? (disponibilidad.autosDisponiblesFemenino ?? 0)
-                    : (disponibilidad.autosDisponiblesMasculino ?? 0);
-                  const online = esFem
-                    ? (disponibilidad.choferesFemeninoOnline ?? 0)
-                    : (disponibilidad.choferesMasculinoOnline ?? 0);
-
-                  if (libres > 0) {
-                    return (
-                      <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-lg px-2.5 py-1.5">
-                        {esFem ? '♀' : '♂'} Hay {libres} {esFem ? (libres === 1 ? 'chofer mujer disponible' : 'choferes mujeres disponibles') : (libres === 1 ? 'chofer hombre disponible' : 'choferes hombres disponibles')} ahora.
-                      </p>
-                    );
-                  }
-                  if (online > 0) {
-                    return (
-                      <div className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-2 space-y-1">
-                        <p className="font-semibold">
-                          {esFem ? '♀' : '♂'} Hay {online} {esFem ? (online === 1 ? 'chofer mujer trabajando' : 'choferes mujeres trabajando') : (online === 1 ? 'chofer hombre trabajando' : 'choferes hombres trabajando')}, pero en este momento está en viaje.
-                        </p>
-                        <p className="text-[10px] opacity-90">
-                          Podés pedir igual y esperar a que se libere, o elegir <strong>Indistinto</strong> por este viaje si preferís salir antes.
-                        </p>
-                      </div>
-                    );
-                  }
-                  return (
-                    <div className="text-[11px] text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 rounded-lg px-2.5 py-2 space-y-1">
-                      <p className="font-semibold">
-                        {esFem ? '♀ No hay choferes mujeres conectadas en este momento.' : '♂ No hay choferes hombres conectados en este momento.'}
-                      </p>
-                      <p className="text-[10px] opacity-90">
-                        Si querés salir ahora, podés elegir <strong>Indistinto</strong> solo para este viaje (tu preferencia del perfil no cambia).
-                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setConSillaRuedas((prev) => !prev)}
+                        className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                          conSillaRuedas
+                            ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-500 text-indigo-800 dark:text-indigo-200 ring-1 ring-indigo-300'
+                            : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        <span>♿</span>
+                        <span>Silla de ruedas</span>
+                      </button>
                     </div>
-                  );
-                })()}
-              </div>
 
-              {/* Avisos especiales: Mascota y Silla de ruedas */}
-              <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-slate-800">
-                <label className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider block">
-                  ¿Necesitás avisar algo especial?
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setConMascota((prev) => !prev)}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                      conMascota
-                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-800 dark:text-emerald-200 ring-1 ring-emerald-300'
-                        : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    <span>🐾</span>
-                    <span>Viajo con mascota</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConSillaRuedas((prev) => !prev)}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                      conSillaRuedas
-                        ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-500 text-indigo-800 dark:text-indigo-200 ring-1 ring-indigo-300'
-                        : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    <span>♿</span>
-                    <span>Silla de ruedas</span>
-                  </button>
-                </div>
+                    {conMascota && disponibilidad && (() => {
+                      const libres = disponibilidad.autosDisponiblesMascotas ?? 0;
+                      const online = disponibilidad.choferesMascotasOnline ?? 0;
+                      if (libres > 0) {
+                        return (
+                          <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-lg px-2.5 py-1.5">
+                            Hay autos que aceptan mascotas disponibles ahora.
+                          </p>
+                        );
+                      }
+                      if (online > 0) {
+                        return (
+                          <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5">
+                            Los autos que aceptan mascotas están en viaje. Puede demorar un poco más.
+                          </p>
+                        );
+                      }
+                      return (
+                        <p className="text-xs text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 rounded-lg px-2.5 py-1.5">
+                          Ahora no hay autos que acepten mascotas. Tu pedido queda en espera o podés consultar a la central.
+                        </p>
+                      );
+                    })()}
 
-                {conMascota && disponibilidad && (() => {
-                  const libres = disponibilidad.autosDisponiblesMascotas ?? 0;
-                  const online = disponibilidad.choferesMascotasOnline ?? 0;
-                  if (libres > 0) {
-                    return (
-                      <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-lg px-2.5 py-1.5">
-                        🐾 Hay {libres} {libres === 1 ? 'móvil habilitado' : 'móviles habilitados'} para mascotas disponible ahora.
-                      </p>
-                    );
-                  }
-                  if (online > 0) {
-                    return (
-                      <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5">
-                        🐾 Hay {online} {online === 1 ? 'chofer que acepta mascotas trabajando' : 'choferes que aceptan mascotas trabajando'}, pero está en viaje. Puede demorar un poco más.
-                      </p>
-                    );
-                  }
-                  return (
-                    <p className="text-[11px] text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 rounded-lg px-2.5 py-1.5">
-                      🐾 En este momento no hay choferes conectados habilitados para llevar mascotas. Tu pedido quedará en espera o podés consultar a la central.
-                    </p>
-                  );
-                })()}
+                    {conSillaRuedas && disponibilidad && (() => {
+                      const libres = disponibilidad.autosDisponiblesSillaRuedas ?? 0;
+                      const online = disponibilidad.choferesSillaRuedasOnline ?? 0;
+                      if (libres === 0 && online === 0) {
+                        return (
+                          <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5">
+                            Ahora no hay autos preparados para silla de ruedas trabajando. La central coordina tu pedido.
+                          </p>
+                        );
+                      }
+                      return null;
+                    })()}
+                  </div>
 
-                {conSillaRuedas && disponibilidad && (() => {
-                  const libres = disponibilidad.autosDisponiblesSillaRuedas ?? 0;
-                  const online = disponibilidad.choferesSillaRuedasOnline ?? 0;
-                  if (libres === 0 && online === 0) {
-                    return (
-                      <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5">
-                        ♿ En este momento no hay móviles conectados con habilitación para silla de ruedas. Tu pedido será coordinado con la central.
-                      </p>
-                    );
-                  }
-                  return null;
-                })()}
-              </div>
+                  {/* Indicaciones opcionales para el chofer */}
+                  <div className="pt-1">
+                    <input
+                      type="text"
+                      value={observaciones}
+                      onChange={(e) => setObservaciones(e.target.value)}
+                      placeholder="Indicaciones para el chofer (ej: portón verde, timbre B)"
+                      className="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:ring-1 focus:ring-primary-500"
+                    />
+                  </div>
 
-              {/* Indicaciones opcionales para el chofer */}
-              <div className="pt-1">
-                <input
-                  type="text"
-                  value={observaciones}
-                  onChange={(e) => setObservaciones(e.target.value)}
-                  placeholder="Indicaciones opcionales (ej: Portón verde, timbre B...)"
-                  className="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:ring-1 focus:ring-primary-500"
-                />
-              </div>
-
-              <button 
-                onClick={pedirAuto}
-                disabled={isRequesting || isActualizandoImporte || !estadoAgencia.abierta || esperandoCotizacionManual || cotizacionCancelada}
-                className={`w-full font-bold rounded-xl py-4 shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 text-sm ${
-                  !estadoAgencia.abierta || esperandoCotizacionManual || cotizacionCancelada
-                    ? 'bg-slate-400 dark:bg-slate-700 text-white cursor-not-allowed shadow-none'
-                    : 'bg-primary-600 hover:bg-primary-700 text-white shadow-primary-500/25'
-                }`}
-              >
-                {!estadoAgencia.abierta ? (
-                  <>
-                    <Clock className="w-4 h-4" />
-                    <span>AGENCIA CERRADA POR HORARIO ESPECIAL</span>
-                  </>
-                ) : esperandoCotizacionManual ? (
-                  <>
-                    <Clock className="w-4 h-4 animate-pulse" />
-                    <span>ESPERANDO COTIZACIÓN DEL COORDINADOR...</span>
-                  </>
-                ) : cotizacionCancelada ? (
-                  <>
-                    <X className="w-4 h-4" />
-                    <span>COTIZACIÓN CANCELADA</span>
-                  </>
-                ) : isRequesting ? (
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                ) : (
-                  <>
-                    <Car className="w-4 h-4" />
-                    <span>
-                      {cantidadVehiculosNecesarios > 1
-                        ? `PEDIR ${cantidadVehiculosNecesarios} VEHÍCULOS AHORA`
-                        : 'PEDIR REMÍS AHORA'}
-                    </span>
-                  </>
+                  </div>
                 )}
-              </button>
+              </div>
+
+              {/* Botón de pedir: queda fijo abajo de la pantalla mientras se recorre la confirmación */}
+              <div
+                className="sticky z-10 -mx-4 px-4 pt-3 pb-1 rounded-b-2xl bg-gradient-to-t from-white via-white to-white/0 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900/0"
+                style={{ bottom: 'calc(4.25rem + env(safe-area-inset-bottom))' }}
+              >
+                <button 
+                  onClick={pedirAuto}
+                  disabled={isRequesting || isActualizandoImporte || !estadoAgencia.abierta || esperandoCotizacionManual || cotizacionCancelada}
+                  className={`w-full font-bold rounded-xl py-4 shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2 text-base ${
+                    !estadoAgencia.abierta || esperandoCotizacionManual || cotizacionCancelada
+                      ? 'bg-slate-400 dark:bg-slate-700 text-white cursor-not-allowed shadow-none'
+                      : 'bg-primary-600 hover:bg-primary-700 text-white shadow-primary-500/25'
+                  }`}
+                >
+                  {!estadoAgencia.abierta ? (
+                    <>
+                      <Clock className="w-4 h-4" />
+                      <span>Agencia cerrada por horario especial</span>
+                    </>
+                  ) : esperandoCotizacionManual ? (
+                    <>
+                      <Clock className="w-4 h-4 animate-pulse" />
+                      <span>Esperando el precio de la central…</span>
+                    </>
+                  ) : cotizacionCancelada ? (
+                    <>
+                      <X className="w-4 h-4" />
+                      <span>Cotización cancelada</span>
+                    </>
+                  ) : isRequesting ? (
+                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                  ) : (
+                    <>
+                      <Car className="w-4 h-4" />
+                      <span>
+                        {cantidadVehiculosNecesarios > 1
+                          ? `Pedir ${cantidadVehiculosNecesarios} autos`
+                          : 'Pedir remís'}
+                      </span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
           );
@@ -2762,7 +2874,7 @@ export default function ClienteApp() {
                   {activeViajes.length} vehículos activos
                 </span>
               </span>
-              <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                 Tocá para ver cada móvil
               </span>
             </div>
@@ -2797,12 +2909,12 @@ export default function ClienteApp() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-[11px] font-black text-gray-900 dark:text-white">
+                      <span className="text-xs font-black text-gray-900 dark:text-white">
                         Auto {numAuto}/{totalAutos}
                       </span>
                       <span className={`w-2 h-2 rounded-full shrink-0 ${dotColor}`} />
                     </div>
-                    <p className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate mt-0.5">
+                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 truncate mt-0.5">
                       {estadoCorto}
                       {vItem.chofer?.nombre ? ` • ${vItem.chofer.nombre}` : ''}
                     </p>
@@ -2828,18 +2940,18 @@ export default function ClienteApp() {
                   ? 'Buscando chofer mujer...'
                   : activeViaje?.preferenciaSexoChofer === 'MASCULINO'
                   ? 'Buscando chofer hombre...'
-                  : 'Buscando conductor...'}
+                  : 'Buscando tu remís…'}
               </h3>
-              <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">Tu solicitud ha sido enviada al coordinador de la remisería</p>
+              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">Tu pedido ya llegó a la central</p>
               {(activeViaje?.conMascota || activeViaje?.conSillaRuedas) && (
                 <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2">
                   {activeViaje?.conMascota && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
                       🐾 Con mascota
                     </span>
                   )}
                   {activeViaje?.conSillaRuedas && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800">
                       ♿ Con silla de ruedas
                     </span>
                   )}
@@ -2862,7 +2974,7 @@ export default function ClienteApp() {
               if (disponiblesAhora > 0) {
                 return (
                   <div className="bg-pink-50 dark:bg-pink-950/30 border border-pink-200 dark:border-pink-800/50 rounded-xl p-3 text-left text-xs text-pink-800 dark:text-pink-200 font-semibold">
-                    {esFem ? '♀ Preferencia activa: Chofer mujer.' : '♂ Preferencia activa: Chofer hombre.'} Estamos ofreciendo tu viaje a {esFem ? 'las choferes disponibles' : 'los choferes disponibles'}.
+                    {esFem ? 'Pediste chofer mujer.' : 'Pediste chofer hombre.'} Estamos ofreciendo tu viaje a {esFem ? 'las choferes disponibles' : 'los choferes disponibles'}.
                   </div>
                 );
               }
@@ -2870,18 +2982,18 @@ export default function ClienteApp() {
               return (
                 <div className="bg-pink-50 dark:bg-pink-950/30 border-2 border-pink-200 dark:border-pink-800/60 rounded-xl p-3.5 text-left space-y-2.5">
                   <div className="flex items-start gap-2">
-                    <span className="text-base leading-none mt-0.5">{esFem ? '♀' : '♂'}</span>
+                    <Users className="w-4 h-4 text-pink-700 dark:text-pink-300 shrink-0 mt-0.5" />
                     <div className="space-y-1">
                       <p className="text-xs font-bold text-pink-950 dark:text-pink-100">
                         {trabajandoOnline > 0
                           ? esFem
-                            ? `Hay ${trabajandoOnline} chofer mujer con turno activo, pero está ocupada`
-                            : `Hay ${trabajandoOnline} chofer hombre con turno activo, pero está ocupado`
+                            ? 'Las choferes mujeres están en viaje en este momento'
+                            : 'Los choferes hombres están en viaje en este momento'
                           : esFem
                           ? 'No hay choferes mujeres disponibles en este momento'
                           : 'No hay choferes hombres disponibles en este momento'}
                       </p>
-                      <p className="text-[11px] text-pink-900/90 dark:text-pink-200/90 leading-snug">
+                      <p className="text-xs text-pink-900/90 dark:text-pink-200/90 leading-snug">
                         {trabajandoOnline > 0
                           ? 'Si querés esperar a que se libere, dejá esta pantalla abierta. O si preferís salir antes, podés aceptar que por este viaje vaya cualquier chofer disponible.'
                           : esFem
@@ -2902,7 +3014,7 @@ export default function ClienteApp() {
                       ? 'Sí, aceptar chofer masculino por este viaje'
                       : 'Sí, aceptar cualquier chofer por este viaje'}
                   </button>
-                  <p className="text-[10px] text-center text-pink-800/80 dark:text-pink-300/80">
+                  <p className="text-xs text-center text-pink-800/80 dark:text-pink-300/80">
                     Solo aplica a este viaje. Tu preferencia guardada en el perfil no cambia.
                   </p>
                 </div>
@@ -2912,22 +3024,22 @@ export default function ClienteApp() {
             {(activeViaje?.posicionEnCola > 1 || disponibilidad?.todosOcupados) && (
               <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl p-3 text-left space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 shrink-0" />
-                    {disponibilidad?.todosOcupados ? 'Alta demanda en este momento' : 'Solicitudes simultáneas en cola'}
+                    {disponibilidad?.todosOcupados ? 'Mucha demanda en este momento' : 'Hay otros pedidos antes que el tuyo'}
                   </span>
                   {activeViaje?.posicionEnCola > 0 && (
-                    <span className="bg-amber-200/80 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 text-[10px] font-black px-2 py-0.5 rounded-full">
-                      Turno #{activeViaje.posicionEnCola} en fila
+                    <span className="bg-amber-200/80 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 text-xs font-black px-2 py-0.5 rounded-full">
+                      Turno {activeViaje.posicionEnCola}
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-amber-700 dark:text-amber-400 leading-snug">
+                <p className="text-xs text-amber-700 dark:text-amber-400 leading-snug">
                   {disponibilidad?.todosOcupados
                     ? disponibilidad.demoraMin && disponibilidad.demoraMax
-                      ? `Todos los móviles están en viaje. Demora estimada: ${disponibilidad.demoraMin}-${disponibilidad.demoraMax} min. Te asignaremos el primer auto que se libere.`
-                      : 'Todos los móviles están en viaje. Te asignaremos el primer auto que se libere.'
-                    : `Tu pedido está en el puesto #${activeViaje?.posicionEnCola} de prioridad y se está ofreciendo automáticamente a la flota disponible.`}
+                      ? `Demora estimada: ${disponibilidad.demoraMin}–${disponibilidad.demoraMax} min. Te asignamos el primer auto que se libere.`
+                      : 'Te asignamos el primer auto que se libere.'
+                    : `Tu pedido es el ${activeViaje?.posicionEnCola}.º en la fila y ya se está ofreciendo a los choferes.`}
                 </p>
               </div>
             )}
@@ -2945,7 +3057,7 @@ export default function ClienteApp() {
               <span>
                 {activeViajes.length > 1
                   ? `Cancelar solo Auto ${activeViaje?.vehiculoNumero || 1}/${activeViaje?.cantidadVehiculos || activeViajes.length}`
-                  : 'Cancelar solicitud de viaje'}
+                  : 'Cancelar pedido'}
               </span>
             </button>
           </div>
@@ -2957,29 +3069,37 @@ export default function ClienteApp() {
             
             {/* Header del estado */}
             {estadoViaje === 'EN_CAMINO' ? (
-              <div className="bg-amber-500 text-white p-4 text-center animate-pulse shadow-md">
-                <h3 className="font-black text-sm flex items-center justify-center gap-2">
-                  <BellRing className="w-5 h-5 animate-bounce" />
-                  ¡TU REMÍS HA LLEGADO!
+              <div className="bg-amber-500 text-white p-4 text-center shadow-md animate-fade-in">
+                <h3 className="font-black text-lg flex items-center justify-center gap-2">
+                  <BellRing className="w-5 h-5" />
+                  ¡Tu remís llegó!
                 </h3>
-                <p className="text-xs text-amber-100 mt-0.5 font-medium">
-                  El chofer se encuentra afuera esperándote en la puerta
+                <p className="text-sm text-white/90 mt-0.5 font-medium">
+                  El chofer te está esperando en la puerta
                 </p>
               </div>
             ) : (
               <div className={`${estadoViaje === 'ACEPTADO' && activeViaje.choferFinalizandoViajeAnterior ? 'bg-indigo-600' : 'bg-emerald-600'} text-white p-4 text-center`}>
                 <h3 className="font-bold text-sm flex items-center justify-center gap-2">
                   <Car className="w-4 h-4" />
-                  {estadoViaje === 'EN_CURSO' ? '¡Estás en viaje!' : '¡Tu remís está asignado!'}
+                  {estadoViaje === 'EN_CURSO' ? '¡Estás en viaje!' : '¡Tu remís está en camino!'}
                 </h3>
-                <p className="text-[11px] text-emerald-100 mt-0.5">
+                <p
+                  className={`mt-0.5 ${
+                    estadoViaje === 'ACEPTADO' && etaLlegada && !choferLlegandoAviso && !activeViaje.choferFinalizandoViajeAnterior
+                      ? 'text-xl font-black text-white'
+                      : 'text-sm text-white/90'
+                  }`}
+                >
                   {estadoViaje === 'EN_CURSO'
                     ? 'Buen viaje a tu destino'
                     : activeViaje.choferFinalizandoViajeAnterior
-                    ? `🔗 El chofer está finalizando un viaje cercano${activeViaje.etaFinalizacionAnteriorMin ? ` (~${activeViaje.etaFinalizacionAnteriorMin} min)` : ''} y enseguida va hacia vos`
+                    ? `El chofer está terminando un viaje cerca${activeViaje.etaFinalizacionAnteriorMin ? ` (~${activeViaje.etaFinalizacionAnteriorMin} min)` : ''} y enseguida va para allá`
                     : choferLlegandoAviso
-                    ? '📍 ¡El chofer te avisó que está a pocas cuadras llegando!'
-                    : 'El chofer se encuentra en camino a tu ubicación'}
+                    ? '¡Está a pocas cuadras!'
+                    : etaLlegada
+                    ? `Llega en ${etaLlegada.min} min${etaLlegada.cuadras <= 10 ? ` · a ${etaLlegada.cuadras} ${etaLlegada.cuadras === 1 ? 'cuadra' : 'cuadras'}` : ''}`
+                    : 'El chofer va en camino a buscarte'}
                 </p>
               </div>
             )}
@@ -3015,7 +3135,7 @@ export default function ClienteApp() {
                         {(activeViaje.vehiculo || activeViaje.chofer?.vehiculo).modelo}
                       </span>
                       {(activeViaje.vehiculo || activeViaje.chofer?.vehiculo).color && (
-                        <span className="bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 font-medium px-1.5 py-0.5 rounded text-[11px]">
+                        <span className="bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 font-medium px-1.5 py-0.5 rounded text-xs">
                           Color {(activeViaje.vehiculo || activeViaje.chofer?.vehiculo).color}
                         </span>
                       )}
@@ -3025,11 +3145,11 @@ export default function ClienteApp() {
                   )}
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] text-gray-400 dark:text-slate-500 block">Total</span>
+                  <span className="text-xs text-gray-400 dark:text-slate-500 block">Total</span>
                   <p className="font-black text-lg text-gray-950 dark:text-white">
                     ${precioTotalClienteLive.toLocaleString('es-AR')}
                   </p>
-                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 block">
+                  <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 block">
                     {activeViaje.metodoPago === 'CUENTA_CORRIENTE'
                       ? 'Cuenta Corriente'
                       : activeViaje.metodoPago === 'TRANSFERENCIA'
@@ -3063,21 +3183,21 @@ export default function ClienteApp() {
                 );
 
                 return (
-                  <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white p-3.5 sm:p-4 rounded-2xl shadow-lg shadow-emerald-700/20 border border-emerald-400/40 animate-in fade-in zoom-in-95 space-y-2.5">
+                  <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white p-3.5 sm:p-4 rounded-2xl shadow-lg shadow-emerald-700/20 border border-emerald-400/40 animate-scale-up space-y-2.5">
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           <span className="p-1 rounded-lg bg-white/20 text-white">
                             <Key className="w-3.5 h-3.5" />
                           </span>
-                          <span className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-emerald-100">
-                            {esGrupoMulti ? `PIN Compartido (${totalAutosGrupo} autos)` : 'Tu Código de Abordaje'}
+                          <span className="text-xs sm:text-xs font-black uppercase tracking-wider text-emerald-100">
+                            {esGrupoMulti ? `PIN compartido (${totalAutosGrupo} autos)` : 'Tu código para subir'}
                           </span>
                         </div>
                         <p className="text-xs sm:text-sm text-white font-medium mt-1 leading-snug">
                           {esGrupoMulti
                             ? `Este mismo PIN sirve para los ${totalAutosGrupo} vehículos del grupo. Pasáselo a tus acompañantes.`
-                            : 'Díctale estos 4 números al chofer al subirte para iniciar el viaje.'}
+                            : 'Decile estos 4 números al chofer cuando subas para iniciar el viaje.'}
                         </p>
                       </div>
 
@@ -3085,9 +3205,9 @@ export default function ClienteApp() {
                         <div className="px-3.5 py-1.5 sm:px-4 sm:py-2 bg-white text-emerald-900 rounded-xl font-mono text-2xl sm:text-3xl font-black tracking-widest shadow-inner border border-emerald-100 select-all">
                           {activeViaje.codigoPin}
                         </div>
-                        <span className="text-[9px] uppercase tracking-wider text-emerald-200 mt-1 font-semibold flex items-center gap-1">
+                        <span className="text-xs uppercase tracking-wider text-emerald-200 mt-1 font-semibold flex items-center gap-1">
                           <ShieldCheck className="w-3 h-3 text-emerald-300" />
-                          Viaje Seguro
+                          Viaje seguro
                         </span>
                       </div>
                     </div>
@@ -3109,6 +3229,7 @@ export default function ClienteApp() {
 
               {/* Mapa en vivo con el auto yendo a buscar al cliente y recorrido */}
               <ClienteTrackingMap
+                onPickupEta={setEtaLlegada}
                 origen={activeViaje.origen}
                 destino={activeViaje.destino}
                 origenDetallado={activeViaje.origenDetallado}
@@ -3149,9 +3270,9 @@ export default function ClienteApp() {
                     <Clock className={`w-4 h-4 text-amber-600 ${activeViaje.enEspera ? 'animate-spin' : ''}`} />
                     <div>
                       <span className="font-bold text-amber-900 dark:text-amber-200">
-                        {activeViaje.enEspera ? '⏱️ Chofer en espera actualmente' : 'Tiempo de espera acumulado'}
+                        {activeViaje.enEspera ? 'El chofer está esperando' : 'Tiempo de espera'}
                       </span>
-                      <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                      <p className="text-xs text-amber-700 dark:text-amber-300">
                         {activeViaje.enEspera
                           ? `${minutosEsperaCliente}m ${segundosRestantesCliente < 10 ? '0' : ''}${segundosRestantesCliente}s transcurridos`
                           : `${minutosEsperaCliente} min de espera`
@@ -3173,7 +3294,7 @@ export default function ClienteApp() {
                   className="w-full py-2 px-3 border border-dashed border-amber-400 bg-amber-50/50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-amber-100/50 transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>¿Bajás a hacer un mandado? Agregar parada intermedia</span>
+                  <span>¿Bajás a hacer un mandado? Agregar parada</span>
                 </button>
               )}
 
@@ -3187,12 +3308,12 @@ export default function ClienteApp() {
                     title="Llamar al chofer"
                   >
                     <Phone className="w-4 h-4 text-emerald-600" />
-                    <span className="text-[10px]">Llamar</span>
+                    <span className="text-xs">Llamar</span>
                   </a>
                 ) : (
                   <div className="opacity-40 py-2.5 border rounded-xl flex flex-col items-center justify-center">
                     <Phone className="w-4 h-4" />
-                    <span className="text-[10px]">Llamar</span>
+                    <span className="text-xs">Llamar</span>
                   </div>
                 )}
 
@@ -3204,18 +3325,19 @@ export default function ClienteApp() {
                   title="Compartir con familiares"
                 >
                   <Share2 className="w-4 h-4 text-purple-600" />
-                  <span className="text-[10px]">Compartir</span>
+                  <span className="text-xs">Compartir</span>
                 </button>
 
                 {/* 3. Botón SOS de Emergencia */}
                 <button
                   type="button"
                   onClick={() => setIsSosModalOpen(true)}
-                  className="py-2.5 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 border border-rose-300 dark:border-rose-900 font-black text-rose-700 dark:text-rose-300 text-xs rounded-xl flex flex-col items-center justify-center gap-1 transition-colors animate-pulse"
-                  title="Emergencia SOS"
+                  className="py-2.5 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 border border-rose-300 dark:border-rose-900 font-black text-rose-700 dark:text-rose-300 text-xs rounded-xl flex flex-col items-center justify-center gap-1 transition-colors"
+                  title="Emergencia"
+                  aria-label="Emergencia"
                 >
                   <ShieldAlert className="w-4 h-4 text-rose-600" />
-                  <span className="text-[10px]">SOS</span>
+                  <span className="text-xs">SOS</span>
                 </button>
               </div>
 
@@ -3263,7 +3385,7 @@ export default function ClienteApp() {
             </div>
 
             {activeViajes.length > 1 && (
-              <div className="p-2.5 bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-xl text-[11px] font-semibold text-blue-800 dark:text-blue-200">
+              <div className="p-2.5 bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-xl text-xs font-semibold text-blue-800 dark:text-blue-200">
                 ℹ️ Solo se cancelará el <strong>Auto {activeViaje?.vehiculoNumero || 1}/{activeViaje?.cantidadVehiculos || activeViajes.length}</strong>. Los demás vehículos de tu pedido seguirán activos normalmente.
               </div>
             )}
@@ -3275,7 +3397,7 @@ export default function ClienteApp() {
                   <Info className="w-3.5 h-3.5 shrink-0" />
                   Política de proximidad de la agencia
                 </p>
-                <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
                   Si el móvil ya se encuentra a menos de 10 cuadras de tu ubicación o esperando en la puerta,
                   se registrará el cobro de la tarifa mínima en compensación al chofer.
                 </p>
@@ -3362,7 +3484,7 @@ export default function ClienteApp() {
 
             {/* Estrellas Chofer */}
             <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl space-y-1.5 text-center">
-              <span className="text-[11px] font-bold text-slate-500 uppercase">Calificación al Chofer</span>
+              <span className="text-xs font-bold text-slate-500 uppercase">Calificación al Chofer</span>
               <div className="flex justify-center gap-2">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button
@@ -3383,7 +3505,7 @@ export default function ClienteApp() {
 
             {/* Estrellas Vehículo */}
             <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl space-y-1.5 text-center">
-              <span className="text-[11px] font-bold text-slate-500 uppercase">Estado y Limpieza del Vehículo</span>
+              <span className="text-xs font-bold text-slate-500 uppercase">Estado y Limpieza del Vehículo</span>
               <div className="flex justify-center gap-2">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button
@@ -3404,7 +3526,7 @@ export default function ClienteApp() {
 
             {/* Tags Predefinidos */}
             <div>
-              <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1.5">
+              <span className="text-xs font-bold text-slate-500 uppercase block mb-1.5">
                 ¿Qué destacarías de este viaje?
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -3545,7 +3667,7 @@ export default function ClienteApp() {
             <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-slate-800">
               <div className="flex items-center gap-2 text-rose-600">
                 <ShieldAlert className="w-6 h-6 animate-bounce" />
-                <h3 className="font-black text-base text-rose-600">ASISTENCIA Y SOS DE EMERGENCIA</h3>
+                <h3 className="font-black text-base text-rose-600">Emergencia</h3>
               </div>
               <button
                 onClick={() => setIsSosModalOpen(false)}
@@ -3565,7 +3687,7 @@ export default function ClienteApp() {
                 className="w-full py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-black text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg"
               >
                 <Phone className="w-5 h-5" />
-                <span>LLAMAR DIRECTO AL 911</span>
+                <span>Llamar al 911</span>
               </a>
 
               {activeViaje?.remiseria?.telefono && (
@@ -3618,7 +3740,7 @@ export default function ClienteApp() {
             </div>
 
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Ingresa la dirección de la parada intermedia. La tarifa del viaje se recalculará dinámicamente y se notificará al chofer.
+              Ingresá la dirección de la parada. El precio del viaje se actualiza y le avisamos al chofer.
             </p>
 
             <div className="relative">
@@ -3665,7 +3787,7 @@ export default function ClienteApp() {
                         <span className="font-semibold text-slate-800 dark:text-slate-100 block truncate">
                           {sug.display_name.split(',')[0]}
                         </span>
-                        <span className="text-[10px] text-slate-400 dark:text-slate-400 block truncate">
+                        <span className="text-xs text-slate-400 dark:text-slate-400 block truncate">
                           {sug.display_name.split(',').slice(1).join(',').trim()}
                         </span>
                       </div>
@@ -3675,7 +3797,7 @@ export default function ClienteApp() {
               )}
 
               {nuevaParadaCoords && (
-                <div className="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/60">
+                <div className="mt-2 flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/60">
                   <Check className="w-3.5 h-3.5" />
                   <span>Dirección validada en Maps</span>
                 </div>

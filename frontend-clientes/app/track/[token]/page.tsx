@@ -179,7 +179,7 @@ export default function TrackViajePage() {
               <h1 className="font-bold text-sm text-slate-900 dark:text-white leading-tight">
                 {viaje.remiseria?.nombreFantasia || 'Remises Bruno'}
               </h1>
-              <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
+              <p className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping inline-block"></span>
                 Seguimiento en Vivo de Seguridad
               </p>
@@ -213,7 +213,7 @@ export default function TrackViajePage() {
                 <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
                   Ubicación actual del móvil
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Lat: {vehiculoPos.lat.toFixed(5)}, Lng: {vehiculoPos.lng.toFixed(5)}
                 </p>
               </div>
@@ -261,14 +261,14 @@ export default function TrackViajePage() {
             {viaje.vehiculo && (
               <div className="pt-2 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs">
                 <div>
-                  <span className="text-[10px] text-slate-400 uppercase font-bold block">Vehículo</span>
+                  <span className="text-xs text-slate-400 uppercase font-bold block">Vehículo</span>
                   <span className="font-bold text-slate-800 dark:text-slate-200">
                     {viaje.vehiculo.marca} {viaje.vehiculo.modelo}
                     {viaje.vehiculo.color ? ` (${viaje.vehiculo.color})` : ''}
                   </span>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] text-slate-400 uppercase font-bold block">Patente</span>
+                  <span className="text-xs text-slate-400 uppercase font-bold block">Patente</span>
                   <span className="font-mono font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-slate-800 dark:text-slate-100 text-xs border border-gray-200 dark:border-slate-700">
                     {viaje.vehiculo.patente}
                   </span>
@@ -287,7 +287,7 @@ export default function TrackViajePage() {
             <div className="flex items-start gap-2.5">
               <div className="w-3 h-3 rounded-full bg-emerald-500 mt-1 shrink-0"></div>
               <div>
-                <p className="text-[10px] text-slate-400 font-bold uppercase">Punto de Recogida (Origen)</p>
+                <p className="text-xs text-slate-400 font-bold uppercase">Punto de Recogida (Origen)</p>
                 <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{viaje.origen}</p>
               </div>
             </div>
@@ -297,7 +297,7 @@ export default function TrackViajePage() {
               <div key={idx} className="flex items-start gap-2.5 pl-0.5">
                 <div className="w-2.5 h-2.5 rounded-full bg-amber-500 mt-1 shrink-0"></div>
                 <div>
-                  <p className="text-[10px] text-amber-600 dark:text-amber-400 font-bold uppercase">
+                  <p className="text-xs text-amber-600 dark:text-amber-400 font-bold uppercase">
                     Parada Intermedia #{idx + 1}
                   </p>
                   <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{p.direccion}</p>
@@ -309,7 +309,7 @@ export default function TrackViajePage() {
             <div className="flex items-start gap-2.5">
               <div className="w-3 h-3 rounded-full bg-rose-500 mt-1 shrink-0"></div>
               <div>
-                <p className="text-[10px] text-slate-400 font-bold uppercase">Destino Final</p>
+                <p className="text-xs text-slate-400 font-bold uppercase">Destino Final</p>
                 <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{viaje.destino}</p>
               </div>
             </div>

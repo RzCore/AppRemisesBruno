@@ -111,12 +111,12 @@ export default function DetalleViajeModal({ viaje, onClose }: { viaje: ViajeClie
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4 animate-fade-in">
       <div className="bg-white dark:bg-slate-900 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-xl border border-gray-100 dark:border-slate-800 max-h-[92vh] overflow-y-auto">
         <div id="comprobante-viaje" className="p-5 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400">Remises Bruno</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400">Remises Bruno</p>
               <h3 className="text-lg font-black text-gray-900 dark:text-white">Detalle del viaje</h3>
             </div>
             <button
@@ -141,7 +141,7 @@ export default function DetalleViajeModal({ viaje, onClose }: { viaje: ViajeClie
               <dd className="font-black text-lg text-gray-900 dark:text-white">{pesos(viaje.precio)}</dd>
             </div>
           </dl>
-          <p className="text-[11px] text-gray-400 dark:text-slate-500">
+          <p className="text-xs text-gray-400 dark:text-slate-500">
             Comprobante informativo, no válido como factura.
           </p>
         </div>
@@ -151,7 +151,7 @@ export default function DetalleViajeModal({ viaje, onClose }: { viaje: ViajeClie
             <button
               type="button"
               onClick={compartir}
-              className="flex flex-col items-center gap-1 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-[11px] font-bold hover:bg-gray-200 dark:hover:bg-slate-700"
+              className="flex flex-col items-center gap-1 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-xs font-bold hover:bg-gray-200 dark:hover:bg-slate-700"
             >
               <Share2 className="w-4 h-4" />
               Compartir
@@ -159,7 +159,7 @@ export default function DetalleViajeModal({ viaje, onClose }: { viaje: ViajeClie
             <button
               type="button"
               onClick={() => window.print()}
-              className="flex flex-col items-center gap-1 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-[11px] font-bold hover:bg-gray-200 dark:hover:bg-slate-700"
+              className="flex flex-col items-center gap-1 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-xs font-bold hover:bg-gray-200 dark:hover:bg-slate-700"
             >
               <Printer className="w-4 h-4" />
               Guardar PDF
@@ -167,7 +167,7 @@ export default function DetalleViajeModal({ viaje, onClose }: { viaje: ViajeClie
             <button
               type="button"
               onClick={() => router.push(urlRepetirViaje(viaje))}
-              className="flex flex-col items-center gap-1 py-2.5 rounded-xl bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-300 text-[11px] font-bold hover:bg-primary-100 dark:hover:bg-primary-900/50"
+              className="flex flex-col items-center gap-1 py-2.5 rounded-xl bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-300 text-xs font-bold hover:bg-primary-100 dark:hover:bg-primary-900/50"
             >
               <RotateCcw className="w-4 h-4" />
               Repetir viaje
@@ -193,7 +193,7 @@ export default function DetalleViajeModal({ viaje, onClose }: { viaje: ViajeClie
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-gray-500 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs text-gray-500 dark:text-slate-400 leading-relaxed">
                 Te abrimos WhatsApp con la central y los datos del viaje ya cargados. Recordá que la remisería no se hace
                 cargo de objetos olvidados, pero vamos a consultar con el chofer.
               </p>

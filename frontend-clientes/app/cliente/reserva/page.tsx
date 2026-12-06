@@ -692,17 +692,17 @@ export default function NuevaReserva() {
               </div>
               <div className="space-y-1 flex-1">
                 <h4 className="text-sm font-bold flex items-center gap-2">
-                  <span>ATENCIÓN: HORARIO ESPECIAL / CENTRAL EN PAUSA</span>
+                  <span>Atención: horario especial, la central está en pausa</span>
                 </h4>
                 <p className="text-xs leading-relaxed text-slate-800 dark:text-slate-200 font-medium">
                   {estadoAgencia.mensaje || 'La agencia permanecerá cerrada por festividades o receso programado.'}
                 </p>
                 {estadoAgencia.reaperturaEstimada && (
-                  <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                  <p className="text-xs font-bold text-amber-800 dark:text-amber-300">
                     🚗 Reapertura estimada: {estadoAgencia.reaperturaEstimada}
                   </p>
                 )}
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Podés programar reservas únicamente para fechas y horarios en los que la agencia ya se encuentre operativa.
                 </p>
               </div>
@@ -856,12 +856,12 @@ export default function NuevaReserva() {
                               {cotizacionReserva.tiempo} • {cotizacionReserva.distancia}
                             </p>
                             {cotizacionReserva.esOrigenRemoto && (
-                              <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400 mt-0.5">
+                              <p className="text-xs font-medium text-amber-600 dark:text-amber-400 mt-0.5">
                                 Incluye traslado desde Chivilcoy
                               </p>
                             )}
                             {cotizacionReserva.tienePeajes && (
-                              <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
+                              <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
                                 🛣️ Este recorrido incluye peajes (se abonan aparte)
                               </p>
                             )}
@@ -874,7 +874,7 @@ export default function NuevaReserva() {
                               <span className="text-sm font-black text-amber-700 dark:text-amber-300 block">
                                 A confirmar
                               </span>
-                              <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 block">
+                              <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 block">
                                 Cotizando...
                               </span>
                             </>
@@ -888,15 +888,15 @@ export default function NuevaReserva() {
                                 ${(Number(cotizacionReserva.precio) * vehiculosNec).toLocaleString('es-AR')}
                               </span>
                               {vehiculosNec > 1 ? (
-                                <span className="text-[11px] font-bold text-blue-600 dark:text-primary-400 block">
+                                <span className="text-xs font-bold text-blue-600 dark:text-primary-400 block">
                                   {vehiculosNec} autos × ${Number(cotizacionReserva.precio).toLocaleString('es-AR')} c/u
                                 </span>
                               ) : cotizacionConfirmada ? (
-                                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 block">
+                                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 block">
                                   ✓ Precio confirmado por coordinación
                                 </span>
                               ) : (
-                                <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 block">
+                                <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 block">
                                   Valor estimativo
                                 </span>
                               )}
@@ -910,7 +910,7 @@ export default function NuevaReserva() {
                           <div className="animate-spin rounded-full h-4 w-4 border-2 border-amber-600 border-t-transparent shrink-0 mt-0.5" />
                           <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
                             <p className="font-bold">El coordinador está cotizando tu viaje...</p>
-                            <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                            <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
                               Como es un viaje de 20 km o más, la central confirmará la tarifa exacta. Te avisaremos en pantalla apenas ingrese el importe para que puedas confirmar tu reserva.
                             </p>
                           </div>
@@ -926,13 +926,13 @@ export default function NuevaReserva() {
                       {cotizacionCancelada && (
                         <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-xl text-xs text-rose-900 dark:text-rose-200 space-y-2">
                           <p className="font-bold">Solicitud de cotización cancelada</p>
-                          <p className="text-[11px] text-rose-800 dark:text-rose-300">
+                          <p className="text-xs text-rose-800 dark:text-rose-300">
                             {cotizacionReserva.notasCoordinador || 'La coordinación canceló esta consulta. Podés cambiar la ruta, volver a cotizar o comunicarte a nuestros teléfonos fijos.'}
                           </p>
                           <button
                             type="button"
                             onClick={() => calcularCotizacionReserva(false)}
-                            className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors"
+                            className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors"
                           >
                             Volver a cotizar
                           </button>
@@ -1101,7 +1101,7 @@ export default function NuevaReserva() {
                       {formData.cantidadPasajeros === 1 ? 'persona' : 'personas'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-1">
+                  <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
                     {formData.cantidadPasajeros <= 4
                       ? 'Hasta 4 personas viajan en 1 vehículo'
                       : formData.cantidadPasajeros <= 8

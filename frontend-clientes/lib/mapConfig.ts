@@ -20,11 +20,18 @@ export const MAP_CONFIG = {
     WEST: -63.5
   },
   
-  // Configuración de tiles (mapas base)
+  // Configuración de tiles (mapas base).
+  // Los servidores públicos de OpenStreetMap NO permiten el uso intensivo de una app con miles de
+  // usuarios (pueden bloquearla). Para producción, cargar un proveedor con cuenta propia en:
+  //   NEXT_PUBLIC_MAP_TILE_URL          ej: https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=TU_KEY
+  //   NEXT_PUBLIC_MAP_TILE_ATTRIBUTION  texto de atribución que pide el proveedor
+  // Sin esas variables se sigue usando OpenStreetMap como hasta ahora.
   TILE_LAYERS: {
     OPENSTREETMAP: {
-      url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      url: process.env.NEXT_PUBLIC_MAP_TILE_URL || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      attribution:
+        process.env.NEXT_PUBLIC_MAP_TILE_ATTRIBUTION ||
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     },
     CARTODB: {
       url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',

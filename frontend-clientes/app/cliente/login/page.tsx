@@ -78,7 +78,7 @@ function Encabezado({ onVolver, textoVolver, etiqueta }: { onVolver: () => void;
         <ArrowLeft className="w-3.5 h-3.5" />
         <span>{textoVolver}</span>
       </button>
-      <span className="text-[11px] font-bold font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-lg">
+      <span className="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-lg">
         {etiqueta}
       </span>
     </div>
@@ -182,11 +182,10 @@ function CamposEmail({
           maxLength={120}
           value={email2}
           onChange={(e) => setEmail2(e.target.value.trim())}
-          onPaste={(e) => e.preventDefault()}
           placeholder="Escribilo de nuevo"
           className={inputBase}
         />
-        <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 leading-relaxed">
+        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 leading-relaxed">
           Lo usamos solo si algún día olvidás tu PIN.
         </p>
       </div>
@@ -256,6 +255,8 @@ export default function ClienteLoginPage() {
 
   // Términos y Condiciones (registro y activación)
   const [aceptaTerminos, setAceptaTerminos] = useState(false);
+  // El registro se divide en dos pasos cortos: 1) tus datos, 2) correo y PIN
+  const [registroPaso, setRegistroPaso] = useState<1 | 2>(1);
 
   // Recuperación
   const [codigo, setCodigo] = useState('');
@@ -343,7 +344,10 @@ export default function ClienteLoginPage() {
       setMostrarAyuda(false);
       if (estado === 'CON_PIN') setPaso('PIN');
       else if (estado === 'SIN_PIN') setPaso('ACTIVAR');
-      else setPaso('REGISTRO');
+      else {
+        setRegistroPaso(1);
+        setPaso('REGISTRO');
+      }
     } finally {
       setLoading(false);
     }
@@ -395,13 +399,23 @@ export default function ClienteLoginPage() {
   // ---------------------------------------------------------------------------
   // Paso 2c: registro de DNI nuevo
   // ---------------------------------------------------------------------------
+  const validarDatosRegistro = (): boolean => {
+    if (soloLetras(nombre).trim().length < 2) return void toast.error('Ingresá tu nombre'), false;
+    if (soloLetras(apellido).trim().length < 2) return void toast.error('Ingresá tu apellido'), false;
+    if (telefono.length < 8) return void toast.error('Ingresá tu celular con código de área (ej: 2346551234)'), false;
+    return true;
+  };
+
+  const handleRegistroDatos = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (validarDatosRegistro()) setRegistroPaso(2);
+  };
+
   const handleRegistro = async (e: React.FormEvent) => {
     e.preventDefault();
     const nom = soloLetras(nombre).trim();
     const ape = soloLetras(apellido).trim();
-    if (nom.length < 2) return void toast.error('Ingresá tu nombre');
-    if (ape.length < 2) return void toast.error('Ingresá tu apellido');
-    if (telefono.length < 8) return void toast.error('Ingresá tu celular con código de área (ej: 2346551234)');
+    if (!validarDatosRegistro()) return void setRegistroPaso(1);
     if (!validarEmails() || !validarPinesNuevos()) return;
     if (!aceptaTerminos) return void toast.error('Para continuar tenés que aceptar los Términos y Condiciones');
 
@@ -478,7 +492,7 @@ export default function ClienteLoginPage() {
 
       <div className="hidden sm:block" aria-hidden="true" />
 
-      <div className="w-full max-w-md my-auto bg-white dark:bg-slate-900 rounded-3xl shadow-xl shadow-slate-200/60 dark:shadow-none border border-slate-100 dark:border-slate-800 p-6 sm:p-8 animate-in fade-in zoom-in-95 duration-200">
+      <div className="w-full max-w-md my-auto bg-white dark:bg-slate-900 rounded-3xl shadow-xl shadow-slate-200/60 dark:shadow-none border border-slate-100 dark:border-slate-800 p-6 sm:p-8 animate-scale-up">
         <div className="flex flex-col items-center text-center mb-6">
           <div className="mb-3 transform hover:scale-105 transition-transform">
             <LogoBruno size={80} />
@@ -506,7 +520,7 @@ export default function ClienteLoginPage() {
                 placeholder="Ej: 35123456 (sin puntos)"
                 className={`${inputGrande} text-lg tracking-wider`}
               />
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5 leading-relaxed">
+              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1.5 leading-relaxed">
                 Si es tu primera vez, te pedimos tus datos una sola vez.
               </p>
             </div>
@@ -519,7 +533,7 @@ export default function ClienteLoginPage() {
 
         {/* PASO 2a: PIN */}
         {paso === 'PIN' && (
-          <div className="space-y-5 animate-in fade-in duration-200">
+          <div className="space-y-5 animate-fade-in">
             <Encabezado onVolver={volverADni} textoVolver="Cambiar DNI" etiqueta={dni} />
             <form onSubmit={handlePin} className="space-y-4">
               <div>
@@ -561,7 +575,7 @@ export default function ClienteLoginPage() {
 
         {/* PASO 2b: cuenta existente sin PIN */}
         {paso === 'ACTIVAR' && (
-          <div className="space-y-4 animate-in fade-in duration-200">
+          <div className="space-y-4 animate-fade-in">
             <Encabezado onVolver={volverADni} textoVolver="Cambiar DNI" etiqueta={dni} />
             <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/60 rounded-2xl">
               <p className="text-xs text-amber-900 dark:text-amber-200 font-semibold flex items-start gap-1.5">
@@ -586,15 +600,22 @@ export default function ClienteLoginPage() {
 
         {/* PASO 2c: registro */}
         {paso === 'REGISTRO' && (
-          <div className="space-y-4 animate-in fade-in duration-200">
-            <Encabezado onVolver={volverADni} textoVolver="Cambiar DNI" etiqueta={`Nuevo · ${dni}`} />
+          <div className="space-y-4 animate-fade-in">
+            <Encabezado
+              onVolver={registroPaso === 2 ? () => setRegistroPaso(1) : volverADni}
+              textoVolver={registroPaso === 2 ? 'Volver' : 'Cambiar DNI'}
+              etiqueta={`Paso ${registroPaso} de 2`}
+            />
             <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/60 rounded-2xl">
-              <p className="text-xs text-amber-900 dark:text-amber-200 font-semibold flex items-center gap-1.5">
+              <p className="text-sm text-amber-900 dark:text-amber-200 font-semibold flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
-                ¡Es tu primera vez! Completá tus datos para pedir tu remís:
+                {registroPaso === 1
+                  ? '¡Es tu primera vez! Contanos quién sos.'
+                  : 'Último paso: tu correo y un PIN para entrar.'}
               </p>
             </div>
-            <form onSubmit={handleRegistro} className="space-y-3">
+            {registroPaso === 1 ? (
+            <form onSubmit={handleRegistroDatos} className="space-y-3 animate-fade-in">
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <Etiqueta>Nombre *</Etiqueta>
@@ -605,6 +626,7 @@ export default function ClienteLoginPage() {
                     maxLength={50}
                     value={nombre}
                     onChange={(e) => setNombre(soloLetras(e.target.value))}
+                    autoComplete="given-name"
                     placeholder="Ej: Juan"
                     className={inputBase}
                   />
@@ -617,6 +639,7 @@ export default function ClienteLoginPage() {
                     maxLength={50}
                     value={apellido}
                     onChange={(e) => setApellido(soloLetras(e.target.value))}
+                    autoComplete="family-name"
                     placeholder="Ej: Pérez"
                     className={inputBase}
                   />
@@ -632,35 +655,45 @@ export default function ClienteLoginPage() {
                   required
                   value={telefono}
                   onChange={(e) => setTelefono(soloNumeros(e.target.value).slice(0, 15))}
+                  autoComplete="tel-national"
                   placeholder="Ej: 2346551234"
                   className={`${inputBase} font-bold`}
                 />
               </div>
-              <CamposEmail email={email} setEmail={setEmail} email2={email2} setEmail2={setEmail2} />
-              <CamposPinNuevo pin={pinNuevo} setPin={setPinNuevo} pin2={pinNuevo2} setPin2={setPinNuevo2} />
               <div>
                 <Etiqueta>Domicilio (opcional)</Etiqueta>
                 <input
                   type="text"
                   maxLength={150}
+                  autoComplete="street-address"
                   value={direccion}
                   onChange={(e) => setDireccion(e.target.value)}
                   placeholder="Ej: Av. Soárez 150, Chivilcoy"
                   className={inputBase}
                 />
               </div>
+              <BotonPrincipal loading={false}>
+                <span>Continuar</span>
+                <ArrowRight className="w-4 h-4" />
+              </BotonPrincipal>
+            </form>
+            ) : (
+            <form onSubmit={handleRegistro} className="space-y-3 animate-fade-in">
+              <CamposEmail email={email} setEmail={setEmail} email2={email2} setEmail2={setEmail2} />
+              <CamposPinNuevo pin={pinNuevo} setPin={setPinNuevo} pin2={pinNuevo2} setPin2={setPinNuevo2} />
               <AceptoTerminos acepta={aceptaTerminos} setAcepta={setAceptaTerminos} />
               <BotonPrincipal loading={loading} disabled={!aceptaTerminos}>
                 <span>Crear cuenta y pedir remís</span>
                 <ArrowRight className="w-4 h-4" />
               </BotonPrincipal>
             </form>
+            )}
           </div>
         )}
 
         {/* RECUPERAR PIN */}
         {paso === 'RECUPERAR' && (
-          <div className="space-y-4 animate-in fade-in duration-200">
+          <div className="space-y-4 animate-fade-in">
             <Encabezado onVolver={() => setPaso('PIN')} textoVolver="Volver" etiqueta={dni} />
             <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 rounded-2xl text-center">
               <p className="text-xs text-emerald-800 dark:text-emerald-200 font-medium">
@@ -717,7 +750,7 @@ export default function ClienteLoginPage() {
           <InstallAppButton />
         </div>
 
-        <p className="pt-3 text-center text-[11px] text-slate-400 dark:text-slate-500">
+        <p className="pt-3 text-center text-xs text-slate-400 dark:text-slate-500">
           Al usar la app aceptás los{' '}
           <a
             href="/cliente/terminos"

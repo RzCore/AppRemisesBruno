@@ -78,7 +78,7 @@ export default function InstallAppButton({ className = '' }: { className?: strin
 
       {showInstructions && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
           onClick={() => setShowInstructions(false)}
         >
           <div
@@ -109,7 +109,7 @@ export default function InstallAppButton({ className = '' }: { className?: strin
                   </p>
                   <div className="space-y-2.5">
                     <div className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                      <span className="w-5 h-5 rounded-full bg-emerald-600 text-white font-bold text-[11px] flex items-center justify-center shrink-0">
+                      <span className="w-5 h-5 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
                         1
                       </span>
                       <p>
@@ -117,7 +117,7 @@ export default function InstallAppButton({ className = '' }: { className?: strin
                       </p>
                     </div>
                     <div className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                      <span className="w-5 h-5 rounded-full bg-emerald-600 text-white font-bold text-[11px] flex items-center justify-center shrink-0">
+                      <span className="w-5 h-5 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
                         2
                       </span>
                       <p className="flex items-center gap-1 flex-wrap">
@@ -125,7 +125,7 @@ export default function InstallAppButton({ className = '' }: { className?: strin
                       </p>
                     </div>
                     <div className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                      <span className="w-5 h-5 rounded-full bg-emerald-600 text-white font-bold text-[11px] flex items-center justify-center shrink-0">
+                      <span className="w-5 h-5 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
                         3
                       </span>
                       <p className="flex items-center gap-1 flex-wrap">

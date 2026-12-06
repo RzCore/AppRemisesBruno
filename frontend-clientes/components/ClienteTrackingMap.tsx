@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { MAP_CONFIG } from '@/lib/mapConfig';
@@ -25,6 +25,8 @@ interface ClienteTrackingMapProps {
   baseCoords?: [number, number] | null;
   choferNombre?: string;
   vehiculoInfo?: string;
+  /** Avisa cuánto falta para que el auto llegue al origen (solo con GPS real del chofer). */
+  onPickupEta?: (eta: { min: number; cuadras: number } | null) => void;
 }
 
 function parseCoordsFromDetallado(detallado?: string | null): [number, number] | null {
@@ -129,7 +131,13 @@ export default function ClienteTrackingMap({
   baseCoords,
   choferNombre,
   vehiculoInfo,
+  onPickupEta,
 }: ClienteTrackingMapProps) {
+  const onPickupEtaRef = useRef(onPickupEta);
+  onPickupEtaRef.current = onPickupEta;
+  // Solo se informa un tiempo de llegada si la posición del auto es real (GPS del chofer),
+  // nunca calculado desde la base o una posición estimada.
+  const tieneGpsReal = Boolean(choferCoords);
   const [origenCoords, setOrigenCoords] = useState<[number, number] | null>(null);
   const [destinoCoords, setDestinoCoords] = useState<[number, number] | null>(null);
   const [fallbackCarCoords, setFallbackCarCoords] = useState<[number, number] | null>(null);
@@ -242,16 +250,20 @@ export default function ClienteTrackingMap({
           if (!cancelled && pRoute) {
             setPickupRouteCoords(pRoute.coords);
             const distMeters = pRoute.distanceKm * 1000;
+            const cuadras = Math.max(1, Math.round(distMeters / 100));
             setPickupInfo({
               distanceKm: pRoute.distanceKm.toFixed(1),
-              cuadras: Math.max(1, Math.round(distMeters / 100)),
+              cuadras,
               durationMin: pRoute.durationMin,
             });
+            onPickupEtaRef.current?.(tieneGpsReal ? { min: pRoute.durationMin, cuadras } : null);
           } else if (!cancelled) {
             setPickupRouteCoords([effectiveCarCoords, origenCoords]);
+            onPickupEtaRef.current?.(null);
           }
         } else if (!cancelled) {
           setPickupRouteCoords([]);
+          onPickupEtaRef.current?.(null);
         }
 
         // Ruta del viaje (Auto/Origen -> Destino) evitando caminos de tierra
@@ -288,6 +300,7 @@ export default function ClienteTrackingMap({
     effectiveCarCoords?.[0],
     effectiveCarCoords?.[1],
     estado,
+    tieneGpsReal,
   ]);
 
   // Puntos a encuadrar según el estado del viaje:
@@ -314,7 +327,7 @@ export default function ClienteTrackingMap({
       {/* Barra superior informativa en vivo */}
       <div className="bg-slate-900 text-white px-3 py-2 flex items-center justify-between text-xs">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Car className="w-3.5 h-3.5 text-emerald-400 shrink-0 animate-pulse" />
+          <Car className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <span className="font-bold text-emerald-400 truncate">
             {estado === 'ACEPTADO'
               ? 'Auto en camino a buscarte'
@@ -324,8 +337,8 @@ export default function ClienteTrackingMap({
           </span>
         </div>
 
-        {estado === 'ACEPTADO' && pickupInfo && (
-          <div className="flex items-center gap-2 text-[11px] shrink-0 ml-2">
+        {estado === 'ACEPTADO' && pickupInfo && tieneGpsReal && (
+          <div className="flex items-center gap-2 text-xs shrink-0 ml-2">
             <span className="flex items-center gap-0.5 font-bold text-white bg-slate-800 px-2 py-0.5 rounded-md">
               <Navigation className="w-3 h-3 text-emerald-400" />
               {Number(pickupInfo.distanceKm) < 1
@@ -340,7 +353,7 @@ export default function ClienteTrackingMap({
         )}
 
         {estado !== 'ACEPTADO' && tripInfo && (
-          <div className="flex items-center gap-2 text-[11px] shrink-0 ml-2">
+          <div className="flex items-center gap-2 text-xs shrink-0 ml-2">
             <span className="flex items-center gap-0.5 font-bold text-white bg-slate-800 px-2 py-0.5 rounded-md">
               <Navigation className="w-3 h-3 text-sky-400" />
               {tripInfo.distanceKm} km
@@ -405,7 +418,7 @@ export default function ClienteTrackingMap({
               <Marker position={origenCoords} icon={createMarkerIcon('#16a34a', 'A')}>
                 <Popup>
                   <div className="text-xs">
-                    <p className="font-bold text-green-700">TU UBICACIÓN (Origen)</p>
+                    <p className="font-bold text-green-700">Te buscan acá</p>
                     <p className="text-gray-700">{origen}</p>
                   </div>
                 </Popup>
@@ -417,7 +430,7 @@ export default function ClienteTrackingMap({
               <Marker position={destinoCoords} icon={createMarkerIcon('#dc2626', 'B')}>
                 <Popup>
                   <div className="text-xs">
-                    <p className="font-bold text-red-600">DESTINO</p>
+                    <p className="font-bold text-red-600">Destino</p>
                     <p className="text-gray-700">{destino}</p>
                   </div>
                 </Popup>
@@ -430,7 +443,7 @@ export default function ClienteTrackingMap({
                 <Popup>
                   <div className="text-xs">
                     <p className="font-bold text-emerald-700">
-                      🚕 {choferNombre || 'Tu remís asignado'}
+                      {choferNombre || 'Tu remís'}
                     </p>
                     {vehiculoInfo && <p className="text-gray-600 font-medium">{vehiculoInfo}</p>}
                   </div>
@@ -442,24 +455,26 @@ export default function ClienteTrackingMap({
       </div>
 
       {/* Leyenda rápida inferior */}
-      <div className="px-3 py-1.5 bg-white dark:bg-slate-900 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-gray-600 dark:text-slate-400">
+      <div className="px-3 py-1.5 bg-white dark:bg-slate-900 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs text-gray-600 dark:text-slate-400">
         <div className="flex items-center gap-3">
           <span className="flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
             <span>🚕</span>
-            <span>Remís en vivo</span>
+            <span>Tu remís</span>
           </span>
           <span className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-green-600 inline-block"></span>
-            <span>Tu origen (A)</span>
+            <span>Origen (A)</span>
           </span>
           <span className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-red-600 inline-block"></span>
             <span>Destino (B)</span>
           </span>
         </div>
-        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
-          GPS Activo
-        </span>
+        {tieneGpsReal && (
+          <span className="text-xs text-emerald-600 dark:text-emerald-400 font-bold">
+            En vivo
+          </span>
+        )}
       </div>
     </div>
   );

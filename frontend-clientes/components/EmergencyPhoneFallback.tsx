@@ -68,7 +68,7 @@ export default function EmergencyPhoneFallback() {
           <div className="flex items-center gap-3">
             <LogoBruno size={48} />
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider bg-black/20 px-2.5 py-0.5 rounded-full">
+              <span className="text-xs font-bold uppercase tracking-wider bg-black/20 px-2.5 py-0.5 rounded-full">
                 Atención Directa • Remises Bruno
               </span>
               <h3 className="text-lg font-black mt-1 leading-tight">
@@ -109,7 +109,7 @@ export default function EmergencyPhoneFallback() {
                     <PhoneCall className="w-5 h-5 text-white" />
                   </div>
                   <div className="text-left">
-                    <span className="block text-[10px] uppercase tracking-wider text-emerald-100 font-semibold">
+                    <span className="block text-xs uppercase tracking-wider text-emerald-100 font-semibold">
                       {fono.label} • Tocar para llamar
                     </span>
                     <span className="text-xl font-black tracking-tight">
@@ -124,7 +124,7 @@ export default function EmergencyPhoneFallback() {
             ))}
           </div>
 
-          <p className="text-[11px] text-center text-gray-500 dark:text-slate-400">
+          <p className="text-xs text-center text-gray-500 dark:text-slate-400">
             Nuestros operadores anotarán tu pedido al instante para enviarte el móvil más cercano.
           </p>
 

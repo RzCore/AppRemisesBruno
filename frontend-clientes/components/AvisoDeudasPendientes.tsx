@@ -61,7 +61,7 @@ export default function AvisoDeudasPendientes({ className = '' }: { className?: 
                 <li key={d.id} className="flex justify-between gap-2 border-t border-amber-200/70 dark:border-amber-800/50 pt-1.5">
                   <span className="min-w-0">
                     <span className="font-bold">{MOTIVOS[d.motivo] || 'Cargo pendiente'}</span>
-                    <span className="block text-[11px] opacity-80 truncate">
+                    <span className="block text-xs opacity-80 truncate">
                       {new Date(d.fecha).toLocaleDateString('es-AR')}
                       {d.origen ? ` · ${d.origen}` : ''}
                     </span>

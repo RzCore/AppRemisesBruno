@@ -70,7 +70,7 @@ export default function ThemeToggle({ className = '', variant = 'header' }: Them
               <Icon className="w-5 h-5 mb-1.5" />
               <span className="text-xs">{opt.label}</span>
               {isSelected && themeMode === 'system' && (
-                <span className="text-[10px] opacity-75 mt-0.5">
+                <span className="text-xs opacity-75 mt-0.5">
                   ({resolvedTheme === 'dark' ? 'Oscuro' : 'Claro'})
                 </span>
               )}
@@ -119,7 +119,7 @@ export default function ThemeToggle({ className = '', variant = 'header' }: Them
             <p className="text-xs font-bold text-gray-800 dark:text-slate-200 uppercase tracking-wider">
               Apariencia
             </p>
-            <p className="text-[11px] text-gray-500 dark:text-slate-400">
+            <p className="text-xs text-gray-500 dark:text-slate-400">
               Modo visual para la aplicación
             </p>
           </div>
@@ -148,12 +148,12 @@ export default function ThemeToggle({ className = '', variant = 'header' }: Them
                       <div className="flex items-center gap-1.5">
                         <span>{opt.label}</span>
                         {opt.mode === 'system' && (
-                          <span className="text-[10px] px-1.5 py-0.2 bg-gray-200 dark:bg-slate-700 rounded text-gray-600 dark:text-slate-300">
+                          <span className="text-xs px-1.5 py-0.2 bg-gray-200 dark:bg-slate-700 rounded text-gray-600 dark:text-slate-300">
                             {resolvedTheme === 'dark' ? 'Noche' : 'Día'}
                           </span>
                         )}
                       </div>
-                      <p className="text-[10px] text-gray-400 dark:text-slate-400 font-normal">
+                      <p className="text-xs text-gray-400 dark:text-slate-400 font-normal">
                         {opt.description}
                       </p>
                     </div>

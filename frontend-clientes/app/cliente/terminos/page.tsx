@@ -79,7 +79,7 @@ export default function TerminosPage() {
             </button>
             <div className="min-w-0">
               <h1 className="text-lg font-black truncate">Términos y Condiciones</h1>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Última actualización: {FECHA_TERMINOS_TEXTO}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Última actualización: {FECHA_TERMINOS_TEXTO}</p>
             </div>
           </div>
           <ThemeToggle />

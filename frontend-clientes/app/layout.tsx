@@ -16,6 +16,8 @@ export const viewport: Viewport = {
   // Se permite hacer zoom con los dedos (accesibilidad). El zoom automático de iOS
   // al tocar un campo se evita en globals.css con letra de 16px en los inputs.
   themeColor: '#059669',
+  // Permite usar el espacio de la barra de gestos del iPhone (se respeta con safe-area en la app)
+  viewportFit: 'cover',
 }
 
 export const metadata: Metadata = {
@@ -46,13 +48,22 @@ export default function RootLayout({
           {children}
           <EmergencyPhoneFallback />
           <Toaster
-            position="top-right"
+            position="top-center"
+            containerStyle={{ top: 'max(12px, env(safe-area-inset-top))' }}
             toastOptions={{
               duration: 4000,
               style: {
-                background: '#363636',
-                color: '#fff',
+                background: '#0f172a',
+                color: '#f8fafc',
+                borderRadius: '14px',
+                padding: '12px 14px',
+                fontSize: '14px',
+                fontWeight: 500,
+                maxWidth: '92vw',
+                boxShadow: '0 10px 30px -10px rgba(15, 23, 42, 0.45)',
               },
+              success: { iconTheme: { primary: '#10b981', secondary: '#fff' } },
+              error: { iconTheme: { primary: '#f43f5e', secondary: '#fff' } },
             }}
           />
         </AuthProvider>

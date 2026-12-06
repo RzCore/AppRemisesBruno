@@ -447,7 +447,7 @@ export default function MisViajesPage() {
                     <h3 className="font-bold text-gray-800 dark:text-white mb-1">
                       {tieneHistorialPrevio
                         ? 'No tenés viajes ni reservas activas'
-                        : 'No tienes viajes activos'}
+                        : 'No tenés viajes activos'}
                     </h3>
                     <p className="text-sm text-gray-500 dark:text-slate-400 mb-6">
                       {tieneHistorialPrevio
@@ -527,7 +527,7 @@ export default function MisViajesPage() {
                                             accion: estaBloqueado ? 'desbloquear' : 'bloquear',
                                           })
                                         }
-                                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold text-[11px] border transition-colors ${
+                                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold text-xs border transition-colors ${
                                           estaBloqueado
                                             ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/60'
                                             : 'bg-gray-50 dark:bg-slate-800 text-gray-600 dark:text-slate-300 border-gray-200 dark:border-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-300'
@@ -556,14 +556,14 @@ export default function MisViajesPage() {
                                 <button
                                   type="button"
                                   onClick={() => setViajeDetalle(item as ViajeCliente)}
-                                  className="py-2 rounded-lg bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-[11px] font-bold hover:bg-gray-200 dark:hover:bg-slate-700"
+                                  className="py-2 rounded-lg bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-xs font-bold hover:bg-gray-200 dark:hover:bg-slate-700"
                                 >
                                   Detalle y ayuda
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => router.push(urlRepetirViaje(item as ViajeCliente))}
-                                  className="py-2 rounded-lg bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-300 text-[11px] font-bold hover:bg-primary-100 dark:hover:bg-primary-900/50"
+                                  className="py-2 rounded-lg bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-300 text-xs font-bold hover:bg-primary-100 dark:hover:bg-primary-900/50"
                                 >
                                   Repetir viaje
                                 </button>
@@ -571,7 +571,7 @@ export default function MisViajesPage() {
                                 <button
                                   type="button"
                                   onClick={() => contactarCentralPorViaje(item as ViajeCliente, 'me olvidé algo en el auto')}
-                                  className="py-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-[11px] font-bold hover:bg-amber-100 dark:hover:bg-amber-900/40"
+                                  className="py-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-bold hover:bg-amber-100 dark:hover:bg-amber-900/40"
                                 >
                                   Me olvidé algo
                                 </button>

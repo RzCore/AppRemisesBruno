@@ -39,6 +39,7 @@ import {
   UserX,
   AlertTriangle,
   ChevronRight,
+  LogOut,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -502,7 +503,7 @@ export default function ClientePerfilPage() {
   const handleGuardarFoto = async () => {
     const finalFoto = fotoPreview || fotoUrlInput.trim();
     if (!finalFoto) {
-      toast.error('Por favor selecciona una foto o introduce un enlace.');
+      toast.error('Elegí una foto o pegá un enlace.');
       return;
     }
 
@@ -794,7 +795,7 @@ export default function ClientePerfilPage() {
                 <h2 className="text-lg font-black text-gray-900 dark:text-white">
                   {user.cliente.nombre} {user.cliente.apellido}
                 </h2>
-                <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800/60 w-fit mx-auto sm:mx-0">
+                <span className="inline-block text-xs font-bold px-2 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800/60 w-fit mx-auto sm:mx-0">
                   Pasajero Verificado
                 </span>
               </div>
@@ -867,7 +868,7 @@ export default function ClientePerfilPage() {
                 >
                   <span className="text-lg leading-none">{opt.icon}</span>
                   <span className="text-xs font-bold leading-tight">{opt.label}</span>
-                  <span className="text-[10px] opacity-75 leading-tight">{opt.sub}</span>
+                  <span className="text-xs opacity-75 leading-tight">{opt.sub}</span>
                 </button>
               );
             })}
@@ -893,7 +894,7 @@ export default function ClientePerfilPage() {
 
             {tienePinPersonalizado !== null && (
               <span
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border w-fit shrink-0 ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border w-fit shrink-0 ${
                   tienePinPersonalizado
                     ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
                     : 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60'
@@ -976,7 +977,7 @@ export default function ClientePerfilPage() {
             </div>
 
             <div className="flex items-center justify-between gap-3 pt-1">
-              <p className="text-[11px] text-gray-500 dark:text-slate-400">
+              <p className="text-xs text-gray-500 dark:text-slate-400">
                 Solo se permiten números (0 al 9).
               </p>
               <button
@@ -1034,7 +1035,7 @@ export default function ClientePerfilPage() {
               <MapPin className="w-8 h-8 text-gray-400 mx-auto" />
               <div>
                 <p className="text-sm font-bold text-gray-700 dark:text-slate-300">
-                  No tienes direcciones frecuentes guardadas
+                  No tenés direcciones frecuentes guardadas
                 </p>
                 <p className="text-xs text-gray-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
                   Agregá al menos 3 direcciones donde sueles pedir el auto para ahorrar tiempo al viajar.
@@ -1086,12 +1087,12 @@ export default function ClientePerfilPage() {
                         {dir.direccion}
                       </p>
                       {dir.pisoDepto && (
-                        <p className="text-[11px] text-gray-500 dark:text-slate-400">
+                        <p className="text-xs text-gray-500 dark:text-slate-400">
                           {dir.pisoDepto}
                         </p>
                       )}
                       {dir.referencia && (
-                        <p className="text-[10px] text-gray-400 dark:text-slate-500 italic truncate">
+                        <p className="text-xs text-gray-400 dark:text-slate-500 italic truncate">
                           Ref: {dir.referencia}
                         </p>
                       )}
@@ -1131,7 +1132,7 @@ export default function ClientePerfilPage() {
                 Apariencia y Modo Oscuro
               </h2>
               <p className="text-xs text-gray-500 dark:text-slate-400">
-                Selecciona cómo deseas ver la aplicación
+                Elegí cómo querés ver la aplicación
               </p>
             </div>
           </div>
@@ -1253,7 +1254,7 @@ export default function ClientePerfilPage() {
                     )}
                     {cambiaEmail && (
                       <div className="mt-2">
-                        <label className="block text-[11px] font-bold text-amber-700 dark:text-amber-400 mb-1">
+                        <label className="block text-xs font-bold text-amber-700 dark:text-amber-400 mb-1">
                           Para cambiar el correo, ingresá tu PIN actual
                         </label>
                         <input
@@ -1328,7 +1329,7 @@ export default function ClientePerfilPage() {
               <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1.5 flex items-center justify-between">
                 <span>Dirección Principal (Domicilio)</span>
                 {isEditing && buscandoDomicilio && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-normal text-primary-600 dark:text-primary-400">
+                  <span className="inline-flex items-center gap-1 text-xs font-normal text-primary-600 dark:text-primary-400">
                     <Loader2 className="w-3 h-3 animate-spin" />
                     Buscando direcciones...
                   </span>
@@ -1501,6 +1502,23 @@ export default function ClientePerfilPage() {
           </Link>
           <button
             type="button"
+            onClick={() => {
+              logout();
+              router.replace('/cliente/login');
+            }}
+            className="w-full flex items-center gap-3 p-4 text-left hover:bg-gray-50 dark:hover:bg-slate-800/60 transition-colors"
+          >
+            <div className="p-2 rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300">
+              <LogOut className="w-5 h-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-gray-900 dark:text-white">Cerrar sesión</p>
+              <p className="text-xs text-gray-500 dark:text-slate-400">Para entrar de nuevo vas a necesitar tu DNI y tu PIN</p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-gray-400" />
+          </button>
+          <button
+            type="button"
             onClick={() => setModalBaja(true)}
             className="w-full flex items-center gap-3 p-4 text-left hover:bg-red-50 dark:hover:bg-red-950/20 rounded-b-2xl transition-colors"
           >
@@ -1518,7 +1536,7 @@ export default function ClientePerfilPage() {
 
       {/* MODAL: BAJA DE LA CUENTA */}
       {modalBaja && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
           <form
             onSubmit={handleDarDeBaja}
             className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl border border-gray-100 dark:border-slate-800 max-h-[90vh] overflow-y-auto"
@@ -1553,7 +1571,7 @@ export default function ClientePerfilPage() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1">
+              <label className="block text-xs font-bold text-gray-600 dark:text-slate-400 mb-1">
                 ¿Por qué te vas? (opcional)
               </label>
               <textarea
@@ -1566,7 +1584,7 @@ export default function ClientePerfilPage() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1">
+              <label className="block text-xs font-bold text-gray-600 dark:text-slate-400 mb-1">
                 Ingresá tu PIN para confirmar *
               </label>
               <input
@@ -1616,7 +1634,7 @@ export default function ClientePerfilPage() {
 
       {/* MODAL 1: FOTO DE PERFIL */}
       {modalFoto && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl border border-gray-100 dark:border-slate-800">
             <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
@@ -1683,8 +1701,8 @@ export default function ClientePerfilPage() {
 
             {/* Opción 2: Pegar URL */}
             <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-gray-500 dark:text-slate-400">
-                O ingresa un enlace / URL de imagen:
+              <label className="text-xs font-semibold text-gray-500 dark:text-slate-400">
+                O pegá el enlace de una imagen:
               </label>
               <input
                 type="url"
@@ -1723,7 +1741,7 @@ export default function ClientePerfilPage() {
 
       {/* MODAL 2: AGREGAR O EDITAR DIRECCIÓN FRECUENTE */}
       {modalDireccion && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl border border-gray-100 dark:border-slate-800">
             <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
@@ -1743,7 +1761,7 @@ export default function ClientePerfilPage() {
             <form onSubmit={handleGuardarDireccionFrecuente} className="space-y-3.5 text-xs">
               {/* Selector Rápido de Tipo / Icono */}
               <div>
-                <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1.5">
+                <label className="block text-xs font-bold text-gray-600 dark:text-slate-400 mb-1.5">
                   Tipo de Lugar
                 </label>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -1770,7 +1788,7 @@ export default function ClientePerfilPage() {
 
               {/* Nombre / Alias personalizado */}
               <div>
-                <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1">
+                <label className="block text-xs font-bold text-gray-600 dark:text-slate-400 mb-1">
                   Nombre o Alias (ej: Casa, Oficina, Gym)
                 </label>
                 <input
@@ -1785,10 +1803,10 @@ export default function ClientePerfilPage() {
 
               {/* Dirección con autocompletado */}
               <div className="relative">
-                <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1 flex items-center justify-between">
+                <label className="block text-xs font-bold text-gray-600 dark:text-slate-400 mb-1 flex items-center justify-between">
                   <span>Calle y Altura (Dirección)</span>
                   {buscandoDireccionModal && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-normal text-primary-600 dark:text-primary-400">
+                    <span className="inline-flex items-center gap-1 text-xs font-normal text-primary-600 dark:text-primary-400">
                       <Loader2 className="w-3 h-3 animate-spin" />
                       Buscando...
                     </span>
@@ -1822,7 +1840,7 @@ export default function ClientePerfilPage() {
                           setIsDireccionModalSelected(true);
                           setSugerenciasDireccion([]);
                         }}
-                        className="w-full px-3 py-2.5 text-left text-[11px] text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 flex items-start gap-2 transition-colors"
+                        className="w-full px-3 py-2.5 text-left text-xs text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 flex items-start gap-2 transition-colors"
                       >
                         <MapPin className="w-3.5 h-3.5 text-primary-500 shrink-0 mt-0.5" />
                         <span className="truncate font-medium">{sug.display_name}</span>
@@ -1835,7 +1853,7 @@ export default function ClientePerfilPage() {
               {/* Piso / Depto y Referencias */}
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-bold text-gray-600 dark:text-slate-400 mb-1">
                     Piso / Depto (opcional)
                   </label>
                   <input
@@ -1847,7 +1865,7 @@ export default function ClientePerfilPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-bold text-gray-600 dark:text-slate-400 mb-1">
                     Indicaciones (opcional)
                   </label>
                   <input

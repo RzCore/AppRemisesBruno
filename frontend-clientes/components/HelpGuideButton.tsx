@@ -64,7 +64,7 @@ const CLIENTE_STEPS: HelpStep[] = [
     details: [
       'Si necesitás cancelar tu viaje, hacelo cuanto antes desde la pantalla del viaje para evitar cargos cuando el móvil ya está llegando.',
       'Cuando tenés un móvil asignado, podés llamar directo al chofer desde el botón de teléfono en la tarjeta del viaje.',
-      'En cualquier momento podés tocar "Teléfonos" arriba para llamar a la central (2346-427637 / 2346-433000).'
+      'En cualquier momento podés tocar "Central" arriba para llamar a la remisería (2346-427637 / 2346-433000).'
     ]
   },
   {
@@ -73,8 +73,8 @@ const CLIENTE_STEPS: HelpStep[] = [
     icon: UserCheck,
     colorClass: 'bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400',
     details: [
-      'Desde el ícono de perfil podés actualizar tus datos personales y direcciones frecuentes (Casa, Trabajo, etc.).',
-      'Con el ícono de sol/luna en la barra superior cambiás entre modo claro, modo oscuro o automático según tu celular.'
+      'Desde "Perfil", en la barra de abajo, podés actualizar tus datos y tus direcciones frecuentes (Casa, Trabajo, etc.).',
+      'En "Perfil" también elegís modo claro, oscuro o automático según tu celular, y podés cerrar sesión.'
     ]
   }
 ];
@@ -111,7 +111,7 @@ export default function HelpGuideButton({ className = '' }: { className?: string
           onClick={() => setOpen(false)}
         >
           <div
-            className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full max-h-[86vh] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200"
+            className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full max-h-[86vh] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col animate-scale-up"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}

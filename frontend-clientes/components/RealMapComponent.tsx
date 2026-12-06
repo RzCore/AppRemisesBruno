@@ -156,7 +156,7 @@ export default function RealMapComponent({
           <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
           </svg>
-          <div class="absolute -bottom-6 left-1/2 transform -translate-x-1/2 bg-indigo-950 text-white text-[9px] px-2 py-0.5 rounded-md shadow whitespace-nowrap border border-indigo-700 font-bold uppercase tracking-wider">
+          <div class="absolute -bottom-6 left-1/2 transform -translate-x-1/2 bg-indigo-950 text-white text-xs px-2 py-0.5 rounded-md shadow whitespace-nowrap border border-indigo-700 font-bold uppercase tracking-wider">
             ${abrev}
           </div>
         </div>
@@ -181,7 +181,7 @@ export default function RealMapComponent({
           <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
           </svg>
-          <div class="absolute -bottom-6 left-1/2 transform -translate-x-1/2 bg-gray-900 text-white text-[9px] px-1 py-0.5 rounded shadow whitespace-nowrap border border-gray-700 font-semibold">
+          <div class="absolute -bottom-6 left-1/2 transform -translate-x-1/2 bg-gray-900 text-white text-xs px-1 py-0.5 rounded shadow whitespace-nowrap border border-gray-700 font-semibold">
             ${patente}
           </div>
         </div>
@@ -236,7 +236,7 @@ export default function RealMapComponent({
                 <Building2 className="w-5 h-5 text-indigo-600 shrink-0" />
                 <div>
                   <h4 className="font-extrabold text-gray-900 text-sm leading-tight">{baseNombre}</h4>
-                  <span className="text-[10px] text-indigo-600 font-semibold uppercase">Base Central de Remisería</span>
+                  <span className="text-xs text-indigo-600 font-semibold uppercase">Base Central de Remisería</span>
                 </div>
               </div>
               <div className="space-y-1 text-xs text-gray-600">
@@ -250,7 +250,7 @@ export default function RealMapComponent({
                     <span>Tel: {baseTelefono}</span>
                   </p>
                 )}
-                <p className="text-[10px] text-gray-400 pt-1">
+                <p className="text-xs text-gray-400 pt-1">
                   Ubicación oficial registrada por el dueño.
                 </p>
               </div>
@@ -288,7 +288,7 @@ export default function RealMapComponent({
                       <span>{vehiculo.patente}</span>
                     </h3>
                     <span 
-                      className="text-[10px] px-2 py-0.5 rounded-full text-white font-semibold"
+                      className="text-xs px-2 py-0.5 rounded-full text-white font-semibold"
                       style={{ backgroundColor: getVehicleColor(vehiculo.estado) }}
                     >
                       {getVehicleStatusText(vehiculo.estado)}
@@ -305,14 +305,14 @@ export default function RealMapComponent({
                       <span>{vehiculo.direccionActual}</span>
                     </p>
                     
-                    <p className="flex items-center space-x-1 text-[11px]">
+                    <p className="flex items-center space-x-1 text-xs">
                       <Compass className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
                       <span className={esRuta ? 'text-amber-700 font-semibold' : 'text-gray-500'}>
                         {esRuta ? `A ${formatDistance(distKm)} de la Base (En ruta)` : `A ${formatDistance(distKm)} de la Base (Urbano)`}
                       </span>
                     </p>
 
-                    <p className="text-[10px] text-gray-400 pt-1">
+                    <p className="text-xs text-gray-400 pt-1">
                       Actualizado: {new Date(vehiculo.ultimaActualizacion).toLocaleTimeString()}
                     </p>
                   </div>
@@ -339,11 +339,11 @@ export default function RealMapComponent({
           <Building2 className="w-4 h-4" />
         </div>
         <div>
-          <span className="font-bold block text-[10px] uppercase tracking-wider text-indigo-700">Base Operativa</span>
+          <span className="font-bold block text-xs uppercase tracking-wider text-indigo-700">Base Operativa</span>
           <span className="font-extrabold text-gray-900 text-xs block leading-tight">{baseNombre}</span>
-          <span className="text-[11px] text-gray-500 block truncate max-w-[190px] sm:max-w-xs">{baseDireccion}</span>
+          <span className="text-xs text-gray-500 block truncate max-w-[190px] sm:max-w-xs">{baseDireccion}</span>
           {vehiculosFueraDeRadio > 0 && (
-            <span className="block text-[10px] text-amber-600 font-semibold mt-0.5">
+            <span className="block text-xs text-amber-600 font-semibold mt-0.5">
               {vehiculosFueraDeRadio} {vehiculosFueraDeRadio === 1 ? 'móvil en viaje exterior' : 'móviles en viaje exterior'}
             </span>
           )}
@@ -375,19 +375,19 @@ export default function RealMapComponent({
 
       {/* Control Inferior Izquierdo: Leyenda Moderna */}
       <div className="absolute bottom-4 left-4 bg-white/90 backdrop-blur-md border border-gray-100 rounded-xl shadow-lg p-3 z-[1000] pointer-events-auto">
-        <h4 className="font-bold text-gray-900 text-[11px] mb-1.5 flex items-center space-x-1">
+        <h4 className="font-bold text-gray-900 text-xs mb-1.5 flex items-center space-x-1">
           <span>Estados de Flota</span>
         </h4>
         <div className="grid grid-cols-3 gap-2">
-          <div className="flex items-center space-x-1.5 text-[10px] font-medium text-gray-700">
+          <div className="flex items-center space-x-1.5 text-xs font-medium text-gray-700">
             <span className="w-2.5 h-2.5 rounded-full border border-white shadow bg-green-500"></span>
             <span>Disponible</span>
           </div>
-          <div className="flex items-center space-x-1.5 text-[10px] font-medium text-gray-700">
+          <div className="flex items-center space-x-1.5 text-xs font-medium text-gray-700">
             <span className="w-2.5 h-2.5 rounded-full border border-white shadow bg-blue-500"></span>
             <span>En Viaje</span>
           </div>
-          <div className="flex items-center space-x-1.5 text-[10px] font-medium text-gray-700">
+          <div className="flex items-center space-x-1.5 text-xs font-medium text-gray-700">
             <span className="w-2.5 h-2.5 rounded-full border border-white shadow bg-red-500"></span>
             <span>Fuera Turno</span>
           </div>

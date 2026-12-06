@@ -24,7 +24,7 @@ export default function GlobalRouteError({
           <div className="flex justify-center mb-3">
             <LogoBruno size={64} />
           </div>
-          <span className="text-[11px] font-bold uppercase tracking-wider bg-black/20 px-3 py-1 rounded-full">
+          <span className="text-xs font-bold uppercase tracking-wider bg-black/20 px-3 py-1 rounded-full">
             Remises Bruno • Atención Directa
           </span>
           <h1 className="text-2xl font-black mt-2">
@@ -55,7 +55,7 @@ export default function GlobalRouteError({
                     <PhoneCall className="w-5 h-5 text-white" />
                   </div>
                   <div className="text-left">
-                    <span className="block text-[10px] uppercase tracking-wider text-emerald-100 font-semibold">
+                    <span className="block text-xs uppercase tracking-wider text-emerald-100 font-semibold">
                       {fono.label} • Tocar para llamar
                     </span>
                     <span className="text-xl font-black tracking-tight">
