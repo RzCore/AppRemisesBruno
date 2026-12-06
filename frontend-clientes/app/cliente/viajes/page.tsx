@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { memoriaSesion } from '@/lib/memoriaSesion';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppTracking } from '@/hooks/useAppTracking';
 import { clienteService } from '@/lib/api';
@@ -34,10 +35,13 @@ export default function MisViajesPage() {
   useAppTracking('CLIENTE_MIS_VIAJES');
 
   const [activeTab, setActiveTab] = useState<'activas' | 'historial'>('activas');
-  const [viajes, setViajes] = useState<ViajeCliente[]>([]);
-  const [reservas, setReservas] = useState<ReservaCliente[]>([]);
-  const [choferesBloqueados, setChoferesBloqueados] = useState<ChoferBloqueadoCliente[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  // Al volver a la pantalla se muestra lo último cargado al instante y se actualiza por detrás
+  const [viajes, setViajes] = useState<ViajeCliente[]>(() => memoriaSesion.misViajes?.viajes || []);
+  const [reservas, setReservas] = useState<ReservaCliente[]>(() => memoriaSesion.misViajes?.reservas || []);
+  const [choferesBloqueados, setChoferesBloqueados] = useState<ChoferBloqueadoCliente[]>(
+    () => memoriaSesion.misViajes?.bloqueados || []
+  );
+  const [isLoading, setIsLoading] = useState(() => !memoriaSesion.misViajes);
   const [cancelarId, setCancelarId] = useState<string | null>(null);
   const [cancelarTipo, setCancelarTipo] = useState<'viaje' | 'reserva' | null>(null);
   const [isCanceling, setIsCanceling] = useState(false);
@@ -60,7 +64,7 @@ export default function MisViajesPage() {
   }, [user, authLoading, router]);
 
   const loadData = async () => {
-    setIsLoading(true);
+    if (!memoriaSesion.misViajes) setIsLoading(true);
     try {
       const [viajesRes, reservasRes, bloqueadosRes] = await Promise.all([
         clienteService.getViajes(),
@@ -76,6 +80,13 @@ export default function MisViajesPage() {
       }
       if (bloqueadosRes.success && Array.isArray(bloqueadosRes.data)) {
         setChoferesBloqueados(bloqueadosRes.data);
+      }
+      if (viajesRes.success && reservasRes.success) {
+        memoriaSesion.misViajes = {
+          viajes: viajesRes.data || [],
+          reservas: reservasRes.data || [],
+          bloqueados: bloqueadosRes.success && Array.isArray(bloqueadosRes.data) ? bloqueadosRes.data : [],
+        };
       }
     } catch (error) {
       console.error('Error cargando viajes/reservas:', error);

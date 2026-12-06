@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User } from '@/types';
 import { getApiBaseUrl } from '@/lib/api';
+import { limpiarMemoriaSesion } from '@/lib/memoriaSesion';
 
 interface AuthContextType {
   user: User | null;
@@ -193,7 +194,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = () => {
     setUser(null);
+    limpiarMemoriaSesion();
     if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('cliente_ultima_ubicacion');
       sessionStorage.removeItem(STORAGE_USER_KEY);
       sessionStorage.removeItem(STORAGE_TOKEN_KEY);
       sessionStorage.removeItem(STORAGE_REFRESH_KEY);

@@ -51,6 +51,7 @@ import { DireccionFrecuente, ParadaIntermedia } from '@/types';
 import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl } from '@/lib/api';
 import AvisoDeudasPendientes from '@/components/AvisoDeudasPendientes';
 import SugerenciaTexto from '@/components/SugerenciaDireccion';
+import { memoriaSesion } from '@/lib/memoriaSesion';
 import ListaRecientes, { useDireccionesRecientes, type DireccionReciente } from '@/components/DireccionesRecientes';
 import { subscribeToPushNotifications } from '@/lib/pushNotifications';
 import {
@@ -287,7 +288,9 @@ export default function ClienteApp() {
   const [etaLlegada, setEtaLlegada] = useState<{ min: number; cuadras: number } | null>(null);
   // Mientras se consulta si hay un viaje en curso, no se muestra el formulario de pedido
   // (evita que al reabrir la app durante un viaje aparezca un instante "¿A dónde vas?")
-  const [cargandoViajeInicial, setCargandoViajeInicial] = useState(true);
+  // Solo se muestra "Cargando…" si no se sabe todavía si hay un viaje en curso.
+  // Si ya se confirmó que no hay, se muestra el formulario al instante y se verifica por detrás.
+  const [cargandoViajeInicial, setCargandoViajeInicial] = useState(() => memoriaSesion.hayViajeActivo !== false);
   // Opciones del viaje (pasajeros, preferencia, avisos, indicaciones) plegadas por defecto
   const [opcionesAbiertas, setOpcionesAbiertas] = useState(false);
 
@@ -1128,6 +1131,11 @@ export default function ClienteApp() {
 
     actualizarEstadoSegunViaje(objetivo);
   };
+
+  // Recordar si hay viaje en curso, para la próxima vez que se entre a esta pantalla
+  useEffect(() => {
+    if (!cargandoViajeInicial) memoriaSesion.hayViajeActivo = estadoViaje !== 'IDLE';
+  }, [estadoViaje, cargandoViajeInicial]);
 
   const buscarViajeActivo = async () => {
     try {
