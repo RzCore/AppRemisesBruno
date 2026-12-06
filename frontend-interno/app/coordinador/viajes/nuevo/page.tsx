@@ -20,6 +20,7 @@ import {
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { clienteAuthService, coordinadorDashboardService } from '@/lib/api';
+import { compararPorNumeroChofer, estadoOperativoChofer, infoEstadoChofer, prefijoMovil } from '@/lib/choferEstadoUtils';
 
 interface ViajeFormData {
   dniCliente: string;
@@ -464,12 +465,15 @@ export default function NuevoViaje() {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
                 >
                   <option value="">Asignación automática del sistema</option>
-                  {choferesDisponibles.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nombre} {c.apellido} — {c.vehiculo?.patente || 'Auto'} ({c.estadoOperativo || c.estado || 'Disponible'})
-                      {c.enParadaVirtual ? ' [En Base]' : ''}
-                    </option>
-                  ))}
+                  {[...choferesDisponibles].sort(compararPorNumeroChofer).map((c) => {
+                    const info = infoEstadoChofer(estadoOperativoChofer(c.id, choferesDisponibles));
+                    return (
+                      <option key={c.id} value={c.id} style={info.style}>
+                        {info.icono} {prefijoMovil(c)}{c.nombre} {c.apellido} — {c.vehiculo?.patente || 'Auto'} ({info.texto})
+                        {c.enParadaVirtual ? ' [En Base]' : ''}
+                      </option>
+                    );
+                  })}
                 </select>
                 <p className="mt-1 text-xs text-gray-500">
                   Si no seleccionás ningún chofer, el sistema lo asignará automáticamente al mejor móvil disponible.

@@ -13,6 +13,14 @@ import HelpGuideButton from '@/components/HelpGuideButton';
 import CoordinadorLargaDistanciaModal from '@/components/coordinador/CoordinadorLargaDistanciaModal';
 import AccesoClienteModal from '@/components/coordinador/AccesoClienteModal';
 import OrdenTablaChoferesModal from '@/components/coordinador/OrdenTablaChoferesModal';
+import ChoferViajesModal from '@/components/coordinador/ChoferViajesModal';
+import {
+  compararPorNumeroChofer,
+  estadoOperativoChofer,
+  infoEstadoChofer,
+  prefijoMovil,
+  LEYENDA_ESTADOS_CHOFER,
+} from '@/lib/choferEstadoUtils';
 import { 
   Car, 
   Shield,
@@ -140,6 +148,7 @@ export default function CoordinadorDashboard() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [choferesConectados, setChoferesConectados] = useState<any[]>([]);
   const [todosLosChoferes, setTodosLosChoferes] = useState<any[]>([]);
+  const [choferViajesModal, setChoferViajesModal] = useState<any | null>(null);
   const [todosLosVehiculos, setTodosLosVehiculos] = useState<any[]>([]);
 
   // 1. Alarma Acústica y Visual en Central para Nuevos Pedidos
@@ -1775,16 +1784,43 @@ ${v.origen || ''} → ${v.destino || ''}`,
     }
   };
 
+  // Ordenados por número de móvil; cada uno con su estado operativo para colorear los desplegables.
   const choferesParaAsignar = [
     ...choferesConectados.map((c: any) => ({ ...c, isOnline: true })),
     ...todosLosChoferes.filter(
       (c: any) => !choferesConectados.some((conn: any) => conn.id === c.id)
     )
-  ];
+  ]
+    .map((c: any) => ({ ...c, estadoOperativo: estadoOperativoChofer(c.id, choferesConectados) }))
+    .sort(compararPorNumeroChofer);
+
+  // Texto y color de cada chofer en los desplegables
+  const opcionChofer = (c: any) => {
+    const info = infoEstadoChofer(c.estadoOperativo || estadoOperativoChofer(c.id, choferesConectados));
+    return {
+      style: info.style,
+      prefijo: `${info.icono} ${prefijoMovil(c)}`,
+      estadoTexto: info.texto,
+    };
+  };
+
+  const renderLeyendaEstadosChofer = () => (
+    <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1 text-[10px] font-semibold">
+      {LEYENDA_ESTADOS_CHOFER.map((e) => (
+        <span key={e.estado} style={{ color: e.style.color }}>
+          {e.icono} {e.texto}
+        </span>
+      ))}
+    </div>
+  );
 
   const openAssignModalForViaje = (viaje: any) => {
     setSelectedViajeId(viaje.id);
-    const defaultChofer = choferesParaAsignar[0];
+    // Por defecto, el primero disponible en la fila (orden de llegada); si no hay, el primero conectado.
+    const defaultChofer =
+      choferesConectados.find((c: any) => c.estado === 'disponible' && !c.proximoViajeArt) ||
+      choferesConectados[0] ||
+      choferesParaAsignar[0];
     if (defaultChofer) {
       setSelectedChoferId(defaultChofer.id);
       setSelectedVehiculoId(defaultChofer.vehiculo?.id || defaultChofer.vehiculoId || '');
@@ -2475,9 +2511,11 @@ ${v.origen || ''} → ${v.destino || ''}`,
         if (c.vehiculo?.id) usedVehIds.add(c.vehiculo.id);
         const numLabel = c.numeroChofer ? `Móvil #${c.numeroChofer}${c.esFranquero ? ' (Franquero)' : ''} - ` : '';
         const vehLabel = c.vehiculo?.patente ? ` (${c.vehiculo.patente})` : '';
+        const info = infoEstadoChofer(estadoOperativoChofer(c.id, choferesConectados));
         return {
           value: `chofer:${c.id}`,
-          label: `${numLabel}${c.nombre} ${c.apellido}${vehLabel}`,
+          label: `${info.icono} ${numLabel}${c.nombre} ${c.apellido}${vehLabel}`,
+          style: info.style as React.CSSProperties | undefined,
         };
       });
 
@@ -2486,6 +2524,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
       .map((v: any) => ({
         value: `veh:${v.id}`,
         label: `Vehículo ${v.patente} (${v.marca} ${v.modelo})`,
+        style: undefined as React.CSSProperties | undefined,
       }));
 
     return [...choferOpts, ...extraVehOpts];
@@ -3026,7 +3065,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
                   >
                     <option value="">Todos los móviles</option>
                     {movilOptions.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
+                      <option key={opt.value} value={opt.value} style={opt.style}>
                         {opt.label}
                       </option>
                     ))}
@@ -3682,9 +3721,23 @@ ${v.origen || ''} → ${v.destino || ''}`,
                   <div className="overflow-y-auto max-h-[68vh] pr-1">
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                     {filteredChoferes.map((chofer) => (
-                      <div key={chofer.id} className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+                      <div
+                        key={chofer.id}
+                        role="button"
+                        tabIndex={0}
+                        title="Ver los viajes de este chofer"
+                        onClick={() => setChoferViajesModal(chofer)}
+                        onKeyDown={(e) => {
+                          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault();
+                            setChoferViajesModal(chofer);
+                          }
+                        }}
+                        className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm hover:shadow-md hover:border-blue-300 transition-shadow cursor-pointer"
+                      >
                         <div className="flex items-center justify-between mb-2">
                           <div className="font-bold text-gray-900 text-sm">
+                            {chofer.numeroChofer ? <span className="text-blue-700">#{chofer.numeroChofer} </span> : null}
                             {chofer.nombre} {chofer.apellido}
                           </div>
                           <span className={`inline-flex px-2 py-0.5 text-[10px] font-bold rounded-full uppercase ${
@@ -3711,6 +3764,21 @@ ${v.origen || ''} → ${v.destino || ''}`,
                           <div className="flex items-center space-x-1">
                             <Phone className="h-3.5 w-3.5 text-gray-400" />
                             <span>{chofer.telefono}</span>
+                          </div>
+                          <div className="flex items-center space-x-1">
+                            <Clock className="h-3.5 w-3.5 text-gray-400" />
+                            <span>
+                              Ingresó:{' '}
+                              <strong className="text-gray-700">
+                                {chofer.conectadoDesde
+                                  ? `${new Date(chofer.conectadoDesde).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} hs${
+                                      new Date(chofer.conectadoDesde).toDateString() !== new Date().toDateString()
+                                        ? ` (${new Date(chofer.conectadoDesde).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })})`
+                                        : ''
+                                    }`
+                                  : 'sin registro'}
+                              </strong>
+                            </span>
                           </div>
                           {chofer.estado === 'en_viaje' ? (
                             <div className="inline-flex items-center text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded mt-1">
@@ -3741,7 +3809,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
                             </div>
                           )}
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
                             onClick={() => openAssignModalForChofer(chofer)}
@@ -5314,13 +5382,17 @@ ${v.origen || ''} → ${v.destino || ''}`,
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
                         >
                           <option value="">Asignación automática del sistema</option>
-                          {choferesParaAsignar.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.nombre} {c.apellido} — {c.vehiculo?.patente || 'Auto'} ({c.estado || 'Disponible'})
-                              {c.enParadaVirtual ? ' [En Base]' : ''}
-                            </option>
-                          ))}
+                          {choferesParaAsignar.map((c) => {
+                            const op = opcionChofer(c);
+                            return (
+                              <option key={c.id} value={c.id} style={op.style}>
+                                {op.prefijo}{c.nombre} {c.apellido} — {c.vehiculo?.patente || 'Auto'} ({op.estadoTexto})
+                                {c.enParadaVirtual ? ' [En Base]' : ''}
+                              </option>
+                            );
+                          })}
                         </select>
+                        {renderLeyendaEstadosChofer()}
                         <p className="text-[11px] text-gray-500 mt-1">
                           Si no elegís ningún chofer, el sistema lo asignará automáticamente al móvil óptimo.
                         </p>
@@ -5994,13 +6066,17 @@ ${v.origen || ''} → ${v.destino || ''}`,
                   className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm bg-white"
                 >
                   <option value="">Dejar en cola sin asignar (Automático)</option>
-                  {choferesParaAsignar.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nombre} {c.apellido} — {c.vehiculo?.patente || 'Auto'} ({c.estado || 'Disponible'})
-                      {c.enParadaVirtual ? ' [En Base]' : ''}
-                    </option>
-                  ))}
+                  {choferesParaAsignar.map((c) => {
+                    const op = opcionChofer(c);
+                    return (
+                      <option key={c.id} value={c.id} style={op.style}>
+                        {op.prefijo}{c.nombre} {c.apellido} — {c.vehiculo?.patente || 'Auto'} ({op.estadoTexto})
+                        {c.enParadaVirtual ? ' [En Base]' : ''}
+                      </option>
+                    );
+                  })}
                 </select>
+                {renderLeyendaEstadosChofer()}
               </div>
 
               {/* Tarifa Estimada */}
@@ -6127,13 +6203,17 @@ ${v.origen || ''} → ${v.destino || ''}`,
                   <option value="">Seleccione el chofer que toma el viaje...</option>
                   {choferesParaAsignar
                     .filter((c) => c.id !== viajeAReasignar.rawViaje?.choferId)
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nombre} {c.apellido} — {c.vehiculo?.patente || 'Auto'} ({c.estado || 'Disponible'})
-                        {c.enParadaVirtual ? ' [En Base]' : ''}
-                      </option>
-                    ))}
+                    .map((c) => {
+                      const op = opcionChofer(c);
+                      return (
+                        <option key={c.id} value={c.id} style={op.style}>
+                          {op.prefijo}{c.nombre} {c.apellido} — {c.vehiculo?.patente || 'Auto'} ({op.estadoTexto})
+                          {c.enParadaVirtual ? ' [En Base]' : ''}
+                        </option>
+                      );
+                    })}
                 </select>
+                {renderLeyendaEstadosChofer()}
               </div>
 
               {/* Motivo de la Reasignación */}
@@ -6297,8 +6377,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
                 >
                   <option value="">Seleccione un chofer disponible...</option>
                   {choferesParaAsignar.map((c: any) => (
-                    <option key={c.id} value={c.id}>
-                      {c.sexo === 'FEMENINO' ? '♀ ' : '♂ '}{c.nombre} {c.apellido} — {c.vehiculo?.patente || 'Auto propio'} ({c.estado || 'Disponible'})
+                    <option key={c.id} value={c.id} style={opcionChofer(c).style}>
+                      {opcionChofer(c).prefijo}{c.sexo === 'FEMENINO' ? '♀ ' : '♂ '}{c.nombre} {c.apellido} — {c.vehiculo?.patente || 'Auto propio'} ({opcionChofer(c).estadoTexto})
                       {c.aceptaMascotas ? ' [🐾]' : ''}
                       {c.aceptaSillaRuedas === false ? ' [Sin ♿]' : ''}
                       {c.enParadaVirtual ? ' [En Base]' : ''}
@@ -6306,6 +6386,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
                     </option>
                   ))}
                 </select>
+                {renderLeyendaEstadosChofer()}
                 {(() => {
                   const choferSeleccionado = choferesParaAsignar.find((c: any) => c.id === selectedChoferId);
                   const prefSexo = selectedViajeObj?.preferenciaSexoChofer;
@@ -6904,6 +6985,15 @@ ${v.origen || ''} → ${v.destino || ''}`,
           setCotizacionesLargaDistancia((prev) => prev.filter((c) => c.id !== id));
         }}
       />
+
+      {choferViajesModal && (
+        <ChoferViajesModal
+          chofer={choferesConectados.find((c: any) => c.id === choferViajesModal.id) || choferViajesModal}
+          viajesActivos={viajesEnCurso.filter((v: any) => v.choferId === choferViajesModal.id)}
+          reservas={reservas.filter((r: any) => r.choferId === choferViajesModal.id)}
+          onClose={() => setChoferViajesModal(null)}
+        />
+      )}
     </div>
   );
 }

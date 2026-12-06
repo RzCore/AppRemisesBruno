@@ -2515,7 +2515,7 @@ export const coordinatorDashboardController = {
       const hoyFin = new Date();
       hoyFin.setHours(23, 59, 59, 999);
 
-      const [choferes, viajesEnCurso, viajesArtHoy] = await Promise.all([
+      const [choferes, viajesEnCurso, viajesArtHoy, turnosActivos] = await Promise.all([
         prisma.chofer.findMany({
           where: {
             remiseriaId: coordinador.remiseriaId,
@@ -2561,8 +2561,22 @@ export const coordinatorDashboardController = {
           include: {
             artEmpresa: { select: { nombre: true } }
           }
+        }),
+        prisma.turnoChofer.findMany({
+          where: {
+            activo: true,
+            chofer: { remiseriaId: coordinador.remiseriaId, estado: 'ACTIVO', isOnline: true }
+          },
+          select: { choferId: true, fechaInicio: true }
         })
       ]);
+
+      // Hora de ingreso: inicio del turno activo de cada chofer conectado
+      const conectadoDesdeMap = new Map<string, Date>();
+      for (const t of turnosActivos) {
+        const previo = conectadoDesdeMap.get(t.choferId);
+        if (!previo || t.fechaInicio < previo) conectadoDesdeMap.set(t.choferId, t.fechaInicio);
+      }
 
       const viajesArtPorChoferMap = new Map<string, any>();
       for (const va of viajesArtHoy) {
@@ -2585,6 +2599,7 @@ export const coordinatorDashboardController = {
           ...c,
           estado: tieneViaje ? 'en_viaje' : (enPausa ? 'en_pausa' : 'disponible'),
           enParadaVirtual: tieneViaje ? false : c.enParadaVirtual,
+          conectadoDesde: conectadoDesdeMap.get(c.id) || null,
           comprometidoArt: Boolean(viajeArt),
           proximoViajeArt: viajeArt ? {
             id: viajeArt.id,
