@@ -227,9 +227,8 @@ export default function ClienteApp() {
     Array<{ direccion: string; lat?: number; lon?: number; suggestions?: any[]; isSelected?: boolean }>
   >([]);
 
-  // Método de pago y cambio en efectivo
+  // Método de pago
   const [metodoPago, setMetodoPago] = useState<'EFECTIVO' | 'TRANSFERENCIA' | 'CUENTA_CORRIENTE'>('EFECTIVO');
-  const [pagaCon, setPagaCon] = useState<string>('');
   const [preferenciaSexoChofer, setPreferenciaSexoChofer] = useState<'INDISTINTO' | 'FEMENINO' | 'MASCULINO'>('INDISTINTO');
   const [conMascota, setConMascota] = useState(false);
   const [conSillaRuedas, setConSillaRuedas] = useState(false);
@@ -1159,7 +1158,6 @@ export default function ClienteApp() {
     setEditandoOrigen(false);
     gpsAutoIntentadoRef.current = false;
     setObservaciones('');
-    setPagaCon('');
     setCantidadPasajeros(1);
     setChoferLlegandoAviso(false);
     notificacionesLlegadaRef.current.clear();
@@ -1586,7 +1584,6 @@ export default function ClienteApp() {
         observaciones: observaciones || undefined,
         paradas: paradasPayload.length > 0 ? paradasPayload : undefined,
         metodoPago,
-        pagaCon: metodoPago === 'EFECTIVO' && pagaCon ? parseFloat(pagaCon) : undefined,
         preferenciaSexoChofer,
         conMascota,
         conSillaRuedas,
@@ -1779,14 +1776,6 @@ export default function ClienteApp() {
     } finally {
       setIsAddingStop(false);
     }
-  };
-
-  // Cálculo dinámico de vuelto
-  const calcularVuelto = () => {
-    if (!presupuesto || typeof presupuesto.precio !== 'number' || metodoPago !== 'EFECTIVO' || !pagaCon) return null;
-    const monto = parseFloat(pagaCon);
-    if (isNaN(monto) || monto <= presupuesto.precio) return null;
-    return (monto - presupuesto.precio).toLocaleString('es-AR');
   };
 
   if (!user) return null;
@@ -2532,66 +2521,6 @@ export default function ClienteApp() {
                         ? 'Estás cotizando con la tarifa especial preferencial acordada para tu cuenta corriente. No debés abonar al chofer.'
                         : 'No debés abonar al chofer en este momento. El importe se imputará a tu cuenta mensual.'}
                     </p>
-                  </div>
-                )}
-
-                {/* Si es efectivo: ¿Con cuánto abona? */}
-                {metodoPago === 'EFECTIVO' && (
-                  <div className="p-3 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-gray-200 dark:border-slate-700 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                        ¿Con cuánto vas a abonar?
-                      </span>
-                      <span className="text-[10px] text-slate-400">Para preparar tu cambio</span>
-                    </div>
-
-                    <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-                      {typeof presupuesto.precio === 'number' && presupuesto.precio > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setPagaCon(String(presupuesto.precio))}
-                          className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-colors ${
-                            pagaCon === String(presupuesto.precio)
-                              ? 'bg-emerald-600 text-white border-emerald-600'
-                              : 'bg-white dark:bg-slate-900 border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                          }`}
-                        >
-                          Exacto (${presupuesto.precio})
-                        </button>
-                      )}
-                      {[5000, 10000, 20000].map((monto) => (
-                        <button
-                          key={monto}
-                          type="button"
-                          onClick={() => setPagaCon(String(monto))}
-                          className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-colors ${
-                            pagaCon === String(monto)
-                              ? 'bg-emerald-600 text-white border-emerald-600'
-                              : 'bg-white dark:bg-slate-900 border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                          }`}
-                        >
-                          ${monto.toLocaleString('es-AR')}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">$</span>
-                      <input
-                        type="number"
-                        value={pagaCon}
-                        onChange={(e) => setPagaCon(e.target.value)}
-                        placeholder="Otro monto (ej: 7000)"
-                        className="w-full pl-7 pr-3 py-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:ring-1 focus:ring-emerald-500"
-                      />
-                    </div>
-
-                    {calcularVuelto() && (
-                      <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                        <Check className="w-3.5 h-3.5" />
-                        El chofer llevará ${calcularVuelto()} de cambio preparado.
-                      </p>
-                    )}
                   </div>
                 )}
               </div>
