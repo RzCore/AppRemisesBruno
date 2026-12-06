@@ -238,6 +238,9 @@ export default function ClienteApp() {
 
   // Estados del Proceso
   const [isCalculando, setIsCalculando] = useState(false);
+  // Recotización liviana al cambiar el método de pago: solo se actualiza el importe
+  const [isActualizandoImporte, setIsActualizandoImporte] = useState(false);
+  const cotizacionSeqRef = useRef(0);
   const [presupuesto, setPresupuesto] = useState<any>(null);
   const [observaciones, setObservaciones] = useState('');
   
@@ -935,13 +938,14 @@ export default function ClienteApp() {
   }, [user?.cliente?.preferenciaSexoChofer]);
 
   // Al pasar al paso 2 (cotización/confirmación), llevar suavemente al inicio para evitar scroll
+  const hayPresupuesto = Boolean(presupuesto);
   useEffect(() => {
-    if (estadoViaje === 'IDLE' && (isCalculando || presupuesto)) {
+    if (estadoViaje === 'IDLE' && (isCalculando || hayPresupuesto)) {
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     }
-  }, [estadoViaje, isCalculando, presupuesto]);
+  }, [estadoViaje, isCalculando, hayPresupuesto]);
 
   const cargarDisponibilidad = async () => {
     try {
@@ -1473,14 +1477,21 @@ export default function ClienteApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, user?.id, estadoViaje, estadoAgencia.abierta]);
 
-  const calcularPrecio = async (metodoPagoParam?: 'EFECTIVO' | 'TRANSFERENCIA' | 'CUENTA_CORRIENTE') => {
+  const calcularPrecio = async (
+    metodoPagoParam?: 'EFECTIVO' | 'TRANSFERENCIA' | 'CUENTA_CORRIENTE',
+    opciones?: { soloImporte?: boolean }
+  ) => {
     if (!origen || !destino) {
       toast.error('Por favor ingresa un origen y un destino');
       return;
     }
     
     const metodoActual = metodoPagoParam || metodoPago;
-    setIsCalculando(true);
+    // Con soloImporte se mantiene la pantalla de confirmación y solo cambia el precio
+    const soloImporte = Boolean(opciones?.soloImporte && presupuesto);
+    const seq = ++cotizacionSeqRef.current;
+    if (soloImporte) setIsActualizandoImporte(true);
+    else setIsCalculando(true);
     try {
       const paradasPayload = paradas
         .filter((p) => p.direccion.trim().length > 0)
@@ -1497,6 +1508,9 @@ export default function ClienteApp() {
         user?.cliente?.id,
         metodoActual
       );
+
+      // Si el usuario cambió de método de nuevo, ignorar la respuesta vieja
+      if (seq !== cotizacionSeqRef.current) return;
       
       if (res.success && res.data) {
         if (typeof res.data.latOrigen === 'number' && typeof res.data.lonOrigen === 'number' && !origenCoords) {
@@ -1509,7 +1523,7 @@ export default function ClienteApp() {
         }
         setPresupuesto(construirPresupuestoDesdeCalculo(res.data));
       } else {
-        setPresupuesto(null);
+        if (!soloImporte) setPresupuesto(null);
         toast.error(
           res.message ||
             'No pudimos ubicar esa dirección en el mapa. Seleccioná una opción de la lista o verificá que esté bien escrita.',
@@ -1523,7 +1537,10 @@ export default function ClienteApp() {
         { duration: 6000 }
       );
     } finally {
-      setIsCalculando(false);
+      if (seq === cotizacionSeqRef.current) {
+        setIsCalculando(false);
+        setIsActualizandoImporte(false);
+      }
     }
   };
 
@@ -2322,7 +2339,11 @@ export default function ClienteApp() {
                     </span>
                   ) : (
                     <>
-                      <span className="text-2xl font-black text-gray-950 dark:text-white">
+                      <span
+                        className={`text-2xl font-black text-gray-950 dark:text-white transition-opacity ${
+                          isActualizandoImporte ? 'opacity-40 animate-pulse' : ''
+                        }`}
+                      >
                         ${(Number(presupuesto.precio) * cantidadVehiculosNecesarios).toLocaleString('es-AR')}
                       </span>
                       {cantidadVehiculosNecesarios > 1 ? (
@@ -2455,7 +2476,7 @@ export default function ClienteApp() {
                     onClick={() => {
                       setMetodoPago('EFECTIVO');
                       if (!presupuesto?.requiereCotizacionCoordinador && user?.cliente?.tipoTarifa === 'PERSONALIZADA') {
-                        calcularPrecio('EFECTIVO');
+                        calcularPrecio('EFECTIVO', { soloImporte: true });
                       }
                     }}
                     className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
@@ -2472,7 +2493,7 @@ export default function ClienteApp() {
                     onClick={() => {
                       setMetodoPago('TRANSFERENCIA');
                       if (!presupuesto?.requiereCotizacionCoordinador && user?.cliente?.tipoTarifa === 'PERSONALIZADA') {
-                        calcularPrecio('TRANSFERENCIA');
+                        calcularPrecio('TRANSFERENCIA', { soloImporte: true });
                       }
                     }}
                     className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
@@ -2490,7 +2511,7 @@ export default function ClienteApp() {
                       onClick={() => {
                         setMetodoPago('CUENTA_CORRIENTE');
                         if (!presupuesto?.requiereCotizacionCoordinador) {
-                          calcularPrecio('CUENTA_CORRIENTE');
+                          calcularPrecio('CUENTA_CORRIENTE', { soloImporte: true });
                         }
                       }}
                       className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
@@ -2690,7 +2711,7 @@ export default function ClienteApp() {
 
               <button 
                 onClick={pedirAuto}
-                disabled={isRequesting || !estadoAgencia.abierta || esperandoCotizacionManual || cotizacionCancelada}
+                disabled={isRequesting || isActualizandoImporte || !estadoAgencia.abierta || esperandoCotizacionManual || cotizacionCancelada}
                 className={`w-full font-bold rounded-xl py-4 shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 text-sm ${
                   !estadoAgencia.abierta || esperandoCotizacionManual || cotizacionCancelada
                     ? 'bg-slate-400 dark:bg-slate-700 text-white cursor-not-allowed shadow-none'
