@@ -51,6 +51,13 @@ import { DireccionFrecuente, ParadaIntermedia } from '@/types';
 import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl } from '@/lib/api';
 import AvisoDeudasPendientes from '@/components/AvisoDeudasPendientes';
 import { subscribeToPushNotifications } from '@/lib/pushNotifications';
+import {
+  obtenerPosicionPrecisa,
+  direccionDesdeCoords,
+  textoDireccion,
+  type PosicionPrecisa,
+  type DireccionGps,
+} from '@/lib/ubicacion';
 import Link from 'next/link';
 
 /**
@@ -215,6 +222,11 @@ export default function ClienteApp() {
   const [isDestinoSelected, setIsDestinoSelected] = useState(false);
   const [editandoOrigen, setEditandoOrigen] = useState(false);
   const [detectandoGps, setDetectandoGps] = useState(false);
+  // Dirección armada desde el GPS (calle/altura/ciudad) para poder corregir solo la altura
+  // sin perder el punto exacto del GPS, que es el que usa el chofer
+  const [origenGps, setOrigenGps] = useState<DireccionGps | null>(null);
+  const [precisionGps, setPrecisionGps] = useState<number | null>(null);
+  const [editandoAltura, setEditandoAltura] = useState(false);
   const gpsAutoIntentadoRef = useRef(false);
 
   // "Repetir viaje" desde Mis Viajes: /cliente/app?repetirOrigen=...&repetirDestino=...
@@ -1431,90 +1443,75 @@ export default function ClienteApp() {
     }
 
     setDetectandoGps(true);
-    const toastId = silencioso ? undefined : toast.loading('📍 Obteniendo tu ubicación GPS real...');
+    const toastId = silencioso ? undefined : toast.loading('Buscando tu ubicación…');
 
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const { latitude, longitude } = position.coords;
-        try {
-          // Intentar geocodificación inversa con OpenStreetMap Nominatim para obtener calle y número
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&addressdetails=1`,
-            { headers: { 'Accept': 'application/json' } }
-          );
-          const data = await res.json();
-          let direccionFormateada = '';
+    const aplicarOrigenGps = (pos: PosicionPrecisa, dir: DireccionGps | null, texto: string) => {
+      setOrigen(texto);
+      setOrigenCoords({ lat: pos.lat, lon: pos.lon });
+      setOrigenGps(dir);
+      setPrecisionGps(pos.precisionM);
+      setIsOrigenSelected(true);
+      setEditandoOrigen(false);
+      setOrigenSuggestions([]);
+    };
 
-          if (data?.address) {
-            const road = data.address.road || data.address.pedestrian || data.address.street;
-            const houseNumber = data.address.house_number || '';
-            const city = data.address.city || data.address.town || data.address.village || 'Chivilcoy';
-            if (road) {
-              direccionFormateada = `${road} ${houseNumber}`.trim() + `, ${city}`;
-            } else if (data.display_name) {
-              direccionFormateada = data.display_name.split(',').slice(0, 3).join(',').trim();
-            }
-          }
-
-          if (!direccionFormateada) {
-            // Intentar con el endpoint del backend si Nominatim web falló
-            try {
-              const bRes = await clienteService.getUbicacionActual(latitude, longitude);
-              if (bRes.success && bRes.data?.direccion) {
-                direccionFormateada = bRes.data.direccion;
-              }
-            } catch (bErr) {
-              console.warn('Backend reverse geocode fallback:', bErr);
-            }
-          }
-
-          if (!direccionFormateada) {
-            direccionFormateada = `Ubicación GPS (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`;
-          }
-
-          setOrigen(direccionFormateada);
-          setOrigenCoords({ lat: latitude, lon: longitude });
-          setIsOrigenSelected(true);
-          setEditandoOrigen(false);
-          setOrigenSuggestions([]);
-          if (!silencioso && toastId) {
-            toast.success(`📍 Ubicación real obtenida: ${direccionFormateada}`, { id: toastId, duration: 4500 });
-          }
-        } catch (err) {
-          console.warn('Error en reverse geocoding:', err);
-          const fallbackDir = `Ubicación GPS (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`;
-          setOrigen(fallbackDir);
-          setOrigenCoords({ lat: latitude, lon: longitude });
-          setIsOrigenSelected(true);
-          setEditandoOrigen(false);
-          setOrigenSuggestions([]);
-          if (!silencioso && toastId) {
-            toast.success('📍 Ubicación GPS real obtenida', { id: toastId });
-          }
-        } finally {
-          setDetectandoGps(false);
-        }
-      },
-      (error) => {
+    (async () => {
+      let pos: PosicionPrecisa;
+      try {
+        pos = await obtenerPosicionPrecisa();
+      } catch (error: any) {
         console.error('Error GPS:', error);
         setDetectandoGps(false);
         setEditandoOrigen(true);
         if (!silencioso && toastId) {
-          if (error.code === error.PERMISSION_DENIED) {
-            toast.error('Permiso de GPS denegado. Habilitá los permisos de ubicación en tu navegador o celular.', { id: toastId, duration: 5000 });
-          } else if (error.code === error.TIMEOUT) {
-            toast.error('Tiempo de espera agotado al consultar GPS. Por favor intentá nuevamente.', { id: toastId });
+          if (error?.code === 1) {
+            toast.error('No tenemos permiso para ver tu ubicación. Habilitalo en los ajustes del celular o escribí la dirección.', { id: toastId, duration: 5000 });
+          } else if (error?.code === 3) {
+            toast.error('No pudimos encontrar tu ubicación a tiempo. Probá de nuevo o escribí la dirección.', { id: toastId });
           } else {
-            toast.error('No se pudo acceder a tu ubicación actual.', { id: toastId });
+            toast.error('No pudimos encontrar tu ubicación. Escribí la dirección.', { id: toastId });
           }
         }
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 12000,
-        maximumAge: 30000
+        return;
       }
-    );
+
+      try {
+        let dir = await direccionDesdeCoords(pos.lat, pos.lon);
+        let texto = dir ? textoDireccion(dir) : '';
+
+        if (!texto) {
+          // Respaldo: geocodificación inversa del servidor
+          try {
+            const bRes = await clienteService.getUbicacionActual(pos.lat, pos.lon);
+            if (bRes.success && bRes.data?.direccion) texto = bRes.data.direccion;
+          } catch (bErr) {
+            console.warn('Backend reverse geocode fallback:', bErr);
+          }
+          dir = null;
+        }
+        if (!texto) texto = 'Tu ubicación actual';
+
+        aplicarOrigenGps(pos, dir, texto);
+        // Sin altura, si el pasajero tocó "usar mi ubicación" se abre la corrección directamente.
+        // En la detección automática al abrir la app solo se avisa (no se abre el teclado solo).
+        setEditandoAltura(Boolean(dir && !dir.altura && !silencioso));
+
+        if (!silencioso && toastId) {
+          toast.success(
+            dir && !dir.altura ? `Estás sobre ${dir.calle}. Agregá la altura de tu puerta.` : `Te buscamos en ${texto}`,
+            { id: toastId, duration: 4500 }
+          );
+        } else if (toastId) {
+          toast.dismiss(toastId);
+        }
+      } catch (err) {
+        console.warn('Error en reverse geocoding:', err);
+        aplicarOrigenGps(pos, null, 'Tu ubicación actual');
+        if (!silencioso && toastId) toast.success('Ubicación encontrada', { id: toastId });
+      } finally {
+        setDetectandoGps(false);
+      }
+    })();
   };
 
   // Estilo Uber: detectar automáticamente la ubicación GPS al abrir la app en modo solicitud
@@ -1920,11 +1917,12 @@ export default function ClienteApp() {
               
               {/* Origen compacto estilo Uber (auto-detectado por GPS) o desplegado si elige Cambiar */}
               {!editandoOrigen && (origen.trim() || detectandoGps) ? (
+                <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2 px-3 py-2 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 rounded-xl">
                   <div className="flex items-center gap-2 min-w-0 flex-1">
                     <span className={`w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 ${detectandoGps ? 'animate-ping' : ''}`} />
                     <span className="text-sm font-semibold text-emerald-900 dark:text-emerald-200 truncate">
-                      {detectandoGps ? 'Detectando tu ubicación actual...' : `Desde: ${origen}`}
+                      {detectandoGps ? 'Buscando tu ubicación…' : `Desde: ${origen}`}
                     </span>
                   </div>
                   <button
@@ -1934,6 +1932,66 @@ export default function ClienteApp() {
                   >
                     Cambiar
                   </button>
+                </div>
+
+                {/* Corrección de la altura: cambia el texto pero mantiene el punto GPS exacto */}
+                {!detectandoGps && origenGps && origen === textoDireccion(origenGps) && (
+                  editandoAltura ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        setEditandoAltura(false);
+                      }}
+                      className="flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/30 animate-fade-in"
+                    >
+                      <label htmlFor="altura-origen" className="text-sm text-amber-900 dark:text-amber-200 min-w-0 flex-1 leading-snug">
+                        ¿A qué altura de <strong>{origenGps.calle}</strong> estás?
+                      </label>
+                      <input
+                        id="altura-origen"
+                        type="text"
+                        inputMode="numeric"
+                        autoFocus
+                        maxLength={5}
+                        value={origenGps.altura}
+                        onChange={(e) => {
+                          const dir = { ...origenGps, altura: e.target.value.replace(/\D/g, '').slice(0, 5) };
+                          setOrigenGps(dir);
+                          setOrigen(textoDireccion(dir));
+                        }}
+                        placeholder="Ej: 277"
+                        className="w-20 px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-sm font-bold text-gray-900 dark:text-white text-center focus:outline-none focus:ring-2 focus:ring-primary-500"
+                      />
+                      <button
+                        type="submit"
+                        className="px-3 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold shrink-0"
+                      >
+                        Listo
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2 px-1">
+                      <span
+                        className={`text-xs ${
+                          !origenGps.altura ? 'font-semibold text-amber-700 dark:text-amber-400' : 'text-gray-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {!origenGps.altura
+                          ? 'Falta la altura de tu puerta.'
+                          : precisionGps && precisionGps > 40
+                          ? `Ubicación aproximada (±${precisionGps} m): revisá la altura.`
+                          : 'El chofer va al punto exacto de tu GPS.'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEditandoAltura(true)}
+                        className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline shrink-0"
+                      >
+                        {!origenGps.altura ? 'Agregar altura' : 'Corregir altura'}
+                      </button>
+                    </div>
+                  )
+                )}
                 </div>
               ) : (
                 <div className="relative z-40">
