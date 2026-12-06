@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppTracking } from '@/hooks/useAppTracking';
 import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl } from '@/lib/api';
@@ -35,6 +36,7 @@ import type { DireccionFrecuente } from '@/types';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
+const AjustarPuntoMapa = dynamic(() => import('@/components/AjustarPuntoMapa'), { ssr: false });
 
 interface ReservaForm {
   origen: string;
@@ -87,6 +89,7 @@ export default function NuevaReserva() {
   const [buscandoGps, setBuscandoGps] = useState(false);
   const { recientes } = useDireccionesRecientes(Boolean(user));
   const [campoEnfocado, setCampoEnfocado] = useState<'origen' | 'destino' | null>(null);
+  const [ajustandoPunto, setAjustandoPunto] = useState<'origen' | 'destino' | null>(null);
 
   const cotizacionReservaRef = useRef<CotizacionReservaState | null>(null);
   const socketRef = useRef<Socket | null>(null);
@@ -840,6 +843,20 @@ export default function NuevaReserva() {
 
   return (
     <div className="bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-slate-100 transition-colors pb-6">
+      {ajustandoPunto && (
+        <AjustarPuntoMapa
+          inicial={ajustandoPunto === 'origen' ? origenCoords : destinoCoords || origenCoords}
+          titulo={ajustandoPunto === 'origen' ? '¿Dónde te buscamos?' : '¿A dónde vas?'}
+          color={ajustandoPunto === 'origen' ? '#10b981' : '#f43f5e'}
+          onConfirmar={({ punto, texto }) => {
+            const item = { display_name: texto, lat: String(punto.lat), lon: String(punto.lon) };
+            if (ajustandoPunto === 'origen') handleSelectOrigen(item);
+            else handleSelectDestino(item);
+            setAjustandoPunto(null);
+          }}
+          onCerrar={() => setAjustandoPunto(null)}
+        />
+      )}
       <div className="max-w-lg mx-auto px-4 pt-4">
         {/* Encabezado con progreso */}
         <div className="flex items-center gap-3 mb-3">
@@ -949,6 +966,14 @@ export default function NuevaReserva() {
                   {buscandoGps ? <Loader2 className="h-4 w-4 animate-spin" /> : <Navigation className="h-4 w-4" />}
                   <span>{buscandoGps ? 'Buscando tu ubicación…' : 'Usar mi ubicación actual'}</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setAjustandoPunto('origen')}
+                  className="mt-2 ml-4 inline-flex items-center gap-1.5 text-sm font-bold text-primary-600 dark:text-primary-400 hover:underline"
+                >
+                  <MapPin className="h-4 w-4" />
+                  <span>{origenCoords ? 'Ajustar en el mapa' : 'Marcar en el mapa'}</span>
+                </button>
               </div>
 
               <div>
@@ -995,6 +1020,14 @@ export default function NuevaReserva() {
                     </div>
                   )}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setAjustandoPunto('destino')}
+                  className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-primary-600 dark:text-primary-400 hover:underline"
+                >
+                  <MapPin className="h-4 w-4" />
+                  <span>{destinoCoords ? 'Ajustar en el mapa' : 'Marcar en el mapa'}</span>
+                </button>
               </div>
 
               {direccionesFrecuentes.length > 0 && (

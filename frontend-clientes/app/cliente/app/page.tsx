@@ -65,6 +65,7 @@ import {
 import Link from 'next/link';
 
 // Mapa de la pantalla de inicio (sin SSR: Leaflet necesita el navegador)
+const AjustarPuntoMapa = dynamic(() => import('@/components/AjustarPuntoMapa'), { ssr: false });
 const InicioMapa = dynamic(() => import('@/components/InicioMapa'), {
   ssr: false,
   loading: () => <div className="w-full h-full bg-slate-200 dark:bg-slate-900" />,
@@ -209,6 +210,8 @@ export default function ClienteApp() {
   // Guardar la dirección corregida como lugar frecuente (con el punto GPS exacto)
   const [eligiendoAliasLugar, setEligiendoAliasLugar] = useState(false);
   const [guardandoLugar, setGuardandoLugar] = useState(false);
+  // Pantalla para mover el pin y marcar el punto exacto
+  const [ajustandoPunto, setAjustandoPunto] = useState<'origen' | 'destino' | null>(null);
   const gpsAutoIntentadoRef = useRef(false);
 
   // "Repetir viaje" desde Mis Viajes: /cliente/app?repetirOrigen=...&repetirDestino=...
@@ -1346,6 +1349,27 @@ export default function ClienteApp() {
     }
   };
 
+  const confirmarPuntoMapa = ({ punto, dir, texto }: { punto: { lat: number; lon: number }; dir: DireccionGps | null; texto: string }) => {
+    if (ajustandoPunto === 'origen') {
+      setOrigen(texto);
+      setOrigenCoords(punto);
+      setOrigenGps(dir);
+      setPrecisionGps(null);
+      setIsOrigenSelected(true);
+      setEditandoOrigen(false);
+      setEditandoAltura(false);
+      setOrigenSuggestions([]);
+      guardarUltimaUbicacion({ ...punto, precisionM: 0 }, dir, texto);
+    } else {
+      setDestino(texto);
+      setDestinoCoords(punto);
+      setIsDestinoSelected(true);
+      setDestinoSuggestions([]);
+    }
+    setPresupuesto(null);
+    setAjustandoPunto(null);
+  };
+
   const handleSelectDestino = (s: any) => {
     setIsDestinoSelected(true);
     setDestino(s.display_name);
@@ -1913,6 +1937,16 @@ export default function ClienteApp() {
         </div>
       )}
 
+      {ajustandoPunto && (
+        <AjustarPuntoMapa
+          inicial={ajustandoPunto === 'origen' ? origenCoords : destinoCoords || origenCoords}
+          titulo={ajustandoPunto === 'origen' ? '¿Dónde te buscamos?' : '¿A dónde vas?'}
+          color={ajustandoPunto === 'origen' ? '#10b981' : '#f43f5e'}
+          onConfirmar={confirmarPuntoMapa}
+          onCerrar={() => setAjustandoPunto(null)}
+        />
+      )}
+
       {/* MAPA REAL (pantalla de pedido): muestra el origen y, al elegirlo, el destino */}
       {!cargandoViajeInicial && estadoViaje === 'IDLE' && estadoAgencia.abierta && (
         <div
@@ -1921,6 +1955,21 @@ export default function ClienteApp() {
           } max-h-[320px]`}
         >
           <InicioMapa origen={origenCoords} destino={destinoCoords} />
+          {/* Tocar el mapa abre la pantalla para mover el pin del punto de partida */}
+          <button
+            type="button"
+            onClick={() => setAjustandoPunto('origen')}
+            className="absolute inset-0 z-[400] cursor-pointer"
+            aria-label="Marcar el punto de partida en el mapa"
+          />
+          <button
+            type="button"
+            onClick={() => setAjustandoPunto('origen')}
+            className="absolute right-3 top-3 z-[600] inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/95 dark:bg-slate-900/95 shadow-md border border-gray-200 dark:border-slate-700 text-sm font-bold text-gray-800 dark:text-slate-100"
+          >
+            <MapPin className="w-4 h-4 text-emerald-600" />
+            <span>{origenCoords ? 'Ajustar pin' : 'Marcar en el mapa'}</span>
+          </button>
           <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-gray-50 dark:from-slate-950 to-transparent pointer-events-none z-[500]" />
         </div>
       )}
@@ -1978,13 +2027,22 @@ export default function ClienteApp() {
                       {detectandoGps ? 'Buscando tu ubicación…' : `Desde: ${origen}`}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setEditandoOrigen(true)}
-                    className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline shrink-0 px-1.5 py-0.5"
-                  >
-                    Cambiar
-                  </button>
+                  <div className="flex items-center shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setAjustandoPunto('origen')}
+                      className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline px-1.5 py-0.5"
+                    >
+                      Mapa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditandoOrigen(true)}
+                      className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline px-1.5 py-0.5"
+                    >
+                      Cambiar
+                    </button>
+                  </div>
                 </div>
 
                 {/* Corrección de la altura: cambia el texto pero mantiene el punto GPS exacto */}
@@ -2041,7 +2099,7 @@ export default function ClienteApp() {
                           ? 'Falta la altura de tu puerta.'
                           : precisionGps && precisionGps > 40
                           ? `Ubicación aproximada (±${precisionGps} m): revisá la altura.`
-                          : 'El chofer va al punto exacto de tu GPS.'}
+                          : 'El chofer va al punto exacto del mapa.'}
                       </span>
                       <button
                         type="button"
@@ -2144,6 +2202,14 @@ export default function ClienteApp() {
                       >
                         <Navigation className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                         <span>Usar mi ubicación actual</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAjustandoPunto('origen')}
+                        className="ml-2 inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-gray-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-200 border border-gray-200 dark:border-slate-700 rounded-xl text-xs font-bold transition-all shadow-2xs active:scale-95"
+                      >
+                        <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Marcar en el mapa</span>
                       </button>
                     </div>
                   )}
@@ -2269,6 +2335,18 @@ export default function ClienteApp() {
                       )}
                   </div>
                 </div>
+                {isDestinoSelected && destinoCoords && (
+                  <div className="pl-7 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setAjustandoPunto('destino')}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline"
+                    >
+                      <MapPin className="w-3.5 h-3.5" />
+                      <span>Ajustar el destino en el mapa</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* Sugerencias Destino */}
                 {destinoSuggestions.length > 0 && (
