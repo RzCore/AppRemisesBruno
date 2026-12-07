@@ -194,6 +194,9 @@ export async function marcarDeudaCancelacionCobrada(params: {
     throw new DeudaCancelacionError(409, 'Este pago pendiente ya fue cobrado');
   }
 
+  // Lo cobró el mismo chofer X: ya tiene la plata, entra en su liquidación
+  if (esPropia) await generarViajeComisionDeuda(deudaId);
+
   return await prisma.deudaCancelacion.findUniqueOrThrow({
     where: { id: deudaId },
     include: {
@@ -201,6 +204,53 @@ export async function marcarDeudaCancelacionCobrada(params: {
       choferCobrador: { select: SELECT_CHOFER_DEUDA },
       viajeOrigen: { select: { fecha: true, origen: true } },
     },
+  });
+}
+
+/**
+ * Cuando la plata del cargo llega al chofer X (la cobró él o confirmó que se la entregaron),
+ * se genera un viaje COMPLETADO en EFECTIVO a su nombre por el monto. Así entra en su próxima
+ * liquidación (aunque hayan pasado días) y paga la comisión como cualquier viaje corto.
+ * Idempotente: si ya tiene viaje generado, no crea otro.
+ */
+export async function generarViajeComisionDeuda(deudaId: string) {
+  return await prisma.$transaction(async (tx) => {
+    const deuda = await tx.deudaCancelacion.findUnique({
+      where: { id: deudaId },
+      include: {
+        viajeOrigen: { select: { origen: true, destino: true, vehiculoId: true, fecha: true } },
+      },
+    });
+    if (!deuda || deuda.estado !== 'ENTREGADA' || deuda.viajeComisionId) return null;
+
+    const motivo = deuda.motivo === 'PASAJERO_AUSENTE' ? 'pasajero ausente' : 'cancelación con el móvil cerca';
+    const fechaOrigen = deuda.viajeOrigen?.fecha
+      ? new Date(deuda.viajeOrigen.fecha).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })
+      : '';
+
+    const viaje = await tx.viaje.create({
+      data: {
+        remiseriaId: deuda.remiseriaId,
+        choferId: deuda.choferAcreedorId,
+        vehiculoId: deuda.viajeOrigen?.vehiculoId || null,
+        origen: `Cargo por ${motivo}`,
+        destino: deuda.viajeOrigen?.origen || deuda.viajeOrigen?.destino || '-',
+        precio: deuda.monto,
+        fecha: deuda.entregadaEn || new Date(),
+        estado: 'COMPLETADO',
+        metodoPago: 'EFECTIVO',
+        clienteNombre: deuda.clienteNombre,
+        clienteTelefono: deuda.clienteTelefono,
+        asignadoPorRol: 'SISTEMA',
+        distanciaKmConPasajero: 0,
+        distanciaKmSinPasajero: 0,
+        observaciones: `Cargo por ${motivo}${fechaOrigen ? ` del ${fechaOrigen}` : ''}, cobrado al pasajero. Generado automáticamente para liquidar la comisión.`,
+      },
+      select: { id: true },
+    });
+
+    await tx.deudaCancelacion.update({ where: { id: deudaId }, data: { viajeComisionId: viaje.id } });
+    return viaje;
   });
 }
 
@@ -254,9 +304,20 @@ export async function confirmarEntregaDeuda(params: { deudaId: string; choferAcr
     throw new DeudaCancelacionError(409, 'Este pago todavía no fue cobrado');
   }
 
-  return await prisma.deudaCancelacion.update({
-    where: { id: deudaId },
+  // Solo si sigue COBRADA: un doble toque no genera dos viajes de comisión
+  const { count } = await prisma.deudaCancelacion.updateMany({
+    where: { id: deudaId, estado: 'COBRADA' },
     data: { estado: 'ENTREGADA', entregadaEn: new Date() },
+  });
+  if (count === 0) {
+    throw new DeudaCancelacionError(409, 'Ya habías confirmado que te lo entregaron');
+  }
+
+  // X ya tiene la plata: entra en su liquidación y paga la comisión
+  await generarViajeComisionDeuda(deudaId);
+
+  return await prisma.deudaCancelacion.findUniqueOrThrow({
+    where: { id: deudaId },
     include: {
       choferAcreedor: { select: SELECT_CHOFER_DEUDA },
       choferCobrador: { select: SELECT_CHOFER_DEUDA },

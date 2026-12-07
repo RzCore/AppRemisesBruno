@@ -3696,7 +3696,7 @@ export const choferController = {
         success: true,
         data: deuda,
         message: esPropia
-          ? `Cobro de ${monto} registrado. Era tuyo: no tenés que entregárselo a nadie.`
+          ? `Cobro de ${monto} registrado. Era tuyo: se suma a tu liquidación y pagás la comisión como en un viaje.`
           : `Cobro de ${monto} registrado. Tenés que entregárselo al Móvil #${acreedor.numeroChofer} (${acreedor.nombre} ${acreedor.apellido}); ya le avisamos.`,
       });
     } catch (error: any) {
@@ -3748,7 +3748,11 @@ export const choferController = {
         } catch {}
       }
 
-      res.json({ success: true, data: deuda, message: `Listo: confirmaste que recibiste ${monto}.` });
+      res.json({
+        success: true,
+        data: deuda,
+        message: `Listo: confirmaste que recibiste ${monto}. Se suma a tu liquidación y pagás la comisión como en un viaje.`,
+      });
     } catch (error: any) {
       if (error instanceof DeudaCancelacionError) {
         return res.status(error.status).json({ success: false, message: error.message });

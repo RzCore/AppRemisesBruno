@@ -976,6 +976,9 @@ model DeudaCancelacion {
   // El pasajero la pagó en la agencia (sin chofer cobrador): la agencia le entrega la plata al chofer X
   cobradaEnAgencia Boolean   @default(false)
   cobradaPorUserId String?   // dueño/coordinador que registró el cobro en la agencia
+  // Cuando la plata llega al chofer X se genera un viaje COMPLETADO (EFECTIVO) a su nombre por el monto:
+  // entra en su próxima liquidación y paga la comisión como cualquier viaje
+  viajeComisionId  String?   @unique
   // Solo el dueño puede anular un cargo pendiente (queda CONDONADA)
   anuladaEn        DateTime?
   anuladaPorUserId String?
