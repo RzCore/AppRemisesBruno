@@ -437,7 +437,7 @@ export default function CoordinadoresPage() {
           <div className="w-full max-w-md p-5 sm:p-6 border border-slate-200 shadow-2xl rounded-2xl bg-white">
             <div>
               <h3 className="text-lg font-medium text-gray-900 mb-4">Crear Nuevo Coordinador</h3>
-              <form onSubmit={handleCreate}>
+              <form onSubmit={handleCreate} autoComplete="off">
                 <div className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -458,6 +458,8 @@ export default function CoordinadoresPage() {
                     <input
                       type="email"
                       required
+                      name="coordinador-email"
+                      autoComplete="off"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent uppercase"
@@ -470,6 +472,8 @@ export default function CoordinadoresPage() {
                     <div className="relative">
                       <input
                         type={showPassword ? "text" : "password"}
+                        name="coordinador-password"
+                        autoComplete="new-password"
                         required
                         value={formData.password}
                         onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -524,7 +528,7 @@ export default function CoordinadoresPage() {
           <div className="w-full max-w-md p-5 sm:p-6 border border-slate-200 shadow-2xl rounded-2xl bg-white">
             <div>
               <h3 className="text-lg font-medium text-gray-900 mb-4">Editar Coordinador</h3>
-              <form onSubmit={handleEdit}>
+              <form onSubmit={handleEdit} autoComplete="off">
                 <div className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -545,6 +549,8 @@ export default function CoordinadoresPage() {
                     <input
                       type="email"
                       required
+                      name="coordinador-email"
+                      autoComplete="off"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent uppercase"
@@ -557,6 +563,8 @@ export default function CoordinadoresPage() {
                     <div className="relative">
                       <input
                         type={showPassword ? "text" : "password"}
+                        name="coordinador-password"
+                        autoComplete="new-password"
                         value={formData.password}
                         onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                         className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
