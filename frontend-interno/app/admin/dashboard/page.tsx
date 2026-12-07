@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { remiseriaService, duenioService, appUsageService } from '@/lib/api';
 import { Remiseria, Duenio } from '@/types';
-import { Car, Users, Building, LogOut, Plus, Eye, Activity, TrendingUp, Clock, UserCheck } from 'lucide-react';
+import { Car, Users, Building, LogOut, Plus, Eye, Activity, TrendingUp, Clock, UserCheck, Receipt } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAppTracking } from '@/hooks/useAppTracking';
 
@@ -244,6 +244,19 @@ export default function AdminDashboard() {
 
         {/* Acciones rápidas */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <button
+            onClick={() => router.push('/admin/facturacion')}
+            className="card card-hover p-6"
+          >
+            <div className="flex items-center">
+              <Receipt className="w-6 h-6 text-amber-600 mr-3" />
+              <div>
+                <h3 className="font-medium text-gray-900">Facturación mensual</h3>
+                <p className="text-sm text-gray-600">Abono + 1% por remisería</p>
+              </div>
+            </div>
+          </button>
+
           <button
             onClick={() => router.push('/admin/remiserias')}
             className="card card-hover p-6"

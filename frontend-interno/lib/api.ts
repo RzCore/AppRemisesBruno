@@ -1511,6 +1511,25 @@ export const clienteAuthService = {
 };
 
 // Cargos de pasajeros por cancelación / ausencia (dueño y coordinador)
+// Resumen mensual para facturarle a cada remisería (solo ADMIN)
+export interface ResumenFacturacion {
+  mes: string;
+  abonoFijoUsd: number;
+  porcentaje: number;
+  remiserias: { remiseriaId: string; nombre: string; viajes: number; totalViajes: number; comision: number }[];
+}
+
+export const facturacionAdminService = {
+  resumen: async (mes: string): Promise<ApiResponse<ResumenFacturacion>> => {
+    try {
+      const response = await api.get('/admin/facturacion', { params: { mes } });
+      return handleApiResponse<ResumenFacturacion>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.error || 'No se pudo cargar el resumen' };
+    }
+  },
+};
+
 export const cargosPasajerosService = {
   listar: async (params: { estado: 'PENDIENTE' | 'COBRADA'; q?: string }): Promise<ApiResponse<any[]>> => {
     try {
