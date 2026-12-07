@@ -801,14 +801,21 @@ export const batchDispatchService = {
 
       const finalVehiculoId = vehiculoId || chofer.vehiculoId || null;
 
-      const viajeActualizado = await prisma.viaje.update({
-        where: { id: viajeId },
+      // Solo se ofrece si el viaje sigue pendiente y sin chofer. Entre el cálculo del lote y este
+      // punto el cliente puede haberlo cancelado (o otro chofer tomado): escribir sin esa condición
+      // revivía el viaje cancelado y se lo seguía ofreciendo a los choferes cada pocos segundos.
+      const ofertado = await prisma.viaje.updateMany({
+        where: { id: viajeId, estado: 'PENDIENTE', choferId: null },
         data: {
           choferId: chofer.id,
           vehiculoId: finalVehiculoId,
-          estado: 'PENDIENTE',
           asignadoPorRol: coordinadorUserId ? 'COORDINADOR' : 'SISTEMA'
-        },
+        }
+      });
+      if (ofertado.count === 0) continue;
+
+      const viajeActualizado = await prisma.viaje.findUnique({
+        where: { id: viajeId },
         include: {
           cliente: {
             select: {
@@ -849,6 +856,7 @@ export const batchDispatchService = {
           }
         }
       });
+      if (!viajeActualizado) continue;
 
       // Nota: no sacamos al chofer de la parada virtual todavía; se libera cuando acepte el viaje en su app.
 
