@@ -282,6 +282,9 @@ async function fetchPhotonFallback(qParam: string, limit: number, houseNumberOve
           lon: coords[0] !== undefined ? String(coords[0]) : '',
           display_name: formatSuggestionDisplayName(addr, rawDisplay, houseNumberOverride),
           address: addr,
+          // Altura que OSM tiene cargada de verdad (la de address puede ser la que escribió el usuario)
+          alturaOsm: String(props.housenumber || ''),
+          name: props.street && props.name ? props.name : undefined,
         };
       })
       .filter((item: any) => item.lat && item.lon && item.display_name);
@@ -290,11 +293,175 @@ async function fetchPhotonFallback(qParam: string, limit: number, houseNumberOve
   }
 }
 
-export async function searchNominatimCached(rawQuery: string, limit = 5): Promise<any[]> {
+// ---------------------------------------------------------------------------
+// Búsqueda de direcciones: OpenStreetMap primero, Google solo si OSM no la tiene exacta.
+//  1. Lugares conocidos de Chivilcoy (lista fija).
+//  2. OpenStreetMap: Photon (hecho para buscar mientras se escribe) y, para búsquedas sueltas, Nominatim.
+//     Solo cuenta como "encontrada" si es exacta: con altura, la misma calle y la misma altura;
+//     sin altura, un lugar o calle que coincida con lo escrito y que quede cerca de Chivilcoy.
+//  3. Google, solo si OSM no la tiene exacta (por ejemplo, calles sin numeración cargada o comercios).
+// Así casi todas las búsquedas son gratis y no se gasta la cuota de Google.
+// ---------------------------------------------------------------------------
+
+const PALABRAS_VACIAS_CALLE = new Set(['av', 'avenida', 'calle', 'de', 'del', 'la', 'las', 'los', 'el', 'y', 'chivilcoy', 'pasaje', 'diagonal']);
+
+function palabrasClave(texto: string): string[] {
+  return normalizarTextoBusqueda(texto)
+    .split(' ')
+    .filter((w) => w.length >= 3 && !PALABRAS_VACIAS_CALLE.has(w) && !/^\d+$/.test(w));
+}
+
+function alturaReal(item: any): string {
+  if (item?.alturaOsm !== undefined) return String(item.alturaOsm || '');
+  return String(item?.address?.house_number || '');
+}
+
+function textoDelResultado(item: any): string {
+  const a = item?.address || {};
+  return [item?.name, a.road, a.pedestrian, a.street, a.amenity, a.shop, item?.display_name].filter(Boolean).join(' ');
+}
+
+/** ¿El resultado de OSM es exactamente lo que se buscó? */
+export function esResultadoOsmExacto(item: any, consulta: string): boolean {
+  const m = consulta.trim().match(/^(.*?)\s+(\d{1,5})(?:\s*,.*)?$/);
+  const claves = palabrasClave(m ? m[1] : consulta);
+  if (claves.length === 0) return false;
+  const texto = normalizarTextoBusqueda(textoDelResultado(item));
+  const coincide = claves.every((c) => texto.includes(c));
+  if (!coincide) return false;
+  // Con altura: OSM tiene que tener esa misma altura cargada (si no, el pin caería en cualquier punto de la calle)
+  if (m) return alturaReal(item) === m[2];
+  return true;
+}
+
+function cercaDeChivilcoy(item: any): boolean {
+  const lat = parseFloat(item?.lat);
+  const lon = parseFloat(item?.lon);
+  if (isNaN(lat) || isNaN(lon)) return false;
+  return haversineDistanceKm(DEFAULT_BASE_LAT, DEFAULT_BASE_LON, lat, lon) <= 35;
+}
+
+/** Arma el texto de la sugerencia (con la altura escrita si OSM solo tiene la calle) */
+function prolijarResultadoOsm(item: any, typedHouseNumber?: string): any {
+  if (item.provider === 'google') return item;
+  const addr = { ...(item.address || {}) };
+  if (typedHouseNumber && !addr.house_number && (addr.road || addr.pedestrian || addr.street)) {
+    addr.house_number = typedHouseNumber;
+  }
+  return {
+    ...item,
+    address: addr,
+    display_name: formatSuggestionDisplayName(addr, item.display_name || '', typedHouseNumber, item.name),
+  };
+}
+
+function analizarConsulta(queryString: string) {
+  // Extraer altura / número de calle si el usuario lo ingresó (ej: "Sarmiento 340", "Junin 15")
+  const houseNumMatch = queryString.match(/^(.*?)\s+(\d{1,5})(?:\s*,.*)?$/);
+  const streetOnly = houseNumMatch ? houseNumMatch[1].trim() : '';
+  const typedHouseNumber = houseNumMatch ? houseNumMatch[2] : undefined;
+
+  // Calles céntricas de Chivilcoy homónimas a ciudades (ej: "Junín 15", "25 de Mayo 300", "Alberti 120")
+  // NO deben interpretarse como viaje interurbano cuando incluyen altura sin coma/provincia.
+  const hasCityConstraint =
+    /,/g.test(queryString) ||
+    /chivilcoy|buenos\s+aires|caba|capital\s+federal|federal|ezeiza|retiro|aeroparque/i.test(queryString) ||
+    (!typedHouseNumber &&
+      /bragado|alberti|suipacha|moquehu[aá]|gorostiaga|chacabuco|25\s+de\s+mayo|9\s+de\s+julio|jun[ií]n|luj[aá]n|mercedes|la\s+plata|saladillo|lobos|navarro|roque\s+p[eé]rez|san\s+andres\s+de\s+giles/i.test(
+        queryString
+      ));
+  const mencionaChivilcoy = /chivilcoy/i.test(queryString);
+  const viewboxParam = !hasCityConstraint || mencionaChivilcoy ? 'viewbox=-60.55,-34.55,-59.35,-35.20' : '';
+
+  // Si el usuario escribió solo el nombre de una localidad bonaerense (ej. "Bragado"),
+  // agregar ", Buenos Aires, Argentina" para evitar confusiones con calles homónimas en Chivilcoy.
+  const esSoloLocalidadRegional =
+    !queryString.includes(',') &&
+    !typedHouseNumber &&
+    /^(bragado|alberti|suipacha|moquehu[aá]|gorostiaga|chacabuco|25\s+de\s+mayo|9\s+de\s+julio|jun[ií]n|luj[aá]n|mercedes|saladillo|lobos|navarro|roque\s+p[eé]rez|la\s+plata|ezeiza)$/i.test(
+      queryString
+    );
+
+  const primaryQuery = esSoloLocalidadRegional
+    ? `${queryString}, Buenos Aires, Argentina`
+    : hasCityConstraint
+    ? queryString
+    : `${queryString}, Chivilcoy`;
+
+  return { streetOnly, typedHouseNumber, hasCityConstraint, mencionaChivilcoy, viewboxParam, esSoloLocalidadRegional, primaryQuery };
+}
+
+/**
+ * Solo OpenStreetMap (nunca Google). `soloPhoton` para las sugerencias mientras se escribe:
+ * Nominatim no permite usarse letra por letra.
+ * Devuelve los resultados y si alguno es exacto.
+ */
+export async function buscarDireccionesOsm(
+  rawQuery: string,
+  limit = 5,
+  opciones: { soloPhoton?: boolean } = {}
+): Promise<{ data: any[]; exacta: boolean }> {
+  const queryString = (rawQuery || '').trim();
+  if (queryString.length < 3) return { data: [], exacta: false };
+
+  const q = analizarConsulta(queryString);
+  const knownMatches = buscarLugaresConocidos(queryString);
+  // En Chivilcoy (o sin otra ciudad escrita) solo valen resultados cercanos: evita homónimos a 150 km
+  const local = (lista: any[]) => (q.hasCityConstraint && !q.mencionaChivilcoy ? lista : lista.filter(cercaDeChivilcoy));
+  const hayExacto = (lista: any[]) => knownMatches.length > 0 || lista.some((i) => esResultadoOsmExacto(i, queryString));
+
+  // Photon primero: rápido y con buena numeración en el centro
+  let data = local(await fetchPhotonFallback(q.primaryQuery, limit));
+
+  if (!hayExacto(data) && !opciones.soloPhoton) {
+    let nominatim = local(await fetchNominatimList(q.primaryQuery, limit, q.viewboxParam));
+    // Si el usuario incluyó coma en un lugar/institución, reintentar sin comas (Nominatim resuelve mejor los POI)
+    if (nominatim.length === 0 && q.primaryQuery.includes(',')) {
+      const sinComas = q.primaryQuery.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+      nominatim = local(await fetchNominatimList(sinComas, limit, q.viewboxParam));
+    }
+    if (hayExacto(nominatim) || data.length === 0) data = nominatim;
+  }
+
+  // Sin nada: al menos la calle (aproximada) para cuando Google tampoco esté disponible
+  if (data.length === 0 && q.streetOnly.length >= 3) {
+    const calle = q.hasCityConstraint ? q.streetOnly : `${q.streetOnly}, Chivilcoy`;
+    data = local(await fetchPhotonFallback(calle, limit, q.typedHouseNumber));
+    if (data.length === 0 && !opciones.soloPhoton) {
+      data = local(await fetchNominatimList(calle, limit, q.viewboxParam));
+    }
+  }
+
+  const exacta = hayExacto(data);
+  // Los exactos primero
+  const ordenados = [
+    ...data.filter((i) => esResultadoOsmExacto(i, queryString)),
+    ...data.filter((i) => !esResultadoOsmExacto(i, queryString)),
+  ].map((i) => prolijarResultadoOsm(i, q.typedHouseNumber));
+
+  const merged = [
+    ...knownMatches,
+    ...ordenados.filter((d: any) => !knownMatches.some((k) => k.lat === String(d.lat) && k.lon === String(d.lon))),
+  ].slice(0, limit);
+
+  return { data: merged, exacta };
+}
+
+/**
+ * Búsqueda completa para la central y para ubicar origen/destino al calcular el precio:
+ * OpenStreetMap primero y Google solo si OSM no la tiene exacta.
+ */
+export async function searchNominatimCached(
+  rawQuery: string,
+  limit = 5,
+  opciones: { permitirGoogle?: boolean } = {}
+): Promise<any[]> {
   const queryString = (rawQuery || '').trim();
   if (!queryString || queryString.length < 3) return [];
+  // Rutas públicas (sin sesión) no usan Google: cualquiera podría gastar la cuota
+  const permitirGoogle = opciones.permitirGoogle !== false;
 
-  const cacheKey = `${limit}:${queryString.toLowerCase()}`;
+  const cacheKey = `${permitirGoogle ? 'g' : 'o'}:${limit}:${queryString.toLowerCase()}`;
   const ahora = Date.now();
   const cached = geocodeSearchCache.get(cacheKey);
   if (cached && cached.expiresAt > ahora) {
@@ -309,125 +476,19 @@ export async function searchNominatimCached(rawQuery: string, limit = 5): Promis
 
   const fetchPromise = (async () => {
     try {
-      // 1) Coincidencias directas con puntos de interés conocidos de Chivilcoy (ej. UNLu Chivilcoy)
-      const knownMatches = buscarLugaresConocidos(queryString);
+      const osm = await buscarDireccionesOsm(queryString, limit);
+      let finalData = osm.data;
 
-      // Extraer altura / número de calle si el usuario lo ingresó (ej: "Sarmiento 340", "Junin 15")
-      const houseNumMatch = queryString.match(/^(.*?)\s+(\d{1,5})(?:\s*,.*)?$/);
-      const streetOnly = houseNumMatch ? houseNumMatch[1].trim() : '';
-      const typedHouseNumber = houseNumMatch ? houseNumMatch[2] : undefined;
-
-      // Calles céntricas de Chivilcoy homónimas a ciudades (ej: "Junín 15", "25 de Mayo 300", "Alberti 120")
-      // NO deben interpretarse como viaje interurbano cuando incluyen altura sin coma/provincia.
-      const mentionsRegionalCityOrContext =
-        /,/g.test(queryString) ||
-        /chivilcoy|buenos\s+aires|caba|capital\s+federal|federal|ezeiza|retiro|aeroparque/i.test(queryString) ||
-        (!typedHouseNumber &&
-          /bragado|alberti|suipacha|moquehu[aá]|gorostiaga|chacabuco|25\s+de\s+mayo|9\s+de\s+julio|jun[ií]n|luj[aá]n|mercedes|la\s+plata|saladillo|lobos|navarro|roque\s+p[eé]rez|san\s+andres\s+de\s+giles/i.test(
-            queryString
-          ));
-
-      const hasCityConstraint = mentionsRegionalCityOrContext;
-      const mencionaChivilcoy = /chivilcoy/i.test(queryString);
-      const viewboxParam = !hasCityConstraint || mencionaChivilcoy ? 'viewbox=-60.55,-34.55,-59.35,-35.20' : '';
-
-      // Si el usuario escribió solo el nombre de una localidad bonaerense (ej. "Bragado"),
-      // agregar ", Buenos Aires, Argentina" para evitar confusiones con calles homónimas en Chivilcoy.
-      const esSoloLocalidadRegional =
-        !queryString.includes(',') &&
-        !typedHouseNumber &&
-        /^(bragado|alberti|suipacha|moquehu[aá]|gorostiaga|chacabuco|25\s+de\s+mayo|9\s+de\s+julio|jun[ií]n|luj[aá]n|mercedes|saladillo|lobos|navarro|roque\s+p[eé]rez|la\s+plata|ezeiza)$/i.test(
-          queryString
-        );
-
-      const primaryQuery = esSoloLocalidadRegional
-        ? `${queryString}, Buenos Aires, Argentina`
-        : hasCityConstraint
-        ? queryString
-        : `${queryString}, Chivilcoy`;
-
-      // 2) Intentar Google Places API (New) si hay clave configurada (máxima cobertura de comercios y calles)
-      let data: any[] = [];
-      if (hasGoogleMapsKey()) {
+      if (!osm.exacta && permitirGoogle && hasGoogleMapsKey()) {
+        const q = analizarConsulta(queryString);
         const googleRes = await searchGooglePlaces(
-          esSoloLocalidadRegional ? `${queryString}, Buenos Aires, Argentina` : queryString,
+          q.esSoloLocalidadRegional ? `${queryString}, Buenos Aires, Argentina` : queryString,
           limit,
-          hasCityConstraint || esSoloLocalidadRegional
+          q.hasCityConstraint || q.esSoloLocalidadRegional
         );
-        if (Array.isArray(googleRes) && googleRes.length > 0) {
-          data = googleRes;
-        }
+        if (Array.isArray(googleRes) && googleRes.length > 0) finalData = googleRes.slice(0, limit);
       }
 
-      // 3) Fallback a OpenStreetMap Nominatim + Photon si Google no devolvió resultados o no hay clave
-      if (data.length === 0) {
-        data = await fetchNominatimList(primaryQuery, limit, viewboxParam);
-      }
-
-      // Si el usuario incluyó coma en un lugar/institución (ej: "universidad nacional de lujan, chivilcoy"),
-      // reintentar sin comas porque Nominatim suele resolver POIs mejor sin coma
-      if (data.length === 0 && primaryQuery.includes(',')) {
-        const sinComas = primaryQuery.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
-        data = await fetchNominatimList(sinComas, limit, viewboxParam);
-      }
-
-      // Si buscó calle + altura y OSM solo tiene la calle sin numeración catastral, buscar por nombre de calle
-      if (data.length === 0 && streetOnly.length >= 3) {
-        const streetQuery = hasCityConstraint ? streetOnly : `${streetOnly}, Chivilcoy`;
-        data = await fetchNominatimList(streetQuery, limit, viewboxParam);
-      }
-
-      if (!hasCityConstraint && data.length === 0) {
-        const rawFallback = await fetchNominatimList(queryString, limit, viewboxParam);
-        // Si el usuario NO pidió otra ciudad, solo aceptar resultados cercanos a Chivilcoy (<= 35 km)
-        // para evitar que un comercio/calle local termine apuntando a un lugar homónimo a 150 km
-        data = rawFallback.filter((item: any) => {
-          const lat = parseFloat(item.lat);
-          const lon = parseFloat(item.lon);
-          if (isNaN(lat) || isNaN(lon)) return false;
-          return haversineDistanceKm(DEFAULT_BASE_LAT, DEFAULT_BASE_LON, lat, lon) <= 35;
-        });
-      }
-
-      // Fallback a Photon (OSM) si Nominatim limitó o no devolvió resultados
-      if (data.length === 0) {
-        data = await fetchPhotonFallback(primaryQuery, limit, typedHouseNumber);
-        if (data.length === 0 && streetOnly.length >= 3) {
-          data = await fetchPhotonFallback(
-            hasCityConstraint ? streetOnly : `${streetOnly}, Chivilcoy`,
-            limit,
-            typedHouseNumber
-          );
-        }
-      } else {
-        // Enriquecer display_name limpio preservando la altura ingresada por el usuario y el nombre de POI
-        data = data.map((item: any) => {
-          if (item.provider === 'google') return item;
-          const addr = { ...(item.address || {}) };
-          if (typedHouseNumber && !addr.house_number && (addr.road || addr.pedestrian || addr.street)) {
-            addr.house_number = typedHouseNumber;
-          }
-          return {
-            ...item,
-            address: addr,
-            display_name: formatSuggestionDisplayName(
-              addr,
-              item.display_name || '',
-              typedHouseNumber,
-              item.name
-            ),
-          };
-        });
-      }
-
-      const merged = [
-        ...knownMatches,
-        ...(Array.isArray(data) ? data : []).filter(
-          (d: any) => !knownMatches.some((k) => k.lat === String(d.lat) && k.lon === String(d.lon))
-        ),
-      ].slice(0, limit);
-
-      const finalData = merged;
       if (finalData.length > 0) {
         if (geocodeSearchCache.size >= 1500) {
           const oldestKey = geocodeSearchCache.keys().next().value;

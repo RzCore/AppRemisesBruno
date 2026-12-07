@@ -707,7 +707,8 @@ export const geocodeCliente = async (req: Request, res: Response) => {
     // Primero las direcciones confirmadas por el GPS de los autos (tienen la altura exacta)
     const [confirmadas, resultados] = await Promise.all([
       buscarDireccionesConfirmadas(q, 3),
-      searchNominatimCached(q, 5),
+      // Ruta pública: solo OpenStreetMap, para que nadie pueda gastar la cuota de Google desde afuera
+      searchNominatimCached(q, 5, { permitirGoogle: false }),
     ]);
     const vistas = new Set(confirmadas.map((c) => normalizarDireccion(c.display_name)));
     const resto = (resultados || []).filter((r: any) => !vistas.has(normalizarDireccion(r?.display_name || '')));

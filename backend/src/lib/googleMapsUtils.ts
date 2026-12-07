@@ -21,9 +21,24 @@ function getGoogleMapsKey(): string {
   return (process.env.GOOGLE_MAPS_API_KEY || '').trim();
 }
 
+// Pausa larga cuando Google corta por cuota (el tope diario configurado en Google Cloud) o por
+// clave/facturación: no se arregla en un minuto, así que no tiene sentido seguir probando.
+const PAUSA_CUOTA_MS = 15 * 60_000;
+
+/** Errores de cuota agotada, tope diario, clave rechazada o facturación: Google no va a responder por un rato. */
+export function esErrorDeCuotaGoogle(detail: unknown): boolean {
+  const texto = String(detail ?? '');
+  return /\b(429|403)\b|RESOURCE_EXHAUSTED|OVER_QUERY_LIMIT|OVER_DAILY_LIMIT|REQUEST_DENIED|PERMISSION_DENIED/i.test(texto);
+}
+
 export function registerGoogleError(context: string, detail?: any) {
   googleConsecutiveErrors++;
   console.warn(`⚠️ Google Maps (${context}) error #${googleConsecutiveErrors}:`, detail || '');
+  if (esErrorDeCuotaGoogle(detail)) {
+    googleDisabledUntil = Date.now() + PAUSA_CUOTA_MS;
+    console.warn('⚠️ Google Maps sin cuota o sin permiso: se usa OpenStreetMap durante 15 minutos.');
+    return;
+  }
   if (googleConsecutiveErrors >= 4) {
     googleDisabledUntil = Date.now() + 60_000;
     console.warn('⚠️ Circuit Breaker Google Maps activo por 60s (fallback automático a OSM/Valhalla).');
@@ -275,7 +290,13 @@ export async function reverseGeocodeGoogle(lat: number, lon: number): Promise<st
       return null;
     }
     const json = (await res.json()) as any;
+    if (json?.status === 'ZERO_RESULTS') {
+      registerGoogleSuccess();
+      return null;
+    }
     if (json?.status !== 'OK' || !Array.isArray(json?.results) || json.results.length === 0) {
+      // Geocoding responde 200 con status OVER_QUERY_LIMIT / REQUEST_DENIED: cuenta como error para pausar Google
+      registerGoogleError('Geocoding', json?.status);
       return null;
     }
     registerGoogleSuccess();
@@ -300,6 +321,13 @@ export async function reverseGeocodeGoogle(lat: number, lon: number): Promise<st
 const AUTOCOMPLETE_TTL_MS = 24 * 60 * 60 * 1000;
 const autocompleteCache = new Map<string, { data: any[]; expiresAt: number }>();
 const detallesCache = new Map<string, { data: any; expiresAt: number }>();
+// Texto de cada sugerencia de Google: si después Google no responde (tope alcanzado), se busca en OSM
+const textoSugerencia = new Map<string, string>();
+
+/** Texto que Google mostró para una sugerencia (para buscarla en OpenStreetMap si Google no responde). */
+export function textoDeSugerenciaGoogle(placeId: string): string | null {
+  return textoSugerencia.get(placeId) || null;
+}
 
 const limpiarTextoGoogle = (t: string) =>
   String(t || '')
@@ -362,6 +390,10 @@ export async function autocompletarGoogle(input: string, sessionToken: string): 
       }));
     recortarCache(autocompleteCache);
     autocompleteCache.set(claveCache, { data, expiresAt: Date.now() + AUTOCOMPLETE_TTL_MS });
+    for (const s of data) {
+      recortarCache(textoSugerencia, 5000);
+      textoSugerencia.set(s.place_id, s.display_name);
+    }
     return data;
   } catch (err: any) {
     registerGoogleError('Autocomplete', err?.message || err);
@@ -379,7 +411,8 @@ export async function detallesLugarGoogle(
 ): Promise<{ display_name: string; lat: string; lon: string } | null> {
   const cached = detallesCache.get(placeId);
   if (cached && cached.expiresAt > Date.now()) return cached.data;
-  if (!getGoogleMapsKey()) return null;
+  // En pausa (tope alcanzado o errores): el que llama la busca en OpenStreetMap
+  if (!hasGoogleMapsKey()) return null;
 
   try {
     const params = new URLSearchParams({ languageCode: 'es' });

@@ -129,29 +129,32 @@ const tokenSesionValido = (t: unknown) => (typeof t === 'string' && /^[A-Za-z0-9
 
 /**
  * GET /cliente/sugerencias?q=&sesion= : sugerencias mientras el pasajero escribe.
- * Primero direcciones confirmadas por los autos, después Google Autocomplete (sesión gratuita);
- * si Google no está disponible, OpenStreetMap. Las de Google vienen sin coordenadas (place_id):
- * se completan con /cliente/sugerencias/detalle al elegir una.
+ * Primero direcciones confirmadas por los autos, después OpenStreetMap; Google Autocomplete solo
+ * si ninguno la tiene exacta (así casi no se gasta la cuota). Las de Google vienen sin coordenadas
+ * (place_id): se completan con /cliente/sugerencias/detalle al elegir una.
  */
 export const getSugerenciasDireccion = async (req: AuthenticatedRequest, res: Response) => {
   const q = String(req.query.q || '').trim().slice(0, 120);
   if (q.length < 3) return res.json({ success: true, data: [] });
   const sesion = tokenSesionValido(req.query.sesion);
   try {
-    const [{ buscarDireccionesConfirmadas }, { autocompletarGoogle }] = await Promise.all([
+    const [{ buscarDireccionesConfirmadas }, { autocompletarGoogle }, { buscarDireccionesOsm }] = await Promise.all([
       import('../services/direccionesConfirmadasService'),
       import('../lib/googleMapsUtils'),
+      import('./coordinatorDashboardController'),
     ]);
-    const [confirmadas, google] = await Promise.all([
+    // 1. Confirmadas por los autos y 2. OpenStreetMap (Photon: el que admite buscar mientras se escribe)
+    const [confirmadas, osm] = await Promise.all([
       buscarDireccionesConfirmadas(q, 3),
-      sesion ? autocompletarGoogle(q, sesion) : Promise.resolve(null),
+      buscarDireccionesOsm(q, 5, { soloPhoton: true }),
     ]);
-    let resto: any[];
-    if (google) {
-      resto = google;
-    } else {
-      const { searchNominatimCached } = await import('./coordinatorDashboardController');
-      resto = await searchNominatimCached(q, 5);
+    // Una confirmada con altura ya es exacta
+    const confirmadaExacta = confirmadas.length > 0 && /\d/.test(q);
+    // 3. Google solo si ni las confirmadas ni OSM la tienen exacta (calles sin numeración, comercios)
+    let resto: any[] = osm.data;
+    if (!confirmadaExacta && !osm.exacta && sesion) {
+      const google = await autocompletarGoogle(q, sesion);
+      if (google && google.length > 0) resto = google;
     }
     const vistas = new Set(confirmadas.map((c) => normalizarDireccion(c.display_name)));
     const data = [
@@ -172,10 +175,20 @@ export const getDetalleSugerencia = async (req: AuthenticatedRequest, res: Respo
     return res.status(400).json({ success: false, error: 'Lugar inválido' });
   }
   try {
-    const { detallesLugarGoogle } = await import('../lib/googleMapsUtils');
+    const { detallesLugarGoogle, textoDeSugerenciaGoogle } = await import('../lib/googleMapsUtils');
     const data = await detallesLugarGoogle(id, tokenSesionValido(req.query.sesion));
-    if (!data) return res.status(502).json({ success: false, error: 'No pudimos ubicar esa dirección' });
-    return res.json({ success: true, data });
+    if (data) return res.json({ success: true, data });
+
+    // Google no respondió (por ejemplo, se alcanzó el tope diario): se busca el mismo texto en OpenStreetMap
+    const texto = textoDeSugerenciaGoogle(id);
+    if (texto) {
+      const { searchNominatimCached } = await import('./coordinatorDashboardController');
+      const [osm] = (await searchNominatimCached(texto, 1)) || [];
+      if (osm?.lat && osm?.lon) {
+        return res.json({ success: true, data: { display_name: texto, lat: String(osm.lat), lon: String(osm.lon) } });
+      }
+    }
+    return res.status(502).json({ success: false, error: 'No pudimos ubicar esa dirección' });
   } catch (error) {
     console.error('Error en detalle de sugerencia:', error);
     return res.status(500).json({ success: false, error: 'No pudimos ubicar esa dirección' });
