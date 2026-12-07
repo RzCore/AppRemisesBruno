@@ -875,6 +875,12 @@ export const choferService = {
     vtoSeguro?: string | null;
     vtoVtv?: string | null;
     vtoMatafuego?: string | null;
+    aceptaMascotas?: boolean;
+    aceptaSillaRuedas?: boolean;
+    transferenciaAlias?: string | null;
+    transferenciaCbu?: string | null;
+    transferenciaTitular?: string | null;
+    transferenciaBanco?: string | null;
   }): Promise<ApiResponse<any>> => {
     try {
       const response = await api.patch('/choferes/mi-perfil', data);

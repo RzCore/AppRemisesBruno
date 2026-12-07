@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { tieneCuentaTransferencia } from '../lib/datosTransferencia';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
@@ -3589,5 +3590,82 @@ export const getDeudasPendientesCliente = async (req: AuthenticatedRequest, res:
   } catch (error) {
     console.error('Error consultando deudas pendientes del cliente:', error);
     return res.status(500).json({ success: false, error: 'Error al consultar tus saldos pendientes' });
+  }
+};
+
+// Monto a abonar y cuentas para transferir (agencia y, si tiene, el chofer).
+// Solo para el viaje en curso o recién terminado: la cuenta del chofer no queda visible para siempre.
+const HORAS_VISIBLE_DATOS_PAGO = 24;
+
+export const getDatosPagoViaje = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const clienteId = req.user?.cliente?.id;
+    if (!clienteId) return res.status(401).json({ success: false, error: 'Cliente no autenticado' });
+
+    const camposCuenta = {
+      transferenciaAlias: true,
+      transferenciaCbu: true,
+      transferenciaTitular: true,
+      transferenciaBanco: true,
+    } as const;
+
+    const viaje = await prisma.viaje.findFirst({
+      where: { id: req.params.id, clienteId },
+      select: {
+        id: true,
+        estado: true,
+        precio: true,
+        metodoPago: true,
+        destinoTransferencia: true,
+        updatedAt: true,
+        chofer: { select: { nombre: true, apellido: true, ...camposCuenta } },
+        remiseria: { select: { nombreFantasia: true, ...camposCuenta } },
+      },
+    });
+
+    if (!viaje) return res.status(404).json({ success: false, error: 'Viaje no encontrado' });
+
+    const vigente =
+      viaje.estado === 'EN_CURSO' ||
+      (viaje.estado === 'COMPLETADO' &&
+        Date.now() - new Date(viaje.updatedAt).getTime() < HORAS_VISIBLE_DATOS_PAGO * 3600 * 1000);
+    if (!vigente) {
+      return res.status(403).json({ success: false, error: 'Los datos de pago solo se muestran al terminar el viaje.' });
+    }
+
+    const cuenta = (tipo: 'AGENCIA' | 'CHOFER', nombre: string, d: any) =>
+      tieneCuentaTransferencia(d)
+        ? {
+            tipo,
+            nombre,
+            alias: d.transferenciaAlias || null,
+            cbu: d.transferenciaCbu || null,
+            titular: d.transferenciaTitular || null,
+            banco: d.transferenciaBanco || null,
+          }
+        : null;
+
+    const cuentas = [
+      cuenta('AGENCIA', viaje.remiseria?.nombreFantasia || 'Agencia', viaje.remiseria),
+      viaje.chofer
+        ? cuenta('CHOFER', `${viaje.chofer.nombre} ${viaje.chofer.apellido}`.trim(), viaje.chofer)
+        : null,
+    ].filter(Boolean);
+
+    return res.json({
+      success: true,
+      data: {
+        viajeId: viaje.id,
+        monto: Number(viaje.precio) || 0,
+        metodoPago: viaje.metodoPago,
+        destinoTransferencia: viaje.destinoTransferencia,
+        // En cuenta corriente el pasajero no paga nada en el momento
+        cuentaCorriente: viaje.metodoPago === 'CUENTA_CORRIENTE',
+        cuentas: viaje.metodoPago === 'CUENTA_CORRIENTE' ? [] : cuentas,
+      },
+    });
+  } catch (error) {
+    console.error('Error consultando datos de pago del viaje:', error);
+    return res.status(500).json({ success: false, error: 'No pudimos cargar los datos de pago' });
   }
 };

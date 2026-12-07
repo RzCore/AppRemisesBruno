@@ -4,6 +4,7 @@ import {
   LoginCredentials,
   RegisterData,
   ApiResponse,
+  DatosPagoViaje,
   AuthResponse,
   Remiseria,
   Duenio,
@@ -1917,6 +1918,19 @@ export const clienteService = {
   },
 
   // Calificar viaje completado
+  // Total a abonar y cuentas para transferir (agencia y, si tiene, el chofer) del viaje recién terminado
+  getDatosPagoViaje: async (viajeId: string): Promise<ApiResponse<DatosPagoViaje>> => {
+    try {
+      const response = await api.get(`/cliente/viajes/${viajeId}/pago`);
+      return handleApiResponse<DatosPagoViaje>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.error || 'No pudimos cargar los datos de pago',
+      };
+    }
+  },
+
   calificarViaje: async (
     viajeId: string,
     data: { estrellasChofer: number; estrellasVehiculo: number; tags?: string[]; comentario?: string }

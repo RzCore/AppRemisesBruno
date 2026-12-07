@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import { normalizarDatosTransferencia } from '../lib/datosTransferencia';
 import { prisma } from '../lib/prisma';
 import { getCoordinadorByUserId } from '../lib/coordinadorLookupCache';
 import { getDuenioRemiseriasInfo } from '../lib/duenioLookupCache';
@@ -5433,6 +5434,13 @@ export const choferController = {
       if (aceptaSillaRuedas !== undefined) {
         dataToUpdate.aceptaSillaRuedas = Boolean(aceptaSillaRuedas);
       }
+
+      // Cuenta propia para recibir transferencias (opcional: si viene todo vacío, se borra)
+      const transferencia = normalizarDatosTransferencia(req.body);
+      if (transferencia && 'error' in transferencia) {
+        return res.status(400).json({ success: false, message: transferencia.error });
+      }
+      if (transferencia) Object.assign(dataToUpdate, transferencia.data);
 
       // Helper para parsear fecha evitando desfasajes de zona horaria
       const parseDateInput = (val: any): Date | null => {

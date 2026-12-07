@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { normalizarDatosTransferencia } from '../lib/datosTransferencia';
 import { prisma } from '../lib/prisma';
 import { CreateRemiseriaRequest, UpdateRemiseriaRequest, AuthenticatedRequest, ApiResponse } from '../types';
 import { checkAgenciaEstado } from '../services/agencyScheduleService';
@@ -513,6 +514,13 @@ export const updateRemiseria = async (req: AuthenticatedRequest, res: Response) 
     if (agenciaAbierta !== undefined) updateData.agenciaAbierta = Boolean(agenciaAbierta);
     if (mensajeCierre !== undefined) updateData.mensajeCierre = mensajeCierre;
     if (cierreAutomaticoFiestas !== undefined) updateData.cierreAutomaticoFiestas = Boolean(cierreAutomaticoFiestas);
+
+    // Cuenta de la agencia para que el pasajero transfiera
+    const transferencia = normalizarDatosTransferencia(req.body);
+    if (transferencia && 'error' in transferencia) {
+      return res.status(400).json({ success: false, error: transferencia.error, message: transferencia.error });
+    }
+    if (transferencia) Object.assign(updateData, transferencia.data);
 
     const remiseria = await prisma.remiseria.update({
       where: { id },

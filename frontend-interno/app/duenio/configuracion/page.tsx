@@ -11,7 +11,7 @@ import {
   Settings, Building, DollarSign, Phone, MapPin, 
   ShieldCheck, Save, Loader2, Calculator, Info,
   CheckCircle2, Sparkles, Clock, AlertTriangle, Power,
-  Calendar, MessageCircle
+  Calendar, MessageCircle, Landmark
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
@@ -76,6 +76,10 @@ export default function ConfiguracionPage() {
       agenciaAbierta: miRemiseria.agenciaAbierta !== false,
       mensajeCierre: miRemiseria.mensajeCierre || 'La agencia permanecerá cerrada por festividades desde el 24/12 a las 18:00 hs hasta el 25/12 a las 19:00 hs. ¡Felices Fiestas!',
       cierreAutomaticoFiestas: miRemiseria.cierreAutomaticoFiestas !== false,
+      transferenciaAlias: miRemiseria.transferenciaAlias || '',
+      transferenciaCbu: miRemiseria.transferenciaCbu || '',
+      transferenciaTitular: miRemiseria.transferenciaTitular || '',
+      transferenciaBanco: miRemiseria.transferenciaBanco || '',
     });
   }, [reset]);
 
@@ -141,6 +145,10 @@ export default function ConfiguracionPage() {
         agenciaAbierta: data.agenciaAbierta,
         mensajeCierre: data.mensajeCierre?.trim(),
         cierreAutomaticoFiestas: data.cierreAutomaticoFiestas,
+        transferenciaAlias: data.transferenciaAlias?.trim() || '',
+        transferenciaCbu: data.transferenciaCbu?.trim() || '',
+        transferenciaTitular: data.transferenciaTitular?.trim() || '',
+        transferenciaBanco: data.transferenciaBanco?.trim() || '',
       };
 
       const response = await remiseriaService.update(remiseria.id, payload);
@@ -569,6 +577,81 @@ export default function ConfiguracionPage() {
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* SECCIÓN: Cuenta de la agencia para transferencias */}
+          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 space-y-4">
+            <div className="border-b border-slate-100 pb-3">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <Landmark className="w-5 h-5 text-blue-600" />
+                Cuenta para transferencias
+              </h3>
+              <p className="text-xs text-slate-500">
+                Al terminar el viaje, el pasajero ve el total y estos datos con un botón para copiarlos. Si el chofer cargó su propia cuenta, también la ve y elige a cuál transferir.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Alias</label>
+                <input
+                  type="text"
+                  {...register('transferenciaAlias', {
+                    pattern: { value: /^[A-Za-z0-9.\-]{6,20}$/, message: 'Entre 6 y 20 caracteres, sin espacios' },
+                  })}
+                  className="input text-sm font-semibold"
+                  placeholder="remises.bruno"
+                  autoComplete="off"
+                />
+                {errors.transferenciaAlias && (
+                  <p className="text-[11px] text-rose-600 mt-1">{errors.transferenciaAlias.message}</p>
+                )}
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">CBU / CVU</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  {...register('transferenciaCbu', {
+                    validate: (v) =>
+                      !v || /^\d{22}$/.test(String(v).replace(/[\s-]/g, '')) || 'Tiene que tener 22 números',
+                  })}
+                  className="input text-sm font-semibold"
+                  placeholder="22 números"
+                  autoComplete="off"
+                />
+                {errors.transferenciaCbu && (
+                  <p className="text-[11px] text-rose-600 mt-1">{errors.transferenciaCbu.message}</p>
+                )}
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Titular de la cuenta</label>
+                <input
+                  type="text"
+                  {...register('transferenciaTitular', {
+                    validate: (v, form) =>
+                      !(form.transferenciaAlias?.trim() || form.transferenciaCbu?.trim()) ||
+                      Boolean(v?.trim()) ||
+                      'Cargá el titular, así el pasajero confirma a quién le transfiere',
+                  })}
+                  className="input text-sm font-semibold"
+                  placeholder="Remises Bruno S.R.L."
+                />
+                {errors.transferenciaTitular && (
+                  <p className="text-[11px] text-rose-600 mt-1">{errors.transferenciaTitular.message}</p>
+                )}
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Banco o billetera (opcional)</label>
+                <input
+                  type="text"
+                  {...register('transferenciaBanco')}
+                  className="input text-sm font-semibold"
+                  placeholder="Banco Nación, Mercado Pago…"
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-400">Con el alias o el CBU/CVU alcanza. Para no mostrar ninguna cuenta, dejá todo vacío.</p>
           </div>
 
           {/* SECCIÓN 3: Estado Operativo y Horarios Especiales / Fiestas */}

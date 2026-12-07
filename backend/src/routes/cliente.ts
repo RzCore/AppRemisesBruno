@@ -27,7 +27,8 @@ import {
   bloquearChofer,
   desbloquearChofer,
   getCotizacionLargaDistancia,
-  getDeudasPendientesCliente
+  getDeudasPendientesCliente,
+  getDatosPagoViaje
 } from '../controllers/clienteController';
 import { clienteAccesoController } from '../controllers/clienteAccesoController';
 import {
@@ -64,6 +65,7 @@ router.post('/reservas', authenticateToken, crearReserva);
 router.patch('/viajes/:id/cancelar', authenticateToken, cancelarViaje);
 router.patch('/viajes/:id/preferencia-sexo', authenticateToken, actualizarPreferenciaSexoViaje);
 router.post('/viajes/:id/calificar', authenticateToken, calificarViaje);
+router.get('/viajes/:id/pago', authenticateToken, requireRoles('CLIENTE'), getDatosPagoViaje);
 router.post('/viajes/:id/paradas', authenticateToken, agregarParadaEnCurso);
 router.post('/viajes/:id/chat', authenticateToken, enviarMensajeChat);
 router.post('/viajes/:id/sos', authenticateToken, enviarAlertaSOS);

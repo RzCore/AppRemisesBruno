@@ -8,6 +8,7 @@ import { choferService } from '@/lib/api';
 import { choferExtraService } from '@/lib/choferApi';
 import ThemeToggle from '@/components/ThemeToggle';
 import ChoferWakeLockControl from '@/components/chofer/ChoferWakeLockControl';
+import ChoferDatosTransferencia from '@/components/chofer/ChoferDatosTransferencia';
 import Link from 'next/link';
 import {
   Car,
@@ -484,6 +485,9 @@ export default function ChoferPerfilPage() {
           </button>
         </div>
       </div>
+
+      {/* Cuenta propia para que el pasajero transfiera (opcional) */}
+      <ChoferDatosTransferencia />
 
       {/* Preferencia de Modo Oscuro / Sistema */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 space-y-3 transition-colors">

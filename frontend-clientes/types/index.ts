@@ -930,3 +930,20 @@ export interface CrearViajeArtData {
   observaciones?: string;
 }
  
+export interface CuentaTransferencia {
+  tipo: 'AGENCIA' | 'CHOFER';
+  nombre: string;
+  alias: string | null;
+  cbu: string | null;
+  titular: string | null;
+  banco: string | null;
+}
+
+export interface DatosPagoViaje {
+  viajeId: string;
+  monto: number;
+  metodoPago: 'EFECTIVO' | 'TRANSFERENCIA' | 'CUENTA_CORRIENTE' | null;
+  destinoTransferencia: 'CUENTA_PROPIA' | 'CUENTA_AGENCIA' | null;
+  cuentaCorriente: boolean;
+  cuentas: CuentaTransferencia[];
+}

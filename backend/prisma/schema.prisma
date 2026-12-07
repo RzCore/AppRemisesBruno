@@ -88,6 +88,11 @@ model Remiseria {
   agenciaAbierta        Boolean  @default(true)
   mensajeCierre         String?  @default("La agencia se encuentra momentáneamente cerrada. Disculpe las molestias.")
   cierreAutomaticoFiestas Boolean @default(true)
+  // Cuenta de la agencia para que el pasajero transfiera al terminar el viaje
+  transferenciaAlias    String?
+  transferenciaCbu      String? // CBU o CVU (22 dígitos)
+  transferenciaTitular  String?
+  transferenciaBanco    String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -280,6 +285,11 @@ model Chofer {
   enParadaVirtual       Boolean   @default(false)
   paradaVirtualIngreso  DateTime?
   rechazosConsecutivos  Int       @default(0)
+  // Cuenta propia del chofer para recibir transferencias (opcional)
+  transferenciaAlias    String?
+  transferenciaCbu      String? // CBU o CVU (22 dígitos)
+  transferenciaTitular  String?
+  transferenciaBanco    String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

@@ -48,6 +48,10 @@ export interface Remiseria {
   agenciaAbierta?: boolean;
   mensajeCierre?: string;
   cierreAutomaticoFiestas?: boolean;
+  transferenciaAlias?: string | null;
+  transferenciaCbu?: string | null;
+  transferenciaTitular?: string | null;
+  transferenciaBanco?: string | null;
   estadoOperativo?: {
     abierta: boolean;
     motivo: string;
@@ -184,6 +188,10 @@ export interface Chofer {
   aceptaSillaRuedas?: boolean;
   comisionPorcentaje?: number;
   isOnline?: boolean;
+  transferenciaAlias?: string | null;
+  transferenciaCbu?: string | null;
+  transferenciaTitular?: string | null;
+  transferenciaBanco?: string | null;
   rechazosConsecutivos?: number;
   fotoUrl?: string;
   createdAt: string;
@@ -449,6 +457,10 @@ export interface UpdateRemiseriaData {
   agenciaAbierta?: boolean;
   mensajeCierre?: string;
   cierreAutomaticoFiestas?: boolean;
+  transferenciaAlias?: string | null;
+  transferenciaCbu?: string | null;
+  transferenciaTitular?: string | null;
+  transferenciaBanco?: string | null;
 }
 
 export interface CreateDuenioData {

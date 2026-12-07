@@ -50,6 +50,7 @@ import {
 import { DireccionFrecuente, ParadaIntermedia } from '@/types';
 import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl } from '@/lib/api';
 import AvisoDeudasPendientes from '@/components/AvisoDeudasPendientes';
+import DatosPagoViaje from '@/components/DatosPagoViaje';
 import SugerenciaTexto from '@/components/SugerenciaDireccion';
 import { memoriaSesion } from '@/lib/memoriaSesion';
 import ListaRecientes, { useDireccionesRecientes, type DireccionReciente } from '@/components/DireccionesRecientes';
@@ -3749,16 +3750,23 @@ export default function ClienteApp() {
       {/* ======================================================== */}
       {isRatingModalOpen && viajeParaCalificar && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 border border-gray-200 dark:border-slate-800 shadow-2xl space-y-4 animate-scale-up">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full max-h-[92vh] overflow-y-auto p-5 border border-gray-200 dark:border-slate-800 shadow-2xl space-y-4 animate-scale-up">
             <div className="text-center space-y-1">
               <div className="w-12 h-12 bg-amber-100 dark:bg-amber-950/60 text-amber-600 rounded-full flex items-center justify-center mx-auto">
                 <Star className="w-6 h-6 fill-amber-500 text-amber-500" />
               </div>
               <h3 className="font-bold text-base text-slate-900 dark:text-white">¡Llegaste a tu destino!</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                ¿Cómo estuvo tu experiencia con {viajeParaCalificar.chofer?.nombre || 'el conductor'}?
-              </p>
             </div>
+
+            {/* Total a abonar y cuentas para transferir (agencia y chofer) */}
+            <DatosPagoViaje
+              viajeId={viajeParaCalificar.id}
+              montoInicial={Number(viajeParaCalificar.precio) || 0}
+            />
+
+            <p className="text-xs text-center text-slate-500 dark:text-slate-400">
+              ¿Cómo estuvo tu experiencia con {viajeParaCalificar.chofer?.nombre || 'el conductor'}?
+            </p>
 
             {/* Estrellas Chofer */}
             <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl space-y-1.5 text-center">
