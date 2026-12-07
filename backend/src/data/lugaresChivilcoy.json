@@ -1,0 +1,5 @@
+{
+  "descripcion": "Comercios y lugares de Chivilcoy con su ubicación. Se actualiza con: npx ts-node scripts/importar-lugares.ts <archivo.csv>",
+  "actualizado": null,
+  "lugares": []
+}

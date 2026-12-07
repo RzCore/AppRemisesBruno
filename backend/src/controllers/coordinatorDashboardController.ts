@@ -4,6 +4,7 @@ import { AuthenticatedRequest } from '../types';
 import bcrypt from 'bcryptjs';
 import { batchDispatchService } from '../services/batchDispatchService';
 import { checkAgenciaEstado } from '../services/agencyScheduleService';
+import { buscarLugaresChivilcoy } from '../lib/lugaresChivilcoy';
 import { calcularAjusteOrigenRemoto, calcularDistanciaRutaKm, calcularMinimoPorAnillo, calcularPrecioTarifaNormal, detectarPeajesEnRecorrido, DEFAULT_BASE_LAT, DEFAULT_BASE_LON, redondearKmArt, redondearPrecioMultiplo100, UMBRAL_LARGA_DISTANCIA_KM } from '../lib/pricingUtils';
 import { calcularVehiculosPorPasajeros } from '../lib/passengerUtils';
 import { calcularRutaAsfaltada } from '../lib/routingUtils';
@@ -193,6 +194,10 @@ function buscarLugaresConocidos(rawQuery: string): any[] {
         address: place.address,
       });
     }
+  }
+  // Comercios y lugares del listado de Chivilcoy (por nombre)
+  for (const lugar of buscarLugaresChivilcoy(rawQuery, 3)) {
+    if (!matches.some((m) => m.lat === lugar.lat && m.lon === lugar.lon)) matches.push(lugar);
   }
   return matches;
 }
