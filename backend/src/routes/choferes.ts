@@ -29,6 +29,8 @@ router.post('/viajes/:viajeId/chat', choferController.enviarMensajeChat);
 router.post('/viajes/:viajeId/pasajero-ausente', choferController.reportarPasajeroAusente);
 router.post('/viajes/:viajeId/impago', choferController.reportarViajeImpago);
 router.post('/deudas-cancelacion/:deudaId/cobrar', choferController.cobrarDeudaCancelacion);
+router.get('/deudas-cancelacion/entregas', choferController.getEntregasDeudas);
+router.post('/deudas-cancelacion/:deudaId/entregada', choferController.confirmarEntregaDeuda);
 router.post('/viaje-calle', choferController.crearViajeCalle);
 
 // R2: Bloqueos de pasajeros, SOS de chofer y Pedidos / Reservas propias

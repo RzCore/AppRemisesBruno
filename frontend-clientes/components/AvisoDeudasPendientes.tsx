@@ -45,8 +45,8 @@ export default function AvisoDeudasPendientes({ className = '' }: { className?: 
         <div className="flex-1 min-w-0 text-xs space-y-1">
           <p className="font-black text-sm">Tenés {pesos(total)} de cargos pendientes</p>
           <p className="leading-relaxed">
-            Se suman al precio de tu próximo viaje y se los pagás al chofer. Si creés que hay un error, comunicate con la
-            central.
+            Se los pagás al chofer en tu próximo viaje, o si preferís, podés pagarlos en la agencia. Si creés que hay un
+            error, comunicate con la central.
           </p>
           <button
             type="button"

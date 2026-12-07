@@ -30,6 +30,7 @@ import artEmpresasRoutes from './routes/artEmpresas';
 import pushRoutes from './routes/push';
 import whatsappRoutes from './routes/whatsapp';
 import gastosRemiseriaRoutes from './routes/gastosRemiseria';
+import deudasCancelacionRoutes from './routes/deudasCancelacion';
 
 // Cargar variables de entorno
 dotenv.config();
@@ -140,6 +141,7 @@ app.use('/api/webhook/whatsapp', whatsappRoutes);
 app.use('/api/whatsapp/webhook', whatsappRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/gastos-remiseria', gastosRemiseriaRoutes);
+app.use('/api/deudas-cancelacion', deudasCancelacionRoutes);
 
 // Ruta de salud con chequeo real de PostgreSQL y métricas básicas de proceso
 app.get('/api/health', async (req, res) => {

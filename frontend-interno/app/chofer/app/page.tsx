@@ -56,6 +56,7 @@ import { subscribeToPushNotifications } from '@/lib/pushNotifications';
 import { isNativeApp } from '@/lib/nativePush';
 import ChoferPedidoPropioModal from '@/components/chofer/ChoferPedidoPropioModal';
 import ChoferViajesAsignados from '@/components/chofer/ChoferViajesAsignados';
+import ChoferCobrosEntreChoferes from '@/components/chofer/ChoferCobrosEntreChoferes';
 
 const ChoferRouteMap = dynamic(() => import('@/components/ChoferRouteMap'), {
   ssr: false,
@@ -1090,7 +1091,8 @@ export default function ChoferApp() {
     try {
       const res = await choferService.cobrarDeudaCancelacion(deudaId, viajeActual.id);
       if (res.success) {
-        toast.success(res.message || 'Pago pendiente marcado como cobrado', { duration: 5000 });
+        toast.success(res.message || 'Pago pendiente marcado como cobrado', { duration: 7000 });
+        window.dispatchEvent(new CustomEvent('deudas_cancelacion_actualizadas'));
         setViajeActual((prev: any) => {
           if (!prev) return prev;
           return {
@@ -1626,6 +1628,9 @@ export default function ChoferApp() {
       {/* Estado / Toggle Activo */}
       {/* Viajes asignados por la central (en cola esperando respuesta + programados confirmados) */}
       {estadoInicializado && <ChoferViajesAsignados />}
+
+      {/* Cancelaciones cobradas entre choferes: a recibir (confirmar entrega) y a entregar */}
+      {estadoInicializado && <ChoferCobrosEntreChoferes />}
 
       {!estadoInicializado ? (
         <div className="bg-slate-900/90 rounded-2xl p-6 border border-white/10 flex flex-col items-center justify-center min-h-[40vh]">

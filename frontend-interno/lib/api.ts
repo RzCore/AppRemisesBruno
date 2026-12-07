@@ -829,6 +829,26 @@ export const choferService = {
     }
   },
 
+  // Cobros de cancelaciones entre choferes que falta confirmar como entregados
+  getEntregasDeudas: async (): Promise<ApiResponse<{ aRecibir: any[]; aEntregar: any[] }>> => {
+    try {
+      const response = await api.get('/choferes/deudas-cancelacion/entregas');
+      return handleApiResponse<{ aRecibir: any[]; aEntregar: any[] }>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al cargar los cobros' };
+    }
+  },
+
+  // El chofer dueño de la plata confirma que el otro chofer se la entregó
+  confirmarEntregaDeuda: async (deudaId: string): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post(`/choferes/deudas-cancelacion/${deudaId}/entregada`);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al confirmar la entrega' };
+    }
+  },
+
   cobrarDeudaCancelacion: async (
     deudaId: string,
     viajeCobroId?: string
@@ -1488,6 +1508,38 @@ export const clienteAuthService = {
       };
     }
   }
+};
+
+// Cargos de pasajeros por cancelación / ausencia (dueño y coordinador)
+export const cargosPasajerosService = {
+  listar: async (params: { estado: 'PENDIENTE' | 'COBRADA'; q?: string }): Promise<ApiResponse<any[]>> => {
+    try {
+      const response = await api.get('/deudas-cancelacion', { params });
+      return handleApiResponse<any[]>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al cargar los cargos' };
+    }
+  },
+
+  // El pasajero pagó en la agencia
+  cobrarEnAgencia: async (deudaId: string): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post(`/deudas-cancelacion/${deudaId}/cobrar-agencia`);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al registrar el cobro' };
+    }
+  },
+
+  // Solo el dueño: anular un cargo que el pasajero todavía no pagó
+  anular: async (deudaId: string, motivo: string): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post(`/deudas-cancelacion/${deudaId}/anular`, { motivo });
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al anular el cargo' };
+    }
+  },
 };
 
 // Servicios para coordinadores

@@ -12,7 +12,8 @@ import {
   obtenerBloqueosActivosRemiseria,
   verificarBloqueoMutuoDb,
 } from '../lib/blockingUtils';
-import { limpiarGpsChofer, procesarActualizacionGpsChofer } from '../lib/socket';
+import { getIO, limpiarGpsChofer, procesarActualizacionGpsChofer } from '../lib/socket';
+import { DeudaCancelacionError } from '../services/deudaCancelacionService';
 import { esViajeProgramado, formatearFechaHoraArgentina, limiteViajeVigente } from '../lib/viajesAsignados';
 import { SELECT_TARIFA_EMPRESA, costoEsperaEmpresa, precioEmpresaParaDistancia } from '../lib/tarifaEmpresa';
 import { registrarDireccionConfirmada } from '../services/direccionesConfirmadasService';
@@ -253,6 +254,28 @@ function emitirLiberacionChofer(ioInstance: any, remiseriaId: string, choferId: 
       accion: 'INGRESO_FIN_VIAJE',
     });
   }
+}
+
+async function resolverChoferIdDeUsuario(req: AuthenticatedRequest): Promise<string | null> {
+  if (req.user?.chofer?.id) return req.user.chofer.id;
+  if (!req.user?.id) return null;
+  const ch = await prisma.chofer.findFirst({ where: { userId: req.user.id }, select: { id: true } });
+  return ch?.id || null;
+}
+
+// Avisa en vivo a los dos choferes (el que cobró y el dueño de la plata) que cambió un cobro de cancelación
+function avisarCambioDeuda(
+  remiseriaId: string,
+  deuda: { id: string; estado: string; choferAcreedorId: string; choferCobradorId: string | null }
+) {
+  try {
+    getIO().to(remiseriaId).emit('deuda_cancelacion_actualizada', {
+      deudaId: deuda.id,
+      estado: deuda.estado,
+      choferAcreedorId: deuda.choferAcreedorId,
+      choferCobradorId: deuda.choferCobradorId,
+    });
+  } catch {}
 }
 
 export const choferController = {
@@ -3632,31 +3655,105 @@ export const choferController = {
       const { deudaId } = req.params;
       const { viajeCobroId, observaciones } = req.body || {};
 
-      let choferCobradorId = req.user?.chofer?.id;
-      if (!choferCobradorId && req.user?.id) {
-        const ch = await prisma.chofer.findFirst({ where: { userId: req.user.id }, select: { id: true } });
-        choferCobradorId = ch?.id;
-      }
-
+      const choferCobradorId = await resolverChoferIdDeUsuario(req);
       if (!choferCobradorId) {
         return res.status(401).json({ success: false, message: 'No se pudo identificar al chofer cobrador' });
       }
 
       const { marcarDeudaCancelacionCobrada } = await import('../services/deudaCancelacionService');
-      const deudaActualizada = await marcarDeudaCancelacionCobrada({
+      const deuda = await marcarDeudaCancelacionCobrada({
         deudaId,
         choferCobradorId,
         viajeCobroId: viajeCobroId || null,
         observaciones: observaciones || null,
       });
 
+      const monto = `$${Number(deuda.monto).toLocaleString('es-AR')}`;
+      const acreedor = deuda.choferAcreedor;
+      const esPropia = deuda.choferAcreedorId === choferCobradorId;
+
+      if (!esPropia) {
+        avisarCambioDeuda(deuda.remiseriaId, deuda);
+        const cobrador = deuda.choferCobrador;
+        const fechaOrigen = deuda.viajeOrigen?.fecha
+          ? new Date(deuda.viajeOrigen.fecha).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' })
+          : null;
+        try {
+          const { pushNotificationService } = await import('../services/pushNotificationService');
+          pushNotificationService
+            .enviarAChofer(deuda.choferAcreedorId, {
+              title: `💵 Cobraron ${monto} a tu favor`,
+              body: `El Móvil #${cobrador?.numeroChofer} (${cobrador?.nombre} ${cobrador?.apellido}) le cobró al pasajero la cancelación${fechaOrigen ? ` del ${fechaOrigen}` : ''}. Te lo tiene que entregar: cuando lo recibas, confirmalo en la app.`,
+              url: '/chofer/app',
+              tag: `deuda-cobrada-${deuda.id}`,
+              data: { deudaId: deuda.id },
+            })
+            .catch(() => {});
+        } catch {}
+      }
+
       res.json({
         success: true,
-        data: deudaActualizada,
-        message: `Deuda de $${Number(deudaActualizada.monto).toLocaleString('es-AR')} marcada como cobrada (corresponde a Móvil #${deudaActualizada.choferAcreedor.numeroChofer} - ${deudaActualizada.choferAcreedor.nombre} ${deudaActualizada.choferAcreedor.apellido}).`,
+        data: deuda,
+        message: esPropia
+          ? `Cobro de ${monto} registrado. Era tuyo: no tenés que entregárselo a nadie.`
+          : `Cobro de ${monto} registrado. Tenés que entregárselo al Móvil #${acreedor.numeroChofer} (${acreedor.nombre} ${acreedor.apellido}); ya le avisamos.`,
       });
-    } catch (error) {
+    } catch (error: any) {
+      if (error instanceof DeudaCancelacionError) {
+        return res.status(error.status).json({ success: false, message: error.message });
+      }
       console.error('Error marcando deuda de cancelación como cobrada:', error);
+      res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
+  // Cobros de cancelaciones entre choferes que falta confirmar como entregados
+  async getEntregasDeudas(req: AuthenticatedRequest, res: Response) {
+    try {
+      const choferId = await resolverChoferIdDeUsuario(req);
+      if (!choferId) return res.status(401).json({ success: false, message: 'Chofer no identificado' });
+
+      const { listarEntregasPendientesChofer } = await import('../services/deudaCancelacionService');
+      const data = await listarEntregasPendientesChofer(choferId);
+      res.json({ success: true, data });
+    } catch (error) {
+      console.error('Error listando entregas de deudas:', error);
+      res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
+  // El chofer X confirma que el chofer Y le entregó la plata que cobró por él
+  async confirmarEntregaDeuda(req: AuthenticatedRequest, res: Response) {
+    try {
+      const choferId = await resolverChoferIdDeUsuario(req);
+      if (!choferId) return res.status(401).json({ success: false, message: 'Chofer no identificado' });
+
+      const { confirmarEntregaDeuda } = await import('../services/deudaCancelacionService');
+      const deuda = await confirmarEntregaDeuda({ deudaId: req.params.deudaId, choferAcreedorId: choferId });
+
+      avisarCambioDeuda(deuda.remiseriaId, deuda);
+      const monto = `$${Number(deuda.monto).toLocaleString('es-AR')}`;
+      if (deuda.choferCobradorId) {
+        try {
+          const { pushNotificationService } = await import('../services/pushNotificationService');
+          pushNotificationService
+            .enviarAChofer(deuda.choferCobradorId, {
+              title: '✅ Entrega confirmada',
+              body: `El Móvil #${deuda.choferAcreedor.numeroChofer} confirmó que le entregaste los ${monto}.`,
+              url: '/chofer/app',
+              tag: `deuda-entregada-${deuda.id}`,
+            })
+            .catch(() => {});
+        } catch {}
+      }
+
+      res.json({ success: true, data: deuda, message: `Listo: confirmaste que recibiste ${monto}.` });
+    } catch (error: any) {
+      if (error instanceof DeudaCancelacionError) {
+        return res.status(error.status).json({ success: false, message: error.message });
+      }
+      console.error('Error confirmando entrega de deuda:', error);
       res.status(500).json({ success: false, message: 'Error interno del servidor' });
     }
   },

@@ -5,6 +5,7 @@ import { useDuenioData, DUENIO_CACHE_KEYS } from '@/contexts/DuenioDataContext';
 import { viajeImpagoService, ResolucionImpago, ImpagosPorChofer } from '@/lib/api';
 import { AlertTriangle, RefreshCw, MapPin, Navigation, User, Car, X, CheckCircle2, Ban } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import CargosPasajerosModal from '@/components/CargosPasajerosModal';
 
 type Filtro = 'PENDIENTES' | 'RESUELTOS' | 'TODOS';
 
@@ -142,14 +143,18 @@ export default function DuenioImpagosPage() {
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={cargar}
-          className="self-start sm:self-center p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
-          title="Refrescar"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-center">
+          {/* Cancelaciones con el móvil cerca / pasajero ausente: registrar si el pasajero pagó en la agencia */}
+          <CargosPasajerosModal puedeAnular className="px-3 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors" />
+          <button
+            type="button"
+            onClick={cargar}
+            className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
+            title="Refrescar"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
       </div>
 
       {/* Resumen + filtros */}

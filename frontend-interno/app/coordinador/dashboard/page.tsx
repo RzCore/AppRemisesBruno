@@ -12,6 +12,7 @@ import LogoBruno from '@/components/LogoBruno';
 import HelpGuideButton from '@/components/HelpGuideButton';
 import CoordinadorLargaDistanciaModal from '@/components/coordinador/CoordinadorLargaDistanciaModal';
 import AccesoClienteModal from '@/components/coordinador/AccesoClienteModal';
+import CargosPasajerosModal from '@/components/CargosPasajerosModal';
 import OrdenTablaChoferesModal from '@/components/coordinador/OrdenTablaChoferesModal';
 import ChoferViajesModal from '@/components/coordinador/ChoferViajesModal';
 import {
@@ -4655,6 +4656,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
                 <OrdenTablaChoferesModal />
 
                 <AccesoClienteModal />
+
+                <CargosPasajerosModal />
 
                 <Link 
                   href="/coordinador/cierre"

@@ -1325,6 +1325,26 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       sincronizarEstadoRef.current?.();
     });
 
+    // Cobro de una cancelación entre choferes: otro chofer cobró plata mía, o confirmaron una entrega
+    socket.on('deuda_cancelacion_actualizada', (data: any) => {
+      const myChoferId = choferIdRef.current || userRef.current?.chofer?.id;
+      if (!myChoferId || (data?.choferAcreedorId !== myChoferId && data?.choferCobradorId !== myChoferId)) return;
+      if (data.estado === 'COBRADA' && data.choferAcreedorId === myChoferId) {
+        try {
+          navigator.vibrate?.([300, 120, 300]);
+        } catch {}
+        toast(
+          data.cobradaEnAgencia
+            ? '💵 El pasajero pagó en la agencia una cancelación a tu favor. Retirala en la central.'
+            : '💵 Otro chofer cobró una cancelación a tu favor. Confirmá cuando te la entregue.',
+          { duration: 7000 }
+        );
+      } else if (data.estado === 'ENTREGADA' && data.choferCobradorId === myChoferId) {
+        toast.success('El otro chofer confirmó que le entregaste la plata.', { duration: 5000 });
+      }
+      window.dispatchEvent(new CustomEvent('deudas_cancelacion_actualizadas'));
+    });
+
     socket.on('viaje_asignado', (data: any) => {
       const myChoferId = choferIdRef.current || userRef.current?.chofer?.id;
       if (!data?.choferId || (myChoferId && data.choferId === myChoferId)) {

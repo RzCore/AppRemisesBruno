@@ -962,13 +962,24 @@ model DeudaCancelacion {
 
   monto            Float
   motivo           String    // 'CANCELACION_MENOS_10_CUADRAS' | 'PASAJERO_AUSENTE'
-  estado           String    @default("PENDIENTE") // 'PENDIENTE' | 'COBRADA' | 'CONDONADA'
+  // PENDIENTE → COBRADA (otro chofer la cobró y tiene que entregarla) → ENTREGADA (el chofer X confirmó que la recibió).
+  // Si la cobra el mismo chofer X pasa directo a ENTREGADA. CONDONADA: la agencia la perdonó.
+  estado           String    @default("PENDIENTE") // 'PENDIENTE' | 'COBRADA' | 'ENTREGADA' | 'CONDONADA'
 
   // Cuando otro chofer Y (o el mismo) cobra esta deuda en un viaje posterior
   viajeCobroId     String?
   choferCobradorId String?
   choferCobrador   Chofer?   @relation("DeudaChoferCobrador", fields: [choferCobradorId], references: [id], onDelete: SetNull)
   fechaCobro       DateTime?
+  // Cuándo el chofer X confirmó que el chofer Y (o la agencia) le entregó la plata
+  entregadaEn      DateTime?
+  // El pasajero la pagó en la agencia (sin chofer cobrador): la agencia le entrega la plata al chofer X
+  cobradaEnAgencia Boolean   @default(false)
+  cobradaPorUserId String?   // dueño/coordinador que registró el cobro en la agencia
+  // Solo el dueño puede anular un cargo pendiente (queda CONDONADA)
+  anuladaEn        DateTime?
+  anuladaPorUserId String?
+  motivoAnulacion  String?
   observaciones    String?
 
   createdAt        DateTime  @default(now())
@@ -977,6 +988,8 @@ model DeudaCancelacion {
   @@index([remiseriaId, estado])
   @@index([clienteId, estado])
   @@index([clienteTelefono, estado])
+  @@index([choferAcreedorId, estado])
+  @@index([choferCobradorId, estado])
   @@map("deudas_cancelacion")
 }
 
