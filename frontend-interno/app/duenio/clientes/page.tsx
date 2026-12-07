@@ -162,7 +162,12 @@ export default function DuenioClientesPage() {
   const [viajesCliente, setViajesCliente] = useState<Viaje[]>([]);
   const [pagosCliente, setPagosCliente] = useState<PagoCuentaCorriente[]>([]);
   const [tabHistorial, setTabHistorial] = useState<'viajes' | 'pagos'>('viajes');
+  const [filtroPagoViajes, setFiltroPagoViajes] = useState<'cc' | 'otros' | 'todos'>('cc');
   const [loadingViajes, setLoadingViajes] = useState(false);
+  const viajesCC = viajesCliente.filter((v) => v.metodoPago === 'CUENTA_CORRIENTE');
+  const viajesOtros = viajesCliente.filter((v) => v.metodoPago !== 'CUENTA_CORRIENTE');
+  const viajesFiltrados =
+    filtroPagoViajes === 'cc' ? viajesCC : filtroPagoViajes === 'otros' ? viajesOtros : viajesCliente;
 
   // Modal Registrar Pago / Abono
   const [modalPagoOpen, setModalPagoOpen] = useState(false);
@@ -263,6 +268,7 @@ export default function DuenioClientesPage() {
     setClienteSeleccionado(cliente);
     setModalViajesOpen(true);
     setTabHistorial('viajes');
+    setFiltroPagoViajes('cc');
     setLoadingViajes(true);
     try {
       const res = await duenioClienteService.getViajesCliente(cliente.id);
@@ -905,7 +911,7 @@ export default function DuenioClientesPage() {
                     : 'border-transparent text-slate-500 hover:text-slate-800'
                 }`}
               >
-                Viajes Realizados ({viajesCliente.length})
+                Viajes Realizados ({viajesFiltrados.length})
               </button>
               <button
                 onClick={() => setTabHistorial('pagos')}
@@ -928,11 +934,37 @@ export default function DuenioClientesPage() {
                   <p className="text-sm text-slate-500 mt-2">Cargando datos...</p>
                 </div>
               ) : tabHistorial === 'viajes' ? (
-                viajesCliente.length === 0 ? (
-                  <p className="text-sm text-slate-500 text-center py-8">Este cliente no tiene viajes registrados.</p>
+                <>
+                <div className="flex flex-wrap items-center gap-2">
+                  {([
+                    ['cc', `🏛️ Cuenta Corriente (${viajesCC.length})`],
+                    ['otros', `💵 Efectivo / Transferencia (${viajesOtros.length})`],
+                    ['todos', `Todos (${viajesCliente.length})`],
+                  ] as const).map(([valor, etiqueta]) => (
+                    <button
+                      key={valor}
+                      onClick={() => setFiltroPagoViajes(valor)}
+                      className={`px-3 py-1.5 rounded-full text-[11px] font-bold border transition-colors ${
+                        filtroPagoViajes === valor
+                          ? 'bg-primary-600 text-white border-primary-600'
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'
+                      }`}
+                    >
+                      {etiqueta}
+                    </button>
+                  ))}
+                </div>
+                {viajesFiltrados.length === 0 ? (
+                  <p className="text-sm text-slate-500 text-center py-8">
+                    {filtroPagoViajes === 'cc'
+                      ? 'Este cliente no tiene viajes en cuenta corriente.'
+                      : filtroPagoViajes === 'otros'
+                        ? 'Este cliente no tiene viajes abonados en efectivo o transferencia.'
+                        : 'Este cliente no tiene viajes registrados.'}
+                  </p>
                 ) : (
                   <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl overflow-hidden">
-                    {viajesCliente.map((viaje) => {
+                    {viajesFiltrados.map((viaje) => {
                       const f = new Date(viaje.fecha);
                       const esCC = viaje.metodoPago === 'CUENTA_CORRIENTE';
 
@@ -989,7 +1021,8 @@ export default function DuenioClientesPage() {
                       );
                     })}
                   </div>
-                )
+                )}
+                </>
               ) : (
                 /* Tab de Historial de Pagos / Abonos */
                 pagosCliente.length === 0 ? (
