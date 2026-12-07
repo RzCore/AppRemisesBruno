@@ -27,7 +27,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import AvisoDeudasPendientes from '@/components/AvisoDeudasPendientes';
-import DetalleViajeModal, { contactarCentralPorViaje, fechaHoraAR, urlRepetirViaje } from '@/components/DetalleViajeModal';
+import DetalleViajeModal, { ayudaViajeVigente, contactarCentralPorViaje, fechaHoraAR, urlRepetirViaje } from '@/components/DetalleViajeModal';
 
 export default function MisViajesPage() {
   const { user, loading: authLoading } = useAuth();
@@ -562,14 +562,17 @@ export default function MisViajesPage() {
                               })()}
                             </div>
 
-                            {isViaje && (
-                              <div className={`grid ${item.estado === 'COMPLETADO' ? 'grid-cols-3' : 'grid-cols-2'} gap-2 pt-3`}>
+                            {isViaje && (() => {
+                              const conAyuda = ayudaViajeVigente(item as ViajeCliente);
+                              const olvido = item.estado === 'COMPLETADO' && conAyuda;
+                              return (
+                              <div className={`grid ${olvido ? 'grid-cols-3' : 'grid-cols-2'} gap-2 pt-3`}>
                                 <button
                                   type="button"
                                   onClick={() => setViajeDetalle(item as ViajeCliente)}
                                   className="py-2 rounded-lg bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-xs font-bold hover:bg-gray-200 dark:hover:bg-slate-700"
                                 >
-                                  Detalle y ayuda
+                                  {conAyuda ? 'Detalle y ayuda' : 'Detalle'}
                                 </button>
                                 <button
                                   type="button"
@@ -578,7 +581,7 @@ export default function MisViajesPage() {
                                 >
                                   Repetir viaje
                                 </button>
-                                {item.estado === 'COMPLETADO' && (
+                                {olvido && (
                                 <button
                                   type="button"
                                   onClick={() => contactarCentralPorViaje(item as ViajeCliente, 'me olvidé algo en el auto')}
@@ -588,7 +591,8 @@ export default function MisViajesPage() {
                                 </button>
                                 )}
                               </div>
-                            )}
+                              );
+                            })()}
                           </div>
                         );
                       })

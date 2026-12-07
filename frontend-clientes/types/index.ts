@@ -700,6 +700,7 @@ export interface ViajeCliente {
   } | null;
   observaciones?: string;
   createdAt: string;
+  canceladoEn?: string | null;
   trackingToken?: string;
   codigoPin?: string | null;
   requierePin?: boolean;

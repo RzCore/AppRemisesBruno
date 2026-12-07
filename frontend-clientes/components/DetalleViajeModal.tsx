@@ -64,6 +64,15 @@ export function contactarCentralPorViaje(v: ViajeCliente, asunto: string) {
   }
 }
 
+/** Horas que el pasajero tiene para pedir ayuda por un viaje (olvidos, cobro, chofer). */
+export const HORAS_AYUDA_VIAJE = 48;
+
+/** La ayuda está disponible 48 h desde el viaje (o desde que se canceló). Después ya no se ofrece. */
+export function ayudaViajeVigente(v: Pick<ViajeCliente, 'fecha' | 'canceladoEn'>, ahora = Date.now()) {
+  const base = Math.max(new Date(v.fecha).getTime() || 0, v.canceladoEn ? new Date(v.canceladoEn).getTime() || 0 : 0);
+  return base > 0 && ahora - base < HORAS_AYUDA_VIAJE * 60 * 60 * 1000;
+}
+
 const AYUDA = [
   { asunto: 'me olvidé algo en el auto', titulo: 'Me olvidé algo en el auto', icono: PackageSearch },
   { asunto: 'tengo un problema con el cobro', titulo: 'Problema con el cobro', icono: Receipt },
@@ -77,6 +86,7 @@ export default function DetalleViajeModal({ viaje, onClose }: { viaje: ViajeClie
   const auto = viaje.vehiculo || viaje.chofer?.vehiculo;
   const cancelado = viaje.estado === 'CANCELADO';
   const terminado = viaje.estado === 'COMPLETADO' || cancelado || (viaje.estado as string) === 'IMPAGO';
+  const mostrarAyuda = terminado && ayudaViajeVigente(viaje);
 
   const filas: Array<[string, string]> = [
     ['Viaje', `#${codigoViaje(viaje.id)}`],
@@ -174,7 +184,7 @@ export default function DetalleViajeModal({ viaje, onClose }: { viaje: ViajeClie
             </button>
           </div>
 
-          {terminado && (
+          {mostrarAyuda && (
             <div className="space-y-2">
               <p className="text-xs font-black uppercase tracking-wider text-gray-500 dark:text-slate-400 flex items-center gap-1.5">
                 <MessageCircle className="w-3.5 h-3.5" />
@@ -195,7 +205,8 @@ export default function DetalleViajeModal({ viaje, onClose }: { viaje: ViajeClie
               </div>
               <p className="text-xs text-gray-500 dark:text-slate-400 leading-relaxed">
                 Te abrimos WhatsApp con la central y los datos del viaje ya cargados. Recordá que la remisería no se hace
-                cargo de objetos olvidados, pero vamos a consultar con el chofer.
+                cargo de objetos olvidados, pero vamos a consultar con el chofer. Podés pedir ayuda hasta {HORAS_AYUDA_VIAJE} h
+                después del viaje.
               </p>
             </div>
           )}
