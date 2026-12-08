@@ -341,9 +341,21 @@ export default function ChoferApp() {
   const abrirNavegadorExterno = (app: 'google' | 'waze', tipoObjetivo?: 'origen' | 'destino') => {
     if (!viajeActual) return;
     const yendoABuscar = viajeActual.estado === 'ACEPTADO' || viajeActual.estado === 'EN_CAMINO';
+    const esMandadoRetiroDinero =
+      viajeActual.tipoServicio === 'MANDADO' &&
+      typeof viajeActual.montoCompraEstimado === 'number' &&
+      viajeActual.montoCompraEstimado > 30000;
 
     if (app === 'google') {
       if (!tipoObjetivo && yendoABuscar) {
+        if (esMandadoRetiroDinero) {
+          window.open(
+            buildGoogleMapsUrl(viajeActual.destino, viajeActual.destinoDetallado, 'dir'),
+            '_blank',
+            'noopener,noreferrer'
+          );
+          return;
+        }
         const urlCompleta = buildGoogleMapsRouteWithStopUrl(
           viajeActual.origen,
           viajeActual.origenDetallado,
@@ -353,14 +365,14 @@ export default function ChoferApp() {
         window.open(urlCompleta, '_blank', 'noopener,noreferrer');
         return;
       }
-      const esOrigen = tipoObjetivo ? tipoObjetivo === 'origen' : yendoABuscar;
+      const esOrigen = tipoObjetivo ? tipoObjetivo === 'origen' : esMandadoRetiroDinero ? !yendoABuscar : yendoABuscar;
       const dir = esOrigen ? viajeActual.origen : viajeActual.destino;
       const det = esOrigen ? viajeActual.origenDetallado : viajeActual.destinoDetallado;
       window.open(buildGoogleMapsUrl(dir, det, 'dir'), '_blank', 'noopener,noreferrer');
       return;
     }
 
-    const esBuscarPasajero = tipoObjetivo ? tipoObjetivo === 'origen' : yendoABuscar;
+    const esBuscarPasajero = tipoObjetivo ? tipoObjetivo === 'origen' : esMandadoRetiroDinero ? !yendoABuscar : yendoABuscar;
     const direccionObjetivo = esBuscarPasajero ? viajeActual.origen : viajeActual.destino;
     const detalleObjetivo = esBuscarPasajero ? viajeActual.origenDetallado : viajeActual.destinoDetallado;
     const destinoParam = resolveNavigationTarget(direccionObjetivo, detalleObjetivo);
@@ -2183,9 +2195,30 @@ export default function ChoferApp() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-bold text-sm leading-tight">Viaje en curso</h3>
                   <span className="inline-flex px-2 py-0.5 bg-white/20 text-[10px] font-bold rounded-md">
-                    {viajeActual.estado === 'ACEPTADO' && 'YENDO AL ORIGEN'}
-                    {viajeActual.estado === 'EN_CAMINO' && 'ESPERANDO CLIENTE'}
-                    {viajeActual.estado === 'EN_CURSO' && 'AL DESTINO'}
+                    {(() => {
+                      const esRetiroDinero =
+                        viajeActual.tipoServicio === 'MANDADO' &&
+                        typeof viajeActual.montoCompraEstimado === 'number' &&
+                        viajeActual.montoCompraEstimado > 30000;
+                      if (viajeActual.estado === 'ACEPTADO') {
+                        if (esRetiroDinero) return 'YENDO A BUSCAR DINERO';
+                        if (viajeActual.tipoServicio === 'ENVIO') return 'YENDO A RETIRAR PAQUETE';
+                        if (viajeActual.tipoServicio === 'MANDADO') return 'YENDO AL COMERCIO';
+                        return 'YENDO AL ORIGEN';
+                      }
+                      if (viajeActual.estado === 'EN_CAMINO') {
+                        if (esRetiroDinero) return 'EN DOMICILIO (DINERO)';
+                        if (viajeActual.tipoServicio === 'ENVIO') return 'RETIRANDO PAQUETE';
+                        if (viajeActual.tipoServicio === 'MANDADO') return 'EN EL COMERCIO';
+                        return 'ESPERANDO CLIENTE';
+                      }
+                      if (viajeActual.estado === 'EN_CURSO') {
+                        if (viajeActual.tipoServicio === 'ENVIO') return 'ENTREGANDO ENVÍO';
+                        if (viajeActual.tipoServicio === 'MANDADO') return 'REALIZANDO MANDADO';
+                        return 'AL DESTINO';
+                      }
+                      return viajeActual.estado;
+                    })()}
                   </span>
                   {viajeActual.asignadoPorRol === 'DUENIO' && (
                     <span className="inline-flex px-2 py-0.5 bg-amber-500/15 text-amber-200 border border-amber-400/30 text-[10px] font-semibold rounded-md">
@@ -2653,7 +2686,17 @@ export default function ChoferApp() {
                     className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl flex items-center justify-center gap-2 disabled:opacity-50 text-sm transition-colors cursor-pointer"
                   >
                     <CheckCircle className="w-4 h-4 shrink-0" />
-                    <span>YA LLEGUÉ A LA PUERTA</span>
+                    <span>
+                      {viajeActual.tipoServicio === 'MANDADO' &&
+                      typeof viajeActual.montoCompraEstimado === 'number' &&
+                      viajeActual.montoCompraEstimado > 30000
+                        ? 'LLEGUÉ AL DOMICILIO (BUSCAR DINERO)'
+                        : viajeActual.tipoServicio === 'ENVIO'
+                        ? 'LLEGUÉ A RETIRAR EL PAQUETE'
+                        : viajeActual.tipoServicio === 'MANDADO'
+                        ? 'LLEGUÉ AL COMERCIO'
+                        : 'YA LLEGUÉ A LA PUERTA'}
+                    </span>
                   </button>
                 </div>
               )}
@@ -2678,7 +2721,15 @@ export default function ChoferApp() {
                     disabled={actionLoading}
                     className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl disabled:opacity-50 text-sm transition-colors cursor-pointer"
                   >
-                    INICIAR VIAJE (PASAJERO A BORDO)
+                    {viajeActual.tipoServicio === 'MANDADO' &&
+                    typeof viajeActual.montoCompraEstimado === 'number' &&
+                    viajeActual.montoCompraEstimado > 30000
+                      ? 'INICIAR MANDADO (YA TENGO EL DINERO)'
+                      : viajeActual.tipoServicio === 'ENVIO'
+                      ? 'PAQUETE RETIRADO — INICIAR ENVÍO'
+                      : viajeActual.tipoServicio === 'MANDADO'
+                      ? 'COMPRA REALIZADA — IR A ENTREGAR'
+                      : 'INICIAR VIAJE (PASAJERO A BORDO)'}
                   </button>
                 )
               )}
@@ -2689,7 +2740,12 @@ export default function ChoferApp() {
                   disabled={actionLoading}
                   className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl disabled:opacity-50 text-sm transition-colors cursor-pointer"
                 >
-                  FINALIZAR VIAJE (${Number(precioActual).toLocaleString('es-AR')})
+                  {viajeActual.tipoServicio === 'ENVIO'
+                    ? 'FINALIZAR ENVÍO'
+                    : viajeActual.tipoServicio === 'MANDADO'
+                    ? 'FINALIZAR MANDADO'
+                    : 'FINALIZAR VIAJE'}{' '}
+                  (${Number(precioActual).toLocaleString('es-AR')})
                 </button>
               )}
             </div>
