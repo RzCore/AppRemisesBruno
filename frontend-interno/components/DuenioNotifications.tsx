@@ -162,46 +162,47 @@ export default function DuenioNotifications() {
         }
 
         // Documentación de licencias vencidas o críticas (<= 7 días)
-        let licenciasCriticas = 0;
-        let licenciasPorVencer = 0;
+        const choferesLicenciaCritica: string[] = [];
+        const choferesLicenciaProxima: string[] = [];
         choferes
           .filter((c: any) => c.estado === 'ACTIVO')
           .forEach((c: any) => {
             if (!c.vtoLicencia) return;
             const doc = evaluarDocumentacionClient({ vtoLicencia: c.vtoLicencia }, null);
             const lic = doc.items.licencia;
+            const etiqueta = `${c.nombre || ''} ${c.apellido || ''}`.trim() + (c.numeroChofer ? ` (#${c.numeroChofer})` : '');
             if (lic.estado === 'VENCIDO' || lic.estado === 'VENCE_HOY') {
-              licenciasCriticas++;
+              choferesLicenciaCritica.push(etiqueta);
             } else if (lic.estado === 'PROXIMO_A_VENCER') {
-              licenciasPorVencer++;
+              choferesLicenciaProxima.push(etiqueta);
             }
           });
 
-        if (licenciasCriticas > 0) {
+        if (choferesLicenciaCritica.length > 0) {
           items.push({
             id: 'licencias-vencidas',
             title:
-              licenciasCriticas === 1
+              choferesLicenciaCritica.length === 1
                 ? '1 licencia de chofer vencida'
-                : `${licenciasCriticas} licencias de choferes vencidas`,
-            description: 'Revisá los carnets vencidos en el listado de choferes.',
-            href: '/duenio/choferes',
+                : `${choferesLicenciaCritica.length} licencias de choferes vencidas`,
+            description: `${choferesLicenciaCritica.slice(0, 3).join(', ')}${choferesLicenciaCritica.length > 3 ? ` y ${choferesLicenciaCritica.length - 3} más` : ''}.`,
+            href: '/duenio/choferes?filtroLicencia=vencida',
             severity: 'critical',
             category: 'DOCS',
-            count: licenciasCriticas,
+            count: choferesLicenciaCritica.length,
           });
-        } else if (licenciasPorVencer > 0) {
+        } else if (choferesLicenciaProxima.length > 0) {
           items.push({
             id: 'licencias-proximas',
             title:
-              licenciasPorVencer === 1
+              choferesLicenciaProxima.length === 1
                 ? '1 licencia próxima a vencer'
-                : `${licenciasPorVencer} licencias próximas a vencer`,
-            description: 'Vencen dentro de los próximos 30 días.',
-            href: '/duenio/choferes',
+                : `${choferesLicenciaProxima.length} licencias próximas a vencer`,
+            description: `${choferesLicenciaProxima.slice(0, 3).join(', ')} (vence en los próximos 30 días).`,
+            href: '/duenio/choferes?filtroLicencia=por_vencer',
             severity: 'warning',
             category: 'DOCS',
-            count: licenciasPorVencer,
+            count: choferesLicenciaProxima.length,
           });
         }
       }

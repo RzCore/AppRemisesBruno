@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDuenioData, DUENIO_CACHE_KEYS } from '@/contexts/DuenioDataContext';
 import { choferService, remiseriaService, vehiculoService } from '@/lib/api';
@@ -11,9 +11,10 @@ import toast from 'react-hot-toast';
 import { evaluarDocumentacionClient, getDocumentoBadgeClasses } from '@/lib/documentacionUtils';
 import SelectorDuenoVehiculo from '@/components/duenio/SelectorDuenoVehiculo';
 
-export default function ChoferesPage() {
+function ChoferesPageContent() {
   const { user } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { getCached, fetchResource, invalidate } = useDuenioData();
 
   const [choferes, setChoferes] = useState<Chofer[]>(() => {
@@ -39,6 +40,17 @@ export default function ChoferesPage() {
   const [selectedChofer, setSelectedChofer] = useState<Chofer | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterEstado, setFilterEstado] = useState<'all' | 'PENDIENTE_APROBACION' | 'ACTIVO' | 'SUSPENDIDO' | 'RECHAZADO' | 'DADO_DE_BAJA'>('all');
+  const [filterLicencia, setFilterLicencia] = useState<'all' | 'vencida' | 'por_vencer'>('all');
+
+  useEffect(() => {
+    const param = searchParams.get('filtroLicencia');
+    if (param === 'vencida' || param === 'por_vencer') {
+      setFilterLicencia(param);
+      setFilterEstado('ACTIVO');
+    } else {
+      setFilterLicencia('all');
+    }
+  }, [searchParams]);
 
   // Estado para modal de Aprobación y Rechazo
   const [choferParaAprobar, setChoferParaAprobar] = useState<Chofer | null>(null);
@@ -634,8 +646,21 @@ export default function ChoferesPage() {
       chofer.dni.toLowerCase().includes(searchTerm.toLowerCase());
     
     const matchesFilter = filterEstado === 'all' || chofer.estado === filterEstado;
+
+    let matchesLicencia = true;
+    if (filterLicencia !== 'all') {
+      if (chofer.estado !== 'ACTIVO' || !chofer.vtoLicencia) {
+        matchesLicencia = false;
+      } else {
+        const licEstado = evaluarDocumentacionClient({ vtoLicencia: chofer.vtoLicencia }, null).items.licencia.estado;
+        matchesLicencia =
+          filterLicencia === 'vencida'
+            ? licEstado === 'VENCIDO' || licEstado === 'VENCE_HOY'
+            : licEstado === 'PROXIMO_A_VENCER';
+      }
+    }
     
-    return matchesSearch && matchesFilter;
+    return matchesSearch && matchesFilter && matchesLicencia;
   });
 
   const handleAprobarChofer = async (e: React.FormEvent) => {
@@ -875,7 +900,42 @@ export default function ChoferesPage() {
             <option value="SUSPENDIDO">Suspendidos</option>
             <option value="DADO_DE_BAJA">Dados de Baja</option>
           </select>
+          <select
+            value={filterLicencia}
+            onChange={(e) => {
+              const val = e.target.value as 'all' | 'vencida' | 'por_vencer';
+              setFilterLicencia(val);
+              if (val === 'all') router.replace('/duenio/choferes');
+            }}
+            className="input w-full sm:max-w-[220px] bg-white cursor-pointer font-medium text-xs"
+          >
+            <option value="all">Todas las licencias</option>
+            <option value="vencida">Licencia vencida</option>
+            <option value="por_vencer">Licencia por vencer</option>
+          </select>
         </div>
+
+        {filterLicencia !== 'all' && (
+          <div className="px-4 py-2.5 bg-rose-50 border-b border-rose-200 flex items-center justify-between gap-3 text-xs">
+            <span className="font-bold text-rose-800 flex items-center gap-1.5">
+              <ShieldAlert className="w-4 h-4 shrink-0" />
+              {filterLicencia === 'vencida'
+                ? 'Mostrando solo choferes activos con licencia vencida'
+                : 'Mostrando solo choferes activos con licencia próxima a vencer (30 días)'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setFilterLicencia('all');
+                setFilterEstado('all');
+                router.replace('/duenio/choferes');
+              }}
+              className="font-bold text-rose-700 hover:underline shrink-0"
+            >
+              Ver todos
+            </button>
+          </div>
+        )}
 
         {/* Lista de choferes */}
         {loading ? (
@@ -939,6 +999,15 @@ export default function ChoferesPage() {
                             <p className="text-xs text-slate-500 mt-0.5">
                               #{chofer.numeroChofer} • DNI: {chofer.dni}
                             </p>
+                            {chofer.vtoLicencia && (() => {
+                              const lic = evaluarDocumentacionClient({ vtoLicencia: chofer.vtoLicencia }, null).items.licencia;
+                              if (lic.estado !== 'VENCIDO' && lic.estado !== 'VENCE_HOY' && lic.estado !== 'PROXIMO_A_VENCER') return null;
+                              return (
+                                <span className={`inline-flex mt-1 px-2 py-0.5 text-[10px] font-bold rounded-md border ${getDocumentoBadgeClasses(lic.estado)}`}>
+                                  🪪 {lic.estado === 'PROXIMO_A_VENCER' ? 'Licencia por vencer' : 'Licencia vencida'} ({new Date(chofer.vtoLicencia).toLocaleDateString('es-AR')})
+                                </span>
+                              );
+                            })()}
                           </div>
                         </div>
                         <span className={`inline-flex px-2.5 py-1 text-[11px] font-semibold rounded-full border shrink-0 ${getEstadoColor(chofer.estado)}`}>
@@ -1094,6 +1163,15 @@ export default function ChoferesPage() {
                             <div className="text-xs text-slate-500">
                               #{chofer.numeroChofer} • DNI: {chofer.dni}
                             </div>
+                            {chofer.vtoLicencia && (() => {
+                              const lic = evaluarDocumentacionClient({ vtoLicencia: chofer.vtoLicencia }, null).items.licencia;
+                              if (lic.estado !== 'VENCIDO' && lic.estado !== 'VENCE_HOY' && lic.estado !== 'PROXIMO_A_VENCER') return null;
+                              return (
+                                <span className={`inline-flex mt-1 px-2 py-0.5 text-[10px] font-bold rounded-md border ${getDocumentoBadgeClasses(lic.estado)}`}>
+                                  🪪 {lic.estado === 'PROXIMO_A_VENCER' ? 'Licencia por vencer' : 'Licencia vencida'} ({new Date(chofer.vtoLicencia).toLocaleDateString('es-AR')})
+                                </span>
+                              );
+                            })()}
                           </div>
                         </div>
                       </td>
@@ -2391,5 +2469,13 @@ export default function ChoferesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ChoferesPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-slate-500">Cargando choferes...</div>}>
+      <ChoferesPageContent />
+    </Suspense>
   );
 } 
