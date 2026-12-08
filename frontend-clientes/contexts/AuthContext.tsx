@@ -28,6 +28,7 @@ export const useAuth = () => {
 const STORAGE_USER_KEY = 'cliente_user';
 const STORAGE_TOKEN_KEY = 'cliente_accessToken';
 const STORAGE_REFRESH_KEY = 'cliente_refreshToken';
+const STORAGE_LAST_DNI_KEY = 'cliente_ultimo_dni';
 
 const COOKIE_USER_KEY = 'bruno_cliente_user';
 const COOKIE_TOKEN_KEY = 'bruno_cliente_access_token';
@@ -79,40 +80,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    let savedUser =
-      sessionStorage.getItem(STORAGE_USER_KEY) || localStorage.getItem(STORAGE_USER_KEY);
-    let accessToken =
-      sessionStorage.getItem(STORAGE_TOKEN_KEY) || localStorage.getItem(STORAGE_TOKEN_KEY);
-    let refreshToken =
-      sessionStorage.getItem(STORAGE_REFRESH_KEY) || localStorage.getItem(STORAGE_REFRESH_KEY);
+    let savedUser = sessionStorage.getItem(STORAGE_USER_KEY);
+    let accessToken = sessionStorage.getItem(STORAGE_TOKEN_KEY);
+    let refreshToken = sessionStorage.getItem(STORAGE_REFRESH_KEY);
 
-    // Sincronizar entre www.brunoremises.com.ar y cliente(s).brunoremises.com.ar
+    // Si cerró la PWA/pestaña (sessionStorage vacío), recordar su DNI pero exigir PIN o huella al volver a entrar
     if (!savedUser || !accessToken) {
-      const cookieUser = getClientDomainCookie(COOKIE_USER_KEY);
-      const cookieToken = getClientDomainCookie(COOKIE_TOKEN_KEY);
-      const cookieRefresh = getClientDomainCookie(COOKIE_REFRESH_KEY);
-      if (cookieUser && cookieToken) {
-        savedUser = cookieUser;
-        accessToken = cookieToken;
-        refreshToken = cookieRefresh;
-      }
-    }
-
-    // Migración transparente por única vez si el cliente ya tenía sesión previa
-    if (!savedUser || !accessToken) {
-      const legacyUser = localStorage.getItem('user');
-      const legacyToken = localStorage.getItem('accessToken');
-      const legacyRefresh = localStorage.getItem('refreshToken');
-      if (legacyUser && legacyToken) {
+      const prevUserRaw = localStorage.getItem(STORAGE_USER_KEY) || getClientDomainCookie(COOKIE_USER_KEY);
+      if (prevUserRaw) {
         try {
-          const parsedLegacy = JSON.parse(legacyUser);
-          if (parsedLegacy?.rol === 'CLIENTE') {
-            savedUser = legacyUser;
-            accessToken = legacyToken;
-            refreshToken = legacyRefresh;
+          const prevUser = JSON.parse(prevUserRaw);
+          if (prevUser?.cliente?.dni) {
+            localStorage.setItem(STORAGE_LAST_DNI_KEY, String(prevUser.cliente.dni));
           }
         } catch {}
       }
+      localStorage.removeItem(STORAGE_USER_KEY);
+      localStorage.removeItem(STORAGE_TOKEN_KEY);
+      localStorage.removeItem(STORAGE_REFRESH_KEY);
+      removeClientDomainCookie(COOKIE_USER_KEY);
+      removeClientDomainCookie(COOKIE_TOKEN_KEY);
+      removeClientDomainCookie(COOKIE_REFRESH_KEY);
+      setLoading(false);
+      return;
     }
 
     if (savedUser && accessToken) {
@@ -186,6 +176,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem(STORAGE_USER_KEY, serialized);
     localStorage.setItem(STORAGE_TOKEN_KEY, accessToken);
     if (refreshToken) localStorage.setItem(STORAGE_REFRESH_KEY, refreshToken);
+    if (userData.cliente?.dni) {
+      localStorage.setItem(STORAGE_LAST_DNI_KEY, String(userData.cliente.dni));
+    }
 
     setClientDomainCookie(COOKIE_USER_KEY, serialized);
     setClientDomainCookie(COOKIE_TOKEN_KEY, accessToken);

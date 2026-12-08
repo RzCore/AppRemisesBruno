@@ -279,6 +279,27 @@ export default function ClienteLoginPage() {
       .catch(() => setSoportaHuella(false));
   }, []);
 
+  // Si ya ingresó antes en este dispositivo, precargar su DNI para entrar directo con huella o PIN
+  useEffect(() => {
+    if (user || typeof window === 'undefined') return;
+    const ultimoDni = localStorage.getItem('cliente_ultimo_dni')?.replace(/\D/g, '') || '';
+    if (!/^\d{7,8}$/.test(ultimoDni)) return;
+
+    setDni(ultimoDni);
+    setLoading(true);
+    clienteAuthService
+      .estadoCuenta(ultimoDni)
+      .then((res) => {
+        if (!res.success) return;
+        const estado = res.data?.estado;
+        setNombreCuenta(res.data?.nombre || '');
+        setTieneHuella(Boolean(res.data?.tieneHuella));
+        if (estado === 'CON_PIN') setPaso('PIN');
+        else if (estado === 'SIN_PIN') setPaso('ACTIVAR');
+      })
+      .finally(() => setLoading(false));
+  }, [user]);
+
   useEffect(() => {
     if (cooldown <= 0) return;
     const t = setTimeout(() => setCooldown(cooldown - 1), 1000);
@@ -521,6 +542,11 @@ export default function ClienteLoginPage() {
   };
 
   const volverADni = () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('cliente_ultimo_dni');
+    }
+    setDni('');
+    setTieneHuella(false);
     setPaso('DNI');
     setPin('');
     limpiarPinesNuevos();
@@ -577,7 +603,7 @@ export default function ClienteLoginPage() {
         {/* PASO 2a: PIN */}
         {paso === 'PIN' && (
           <div className="space-y-5 animate-fade-in">
-            <Encabezado onVolver={volverADni} textoVolver="Cambiar DNI" etiqueta={dni} />
+            <Encabezado onVolver={volverADni} textoVolver="Cambiar de cuenta" etiqueta={dni} />
             <form onSubmit={handlePin} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
