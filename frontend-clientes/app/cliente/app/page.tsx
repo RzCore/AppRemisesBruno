@@ -1062,9 +1062,9 @@ export default function ClienteApp() {
     }
   }, [estadoViaje, isCalculando, hayPresupuesto]);
 
-  const cargarDisponibilidad = async () => {
+  const cargarDisponibilidad = async (coords?: { lat: number; lon: number } | null) => {
     try {
-      const res = await clienteService.getDisponibilidad();
+      const res = await clienteService.getDisponibilidad(coords ?? origenCoords);
       if (res.success && res.data) {
         setDisponibilidad(res.data);
       }
@@ -1072,6 +1072,13 @@ export default function ClienteApp() {
       console.error('Error consultando disponibilidad:', error);
     }
   };
+
+  useEffect(() => {
+    if (!user || activeViajeRef.current) return;
+    if (origenCoords) {
+      cargarDisponibilidad(origenCoords);
+    }
+  }, [origenCoords?.lat, origenCoords?.lon]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -2741,10 +2748,12 @@ export default function ClienteApp() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-emerald-100 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold shrink-0">
-                    <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span>{disponibilidad.demoraMin}-{disponibilidad.demoraMax} min</span>
-                  </div>
+                  {disponibilidad.demoraMin && disponibilidad.demoraMax && (
+                    <div className="flex items-center gap-1 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-emerald-100 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold shrink-0">
+                      <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span>{disponibilidad.demoraMin}-{disponibilidad.demoraMax} min</span>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="bg-amber-50/95 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-800/60 rounded-xl p-3.5 shadow-sm space-y-2 transition-colors">

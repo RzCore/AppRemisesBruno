@@ -2234,7 +2234,7 @@ export const clienteService = {
   },
 
   // Obtener disponibilidad de vehículos y demora estimada
-  getDisponibilidad: async (): Promise<
+  getDisponibilidad: async (coords?: { lat: number; lon: number } | null): Promise<
     ApiResponse<{
       hayAutosDisponibles: boolean;
       autosDisponibles: number;
@@ -2256,7 +2256,11 @@ export const clienteService = {
     }>
   > => {
     try {
-      const response = await api.get('/cliente/disponibilidad');
+      const params =
+        coords && Number.isFinite(coords.lat) && Number.isFinite(coords.lon)
+          ? { lat: coords.lat, lon: coords.lon }
+          : undefined;
+      const response = await api.get('/cliente/disponibilidad', { params });
       return handleApiResponse(response);
     } catch (error: any) {
       return {

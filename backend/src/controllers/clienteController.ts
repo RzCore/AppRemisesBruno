@@ -3195,61 +3195,96 @@ export const buscarClientePorDni = async (req: Request, res: Response) => {
 };
 
 // Obtener disponibilidad de vehículos y demora estimada en tiempo real para el cliente
-interface DisponibilidadCacheEntry {
-  data: any;
+interface DisponibilidadSnapshot {
+  choferesOnline: any[];
+  viajesActivos: any[];
+  viajesPendientes: number;
+  totalVehiculosActivos: number;
+  remiseriaBase: { latitud: number | null; longitud: number | null } | null;
   timestamp: number;
 }
-let disponibilidadCache: DisponibilidadCacheEntry | null = null;
+let disponibilidadSnapshotCache: DisponibilidadSnapshot | null = null;
 
 export const getDisponibilidad = async (req: Request, res: Response) => {
   try {
     const ahora = Date.now();
-    // Micro-cache de 4 segundos para soportar cientos de clientes simultáneos sin saturar DB
-    if (disponibilidadCache && ahora - disponibilidadCache.timestamp < 4000) {
-      return res.json(disponibilidadCache.data);
+    const latNum = req.query.lat !== undefined ? Number(req.query.lat) : NaN;
+    const lonNum = req.query.lon !== undefined ? Number(req.query.lon) : NaN;
+    const tieneCoordsCliente =
+      Number.isFinite(latNum) &&
+      Number.isFinite(lonNum) &&
+      latNum >= -90 &&
+      latNum <= 90 &&
+      lonNum >= -180 &&
+      lonNum <= 180;
+
+    // Micro-cache de 4 segundos del snapshot de flota para soportar cientos de clientes sin saturar DB
+    let snap = disponibilidadSnapshotCache;
+    if (!snap || ahora - snap.timestamp >= 4000) {
+      const [choferesOnline, viajesActivos, viajesPendientes, totalVehiculosActivos, remiseriaBase] = await Promise.all([
+        prisma.chofer.findMany({
+          where: {
+            estado: 'ACTIVO',
+            isOnline: true
+          },
+          select: {
+            id: true,
+            nombre: true,
+            sexo: true,
+            aceptaMascotas: true,
+            aceptaSillaRuedas: true,
+            observaciones: true,
+            vehiculoId: true,
+            vehiculo: {
+              select: {
+                latitud: true,
+                longitud: true
+              }
+            }
+          }
+        }),
+        prisma.viaje.findMany({
+          where: {
+            OR: [
+              { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
+              { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } }
+            ]
+          },
+          select: {
+            id: true,
+            estado: true,
+            choferId: true
+          }
+        }),
+        prisma.viaje.count({
+          where: {
+            estado: 'PENDIENTE',
+            artEmpresaId: null
+          }
+        }),
+        prisma.vehiculo.count({
+          where: {
+            estado: 'ACTIVO'
+          }
+        }),
+        prisma.remiseria.findFirst({
+          where: { estado: true },
+          select: { latitud: true, longitud: true }
+        })
+      ]);
+
+      snap = {
+        choferesOnline,
+        viajesActivos,
+        viajesPendientes,
+        totalVehiculosActivos,
+        remiseriaBase,
+        timestamp: ahora
+      };
+      disponibilidadSnapshotCache = snap;
     }
 
-    const [choferesOnline, viajesActivos, viajesPendientes, totalVehiculosActivos] = await Promise.all([
-      prisma.chofer.findMany({
-        where: {
-          estado: 'ACTIVO',
-          isOnline: true
-        },
-        select: {
-          id: true,
-          nombre: true,
-          sexo: true,
-          aceptaMascotas: true,
-          aceptaSillaRuedas: true,
-          observaciones: true,
-          vehiculoId: true
-        }
-      }),
-      prisma.viaje.findMany({
-        where: {
-          OR: [
-            { estado: { in: ['EN_CAMINO', 'EN_CURSO'] } },
-            { estado: 'ACEPTADO', artEmpresaId: null, fecha: { lte: limiteViajeVigente() } }
-          ]
-        },
-        select: {
-          id: true,
-          estado: true,
-          choferId: true
-        }
-      }),
-      prisma.viaje.count({
-        where: {
-          estado: 'PENDIENTE',
-          artEmpresaId: null
-        }
-      }),
-      prisma.vehiculo.count({
-        where: {
-          estado: 'ACTIVO'
-        }
-      })
-    ]);
+    const { choferesOnline, viajesActivos, viajesPendientes, totalVehiculosActivos, remiseriaBase } = snap;
 
     const choferesOcupadosIds = new Set(
       viajesActivos.map((v) => v.choferId).filter((id): id is string => Boolean(id))
@@ -3280,11 +3315,29 @@ export const getDisponibilidad = async (req: Request, res: Response) => {
     const hayAutosDisponibles = autosLibresOnline > 0;
     const todosOcupados = !hayAutosDisponibles && (autosEnViaje > 0 || choferesOnline.length > 0);
 
-    // Calcular demora aproximada en minutos (solo cuando hay flota conectada/activa)
-    let demoraMin: number | null = 3;
-    let demoraMax: number | null = 6;
+    // Calcular demora aproximada en minutos según distancia real al vehículo libre más cercano o a la base
+    let demoraMin: number | null = null;
+    let demoraMax: number | null = null;
 
-    if (!hayAutosDisponibles) {
+    if (hayAutosDisponibles) {
+      if (tieneCoordsCliente) {
+        let minDistKm = Infinity;
+        for (const c of choferesLibresList) {
+          const vLat = c.vehiculo?.latitud ?? remiseriaBase?.latitud;
+          const vLon = c.vehiculo?.longitud ?? remiseriaBase?.longitud;
+          if (typeof vLat === 'number' && typeof vLon === 'number') {
+            const d = calcularDistanciaHaversine(vLat, vLon, latNum, lonNum);
+            if (d < minDistKm) minDistKm = d;
+          }
+        }
+        if (Number.isFinite(minDistKm)) {
+          // Trama urbana (~25 km/h promedio, factor calles 1.35) + ~2 min de asignación/salida
+          const etaBase = Math.round(((minDistKm * 1.35) / 25) * 60) + 2;
+          demoraMin = Math.max(3, Math.min(45, etaBase));
+          demoraMax = demoraMin + (demoraMin >= 12 ? 5 : 3);
+        }
+      }
+    } else {
       if (viajesActivos.length > 0) {
         // Estimar cuándo se libera el vehículo más próximo a terminar su viaje
         const tiemposRestantes = viajesActivos.map((v) => {
@@ -3295,10 +3348,6 @@ export const getDisponibilidad = async (req: Request, res: Response) => {
         const proximoEnLiberarse = Math.min(...tiemposRestantes);
         demoraMin = Math.min(45, proximoEnLiberarse + viajesPendientes * 8);
         demoraMax = demoraMin + 5;
-      } else {
-        // Sin choferes online en la app: no mostrar demora artificial
-        demoraMin = null;
-        demoraMax = null;
       }
     }
 
@@ -3323,11 +3372,6 @@ export const getDisponibilidad = async (req: Request, res: Response) => {
         choferesSillaRuedasOnline,
         autosDisponiblesSillaRuedas
       }
-    };
-
-    disponibilidadCache = {
-      data: responsePayload,
-      timestamp: ahora
     };
 
     res.json(responsePayload);
