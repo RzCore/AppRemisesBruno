@@ -409,7 +409,7 @@ export default function ClienteLoginPage() {
       toast.error(verRes.message || 'No pudimos verificar tu huella');
     } catch (err: any) {
       if (err?.name !== 'NotAllowedError') {
-        toast.error('No se pudo leer la huella. Podés ingresar con tu PIN.');
+        toast.error(`No se pudo leer la huella (${err?.name || 'Error'}). Podés ingresar con tu PIN.`);
       }
     } finally {
       setLoading(false);

@@ -22,8 +22,16 @@ const limpiarDni = (v: unknown) => String(v ?? '').replace(/\D/g, '');
 
 function resolverOrigenYRpId(req: Request): { origin: string; rpID: string } {
   const headerOrigin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+  let refererOrigin = '';
+  if (!headerOrigin && typeof req.headers.referer === 'string') {
+    try {
+      refererOrigin = new URL(req.headers.referer).origin;
+    } catch {
+      refererOrigin = '';
+    }
+  }
   const fallbackOrigin = process.env.WEBAUTHN_ORIGIN || process.env.FRONTEND_URL || 'http://localhost:3000';
-  const origin = headerOrigin || fallbackOrigin;
+  const origin = headerOrigin || refererOrigin || fallbackOrigin;
 
   let rpID = process.env.WEBAUTHN_RP_ID || '';
   if (!rpID) {

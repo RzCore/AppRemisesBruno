@@ -503,8 +503,16 @@ export default function ClientePerfilPage() {
         toast.error(verRes.message || 'No se pudo activar la huella');
       }
     } catch (err: any) {
-      if (err?.name !== 'NotAllowedError') {
-        toast.error('Tu dispositivo no pudo registrar la huella');
+      if (err?.name === 'NotAllowedError') {
+        // Usuario canceló o cerró el diálogo
+      } else if (err?.name === 'InvalidStateError') {
+        toast.error('Este dispositivo ya tiene la huella activada.');
+      } else if (err?.name === 'NotSupportedError') {
+        toast.error('Este navegador o dispositivo no soporta el lector de huella.');
+      } else if (err?.name === 'SecurityError') {
+        toast.error('La huella requiere HTTPS y un dominio válido.');
+      } else {
+        toast.error(`No se pudo registrar la huella (${err?.name || 'Error'}: ${err?.message || 'reintentá'})`);
       }
     } finally {
       setCargandoHuella(false);
