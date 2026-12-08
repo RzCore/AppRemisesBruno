@@ -753,7 +753,7 @@ export const artEmpresaController = {
         },
         include: {
           artEmpresa: true,
-          chofer: true,
+          chofer: { omit: { fotoUrl: true } },
           vehiculo: true
         }
       });
@@ -1111,7 +1111,7 @@ export const artEmpresaController = {
 
       const viaje = await prisma.viaje.findUnique({
         where: { id: viajeId },
-        include: { chofer: true, artEmpresa: true }
+        include: { chofer: { omit: { fotoUrl: true } }, artEmpresa: true }
       });
 
       if (!viaje) {
@@ -1232,7 +1232,7 @@ export const artEmpresaController = {
 
       const viaje = await prisma.viaje.findUnique({
         where: { id: viajeId },
-        include: { chofer: true, artEmpresa: true }
+        include: { chofer: { omit: { fotoUrl: true } }, artEmpresa: true }
       });
 
       if (!viaje) {
@@ -1348,7 +1348,7 @@ export const artEmpresaController = {
           numeroSiniestro: siniestroLimpio,
           observaciones: obsFinal
         },
-        include: { artEmpresa: true, chofer: true }
+        include: { artEmpresa: true, chofer: { omit: { fotoUrl: true } } }
       });
 
       return res.json({
@@ -1384,7 +1384,7 @@ export const artEmpresaController = {
           motivoCancelacion: `${motivoFinal}${nota}`,
           canceladoEn: new Date()
         },
-        include: { artEmpresa: true, chofer: true }
+        include: { artEmpresa: true, chofer: { omit: { fotoUrl: true } } }
       });
 
       // Notificar a chofer para retirarlo de cola de espera si estaba asignado
@@ -1462,7 +1462,7 @@ export const artEmpresaController = {
       const viajeActualizado = await prisma.viaje.update({
         where: { id: viajeId },
         data: dataUpdate,
-        include: { artEmpresa: true, chofer: true }
+        include: { artEmpresa: true, chofer: { omit: { fotoUrl: true } } }
       });
 
       return res.json({
@@ -1554,7 +1554,7 @@ export const artEmpresaController = {
           montoPeajes: p,
           observacionesPeaje: observacionesPeaje ? String(observacionesPeaje).trim() : null
         },
-        include: { artEmpresa: true, chofer: true }
+        include: { artEmpresa: true, chofer: { omit: { fotoUrl: true } } }
       });
 
       return res.json({

@@ -202,13 +202,14 @@ export const batchDispatchService = {
       }
     });
 
-    // 2. Obtener choferes activos y online
+    // 2. Obtener choferes activos y online (sin fotoUrl base64 para no transferir MB cada 15s)
     const choferesActivos = await prisma.chofer.findMany({
       where: {
         remiseriaId,
         estado: 'ACTIVO',
         isOnline: true
       },
+      omit: { fotoUrl: true },
       include: {
         vehiculo: true
       }
@@ -833,7 +834,6 @@ export const batchDispatchService = {
               nombre: true,
               apellido: true,
               telefono: true,
-              fotoUrl: true,
               numeroChofer: true,
               vehiculo: {
                 select: {

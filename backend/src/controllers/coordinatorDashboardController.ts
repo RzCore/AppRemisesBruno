@@ -1169,7 +1169,7 @@ export const coordinatorDashboardController = {
         data: { estado },
         include: {
           cliente: true,
-          chofer: true,
+          chofer: { omit: { fotoUrl: true } },
           vehiculo: true
         }
       });
@@ -1468,7 +1468,7 @@ export const coordinatorDashboardController = {
         include: {
           cliente: true,
           artEmpresa: { omit: { portalExternoPasswordEnc: true } },
-          chofer: true,
+          chofer: { omit: { fotoUrl: true } },
           vehiculo: true
         }
       });
@@ -3318,7 +3318,7 @@ export const coordinatorDashboardController = {
 
       const viaje = await prisma.viaje.findUnique({
         where: { id },
-        include: { chofer: true, cliente: true }
+        include: { chofer: { omit: { fotoUrl: true } }, cliente: true }
       });
 
       if (!viaje) {
@@ -3329,6 +3329,7 @@ export const coordinatorDashboardController = {
 
       const nuevoChofer = await prisma.chofer.findUnique({
         where: { id: nuevoChoferId },
+        omit: { fotoUrl: true },
         include: { vehiculo: true }
       });
 

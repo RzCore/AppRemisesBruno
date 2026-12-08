@@ -41,7 +41,7 @@ export function iniciarServicioRecordatorioART() {
         },
         include: {
           artEmpresa: true,
-          chofer: true,
+          chofer: { omit: { fotoUrl: true } },
           vehiculo: true
         }
       });

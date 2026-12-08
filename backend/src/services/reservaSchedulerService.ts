@@ -302,8 +302,8 @@ export async function procesarReservasProgramadas() {
               asignadoPorRol: esPreasignado ? 'SISTEMA' : null,
             },
             include: {
-              cliente: true,
-              chofer: true,
+              cliente: { omit: { fotoUrl: true } },
+              chofer: { omit: { fotoUrl: true } },
               vehiculo: true,
             },
           });
