@@ -38,7 +38,22 @@ function FilaViaje({ v, fecha, hora, estado }: { v: any; fecha: string; hora: st
   return (
     <li className="p-3 rounded-xl border border-gray-200 bg-white text-xs space-y-1">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-bold text-gray-900 truncate">{v.cliente || 'S/N'}</span>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="font-bold text-gray-900 truncate">{v.cliente || 'S/N'}</span>
+          {v.tipoServicio === 'ENVIO' ? (
+            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-orange-100 text-orange-900 border border-orange-300 shrink-0">
+              📦 Envío
+            </span>
+          ) : v.tipoServicio === 'MANDADO' ? (
+            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300 shrink-0">
+              🛍️ Mandado
+            </span>
+          ) : (
+            <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+              🚕 Viaje
+            </span>
+          )}
+        </div>
         <span className="flex items-center gap-1.5 shrink-0">
           <span className="text-gray-500">
             {fecha} {hora}

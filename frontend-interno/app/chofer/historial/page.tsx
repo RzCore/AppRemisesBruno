@@ -778,7 +778,21 @@ export default function ChoferHistorialPage() {
             })}{' '}
             hs
           </span>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap justify-end">
+            {/* Badge Tipo de Servicio */}
+            {v.tipoServicio === 'ENVIO' ? (
+              <span className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 border border-orange-200/80 dark:border-orange-800/60">
+                📦 Envío
+              </span>
+            ) : v.tipoServicio === 'MANDADO' ? (
+              <span className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-fuchsia-50 dark:bg-fuchsia-950/60 text-fuchsia-800 dark:text-fuchsia-300 border border-fuchsia-200/80 dark:border-fuchsia-800/60">
+                🛍️ Mandado
+              </span>
+            ) : (
+              <span className="inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                🚕 Viaje
+              </span>
+            )}
             {/* Badge Método de Pago */}
             {v.metodoPago === 'TRANSFERENCIA' ? (
               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/60">

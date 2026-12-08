@@ -3179,8 +3179,21 @@ ${v.origen || ''} → ${v.destino || ''}`,
                           paginatedEnCurso.map((viaje) => (
                             <tr key={viaje.id} className="hover:bg-gray-50 transition-colors">
                               <td className="px-3 sm:px-4 py-3">
-                                <div className="font-medium text-gray-900 text-xs sm:text-sm truncate flex items-center" title={viaje.cliente}>
+                                <div className="font-medium text-gray-900 text-xs sm:text-sm truncate flex items-center gap-1.5" title={viaje.cliente}>
                                   <span>{viaje.cliente}</span>
+                                  {viaje.tipoServicio === 'ENVIO' ? (
+                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-900 border border-orange-300 shrink-0" title={viaje.detalleEncargo || 'Envío de paquete'}>
+                                      📦 Envío
+                                    </span>
+                                  ) : viaje.tipoServicio === 'MANDADO' ? (
+                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300 shrink-0" title={viaje.detalleEncargo || 'Mandado / compra'}>
+                                      🛍️ Mandado
+                                    </span>
+                                  ) : (
+                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+                                      🚕 Viaje
+                                    </span>
+                                  )}
                                   {viaje.artEmpresa && (
                                     <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
                                       ART - {viaje.artEmpresa.nombre}
@@ -3366,8 +3379,21 @@ ${v.origen || ''} → ${v.destino || ''}`,
                           paginatedSinAsignar.map((viaje) => (
                             <tr key={viaje.id} className="hover:bg-red-50/30 transition-colors">
                               <td className="px-3 sm:px-4 py-3">
-                                <div className="font-medium text-gray-900 text-xs sm:text-sm truncate flex items-center" title={viaje.cliente}>
+                                <div className="font-medium text-gray-900 text-xs sm:text-sm truncate flex items-center gap-1.5" title={viaje.cliente}>
                                   <span>{viaje.cliente}</span>
+                                  {viaje.tipoServicio === 'ENVIO' ? (
+                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-900 border border-orange-300 shrink-0" title={viaje.detalleEncargo || 'Envío de paquete'}>
+                                      📦 Envío
+                                    </span>
+                                  ) : viaje.tipoServicio === 'MANDADO' ? (
+                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300 shrink-0" title={viaje.detalleEncargo || 'Mandado / compra'}>
+                                      🛍️ Mandado
+                                    </span>
+                                  ) : (
+                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+                                      🚕 Viaje
+                                    </span>
+                                  )}
                                   {viaje.artEmpresa && (
                                     <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
                                       ART - {viaje.artEmpresa.nombre}
@@ -4132,8 +4158,21 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                     </td>
 
                                     <td className="px-3 sm:px-4 py-3">
-                                      <div className="font-medium text-gray-900 text-xs sm:text-sm truncate max-w-[140px] flex items-center" title={viaje.cliente}>
-                                        <span>{viaje.cliente}</span>
+                                      <div className="font-medium text-gray-900 text-xs sm:text-sm truncate max-w-[180px] flex items-center gap-1" title={viaje.cliente}>
+                                        <span className="truncate">{viaje.cliente}</span>
+                                        {viaje.tipoServicio === 'ENVIO' ? (
+                                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-orange-100 text-orange-900 border border-orange-300 shrink-0" title={viaje.detalleEncargo || 'Envío de paquete'}>
+                                            📦 Envío
+                                          </span>
+                                        ) : viaje.tipoServicio === 'MANDADO' ? (
+                                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300 shrink-0" title={viaje.detalleEncargo || 'Mandado / compra'}>
+                                            🛍️ Mandado
+                                          </span>
+                                        ) : (
+                                          <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+                                            🚕 Viaje
+                                          </span>
+                                        )}
                                         {viaje.artEmpresa && (
                                           <span className="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
                                             ART - {viaje.artEmpresa.nombre}
