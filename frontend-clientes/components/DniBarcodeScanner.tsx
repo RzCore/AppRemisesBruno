@@ -18,6 +18,16 @@ declare global {
   }
 }
 
+async function cargarZxingReader() {
+  const mod = await import('zxing-wasm/reader');
+  mod.prepareZXingModule({
+    overrides: {
+      locateFile: (path: string) => (path.endsWith('.wasm') ? '/zxing_reader.wasm' : path),
+    },
+  });
+  return mod.readBarcodes;
+}
+
 export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: DniBarcodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -64,15 +74,26 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
     [detenerCamara, expectedDni, onSuccess]
   );
 
-  // Bucle de escaneo cuando la cámara en vivo está encendida
+  // Conectar el stream al <video> una vez montado y ejecutar el bucle de escaneo
   useEffect(() => {
     if (!camaraActiva) return;
     let cancelado = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    let zxingReader: ((input: ImageData, opts: any) => Promise<Array<{ text: string }>>) | null = null;
+    let zxingReader: Awaited<ReturnType<typeof cargarZxingReader>> | null = null;
     let nativeDetector: InstanceType<NonNullable<Window['BarcodeDetector']>> | null = null;
 
     const inicializarYLer = async () => {
+      const video = videoRef.current;
+      const stream = streamRef.current;
+      if (video && stream) {
+        video.srcObject = stream;
+        try {
+          await video.play();
+        } catch {
+          // Algunos navegadores ya inician con autoPlay
+        }
+      }
+
       try {
         if (typeof window !== 'undefined' && 'BarcodeDetector' in window && window.BarcodeDetector) {
           nativeDetector = new window.BarcodeDetector({ formats: ['pdf417'] });
@@ -82,36 +103,39 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
       }
 
       if (!nativeDetector) {
-        const mod = await import('zxing-wasm/reader');
-        mod.prepareZXingModule({
-          overrides: {
-            locateFile: (path: string) => (path.endsWith('.wasm') ? '/zxing_reader.wasm' : path),
-          },
-        });
-        zxingReader = mod.readBarcodes;
+        try {
+          zxingReader = await cargarZxingReader();
+        } catch {
+          if (!cancelado) {
+            setErrorMsg('No pudimos cargar el lector en vivo. Probá sacando una foto con el botón de abajo.');
+          }
+          return;
+        }
       }
 
       const escanearFrame = async () => {
         if (cancelado) return;
-        const video = videoRef.current;
+        const vid = videoRef.current;
         const canvas = canvasRef.current;
-        if (video && canvas && video.readyState >= 2 && video.videoWidth > 0) {
+        if (vid && canvas && vid.readyState >= 2 && vid.videoWidth > 0) {
           try {
             if (nativeDetector) {
-              const encontrados = await nativeDetector.detect(video);
+              const encontrados = await nativeDetector.detect(vid);
               for (const item of encontrados) {
                 if (item.rawValue && procesarCadena(item.rawValue)) return;
               }
             } else if (zxingReader) {
               const ctx = canvas.getContext('2d', { willReadFrequently: true });
               if (ctx) {
-                canvas.width = video.videoWidth;
-                canvas.height = video.videoHeight;
-                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                canvas.width = vid.videoWidth;
+                canvas.height = vid.videoHeight;
+                ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
                 const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
                 const results = await zxingReader(imgData, {
                   formats: ['PDF417'],
                   tryHarder: true,
+                  tryRotate: true,
+                  tryInvert: true,
                   maxNumberOfSymbols: 1,
                 });
                 for (const r of results) {
@@ -152,14 +176,12 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
           facingMode: { ideal: 'environment' },
           width: { ideal: 1920 },
           height: { ideal: 1080 },
+          // @ts-ignore - focusMode no está tipado en todos los DOM libs
+          advanced: [{ focusMode: 'continuous' }],
         },
         audio: false,
       });
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
       setCamaraActiva(true);
     } catch {
       setErrorMsg('No pudimos acceder a la cámara. Permití el acceso o sacá una foto con el botón de abajo.');
@@ -170,42 +192,72 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
 
   const handleFotoSeleccionada = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const archivo = e.target.files?.[0];
-    // Limpiar el input inmediatamente para no retener referencia
     e.target.value = '';
     if (!archivo) return;
 
     setErrorMsg(null);
     setProcesandoFoto(true);
+    let bitmap: ImageBitmap | null = null;
     try {
-      const mod = await import('zxing-wasm/reader');
-      mod.prepareZXingModule({
-        overrides: {
-          locateFile: (path: string) => (path.endsWith('.wasm') ? '/zxing_reader.wasm' : path),
-        },
-      });
-
-      const resultados = await mod.readBarcodes(archivo, {
-        formats: ['PDF417'],
-        tryHarder: true,
-        maxNumberOfSymbols: 1,
-      });
-
-      let leido = false;
-      for (const r of resultados) {
-        if (r.text && procesarCadena(r.text)) {
-          leido = true;
-          break;
+      // 1) Intentar con BarcodeDetector nativo primero si existe
+      if (typeof window !== 'undefined' && 'BarcodeDetector' in window && window.BarcodeDetector) {
+        try {
+          const detector = new window.BarcodeDetector({ formats: ['pdf417'] });
+          bitmap = await createImageBitmap(archivo);
+          const encontrados = await detector.detect(bitmap);
+          for (const item of encontrados) {
+            if (item.rawValue && procesarCadena(item.rawValue)) return;
+          }
+        } catch {
+          // Seguir con zxing-wasm
         }
       }
 
-      if (!leido) {
-        setErrorMsg(
-          'No pudimos leer el código de barras de esa foto. Buscá buena luz y enfocá bien el código de barras que trae el frente de tu DNI.'
-        );
+      // 2) Normalizar orientación EXIF y probar en resoluciones óptimas con zxing-wasm
+      if (!bitmap) {
+        bitmap = await createImageBitmap(archivo);
       }
+
+      const readBarcodes = await cargarZxingReader();
+      const canvas = canvasRef.current || document.createElement('canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) throw new Error('Sin contexto 2D');
+
+      const intentosMaxLado = [1800, 1200, Math.max(bitmap.width, bitmap.height)];
+      const binarizers: Array<'LocalAverage' | 'GlobalHistogram'> = ['LocalAverage', 'GlobalHistogram'];
+
+      for (const maxLado of intentosMaxLado) {
+        const escala = Math.min(1, maxLado / Math.max(bitmap.width, bitmap.height));
+        const w = Math.max(1, Math.round(bitmap.width * escala));
+        const h = Math.max(1, Math.round(bitmap.height * escala));
+        canvas.width = w;
+        canvas.height = h;
+        ctx.drawImage(bitmap, 0, 0, w, h);
+        const imgData = ctx.getImageData(0, 0, w, h);
+
+        for (const binarizer of binarizers) {
+          const resultados = await readBarcodes(imgData, {
+            formats: ['PDF417'],
+            tryHarder: true,
+            tryRotate: true,
+            tryInvert: true,
+            tryDenoise: true,
+            binarizer,
+            maxNumberOfSymbols: 1,
+          });
+          for (const r of resultados) {
+            if (r.text && procesarCadena(r.text)) return;
+          }
+        }
+      }
+
+      setErrorMsg(
+        'No pudimos leer el código de barras de esa foto. Acercate un poco más con buena luz, evitando reflejos del plástico.'
+      );
     } catch {
       setErrorMsg('Error al leer la foto del DNI. Probá de nuevo con buena luz.');
     } finally {
+      if (bitmap) bitmap.close();
       setProcesandoFoto(false);
     }
   };
@@ -227,8 +279,7 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
 
       {camaraActiva && (
         <div className="relative rounded-2xl overflow-hidden bg-black aspect-[4/3] border border-slate-700">
-          <video ref={videoRef} playsInline muted className="w-full h-full object-cover" />
-          {/* Guía visual horizontal para alinear el código de barras */}
+          <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4">
             <div className="w-full max-w-[280px] h-24 border-2 border-emerald-400 rounded-xl shadow-[0_0_0_9999px_rgba(0,0,0,0.45)] flex items-end justify-center pb-1">
               <span className="text-[10px] font-bold text-emerald-300 bg-black/60 px-2 py-0.5 rounded">
