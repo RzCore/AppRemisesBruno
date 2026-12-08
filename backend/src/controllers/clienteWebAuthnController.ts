@@ -104,8 +104,8 @@ export const clienteWebAuthnController = {
         })),
         authenticatorSelection: {
           authenticatorAttachment: 'platform',
-          userVerification: 'required',
-          residentKey: 'preferred',
+          userVerification: 'preferred',
+          residentKey: 'discouraged',
         },
       });
 
@@ -135,7 +135,7 @@ export const clienteWebAuthnController = {
         expectedChallenge: guardado.challenge,
         expectedOrigin: origin,
         expectedRPID: rpID,
-        requireUserVerification: true,
+        requireUserVerification: false,
       });
 
       if (!verification.verified || !verification.registrationInfo) {
@@ -218,7 +218,7 @@ export const clienteWebAuthnController = {
       const { rpID } = resolverOrigenYRpId(req);
       const options = await generateAuthenticationOptions({
         rpID,
-        userVerification: 'required',
+        userVerification: 'preferred',
         allowCredentials: credenciales.map((c) => ({
           id: c.credentialId,
           transports: parsearTransports(c.transports),
@@ -283,7 +283,7 @@ export const clienteWebAuthnController = {
         expectedChallenge: guardado.challenge,
         expectedOrigin: origin,
         expectedRPID: rpID,
-        requireUserVerification: true,
+        requireUserVerification: false,
         credential: {
           id: cred.credentialId,
           publicKey: new Uint8Array(cred.publicKey),
