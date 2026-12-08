@@ -1573,6 +1573,40 @@ export default function ClienteApp() {
     }
   };
 
+  const normalizarCalle = (s: string) =>
+    s
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\b(av\.?|avenida|calle|pasaje|pje\.?)\b/g, '')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const completarAlturaDesdePrincipal = (dir: DireccionGps | null): DireccionGps | null => {
+    if (!dir || dir.altura || !dir.calle) return dir;
+    const calleGps = normalizarCalle(dir.calle);
+    if (calleGps.length < 3) return dir;
+
+    const candidatas: string[] = [];
+    if (user?.cliente?.direccion) candidatas.push(user.cliente.direccion);
+    for (const f of direccionesFrecuentesList) {
+      if (f?.direccion) candidatas.push(f.direccion);
+    }
+
+    for (const raw of candidatas) {
+      const tramo = raw.split(',')[0]?.trim() || '';
+      const m = /^(.+?)\s+(\d{1,5})(?:\b|$)/.exec(tramo);
+      if (!m) continue;
+      const calleGuardada = normalizarCalle(m[1]);
+      if (!calleGuardada) continue;
+      if (calleGuardada === calleGps || calleGuardada.includes(calleGps) || calleGps.includes(calleGuardada)) {
+        return { ...dir, altura: m[2] };
+      }
+    }
+    return dir;
+  };
+
   const usarUbicacionActual = (silencioso = false) => {
     if (typeof window === 'undefined' || !navigator.geolocation) {
       if (!silencioso) {
@@ -1627,7 +1661,7 @@ export default function ClienteApp() {
       }
 
       try {
-        let dir = await direccionDesdeCoords(pos.lat, pos.lon);
+        let dir = completarAlturaDesdePrincipal(await direccionDesdeCoords(pos.lat, pos.lon));
         let texto = dir ? textoDireccion(dir) : '';
 
         if (!texto) {
