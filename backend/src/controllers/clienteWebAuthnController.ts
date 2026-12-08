@@ -5,7 +5,7 @@ import {
   verifyRegistrationResponse,
   generateAuthenticationOptions,
   verifyAuthenticationResponse,
-  type AuthenticatorTransportFuture,
+  type WebAuthnCredential,
 } from '@simplewebauthn/server';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../types';
@@ -36,7 +36,7 @@ function resolverOrigenYRpId(req: Request): { origin: string; rpID: string } {
   return { origin, rpID };
 }
 
-function parsearTransports(raw?: string | null): AuthenticatorTransportFuture[] | undefined {
+function parsearTransports(raw?: string | null): WebAuthnCredential['transports'] {
   if (!raw) return undefined;
   try {
     const arr = JSON.parse(raw);
