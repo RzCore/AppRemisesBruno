@@ -322,6 +322,23 @@ export default function CoordinadorLargaDistanciaModal({
                           💵 Importe aprox. de la compra: ${Number(c.montoCompraEstimado).toLocaleString('es-AR')}
                         </p>
                       )}
+                      {c.tipoServicio === 'ENVIO' && (
+                        <p className="text-[11px] font-semibold text-orange-900 bg-orange-100/80 border border-orange-200 rounded-lg px-2.5 py-1.5">
+                          💵 En envíos, el chofer cobra al retirar el paquete en origen (salvo devolución si no hay nadie en destino).
+                        </p>
+                      )}
+                      {c.tipoServicio === 'MANDADO' && (
+                        <>
+                          <p className="text-[11px] font-semibold text-fuchsia-900 bg-fuchsia-100/80 border border-fuchsia-200 rounded-lg px-2.5 py-1.5">
+                            🛍️ Recordatorio: sumar plus de $2.000–$3.000 por compra. Los mandados se asignan manualmente a un chofer.
+                          </p>
+                          {(c.montoCompraEstimado || 0) > 30000 && (
+                            <p className="text-[11px] font-black text-amber-950 bg-amber-100 border border-amber-300 rounded-lg px-2.5 py-1.5">
+                              ⚠️ Compra mayor a $30.000: el chofer debe ir primero al domicilio del cliente a buscar el dinero.
+                            </p>
+                          )}
+                        </>
+                      )}
                     </div>
                   )}
 
@@ -378,6 +395,25 @@ export default function CoordinadorLargaDistanciaModal({
                           className="w-full pl-8 pr-3 py-2.5 border-2 border-emerald-300 rounded-xl text-base font-black text-emerald-800 bg-emerald-50/30 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
                         />
                       </div>
+                      {c.tipoServicio === 'MANDADO' && (
+                        <div className="flex gap-1.5 mt-1.5">
+                          {[2000, 3000].map((plus) => (
+                            <button
+                              key={plus}
+                              type="button"
+                              onClick={() =>
+                                setPreciosById((prev) => {
+                                  const actual = Number(String(prev[c.id] ?? '0').replace(',', '.')) || 0;
+                                  return { ...prev, [c.id]: String(actual + plus) };
+                                })
+                              }
+                              className="flex-1 py-1 px-2 rounded-lg bg-fuchsia-100 hover:bg-fuchsia-200 text-fuchsia-900 text-[11px] font-bold border border-fuchsia-200 transition-colors cursor-pointer"
+                            >
+                              +${plus.toLocaleString('es-AR')} plus
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <div className="sm:col-span-2">

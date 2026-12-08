@@ -391,11 +391,33 @@ export default function ChoferApp() {
     'Vehículo sucio / Fumó',
   ];
 
+  const TAGS_CALIFICACION_ENVIO = [
+    'Paquete bien embalado',
+    'Pago al retirar OK',
+    'Recibieron rápido',
+    'Buena comunicación',
+    'Dejó propina',
+    'No atendían en destino',
+    'Demoró en entregar',
+    'Cliente conflictivo',
+  ];
+
+  const TAGS_CALIFICACION_MANDADO = [
+    'Indicaciones claras',
+    'Dinero / pago OK',
+    'Atendió rápido al llegar',
+    'Buena comunicación',
+    'Dejó propina',
+    'Faltaba stock / cambió pedido',
+    'Demoró en recibir',
+    'Cliente conflictivo',
+  ];
+
   const handleToggleTagCalif = (tag: string) => {
     setCalifTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
     );
-    if (tag === 'Pasajero conflictivo') {
+    if (tag === 'Pasajero conflictivo' || tag === 'Cliente conflictivo') {
       setCalifConflictivo(!califTags.includes(tag));
     }
   };
@@ -2305,6 +2327,16 @@ export default function ChoferApp() {
                       💵 Compra aprox.: ${Number(viajeActual.montoCompraEstimado).toLocaleString('es-AR')}
                     </p>
                   )}
+                  {viajeActual.tipoServicio === 'ENVIO' && (
+                    <p className="text-[11px] font-bold text-amber-900 dark:text-amber-200 bg-amber-100/80 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 rounded-lg px-2 py-1 mt-1">
+                      💵 Cobrar el envío al retirar el paquete en origen. Si no atiende nadie en destino, avisar a la central para coordinar devolución.
+                    </p>
+                  )}
+                  {viajeActual.tipoServicio === 'MANDADO' && typeof viajeActual.montoCompraEstimado === 'number' && viajeActual.montoCompraEstimado > 30000 && (
+                    <p className="text-[11px] font-black text-rose-900 dark:text-rose-200 bg-rose-100/90 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 rounded-lg px-2 py-1 mt-1">
+                      ⚠️ Compra mayor a $30.000: pasar PRIMERO por la casa del cliente (destino) a buscar el dinero antes de ir al comercio.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -3238,8 +3270,28 @@ export default function ChoferApp() {
         </div>
       )}
 
-      {/* Modal de Calificación del Pasajero por parte del Chofer */}
-      {modalCalificarPasajeroOpen && viajeParaCalificar && (
+      {/* Modal de Calificación del Pasajero / Cliente por parte del Chofer */}
+      {modalCalificarPasajeroOpen && viajeParaCalificar && (() => {
+        const tipoCalifChofer = viajeParaCalificar.tipoServicio || 'VIAJE';
+        const tagsCalifChofer =
+          tipoCalifChofer === 'ENVIO'
+            ? TAGS_CALIFICACION_ENVIO
+            : tipoCalifChofer === 'MANDADO'
+            ? TAGS_CALIFICACION_MANDADO
+            : TAGS_CALIFICACION_PASAJERO;
+        const tituloCalifChofer =
+          tipoCalifChofer === 'ENVIO'
+            ? `¿Cómo fue el envío para ${viajeParaCalificar.clienteNombre || 'el cliente'}?`
+            : tipoCalifChofer === 'MANDADO'
+            ? `¿Cómo fue el mandado para ${viajeParaCalificar.clienteNombre || 'el cliente'}?`
+            : `¿Cómo fue el viaje con ${viajeParaCalificar.clienteNombre || 'el pasajero'}?`;
+        const subtituloCalifChofer =
+          tipoCalifChofer === 'ENVIO'
+            ? 'Tu calificación ayuda a mejorar la coordinación de envíos.'
+            : tipoCalifChofer === 'MANDADO'
+            ? 'Tu calificación ayuda a mejorar la coordinación de mandados.'
+            : 'Tu calificación ayuda a mantener la seguridad de toda la flota.';
+        return (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-6 border border-gray-100 dark:border-slate-800 shadow-2xl space-y-4">
             <div className="text-center space-y-1">
@@ -3247,10 +3299,10 @@ export default function ChoferApp() {
                 <Star className="w-6 h-6 fill-amber-400 text-amber-400" />
               </div>
               <h3 className="font-extrabold text-base text-gray-900 dark:text-white">
-                ¿Cómo fue el viaje con {viajeParaCalificar.clienteNombre || 'el pasajero'}?
+                {tituloCalifChofer}
               </h3>
               <p className="text-xs text-gray-400 dark:text-slate-400">
-                Tu calificación ayuda a mantener la seguridad de toda la flota.
+                {subtituloCalifChofer}
               </p>
             </div>
 
@@ -3280,9 +3332,9 @@ export default function ChoferApp() {
                 Aspectos destacados:
               </span>
               <div className="flex flex-wrap gap-1.5">
-                {TAGS_CALIFICACION_PASAJERO.map((tag) => {
+                {tagsCalifChofer.map((tag) => {
                   const isSelected = califTags.includes(tag);
-                  const isConflict = tag === 'Pasajero conflictivo';
+                  const isConflict = tag === 'Pasajero conflictivo' || tag === 'Cliente conflictivo';
                   return (
                     <button
                       key={tag}
@@ -3333,7 +3385,8 @@ export default function ChoferApp() {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Modal de Arqueo y Cierre de Turno del Chofer */}
       {modalArqueoCierreOpen && (

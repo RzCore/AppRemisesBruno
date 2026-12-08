@@ -178,6 +178,24 @@ const PREDEFINED_TAGS = [
   'Buena música',
 ];
 
+const TAGS_ENVIO = [
+  'Paquete cuidado',
+  'Entrega rápida',
+  'Puntual',
+  'Buena comunicación',
+  'Excelente atención',
+  'Avisó al llegar',
+];
+
+const TAGS_MANDADO = [
+  'Compró todo bien',
+  'Rápido',
+  'Puntual',
+  'Buena comunicación',
+  'Excelente atención',
+  'Cuidó el pedido',
+];
+
 const MOTIVOS_CANCELACION = [
   'El chofer demora demasiado',
   'Cambio de planes',
@@ -2140,9 +2158,9 @@ export default function ClienteApp() {
               {tipoServicio !== 'VIAJE' && (
                 <div className="px-3 py-2 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 leading-snug">
                   {tipoServicio === 'ENVIO' ? (
-                    <span>📦 <strong>Envío de paquete:</strong> indicá dónde retiramos, dónde entregamos y qué enviás. El coordinador te cotiza el importe.</span>
+                    <span>📦 <strong>Envío de paquete:</strong> el chofer cobra el traslado al retirar el paquete en el origen. Si no hay nadie en destino, se coordina la devolución.</span>
                   ) : (
-                    <span>🛍️ <strong>Mandado / compra (ej. farmacia):</strong> indicá el comercio, dónde te lo llevamos y qué necesitás. El coordinador te cotiza el servicio.</span>
+                    <span>🛍️ <strong>Mandado / compra:</strong> incluye un adicional por gestión (aprox. $2.000–$3.000). Si la compra supera los $30.000, el chofer pasa primero por tu domicilio a retirar el dinero.</span>
                   )}
                 </div>
               )}
@@ -2574,6 +2592,11 @@ export default function ClienteApp() {
                         placeholder="Ej: 10000 (para que el chofer lleve efectivo si hace falta)"
                         className="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs focus:ring-2 focus:ring-primary-500 text-gray-900 dark:text-white"
                       />
+                      {Number(montoCompraEstimado) > 30000 && (
+                        <p className="mt-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2.5 py-1.5">
+                          💵 Como supera los $30.000, el chofer pasará primero por tu domicilio a retirar el dinero antes de ir al comercio.
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -2934,6 +2957,14 @@ export default function ClienteApp() {
                   {typeof presupuesto.montoCompraEstimado === 'number' && presupuesto.montoCompraEstimado > 0 && (
                     <p className="text-amber-700 dark:text-amber-300 font-semibold">
                       Compra aprox.: ${Number(presupuesto.montoCompraEstimado).toLocaleString('es-AR')}
+                      {presupuesto.montoCompraEstimado > 30000
+                        ? ' • El chofer pasa primero por tu domicilio a buscar el dinero.'
+                        : ''}
+                    </p>
+                  )}
+                  {presupuesto.tipoServicio === 'ENVIO' && (
+                    <p className="text-emerald-700 dark:text-emerald-300 font-semibold">
+                      💵 El traslado se abona al retirar el paquete en el origen.
                     </p>
                   )}
                 </div>
@@ -3986,14 +4017,48 @@ export default function ClienteApp() {
       {/* ======================================================== */}
       {/* MODAL 2: CALIFICACIÓN Y RESEÑAS (1 a 5 estrellas) */}
       {/* ======================================================== */}
-      {isRatingModalOpen && viajeParaCalificar && (
+      {isRatingModalOpen && viajeParaCalificar && (() => {
+        const tipoCalif = viajeParaCalificar.tipoServicio || 'VIAJE';
+        const tagsDisponibles =
+          tipoCalif === 'ENVIO' ? TAGS_ENVIO : tipoCalif === 'MANDADO' ? TAGS_MANDADO : PREDEFINED_TAGS;
+        const tituloCalif =
+          tipoCalif === 'ENVIO'
+            ? '¡Envío entregado!'
+            : tipoCalif === 'MANDADO'
+            ? '¡Mandado completado!'
+            : '¡Llegaste a tu destino!';
+        const subtituloCalif =
+          tipoCalif === 'ENVIO'
+            ? `¿Cómo estuvo el envío con ${viajeParaCalificar.chofer?.nombre || 'el chofer'}?`
+            : tipoCalif === 'MANDADO'
+            ? `¿Cómo estuvo el mandado con ${viajeParaCalificar.chofer?.nombre || 'el chofer'}?`
+            : `¿Cómo estuvo tu experiencia con ${viajeParaCalificar.chofer?.nombre || 'el conductor'}?`;
+        const labelEstrella1 =
+          tipoCalif === 'ENVIO'
+            ? 'Atención y Cuidado del Paquete'
+            : tipoCalif === 'MANDADO'
+            ? 'Gestión de la Compra y Atención'
+            : 'Calificación al Chofer';
+        const labelEstrella2 =
+          tipoCalif === 'ENVIO'
+            ? 'Puntualidad y Comunicación'
+            : tipoCalif === 'MANDADO'
+            ? 'Rapidez y Comunicación'
+            : 'Estado y Limpieza del Vehículo';
+        const preguntaTags =
+          tipoCalif === 'ENVIO'
+            ? '¿Qué destacarías de este envío?'
+            : tipoCalif === 'MANDADO'
+            ? '¿Qué destacarías de este mandado?'
+            : '¿Qué destacarías de este viaje?';
+        return (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full max-h-[92vh] overflow-y-auto p-5 border border-gray-200 dark:border-slate-800 shadow-2xl space-y-4 animate-scale-up">
             <div className="text-center space-y-1">
               <div className="w-12 h-12 bg-amber-100 dark:bg-amber-950/60 text-amber-600 rounded-full flex items-center justify-center mx-auto">
                 <Star className="w-6 h-6 fill-amber-500 text-amber-500" />
               </div>
-              <h3 className="font-bold text-base text-slate-900 dark:text-white">¡Llegaste a tu destino!</h3>
+              <h3 className="font-bold text-base text-slate-900 dark:text-white">{tituloCalif}</h3>
             </div>
 
             {/* Total a abonar y cuentas para transferir (agencia y chofer) */}
@@ -4003,12 +4068,12 @@ export default function ClienteApp() {
             />
 
             <p className="text-xs text-center text-slate-500 dark:text-slate-400">
-              ¿Cómo estuvo tu experiencia con {viajeParaCalificar.chofer?.nombre || 'el conductor'}?
+              {subtituloCalif}
             </p>
 
-            {/* Estrellas Chofer */}
+            {/* Estrellas Chofer / Gestión */}
             <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl space-y-1.5 text-center">
-              <span className="text-xs font-bold text-slate-500 uppercase">Calificación al Chofer</span>
+              <span className="text-xs font-bold text-slate-500 uppercase">{labelEstrella1}</span>
               <div className="flex justify-center gap-2">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button
@@ -4027,9 +4092,9 @@ export default function ClienteApp() {
               </div>
             </div>
 
-            {/* Estrellas Vehículo */}
+            {/* Estrellas Vehículo / Puntualidad */}
             <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl space-y-1.5 text-center">
-              <span className="text-xs font-bold text-slate-500 uppercase">Estado y Limpieza del Vehículo</span>
+              <span className="text-xs font-bold text-slate-500 uppercase">{labelEstrella2}</span>
               <div className="flex justify-center gap-2">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button
@@ -4051,10 +4116,10 @@ export default function ClienteApp() {
             {/* Tags Predefinidos */}
             <div>
               <span className="text-xs font-bold text-slate-500 uppercase block mb-1.5">
-                ¿Qué destacarías de este viaje?
+                {preguntaTags}
               </span>
               <div className="flex flex-wrap gap-1.5">
-                {PREDEFINED_TAGS.map((tag) => {
+                {tagsDisponibles.map((tag) => {
                   const selected = tagsSeleccionados.includes(tag);
                   return (
                     <button
@@ -4118,7 +4183,8 @@ export default function ClienteApp() {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ======================================================== */}
       {/* MODAL 3: COMPARTIR VIAJE EN TIEMPO REAL */}

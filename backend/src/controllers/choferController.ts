@@ -1949,9 +1949,10 @@ export const choferController = {
                   OR: [
                     // 1. Asignado específicamente a este chofer
                     { choferId: chofer.id },
-                    // 2. O pedido pendiente sin chofer asignado (los programados recién en su ventana)
+                    // 2. O pedido pendiente sin chofer asignado (los mandados se asignan manualmente por coordinación)
                     {
                       choferId: null,
+                      tipoServicio: { not: 'MANDADO' },
                       fecha: { lte: limiteViajeVigente() },
                       OR: [
                         { remiseriaId: chofer.remiseriaId },

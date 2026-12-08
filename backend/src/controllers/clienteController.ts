@@ -1421,8 +1421,10 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
     };
 
     // Generar un único PIN de 4 dígitos compartido para todo el grupo de vehículos
-    // (así los acompañantes del 2° o 3° auto usan el mismo código sin confusión)
-    const codigoPinGrupo = Math.floor(1000 + Math.random() * 9000).toString();
+    // (los mandados no llevan PIN porque el chofer va primero al comercio)
+    const codigoPinGrupo = tipoServicioFinal === 'MANDADO'
+      ? null
+      : Math.floor(1000 + Math.random() * 9000).toString();
 
     // Crear 1, 2 o 3 viajes según la cantidad de pasajeros (máx. 4 por vehículo)
     const viajesCreados = await prisma.$transaction(
@@ -1497,13 +1499,13 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
     }
 
     // Notificación Push nativa a todos los choferes activos que cumplan la preferencia
+    // (en MANDADO lo asigna manualmente el coordinador, por lo que no se difunde a todos los móviles)
+    if (tipoServicioFinal !== 'MANDADO') {
     try {
       const { pushNotificationService } = await import('../services/pushNotificationService');
       const etiquetasEspeciales = [
         tipoServicioFinal === 'ENVIO'
           ? `📦 Envío${detalleEncargoFinal ? `: ${detalleEncargoFinal.slice(0, 45)}` : ''}`
-          : tipoServicioFinal === 'MANDADO'
-          ? `🛍️ Mandado${detalleEncargoFinal ? `: ${detalleEncargoFinal.slice(0, 45)}` : ''}`
           : null,
         cantidadVehiculos > 1
           ? `👥 ${cantidadPasajeros} pas. (${cantidadVehiculos} vehículos)`
@@ -1520,8 +1522,6 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       const pushTitle =
         tipoServicioFinal === 'ENVIO'
           ? '📦 ¡Nuevo envío disponible!'
-          : tipoServicioFinal === 'MANDADO'
-          ? '🛍️ ¡Nuevo mandado disponible!'
           : cantidadVehiculos > 1
           ? `🚕 ¡Nuevo pedido grupal (${cantidadVehiculos} vehículos)!`
           : '🚕 ¡Nuevo viaje disponible!';
@@ -1540,6 +1540,7 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       }).catch((e) => console.warn('Push error nuevo viaje:', e));
     } catch (pushErr) {
       console.warn('Push aviso nuevo viaje:', pushErr);
+    }
     }
 
     const disponibilidadSexoChofer =

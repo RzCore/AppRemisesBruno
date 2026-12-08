@@ -183,13 +183,14 @@ export const batchDispatchService = {
 
     const bloqueosActivos = await obtenerBloqueosActivosRemiseria(remiseriaId);
 
-    // 1. Obtener viajes pendientes normales de la remisería (excluir viajes programados de ART)
+    // 1. Obtener viajes pendientes normales de la remisería (excluir viajes programados de ART y mandados de asignación manual)
     const viajesPendientes = await prisma.viaje.findMany({
       where: {
         remiseriaId,
         estado: 'PENDIENTE',
         choferId: null,
         artEmpresaId: null,
+        tipoServicio: { not: 'MANDADO' },
         // Los programados para más adelante entran al despacho recién en su ventana de activación
         fecha: { lte: limiteViajeVigente() }
       },
@@ -947,12 +948,13 @@ export async function ejecutarCicloDespachoInteligente() {
       }
     }
 
-    // 2. Consultar únicamente remiserías que tengan viajes normales PENDIENTES sin chofer
+    // 2. Consultar únicamente remiserías que tengan viajes normales PENDIENTES sin chofer (excluyendo mandados manuales)
     const viajesPendientes = await prisma.viaje.findMany({
       where: {
         estado: 'PENDIENTE',
         choferId: null,
         artEmpresaId: null,
+        tipoServicio: { not: 'MANDADO' },
         fecha: { lte: limiteViajeVigente() }
       },
       select: { remiseriaId: true },
