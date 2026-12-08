@@ -1111,7 +1111,12 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       conMascota,
       conSillaRuedas,
       cantidadPasajeros: rawCantidadPasajeros,
-      cotizacionId
+      cotizacionId,
+      tipoServicio: rawTipoServicio,
+      detalleEncargo: rawDetalleEncargo,
+      destinatarioNombre: rawDestinatarioNombre,
+      destinatarioTelefono: rawDestinatarioTelefono,
+      montoCompraEstimado: rawMontoCompraEstimado
     } = req.body;
 
     if (!origen || !destino) {
@@ -1121,7 +1126,13 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       });
     }
 
-    const calculoPasajeros = calcularVehiculosPorPasajeros(rawCantidadPasajeros);
+    const tipoServicioSolicitado: 'VIAJE' | 'ENVIO' | 'MANDADO' =
+      rawTipoServicio === 'ENVIO' || rawTipoServicio === 'MANDADO' ? rawTipoServicio : 'VIAJE';
+    const esEnvioOMandadoSolicitado = tipoServicioSolicitado !== 'VIAJE';
+
+    const calculoPasajeros = esEnvioOMandadoSolicitado
+      ? { cantidadPasajeros: 1, cantidadVehiculos: 1, error: null }
+      : calcularVehiculosPorPasajeros(rawCantidadPasajeros);
     if (calculoPasajeros.error) {
       return res.status(400).json({
         success: false,
@@ -1209,6 +1220,17 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
 
     let precio = cotizacion.precio;
     let cotizacionAprobadaId: string | null = null;
+    let tipoServicioFinal: 'VIAJE' | 'ENVIO' | 'MANDADO' = tipoServicioSolicitado;
+    let detalleEncargoFinal: string | null = rawDetalleEncargo ? String(rawDetalleEncargo).trim() || null : null;
+    let destinatarioNombreFinal: string | null = rawDestinatarioNombre ? String(rawDestinatarioNombre).trim() || null : null;
+    let destinatarioTelefonoFinal: string | null = rawDestinatarioTelefono ? String(rawDestinatarioTelefono).trim() || null : null;
+    const montoCompraParsed = rawMontoCompraEstimado !== undefined && rawMontoCompraEstimado !== null && rawMontoCompraEstimado !== ''
+      ? Number(rawMontoCompraEstimado)
+      : null;
+    let montoCompraEstimadoFinal: number | null =
+      montoCompraParsed !== null && Number.isFinite(montoCompraParsed) && montoCompraParsed >= 0
+        ? montoCompraParsed
+        : null;
 
     let precioEmpresa: number | null = null;
     if (esTarifaEmpresa && clienteActual) {
@@ -1285,11 +1307,35 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       }
       precio = cot.precioAsignado;
       cotizacionAprobadaId = cot.id;
+      if (cot.tipoServicio === 'ENVIO' || cot.tipoServicio === 'MANDADO') {
+        tipoServicioFinal = cot.tipoServicio;
+      }
+      if (!detalleEncargoFinal && cot.detalleEncargo) detalleEncargoFinal = cot.detalleEncargo;
+      if (!destinatarioNombreFinal && cot.destinatarioNombre) destinatarioNombreFinal = cot.destinatarioNombre;
+      if (!destinatarioTelefonoFinal && cot.destinatarioTelefono) destinatarioTelefonoFinal = cot.destinatarioTelefono;
+      if (montoCompraEstimadoFinal === null && typeof cot.montoCompraEstimado === 'number') {
+        montoCompraEstimadoFinal = cot.montoCompraEstimado;
+      }
+    } else if (esEnvioOMandadoSolicitado) {
+      return res.status(400).json({
+        success: false,
+        code: 'REQUIERE_COTIZACION_COORDINADOR',
+        error: 'Los envíos y mandados requieren cotización previa del coordinador.',
+      });
     } else if (esLargaDistancia) {
       return res.status(400).json({
         success: false,
         code: 'REQUIERE_COTIZACION_COORDINADOR',
         error: 'Los viajes de 20 km o más requieren cotización previa del coordinador.',
+      });
+    }
+
+    if (tipoServicioFinal !== 'VIAJE' && !detalleEncargoFinal) {
+      return res.status(400).json({
+        success: false,
+        error: tipoServicioFinal === 'ENVIO'
+          ? 'Indicá qué paquete o encomienda hay que llevar.'
+          : 'Indicá qué tiene que comprar o retirar el chofer.',
       });
     }
 
@@ -1413,7 +1459,12 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
             metodoPago: metodoPagoFinal,
             pagaCon: pagaConNum,
             vueltoEstimado: vueltoEstimadoNum,
-            paradas: paradasSerializadas
+            paradas: paradasSerializadas,
+            tipoServicio: tipoServicioFinal,
+            detalleEncargo: detalleEncargoFinal,
+            destinatarioNombre: destinatarioNombreFinal,
+            destinatarioTelefono: destinatarioTelefonoFinal,
+            montoCompraEstimado: montoCompraEstimadoFinal
           },
           include: viajeInclude
         });
@@ -1449,6 +1500,11 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
     try {
       const { pushNotificationService } = await import('../services/pushNotificationService');
       const etiquetasEspeciales = [
+        tipoServicioFinal === 'ENVIO'
+          ? `📦 Envío${detalleEncargoFinal ? `: ${detalleEncargoFinal.slice(0, 45)}` : ''}`
+          : tipoServicioFinal === 'MANDADO'
+          ? `🛍️ Mandado${detalleEncargoFinal ? `: ${detalleEncargoFinal.slice(0, 45)}` : ''}`
+          : null,
         cantidadVehiculos > 1
           ? `👥 ${cantidadPasajeros} pas. (${cantidadVehiculos} vehículos)`
           : cantidadPasajeros > 1
@@ -1461,14 +1517,20 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       const bodyPush = etiquetasEspeciales
         ? `${etiquetasEspeciales} • Abrí la app para verlo y aceptarlo.`
         : 'Abrí la app para verlo y aceptarlo.';
-      pushNotificationService.enviarAChoferesDeRemiseria(remiseria.id, {
-        title: cantidadVehiculos > 1
+      const pushTitle =
+        tipoServicioFinal === 'ENVIO'
+          ? '📦 ¡Nuevo envío disponible!'
+          : tipoServicioFinal === 'MANDADO'
+          ? '🛍️ ¡Nuevo mandado disponible!'
+          : cantidadVehiculos > 1
           ? `🚕 ¡Nuevo pedido grupal (${cantidadVehiculos} vehículos)!`
-          : '🚕 ¡Nuevo viaje disponible!',
+          : '🚕 ¡Nuevo viaje disponible!';
+      pushNotificationService.enviarAChoferesDeRemiseria(remiseria.id, {
+        title: pushTitle,
         body: bodyPush,
         url: '/chofer/app',
         tag: `nuevo-viaje-${grupoViajeId || viaje.id}`,
-        data: { viajeId: viaje.id, grupoViajeId, cantidadVehiculos },
+        data: { viajeId: viaje.id, grupoViajeId, cantidadVehiculos, tipoServicio: tipoServicioFinal },
       }, undefined, {
         preferenciaSexoChofer: preferenciaSexoFinal,
         conMascota: conMascotaFinal,
@@ -1530,12 +1592,52 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
 // Calcular precio de viaje
 export const calcularPrecio = async (req: Request, res: Response) => {
   try {
-    const { origen, destino, latitudOrigen, longitudOrigen, latitudDestino, longitudDestino, paradas, clienteId, metodoPago } = req.body;
+    const {
+      origen,
+      destino,
+      latitudOrigen,
+      longitudOrigen,
+      latitudDestino,
+      longitudDestino,
+      paradas,
+      clienteId,
+      metodoPago,
+      tipoServicio: rawTipoServicio,
+      detalleEncargo,
+      destinatarioNombre,
+      destinatarioTelefono,
+      montoCompraEstimado,
+    } = req.body;
 
     if (!origen || !destino) {
       return res.status(400).json({
         success: false,
         error: 'Origen y destino son requeridos'
+      });
+    }
+
+    const tipoServicio: 'VIAJE' | 'ENVIO' | 'MANDADO' =
+      rawTipoServicio === 'ENVIO' || rawTipoServicio === 'MANDADO' ? rawTipoServicio : 'VIAJE';
+    const esEnvioOMandado = tipoServicio !== 'VIAJE';
+    const detalleEncargoLimpio = detalleEncargo ? String(detalleEncargo).trim() || null : null;
+    const destinatarioNombreLimpio = destinatarioNombre ? String(destinatarioNombre).trim() || null : null;
+    const destinatarioTelefonoLimpio = destinatarioTelefono ? String(destinatarioTelefono).trim() || null : null;
+    const montoCompraNum =
+      montoCompraEstimado !== undefined && montoCompraEstimado !== null && montoCompraEstimado !== ''
+        ? Number(montoCompraEstimado)
+        : null;
+    const montoCompraLimpio =
+      montoCompraNum !== null && Number.isFinite(montoCompraNum) && montoCompraNum >= 0
+        ? montoCompraNum
+        : null;
+
+    if (esEnvioOMandado && !detalleEncargoLimpio) {
+      return res.status(400).json({
+        success: false,
+        error:
+          tipoServicio === 'ENVIO'
+            ? 'Describí qué paquete o encomienda querés enviar para que el coordinador pueda cotizarlo.'
+            : 'Describí qué tiene que comprar o retirar el chofer para que el coordinador pueda cotizarlo.',
       });
     }
 
@@ -1597,8 +1699,9 @@ export const calcularPrecio = async (req: Request, res: Response) => {
     const esLargaDistancia =
       cotizacion.distanciaViajeKm >= UMBRAL_LARGA_DISTANCIA_KM ||
       cotizacion.distanciaKm >= UMBRAL_LARGA_DISTANCIA_KM;
+    const requiereCotizacionCoordinador = esLargaDistancia || esEnvioOMandado;
 
-    if (esLargaDistancia && remiseria) {
+    if (requiereCotizacionCoordinador && remiseria) {
       const hace2Min = new Date(Date.now() - 2 * 60 * 1000);
       const existente = await prisma.cotizacionLargaDistancia.findFirst({
         where: {
@@ -1607,6 +1710,8 @@ export const calcularPrecio = async (req: Request, res: Response) => {
           estado: 'PENDIENTE_PRECIO',
           createdAt: { gte: hace2Min },
           clienteId: reqClienteId || null,
+          tipoServicio,
+          detalleEncargo: detalleEncargoLimpio,
           origen,
           destino,
         },
@@ -1638,6 +1743,11 @@ export const calcularPrecio = async (req: Request, res: Response) => {
             distanciaKm: cotizacion.distanciaKm,
             tiempoEstimado: cotizacion.tiempoEstimado,
             metodoPago: metodoPago || 'EFECTIVO',
+            tipoServicio,
+            detalleEncargo: detalleEncargoLimpio,
+            destinatarioNombre: destinatarioNombreLimpio,
+            destinatarioTelefono: destinatarioTelefonoLimpio,
+            montoCompraEstimado: montoCompraLimpio,
             estado: 'PENDIENTE_PRECIO',
           },
         }));
@@ -1656,7 +1766,8 @@ export const calcularPrecio = async (req: Request, res: Response) => {
           destino,
           precioEstimado: null,
           requiereCotizacionCoordinador: true,
-          esLargaDistancia: true,
+          esLargaDistancia,
+          tipoServicio,
           cotizacionId: cotizacionRecord.id,
           distancia: cotizacion.distanciaKm,
           distanciaViaje: cotizacion.distanciaViajeKm,
@@ -3522,6 +3633,11 @@ export const getCotizacionLargaDistancia = async (req: AuthenticatedRequest, res
         origen: true,
         destino: true,
         cotizadaEn: true,
+        tipoServicio: true,
+        detalleEncargo: true,
+        destinatarioNombre: true,
+        destinatarioTelefono: true,
+        montoCompraEstimado: true,
       },
     });
 
@@ -3544,6 +3660,11 @@ export const getCotizacionLargaDistancia = async (req: AuthenticatedRequest, res
         origen: cotizacion.origen,
         destino: cotizacion.destino,
         cotizadaEn: cotizacion.cotizadaEn,
+        tipoServicio: cotizacion.tipoServicio,
+        detalleEncargo: cotizacion.detalleEncargo,
+        destinatarioNombre: cotizacion.destinatarioNombre,
+        destinatarioTelefono: cotizacion.destinatarioTelefono,
+        montoCompraEstimado: cotizacion.montoCompraEstimado,
       },
     });
   } catch (error) {

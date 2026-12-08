@@ -589,6 +589,11 @@ export default function CoordinadorDashboard() {
           preferenciaSexoChofer: v.preferenciaSexoChofer || 'INDISTINTO',
           conMascota: Boolean(v.conMascota),
           conSillaRuedas: Boolean(v.conSillaRuedas),
+          tipoServicio: v.tipoServicio || 'VIAJE',
+          detalleEncargo: v.detalleEncargo ?? null,
+          destinatarioNombre: v.destinatarioNombre ?? null,
+          destinatarioTelefono: v.destinatarioTelefono ?? null,
+          montoCompraEstimado: v.montoCompraEstimado ?? null,
           cantidadPasajeros: v.cantidadPasajeros ?? 1,
           cantidadVehiculos: v.cantidadVehiculos ?? 1,
           vehiculoNumero: v.vehiculoNumero ?? 1,
@@ -868,8 +873,14 @@ ${v.origen || ''} → ${v.destino || ''}`,
         return [cotizacion, ...filtered];
       });
       reproducirAlarmaNuevoViaje();
+      const tituloCot =
+        cotizacion.tipoServicio === 'ENVIO'
+          ? `📦 ¡Consulta de Envío (~${Number(cotizacion.distanciaKm || 0).toFixed(1)} km)!`
+          : cotizacion.tipoServicio === 'MANDADO'
+          ? `🛍️ ¡Consulta de Mandado (~${Number(cotizacion.distanciaKm || 0).toFixed(1)} km)!`
+          : `🛣️ ¡Consulta Larga Distancia (~${Number(cotizacion.distanciaKm || 0).toFixed(1)} km)!`;
       toast(
-        `🛣️ ¡Consulta Larga Distancia (~${Number(cotizacion.distanciaKm || 0).toFixed(1)} km)!\n${
+        `${tituloCot}\n${
           cotizacion.canal === 'WHATSAPP' ? '💬 WhatsApp' : '📱 App'
         } • ${cotizacion.clienteNombre}: ${cotizacion.origen} ➔ ${cotizacion.destino}`,
         {
@@ -2680,10 +2691,10 @@ ${v.origen || ''} → ${v.destino || ''}`,
                   type="button"
                   onClick={() => setIsLargaDistanciaModalOpen(true)}
                   className="bg-indigo-700 hover:bg-indigo-800 text-white px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg flex items-center space-x-1.5 text-xs sm:text-sm font-extrabold shadow-md animate-pulse cursor-pointer"
-                  title="Consultas de larga distancia (≥ 20 km) pendientes de cotización"
+                  title="Consultas de larga distancia, envíos o mandados pendientes de cotización"
                 >
                   <Route className="h-4 w-4 text-amber-300" />
-                  <span>Cotizar ≥20km ({cotizacionesLargaDistancia.length})</span>
+                  <span>Cotizar ({cotizacionesLargaDistancia.length})</span>
                 </button>
               )}
 
@@ -2876,16 +2887,26 @@ ${v.origen || ''} → ${v.destino || ''}`,
               <div>
                 <p className="font-black text-sm sm:text-base flex flex-wrap items-center gap-2">
                   <span>
-                    🛣️ {cotizacionesLargaDistancia.length}{' '}
+                    {cotizacionesLargaDistancia[0].tipoServicio === 'ENVIO'
+                      ? '📦'
+                      : cotizacionesLargaDistancia[0].tipoServicio === 'MANDADO'
+                      ? '🛍️'
+                      : '🛣️'}{' '}
+                    {cotizacionesLargaDistancia.length}{' '}
                     {cotizacionesLargaDistancia.length === 1
-                      ? 'CONSULTA LARGA DISTANCIA (≥ 20 KM) SIN COTIZAR'
-                      : 'CONSULTAS LARGA DISTANCIA (≥ 20 KM) SIN COTIZAR'}
+                      ? cotizacionesLargaDistancia[0].tipoServicio === 'ENVIO'
+                        ? 'ENVÍO SIN COTIZAR'
+                        : cotizacionesLargaDistancia[0].tipoServicio === 'MANDADO'
+                        ? 'MANDADO SIN COTIZAR'
+                        : 'CONSULTA LARGA DISTANCIA (≥ 20 KM) SIN COTIZAR'
+                      : 'CONSULTAS PENDIENTES DE COTIZAR'}
                   </span>
                 </p>
                 <p className="text-xs text-indigo-100 mt-0.5">
                   <strong>{cotizacionesLargaDistancia[0].canal === 'WHATSAPP' ? '💬 WhatsApp' : '📱 App'}:</strong>{' '}
                   {cotizacionesLargaDistancia[0].clienteNombre} (~{Number(cotizacionesLargaDistancia[0].distanciaKm || 0).toFixed(1)} km) •{' '}
                   {cotizacionesLargaDistancia[0].origen} ➔ {cotizacionesLargaDistancia[0].destino}
+                  {cotizacionesLargaDistancia[0].detalleEncargo ? ` • "${cotizacionesLargaDistancia[0].detalleEncargo}"` : ''}
                 </p>
               </div>
             </div>
@@ -6343,8 +6364,18 @@ ${v.origen || ''} → ${v.destino || ''}`,
                       </span>
                     </div>
                   )}
-                  {((selectedViajeObj.cantidadPasajeros && selectedViajeObj.cantidadPasajeros > 1) || selectedViajeObj.conMascota || selectedViajeObj.conSillaRuedas) && (
+                  {((selectedViajeObj.tipoServicio && selectedViajeObj.tipoServicio !== 'VIAJE') || (selectedViajeObj.cantidadPasajeros && selectedViajeObj.cantidadPasajeros > 1) || selectedViajeObj.conMascota || selectedViajeObj.conSillaRuedas) && (
                     <div className="pt-1.5 mt-1 border-t border-red-200 flex flex-wrap gap-1.5">
+                      {selectedViajeObj.tipoServicio === 'ENVIO' && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-orange-100 text-orange-900 border border-orange-300">
+                          📦 Envío{selectedViajeObj.detalleEncargo ? `: ${selectedViajeObj.detalleEncargo}` : ''}
+                        </span>
+                      )}
+                      {selectedViajeObj.tipoServicio === 'MANDADO' && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300">
+                          🛍️ Mandado{selectedViajeObj.detalleEncargo ? `: ${selectedViajeObj.detalleEncargo}` : ''}
+                        </span>
+                      )}
                       {selectedViajeObj.cantidadPasajeros && selectedViajeObj.cantidadPasajeros > 1 && (
                         <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-300">
                           👥 {selectedViajeObj.cantidadPasajeros} pasajeros

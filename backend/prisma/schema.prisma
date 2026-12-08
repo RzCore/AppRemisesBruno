@@ -449,6 +449,14 @@ model Viaje {
   // Viaje espontáneo de calle y taxímetro
   esViajeCalle                  Boolean   @default(false)
 
+  // Tipo de servicio: "VIAJE" (pasajeros) | "ENVIO" (llevar un paquete) | "MANDADO" (comprar/retirar algo, ej. farmacia).
+  // Envíos y mandados siempre los cotiza el coordinador (igual que la larga distancia).
+  tipoServicio                  String    @default("VIAJE")
+  detalleEncargo                String?   // Qué se envía / qué hay que comprar o retirar
+  destinatarioNombre            String?   // Envío: quién recibe en el destino
+  destinatarioTelefono          String?
+  montoCompraEstimado           Float?    // Mandado: lo que el chofer tiene que pagar en el comercio (aprox.)
+
   // Viaje asignado por la central (dueño o coordinador) a un chofer, esperando que acepte o rechace.
   // Mientras espera, NO bloquea al chofer: puede seguir tomando otros viajes.
   ofertaDirectaEn       DateTime? // cuándo se le asignó (null = no es una asignación directa pendiente)
@@ -1083,6 +1091,12 @@ model CotizacionLargaDistancia {
   observaciones         String?
   esReserva             Boolean   @default(false)
   tipoReserva           String?
+  // Envíos y mandados: se cotizan siempre a mano, sin importar la distancia
+  tipoServicio          String    @default("VIAJE") // "VIAJE" | "ENVIO" | "MANDADO"
+  detalleEncargo        String?
+  destinatarioNombre    String?
+  destinatarioTelefono  String?
+  montoCompraEstimado   Float?
   fechaInicioReserva    DateTime?
   horaInicioReserva     String?
   fechaReservaTexto     String?

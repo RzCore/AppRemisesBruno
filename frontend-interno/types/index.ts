@@ -1131,6 +1131,8 @@ export interface AlertaSosPayload {
   timestamp: string;
 }
 
+export type TipoServicio = 'VIAJE' | 'ENVIO' | 'MANDADO';
+
 export interface CotizacionLargaDistancia {
   id: string;
   remiseriaId: string;
@@ -1153,6 +1155,11 @@ export interface CotizacionLargaDistancia {
   observaciones?: string | null;
   esReserva: boolean;
   tipoReserva?: string | null;
+  tipoServicio?: TipoServicio;
+  detalleEncargo?: string | null;
+  destinatarioNombre?: string | null;
+  destinatarioTelefono?: string | null;
+  montoCompraEstimado?: number | null;
   fechaInicioReserva?: string | null;
   horaInicioReserva?: string | null;
   fechaReservaTexto?: string | null;

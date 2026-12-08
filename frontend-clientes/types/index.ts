@@ -585,6 +585,8 @@ export interface CalificacionViajeData {
 }
 
 // Tipos para funcionalidad del cliente
+export type TipoServicio = 'VIAJE' | 'ENVIO' | 'MANDADO';
+
 export interface SolicitudViajeData {
   origen: string;
   destino: string;
@@ -603,6 +605,11 @@ export interface SolicitudViajeData {
   conSillaRuedas?: boolean;
   cantidadPasajeros?: number;
   cotizacionId?: string;
+  tipoServicio?: TipoServicio;
+  detalleEncargo?: string;
+  destinatarioNombre?: string;
+  destinatarioTelefono?: string;
+  montoCompraEstimado?: number;
 }
 
 export interface CalculoPrecioData {
@@ -624,6 +631,7 @@ export interface CalculoPrecioData {
   lonDestino?: number;
   requiereCotizacionCoordinador?: boolean;
   esLargaDistancia?: boolean;
+  tipoServicio?: TipoServicio;
   cotizacionId?: string;
 }
 
@@ -636,6 +644,11 @@ export interface CotizacionLargaDistanciaCliente {
   origen: string;
   destino: string;
   cotizadaEn?: string | null;
+  tipoServicio?: TipoServicio;
+  detalleEncargo?: string | null;
+  destinatarioNombre?: string | null;
+  destinatarioTelefono?: string | null;
+  montoCompraEstimado?: number | null;
 }
 
 export interface ChoferBloqueadoCliente {
@@ -686,6 +699,11 @@ export interface ViajeCliente {
   preferenciaSexoChofer?: 'INDISTINTO' | 'FEMENINO' | 'MASCULINO';
   conMascota?: boolean;
   conSillaRuedas?: boolean;
+  tipoServicio?: TipoServicio;
+  detalleEncargo?: string | null;
+  destinatarioNombre?: string | null;
+  destinatarioTelefono?: string | null;
+  montoCompraEstimado?: number | null;
   cantidadPasajeros?: number;
   cantidadVehiculos?: number;
   vehiculoNumero?: number;

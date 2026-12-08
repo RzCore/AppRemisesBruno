@@ -1828,6 +1828,11 @@ export const choferController = {
               cantidadPasajeros: true,
               conMascota: true,
               conSillaRuedas: true,
+              tipoServicio: true,
+              detalleEncargo: true,
+              destinatarioNombre: true,
+              destinatarioTelefono: true,
+              montoCompraEstimado: true,
               asignadoPorRol: true,
               ofertaDirectaEn: true,
             },
@@ -2031,6 +2036,10 @@ export const choferController = {
                     destino: v.destino,
                     observaciones: v.observaciones,
                     clienteNombre: v.clienteNombre,
+                    detalleEncargo: v.detalleEncargo ?? null,
+                    destinatarioNombre: v.destinatarioNombre ?? null,
+                    destinatarioTelefono: v.destinatarioTelefono ?? null,
+                    montoCompraEstimado: v.montoCompraEstimado ?? null,
                   }
                 : {}),
               id: v.id,
@@ -2039,6 +2048,7 @@ export const choferController = {
               fecha: v.fecha,
               createdAt: v.createdAt,
               esArt: Boolean(v.artEmpresaId),
+              tipoServicio: v.tipoServicio || 'VIAJE',
               conMascota: Boolean(v.conMascota),
               conSillaRuedas: Boolean(v.conSillaRuedas),
               cantidadPasajeros: v.cantidadPasajeros ?? 1,
@@ -2274,6 +2284,7 @@ export const choferController = {
               fecha: v.fecha,
               createdAt: v.createdAt,
               esArt: Boolean(v.artEmpresaId),
+              tipoServicio: v.tipoServicio || 'VIAJE',
               conMascota: Boolean(v.conMascota),
               conSillaRuedas: Boolean(v.conSillaRuedas),
               cantidadPasajeros: v.cantidadPasajeros ?? 1,
@@ -3349,17 +3360,41 @@ export const choferController = {
           const autoStr = vehiculo ? ` (${vehiculo.marca} ${vehiculo.modelo} - ${vehiculo.patente})` : '';
 
           if (estado === 'EN_CAMINO') {
+            const titleEnCamino =
+              viaje.tipoServicio === 'ENVIO'
+                ? '📦 ¡El chofer llegó a retirar tu envío!'
+                : viaje.tipoServicio === 'MANDADO'
+                ? '🛍️ ¡El chofer llegó al lugar del mandado!'
+                : '🚕 ¡Tu remis está esperando afuera!';
+            const bodyEnCamino =
+              viaje.tipoServicio === 'ENVIO'
+                ? `${choferNombre} ya está en el punto de retiro${autoStr}.`
+                : viaje.tipoServicio === 'MANDADO'
+                ? `${choferNombre} ya llegó para realizar tu mandado${autoStr}.`
+                : `${choferNombre} ya está en tu puerta${autoStr}. ¡Ya podés salir a subirte!`;
             pushNotificationService.enviarACliente(viaje.clienteId, {
-              title: '🚕 ¡Tu remis está esperando afuera!',
-              body: `${choferNombre} ya está en tu puerta${autoStr}. ¡Ya podés salir a subirte!`,
+              title: titleEnCamino,
+              body: bodyEnCamino,
               url: '/cliente/app',
               tag: `afuera-${viaje.id}`,
               vibrate: [500, 200, 500, 200, 700],
             }).catch((e) => console.warn('Push error cliente esperando afuera:', e));
           } else if (estado === 'ACEPTADO') {
+            const titleAceptado =
+              viaje.tipoServicio === 'ENVIO'
+                ? '📦 ¡Envío confirmado!'
+                : viaje.tipoServicio === 'MANDADO'
+                ? '🛍️ ¡Mandado confirmado!'
+                : '🚕 ¡Viaje confirmado!';
+            const bodyAceptado =
+              viaje.tipoServicio === 'ENVIO'
+                ? `${choferNombre} aceptó tu envío y va a retirar el paquete${autoStr}.`
+                : viaje.tipoServicio === 'MANDADO'
+                ? `${choferNombre} aceptó tu mandado y ya está en camino${autoStr}.`
+                : `${choferNombre} aceptó tu viaje y va en camino a buscarte${autoStr}.`;
             pushNotificationService.enviarACliente(viaje.clienteId, {
-              title: '🚕 ¡Viaje confirmado!',
-              body: `${choferNombre} aceptó tu viaje y va en camino a buscarte${autoStr}.`,
+              title: titleAceptado,
+              body: bodyAceptado,
               url: '/cliente/app',
               tag: `confirmado-${viaje.id}`,
             }).catch((e) => console.warn('Push error cliente aceptado:', e));

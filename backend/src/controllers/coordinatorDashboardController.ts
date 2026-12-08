@@ -4158,6 +4158,7 @@ export const coordinatorDashboardController = {
           origen: updated.origen,
           destino: updated.destino,
           distanciaKm: updated.distanciaKm,
+          tipoServicio: updated.tipoServicio,
         });
       } catch (sockErr) {
         console.warn('Socket aviso responderCotizacionLargaDistancia:', sockErr);
@@ -4174,15 +4175,22 @@ export const coordinatorDashboardController = {
       } else if (updated.canal === 'APP' && updated.clienteId) {
         try {
           const { pushNotificationService } = await import('../services/pushNotificationService');
+          const pushTitle =
+            updated.tipoServicio === 'ENVIO'
+              ? '📦 ¡Tu envío fue cotizado!'
+              : updated.tipoServicio === 'MANDADO'
+              ? '🛍️ ¡Tu mandado fue cotizado!'
+              : '🛣️ ¡Tu viaje de larga distancia fue cotizado!';
           pushNotificationService
             .enviarACliente(updated.clienteId, {
-              title: '🛣️ ¡Tu viaje de larga distancia fue cotizado!',
+              title: pushTitle,
               body: `${updated.origen} ➔ ${updated.destino}: $${precioRedondeado.toLocaleString('es-AR')}. Confirmalo en la app.`,
               url: '/cliente/app',
               tag: `cotizacion-${updated.id}`,
               data: {
                 cotizacionId: updated.id,
                 precioAsignado: precioRedondeado,
+                tipoServicio: updated.tipoServicio,
               },
             })
             .catch(() => {});
@@ -4244,6 +4252,7 @@ export const coordinatorDashboardController = {
           origen: updated.origen,
           destino: updated.destino,
           distanciaKm: updated.distanciaKm,
+          tipoServicio: updated.tipoServicio,
         });
       } catch {}
 

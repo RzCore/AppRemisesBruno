@@ -89,6 +89,11 @@ export default function ChoferIncomingTripModal() {
                       <p className="text-[11px] text-gray-500 dark:text-slate-400 leading-snug break-words">
                         🏁 {alertaViaje.destino}
                       </p>
+                      {alertaViaje.detalleEncargo && (
+                        <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 mt-1 break-words">
+                          {alertaViaje.tipoServicio === 'MANDADO' ? '🛍️ Mandado:' : '📦 Envío:'} {alertaViaje.detalleEncargo}
+                        </p>
+                      )}
                       {alertaViaje.observaciones && (
                         <p className="text-[11px] italic text-gray-500 dark:text-slate-400 mt-0.5 break-words">
                           “{alertaViaje.observaciones}”
@@ -105,10 +110,22 @@ export default function ChoferIncomingTripModal() {
                       </p>
                     </>
                   )}
-                  {(alertaViaje.conMascota ||
+                  {(alertaViaje.tipoServicio === 'ENVIO' ||
+                    alertaViaje.tipoServicio === 'MANDADO' ||
+                    alertaViaje.conMascota ||
                     alertaViaje.conSillaRuedas ||
                     (alertaViaje.cantidadPasajeros && alertaViaje.cantidadPasajeros > 1)) && (
                     <div className="flex flex-wrap gap-1 mt-1.5">
+                      {alertaViaje.tipoServicio === 'ENVIO' && (
+                        <span className="px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 text-[10px] font-bold">
+                          📦 Envío de paquete
+                        </span>
+                      )}
+                      {alertaViaje.tipoServicio === 'MANDADO' && (
+                        <span className="px-1.5 py-0.5 rounded bg-fuchsia-100 dark:bg-fuchsia-950/60 text-fuchsia-800 dark:text-fuchsia-300 text-[10px] font-bold">
+                          🛍️ Mandado / compra
+                        </span>
+                      )}
                       {alertaViaje.cantidadPasajeros && alertaViaje.cantidadPasajeros > 1 && (
                         <span className="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 text-[10px] font-bold">
                           👥 {alertaViaje.cantidadPasajeros} pas.

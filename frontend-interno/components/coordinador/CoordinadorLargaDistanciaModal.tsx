@@ -139,7 +139,7 @@ export default function CoordinadorLargaDistanciaModal({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-black text-base sm:text-lg">
-                  Cotizaciones Larga Distancia (≥ 20 km)
+                  Cotizaciones Pendientes (Larga Distancia / Envíos / Mandados)
                 </h3>
                 <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-black">
                   {cotizaciones.length}
@@ -166,10 +166,10 @@ export default function CoordinadorLargaDistanciaModal({
             <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
               <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
               <p className="font-bold text-slate-800 text-sm">
-                No hay consultas de larga distancia pendientes de cotizar
+                No hay consultas pendientes de cotizar
               </p>
               <p className="text-xs text-slate-500">
-                Cuando un pasajero consulte un viaje de 20 km o más por App o WhatsApp aparecerá aquí automáticamente.
+                Cuando un cliente solicite un envío, un mandado o un viaje de 20 km o más aparecerá aquí automáticamente.
               </p>
             </div>
           ) : (
@@ -212,6 +212,17 @@ export default function CoordinadorLargaDistanciaModal({
                           🛣️ ~{Number(c.distanciaKm || 0).toFixed(1)} km
                           {c.tiempoEstimado ? ` • ~${c.tiempoEstimado} min` : ''}
                         </span>
+
+                        {c.tipoServicio === 'ENVIO' && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-900 border border-orange-300 text-[11px] font-black">
+                            📦 ENVÍO DE PAQUETE
+                          </span>
+                        )}
+                        {c.tipoServicio === 'MANDADO' && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300 text-[11px] font-black">
+                            🛍️ MANDADO / COMPRA
+                          </span>
+                        )}
 
                         {c.esReserva && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-900 border border-purple-300 text-[11px] font-bold">
@@ -285,14 +296,45 @@ export default function CoordinadorLargaDistanciaModal({
                     </div>
                   </div>
 
+                  {/* Detalle de Envío o Mandado */}
+                  {c.tipoServicio && c.tipoServicio !== 'VIAJE' && (
+                    <div
+                      className={`rounded-xl p-3 border text-xs space-y-1.5 ${
+                        c.tipoServicio === 'ENVIO'
+                          ? 'bg-orange-50/80 border-orange-200 text-orange-950'
+                          : 'bg-fuchsia-50/80 border-fuchsia-200 text-fuchsia-950'
+                      }`}
+                    >
+                      <p className="font-black uppercase tracking-wide text-[11px]">
+                        {c.tipoServicio === 'ENVIO' ? '📦 Qué hay que enviar:' : '🛍️ Qué hay que comprar / retirar:'}
+                      </p>
+                      <p className="font-semibold text-sm text-slate-900">
+                        {c.detalleEncargo || 'Sin detalle especificado'}
+                      </p>
+                      {(c.destinatarioNombre || c.destinatarioTelefono) && (
+                        <p className="text-slate-700">
+                          <strong>Destinatario:</strong>{' '}
+                          {[c.destinatarioNombre, c.destinatarioTelefono].filter(Boolean).join(' · ')}
+                        </p>
+                      )}
+                      {typeof c.montoCompraEstimado === 'number' && c.montoCompraEstimado > 0 && (
+                        <p className="font-bold text-emerald-800">
+                          💵 Importe aprox. de la compra: ${Number(c.montoCompraEstimado).toLocaleString('es-AR')}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   {/* Preferencias y Observaciones */}
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                     <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold border border-slate-200">
                       Pago: {c.metodoPago || 'EFECTIVO'}
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold border border-slate-200">
-                      Pasajeros: {c.cantidadPasajeros || 1}
-                    </span>
+                    {(!c.tipoServicio || c.tipoServicio === 'VIAJE') && (
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold border border-slate-200">
+                        Pasajeros: {c.cantidadPasajeros || 1}
+                      </span>
+                    )}
                     {c.preferenciaSexoChofer && c.preferenciaSexoChofer !== 'INDISTINTO' && (
                       <span className="px-2 py-0.5 rounded-md bg-pink-50 text-pink-800 font-bold border border-pink-200">
                         Chofer: {c.preferenciaSexoChofer}

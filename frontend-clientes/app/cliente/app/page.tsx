@@ -45,9 +45,11 @@ import {
   Users,
   Landmark,
   SlidersHorizontal,
-  ChevronDown
+  ChevronDown,
+  Package,
+  ShoppingBag
 } from 'lucide-react';
-import { DireccionFrecuente, ParadaIntermedia } from '@/types';
+import { DireccionFrecuente, ParadaIntermedia, TipoServicio } from '@/types';
 import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl } from '@/lib/api';
 import AvisoDeudasPendientes from '@/components/AvisoDeudasPendientes';
 import DatosPagoViaje from '@/components/DatosPagoViaje';
@@ -279,6 +281,11 @@ export default function ClienteApp() {
   const cotizacionSeqRef = useRef(0);
   const [presupuesto, setPresupuesto] = useState<any>(null);
   const [observaciones, setObservaciones] = useState('');
+  const [tipoServicio, setTipoServicio] = useState<TipoServicio>('VIAJE');
+  const [detalleEncargo, setDetalleEncargo] = useState('');
+  const [destinatarioNombre, setDestinatarioNombre] = useState('');
+  const [destinatarioTelefono, setDestinatarioTelefono] = useState('');
+  const [montoCompraEstimado, setMontoCompraEstimado] = useState('');
   
   // Viaje(s) Activo(s) y Polling (soporta 1, 2 o 3 vehículos simultáneos)
   const [activeViajes, setActiveViajes] = useState<any[]>([]);
@@ -546,8 +553,14 @@ export default function ClienteApp() {
       if (!notifiedCotizacionIdsRef.current.has(targetId)) {
         notifiedCotizacionIdsRef.current.add(targetId);
         reproducirAlertaLlegando();
+        const etiqueta =
+          currentPresupuesto?.tipoServicio === 'ENVIO'
+            ? 'envío'
+            : currentPresupuesto?.tipoServicio === 'MANDADO'
+            ? 'mandado'
+            : 'viaje';
         toast.success(
-          `¡Precio confirmado! Tu viaje sale $${Number(data.precioAsignado).toLocaleString('es-AR')}`,
+          `¡Precio confirmado! Tu ${etiqueta} sale $${Number(data.precioAsignado).toLocaleString('es-AR')}`,
           { duration: 7000, icon: '💰' }
         );
       }
@@ -1428,9 +1441,32 @@ export default function ClienteApp() {
       tienePeajes: Boolean(data.tienePeajes),
       requiereCotizacionCoordinador: requiereCotizacion,
       esLargaDistancia: Boolean(data.esLargaDistancia ?? requiereCotizacion),
+      tipoServicio: (data.tipoServicio || tipoServicio) as TipoServicio,
+      detalleEncargo: tipoServicio !== 'VIAJE' ? detalleEncargo.trim() : null,
+      destinatarioNombre: tipoServicio === 'ENVIO' ? destinatarioNombre.trim() || null : null,
+      destinatarioTelefono: tipoServicio === 'ENVIO' ? destinatarioTelefono.trim() || null : null,
+      montoCompraEstimado:
+        tipoServicio === 'MANDADO' && montoCompraEstimado.trim() !== '' && Number.isFinite(Number(montoCompraEstimado))
+          ? Number(montoCompraEstimado)
+          : null,
       cotizacionId: data.cotizacionId || null,
       cotizacionEstado: requiereCotizacion ? 'PENDIENTE_PRECIO' : null,
       notasCoordinador: null,
+    };
+  };
+
+  const buildExtrasCalculo = () => {
+    if (tipoServicio === 'VIAJE') return undefined;
+    const montoNum = montoCompraEstimado.trim() !== '' ? Number(montoCompraEstimado) : undefined;
+    return {
+      tipoServicio,
+      detalleEncargo: detalleEncargo.trim() || undefined,
+      destinatarioNombre: tipoServicio === 'ENVIO' ? destinatarioNombre.trim() || undefined : undefined,
+      destinatarioTelefono: tipoServicio === 'ENVIO' ? destinatarioTelefono.trim() || undefined : undefined,
+      montoCompraEstimado:
+        tipoServicio === 'MANDADO' && montoNum !== undefined && Number.isFinite(montoNum) && montoNum >= 0
+          ? montoNum
+          : undefined,
     };
   };
 
@@ -1451,7 +1487,8 @@ export default function ClienteApp() {
         destinoCoords?.lon,
         paradasPayload.length > 0 ? paradasPayload : undefined,
         user?.cliente?.id,
-        metodoPago
+        metodoPago,
+        buildExtrasCalculo()
       );
 
       if (res.success && res.data) {
@@ -1629,6 +1666,15 @@ export default function ClienteApp() {
       toast.error('Ingresá el origen y el destino del viaje');
       return;
     }
+
+    if (tipoServicio !== 'VIAJE' && !detalleEncargo.trim()) {
+      toast.error(
+        tipoServicio === 'ENVIO'
+          ? 'Contanos qué paquete o encomienda querés enviar para que el coordinador pueda cotizarlo.'
+          : 'Contanos qué tiene que comprar o retirar el chofer para que el coordinador pueda cotizarlo.'
+      );
+      return;
+    }
     
     const metodoActual = metodoPagoParam || metodoPago;
     // Con soloImporte se mantiene la pantalla de confirmación y solo cambia el precio
@@ -1650,7 +1696,8 @@ export default function ClienteApp() {
         destinoCoords?.lon,
         paradasPayload.length > 0 ? paradasPayload : undefined,
         user?.cliente?.id,
-        metodoActual
+        metodoActual,
+        buildExtrasCalculo()
       );
 
       // Si el usuario cambió de método de nuevo, ignorar la respuesta vieja
@@ -1693,6 +1740,7 @@ export default function ClienteApp() {
   useEffect(() => {
     if (estadoViaje !== 'IDLE' || !estadoAgencia.abierta) return;
     if (!isOrigenSelected || !origenCoords || !isDestinoSelected || !destinoCoords) return;
+    if (tipoServicio !== 'VIAJE' && !detalleEncargo.trim()) return;
 
     const timer = setTimeout(() => {
       calcularPrecio();
@@ -1700,7 +1748,7 @@ export default function ClienteApp() {
 
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOrigenSelected, origenCoords, isDestinoSelected, destinoCoords, paradas, estadoViaje, estadoAgencia.abierta]);
+  }, [isOrigenSelected, origenCoords, isDestinoSelected, destinoCoords, paradas, estadoViaje, estadoAgencia.abierta, tipoServicio]);
 
   const pedirAuto = async () => {
     if (!origen || !destino || !presupuesto) return;
@@ -1717,7 +1765,13 @@ export default function ClienteApp() {
         typeof presupuesto.precio !== 'number' ||
         presupuesto.precio <= 0)
     ) {
-      toast.error('Aguardá a que el coordinador confirme el precio de tu viaje de larga distancia.');
+      const etiqueta =
+        presupuesto.tipoServicio === 'ENVIO'
+          ? 'tu envío'
+          : presupuesto.tipoServicio === 'MANDADO'
+          ? 'tu mandado'
+          : 'tu viaje de larga distancia';
+      toast.error(`Aguardá a que el coordinador confirme el precio de ${etiqueta}.`);
       return;
     }
 
@@ -1735,6 +1789,8 @@ export default function ClienteApp() {
           completada: false
         }));
 
+      const tipoServicioPedido: TipoServicio = presupuesto.tipoServicio || tipoServicio;
+      const montoCompraNum = montoCompraEstimado.trim() !== '' ? Number(montoCompraEstimado) : undefined;
       const payload = {
         origen,
         destino,
@@ -1746,10 +1802,18 @@ export default function ClienteApp() {
         paradas: paradasPayload.length > 0 ? paradasPayload : undefined,
         metodoPago,
         preferenciaSexoChofer,
-        conMascota,
-        conSillaRuedas,
-        cantidadPasajeros,
+        conMascota: tipoServicioPedido === 'VIAJE' ? conMascota : false,
+        conSillaRuedas: tipoServicioPedido === 'VIAJE' ? conSillaRuedas : false,
+        cantidadPasajeros: tipoServicioPedido === 'VIAJE' ? cantidadPasajeros : 1,
         cotizacionId: presupuesto.cotizacionId || undefined,
+        tipoServicio: tipoServicioPedido,
+        detalleEncargo: tipoServicioPedido !== 'VIAJE' ? (presupuesto.detalleEncargo || detalleEncargo.trim() || undefined) : undefined,
+        destinatarioNombre: tipoServicioPedido === 'ENVIO' ? (presupuesto.destinatarioNombre || destinatarioNombre.trim() || undefined) : undefined,
+        destinatarioTelefono: tipoServicioPedido === 'ENVIO' ? (presupuesto.destinatarioTelefono || destinatarioTelefono.trim() || undefined) : undefined,
+        montoCompraEstimado:
+          tipoServicioPedido === 'MANDADO'
+            ? (presupuesto.montoCompraEstimado ?? (montoCompraNum !== undefined && Number.isFinite(montoCompraNum) ? montoCompraNum : undefined))
+            : undefined,
       };
 
       const res = await clienteService.solicitarViaje(payload);
@@ -1778,6 +1842,10 @@ export default function ClienteApp() {
           toast.success(saludoCumple, { duration: 7500, icon: '🎂' });
         } else if (creados.length > 1) {
           toast.success(`Buscando ${creados.length} vehículos para ${cantidadPasajeros} pasajeros...`, { duration: 5000 });
+        } else if (tipoServicioPedido === 'ENVIO') {
+          toast.success('Buscando móvil para retirar tu envío…');
+        } else if (tipoServicioPedido === 'MANDADO') {
+          toast.success('Buscando móvil para realizar tu mandado…');
         } else {
           toast.success('Buscando el auto más cercano…');
         }
@@ -2038,7 +2106,47 @@ export default function ClienteApp() {
             <>
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-150 dark:border-slate-800 transition-colors">
             <div className="p-4 space-y-3.5">
-              
+              {/* Selector de tipo de servicio: Viaje / Envío / Mandado */}
+              <div className="grid grid-cols-3 gap-1.5 p-1 bg-gray-100 dark:bg-slate-800 rounded-xl">
+                {([
+                  { id: 'VIAJE', label: 'Viaje', icon: Car },
+                  { id: 'ENVIO', label: 'Envío', icon: Package },
+                  { id: 'MANDADO', label: 'Mandado', icon: ShoppingBag },
+                ] as const).map(({ id, label, icon: Icon }) => {
+                  const active = tipoServicio === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        if (tipoServicio !== id) {
+                          setTipoServicio(id);
+                          setPresupuesto(null);
+                        }
+                      }}
+                      className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-extrabold transition-all ${
+                        active
+                          ? 'bg-white dark:bg-slate-900 text-primary-600 dark:text-primary-400 shadow-xs'
+                          : 'text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {tipoServicio !== 'VIAJE' && (
+                <div className="px-3 py-2 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 leading-snug">
+                  {tipoServicio === 'ENVIO' ? (
+                    <span>📦 <strong>Envío de paquete:</strong> indicá dónde retiramos, dónde entregamos y qué enviás. El coordinador te cotiza el importe.</span>
+                  ) : (
+                    <span>🛍️ <strong>Mandado / compra (ej. farmacia):</strong> indicá el comercio, dónde te lo llevamos y qué necesitás. El coordinador te cotiza el servicio.</span>
+                  )}
+                </div>
+              )}
+
               {/* Origen compacto estilo Uber (auto-detectado por GPS) o desplegado si elige Cambiar */}
               {!editandoOrigen && (origen.trim() || detectandoGps) ? (
                 <div className="space-y-1.5">
@@ -2190,7 +2298,13 @@ export default function ClienteApp() {
                         }}
                         onFocus={() => setCampoEnfocado('origen')}
                         onBlur={() => setCampoEnfocado((c) => (c === 'origen' ? null : c))}
-                        placeholder="¿Dónde te buscamos? (Origen)"
+                        placeholder={
+                          tipoServicio === 'ENVIO'
+                            ? '¿Dónde retiramos el paquete? (Origen)'
+                            : tipoServicio === 'MANDADO'
+                            ? '¿En qué comercio o farmacia? (Origen)'
+                            : '¿Dónde te buscamos? (Origen)'
+                        }
                         className="w-full bg-gray-50 dark:bg-slate-800 border-none rounded-xl p-3 pr-9 text-sm focus:ring-2 focus:ring-primary-500 text-gray-900 dark:text-white font-medium placeholder-gray-500 dark:placeholder-slate-400"
                       />
                       <button 
@@ -2343,7 +2457,13 @@ export default function ClienteApp() {
                         setDestinoCoords(null);
                         setPresupuesto(null);
                       }}
-                      placeholder="¿A dónde vas?"
+                      placeholder={
+                        tipoServicio === 'ENVIO'
+                          ? '¿Dónde lo entregamos?'
+                          : tipoServicio === 'MANDADO'
+                          ? '¿Dónde te lo llevamos?'
+                          : '¿A dónde vas?'
+                      }
                       className="w-full bg-gray-100 dark:bg-slate-800 border-none rounded-xl p-3.5 text-base focus:ring-2 focus:ring-primary-500 text-gray-900 dark:text-white font-semibold placeholder-gray-500 dark:placeholder-slate-400"
                     />
                     {campoEnfocado === 'destino' &&
@@ -2387,6 +2507,77 @@ export default function ClienteApp() {
                   </div>
                 )}
               </div>
+
+              {/* Datos del envío o mandado (requeridos para que el coordinador cotice) */}
+              {tipoServicio !== 'VIAJE' && (
+                <div className="pt-2 border-t border-gray-100 dark:border-slate-800 space-y-2.5">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 dark:text-slate-200 mb-1">
+                      {tipoServicio === 'ENVIO'
+                        ? '¿Qué paquete o encomienda enviás? *'
+                        : '¿Qué tiene que comprar o retirar el chofer? *'}
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={detalleEncargo}
+                      onChange={(e) => {
+                        setDetalleEncargo(e.target.value);
+                        setPresupuesto(null);
+                      }}
+                      placeholder={
+                        tipoServicio === 'ENVIO'
+                          ? 'Ej: Caja chica con ropa, llaves, sobre con documentación...'
+                          : 'Ej: Ibuprofeno 600 en Farmacia del Centro (tengo receta), o retirar pedido a nombre de...'
+                      }
+                      className="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-primary-500 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500 resize-none"
+                    />
+                  </div>
+
+                  {tipoServicio === 'ENVIO' ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-300 mb-1">
+                          Quién recibe (opc.)
+                        </label>
+                        <input
+                          type="text"
+                          value={destinatarioNombre}
+                          onChange={(e) => setDestinatarioNombre(e.target.value)}
+                          placeholder="Ej: María Pérez"
+                          className="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs focus:ring-2 focus:ring-primary-500 text-gray-900 dark:text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-300 mb-1">
+                          Tel. destinatario (opc.)
+                        </label>
+                        <input
+                          type="tel"
+                          value={destinatarioTelefono}
+                          onChange={(e) => setDestinatarioTelefono(e.target.value)}
+                          placeholder="Ej: 2346-..."
+                          className="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs focus:ring-2 focus:ring-primary-500 text-gray-900 dark:text-white"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-300 mb-1">
+                        Importe aprox. de la compra ($, opcional)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        inputMode="numeric"
+                        value={montoCompraEstimado}
+                        onChange={(e) => setMontoCompraEstimado(e.target.value)}
+                        placeholder="Ej: 10000 (para que el chofer lleve efectivo si hace falta)"
+                        className="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs focus:ring-2 focus:ring-primary-500 text-gray-900 dark:text-white"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Lugares Frecuentes */}
               {direccionesFrecuentesList.length > 0 && (
@@ -2433,7 +2624,7 @@ export default function ClienteApp() {
                     ) : (
                       <>
                         <Search className="w-4 h-4" />
-                        <span>Ver precio</span>
+                        <span>{tipoServicio !== 'VIAJE' ? 'Solicitar cotización' : 'Ver precio'}</span>
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}
@@ -2645,7 +2836,11 @@ export default function ClienteApp() {
                   </div>
                   <div>
                     <h3 className="font-bold text-gray-900 dark:text-white text-sm">
-                      {presupuesto.requiereCotizacionCoordinador
+                      {presupuesto.tipoServicio === 'ENVIO'
+                        ? '📦 Envío de paquete'
+                        : presupuesto.tipoServicio === 'MANDADO'
+                        ? '🛍️ Mandado / compra'
+                        : presupuesto.requiereCotizacionCoordinador
                         ? 'Viaje de larga distancia'
                         : 'Remís'}
                     </h3>
@@ -2708,18 +2903,39 @@ export default function ClienteApp() {
                 </div>
               </div>
 
-              {/* Aviso de Cotización Manual en curso (>= 20 km) */}
+              {/* Aviso de Cotización Manual en curso (envío / mandado / >= 20 km) */}
               {esperandoCotizacionManual && (
                 <div className="p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl flex items-start gap-3">
                   <div className="animate-spin rounded-full h-4 w-4 border-2 border-amber-600 border-t-transparent shrink-0 mt-0.5" />
                   <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
                     <p className="font-bold">
-                      La central está calculando el precio…
+                      La central está cotizando tu {presupuesto.tipoServicio === 'ENVIO' ? 'envío' : presupuesto.tipoServicio === 'MANDADO' ? 'mandado' : 'viaje'}…
                     </p>
                     <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                      Como el viaje es de 20 km o más, la central confirma el precio. Te avisamos acá apenas esté, para que puedas pedir tu auto.
+                      {presupuesto.tipoServicio === 'ENVIO' || presupuesto.tipoServicio === 'MANDADO'
+                        ? 'El coordinador revisa los detalles del encargo y te confirma el valor del traslado acá mismo en instantes.'
+                        : 'Como el viaje es de 20 km o más, la central confirma el precio. Te avisamos acá apenas esté, para que puedas pedir tu auto.'}
                     </p>
                   </div>
+                </div>
+              )}
+
+              {presupuesto.tipoServicio && presupuesto.tipoServicio !== 'VIAJE' && presupuesto.detalleEncargo && (
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs space-y-1">
+                  <p className="font-bold text-slate-800 dark:text-slate-100">
+                    {presupuesto.tipoServicio === 'ENVIO' ? '📦 Detalle del envío:' : '🛍️ Detalle del mandado:'}
+                  </p>
+                  <p className="text-slate-700 dark:text-slate-300">{presupuesto.detalleEncargo}</p>
+                  {(presupuesto.destinatarioNombre || presupuesto.destinatarioTelefono) && (
+                    <p className="text-slate-500 dark:text-slate-400">
+                      Recibe: {[presupuesto.destinatarioNombre, presupuesto.destinatarioTelefono].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+                  {typeof presupuesto.montoCompraEstimado === 'number' && presupuesto.montoCompraEstimado > 0 && (
+                    <p className="text-amber-700 dark:text-amber-300 font-semibold">
+                      Compra aprox.: ${Number(presupuesto.montoCompraEstimado).toLocaleString('es-AR')}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -2830,21 +3046,25 @@ export default function ClienteApp() {
                 >
                   <SlidersHorizontal className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold text-gray-900 dark:text-white">Opciones del viaje</span>
+                    <span className="block text-sm font-bold text-gray-900 dark:text-white">
+                      {presupuesto.tipoServicio && presupuesto.tipoServicio !== 'VIAJE' ? 'Opciones del pedido' : 'Opciones del viaje'}
+                    </span>
                     <span className="block text-xs text-gray-500 dark:text-slate-400 truncate">
                       {[
-                        `${cantidadPasajeros} ${cantidadPasajeros === 1 ? 'pasajero' : 'pasajeros'}`,
+                        (!presupuesto.tipoServicio || presupuesto.tipoServicio === 'VIAJE')
+                          ? `${cantidadPasajeros} ${cantidadPasajeros === 1 ? 'pasajero' : 'pasajeros'}`
+                          : null,
                         preferenciaSexoChofer === 'FEMENINO'
                           ? 'Chofer mujer'
                           : preferenciaSexoChofer === 'MASCULINO'
                           ? 'Chofer hombre'
                           : null,
-                        conMascota ? 'Con mascota' : null,
-                        conSillaRuedas ? 'Silla de ruedas' : null,
+                        (!presupuesto.tipoServicio || presupuesto.tipoServicio === 'VIAJE') && conMascota ? 'Con mascota' : null,
+                        (!presupuesto.tipoServicio || presupuesto.tipoServicio === 'VIAJE') && conSillaRuedas ? 'Silla de ruedas' : null,
                         observaciones.trim() ? 'Con indicaciones' : null,
                       ]
                         .filter(Boolean)
-                        .join(' · ')}
+                        .join(' · ') || 'Sin opciones adicionales'}
                     </span>
                   </span>
                   <span className="text-xs font-bold text-primary-600 dark:text-primary-400 shrink-0">
@@ -2856,7 +3076,8 @@ export default function ClienteApp() {
                 </button>
                 {opcionesAbiertas && (
                   <div className="px-3 pb-3 pt-1 space-y-3 border-t border-gray-100 dark:border-slate-800 animate-fade-in">
-                  {/* CANTIDAD DE PASAJEROS (1-4: 1 auto, 5-8: 2 autos, 9-12: 3 autos máx.) */}
+                  {/* CANTIDAD DE PASAJEROS (solo para viajes de pasajeros) */}
+                  {(!presupuesto.tipoServicio || presupuesto.tipoServicio === 'VIAJE') && (
                   <div className="space-y-2 pb-1">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider flex items-center gap-1.5">
@@ -2924,6 +3145,7 @@ export default function ClienteApp() {
                       </p>
                     )}
                   </div>
+                  )}
 
                   {/* Preferencia de Chofer (por viaje, pre-cargada del perfil) */}
                   <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-slate-800">
@@ -3009,7 +3231,8 @@ export default function ClienteApp() {
                     })()}
                   </div>
 
-                  {/* Avisos especiales: Mascota y Silla de ruedas */}
+                  {/* Avisos especiales: Mascota y Silla de ruedas (solo viajes de pasajeros) */}
+                  {(!presupuesto.tipoServicio || presupuesto.tipoServicio === 'VIAJE') && (
                   <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-slate-800">
                     <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider block">
                       ¿Necesitás avisar algo especial?
@@ -3078,6 +3301,7 @@ export default function ClienteApp() {
                       return null;
                     })()}
                   </div>
+                  )}
 
                   {/* Indicaciones opcionales para el chofer */}
                   <div className="pt-1">
@@ -3129,7 +3353,11 @@ export default function ClienteApp() {
                     <>
                       <Car className="w-4 h-4" />
                       <span>
-                        {cantidadVehiculosNecesarios > 1
+                        {presupuesto.tipoServicio === 'ENVIO'
+                          ? 'Confirmar envío'
+                          : presupuesto.tipoServicio === 'MANDADO'
+                          ? 'Confirmar mandado'
+                          : cantidadVehiculosNecesarios > 1
                           ? `Pedir ${cantidadVehiculosNecesarios} autos`
                           : 'Pedir remís'}
                       </span>
@@ -3222,8 +3450,18 @@ export default function ClienteApp() {
                   : 'Buscando tu remís…'}
               </h3>
               <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">Tu pedido ya llegó a la central</p>
-              {(activeViaje?.conMascota || activeViaje?.conSillaRuedas) && (
+              {(activeViaje?.tipoServicio === 'ENVIO' || activeViaje?.tipoServicio === 'MANDADO' || activeViaje?.conMascota || activeViaje?.conSillaRuedas) && (
                 <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2">
+                  {activeViaje?.tipoServicio === 'ENVIO' && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                      📦 Envío de paquete
+                    </span>
+                  )}
+                  {activeViaje?.tipoServicio === 'MANDADO' && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-800">
+                      🛍️ Mandado
+                    </span>
+                  )}
                   {activeViaje?.conMascota && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
                       🐾 Con mascota

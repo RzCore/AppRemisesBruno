@@ -1806,7 +1806,14 @@ export const clienteService = {
     longitudDestino?: number,
     paradas?: Array<{ direccion: string; lat?: number; lon?: number }>,
     clienteId?: string,
-    metodoPago?: string
+    metodoPago?: string,
+    extras?: {
+      tipoServicio?: 'VIAJE' | 'ENVIO' | 'MANDADO';
+      detalleEncargo?: string;
+      destinatarioNombre?: string;
+      destinatarioTelefono?: string;
+      montoCompraEstimado?: number;
+    }
   ): Promise<ApiResponse<CalculoPrecioData & { esTarifaDiferenciada?: boolean }>> => {
     try {
       const response = await api.post('/cliente/viajes/calcular-precio', {
@@ -1818,7 +1825,8 @@ export const clienteService = {
         longitudDestino,
         paradas,
         clienteId,
-        metodoPago
+        metodoPago,
+        ...(extras || {}),
       });
       return handleApiResponse<CalculoPrecioData & { esTarifaDiferenciada?: boolean }>(response);
     } catch (error: any) {

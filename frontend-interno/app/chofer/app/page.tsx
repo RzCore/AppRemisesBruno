@@ -2219,8 +2219,18 @@ export default function ChoferApp() {
                       {viajeActual.metodoPago === 'CUENTA_CORRIENTE' ? 'Cuenta Corriente (No cobrar)' : viajeActual.metodoPago === 'TRANSFERENCIA' ? 'Transferencia' : 'Efectivo'}
                       {viajeActual.pagaCon ? ` (Paga c/ $${Number(viajeActual.pagaCon).toLocaleString('es-AR')})` : ''}
                     </p>
-                    {((viajeActual.cantidadPasajeros && viajeActual.cantidadPasajeros > 1) || viajeActual.conMascota || viajeActual.conSillaRuedas) && (
+                    {((viajeActual.tipoServicio && viajeActual.tipoServicio !== 'VIAJE') || (viajeActual.cantidadPasajeros && viajeActual.cantidadPasajeros > 1) || viajeActual.conMascota || viajeActual.conSillaRuedas) && (
                       <div className="flex flex-wrap gap-1 mt-1">
+                        {viajeActual.tipoServicio === 'ENVIO' && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 border border-orange-300 dark:border-orange-800">
+                            📦 Envío de paquete
+                          </span>
+                        )}
+                        {viajeActual.tipoServicio === 'MANDADO' && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-fuchsia-100 dark:bg-fuchsia-950/60 text-fuchsia-800 dark:text-fuchsia-300 border border-fuchsia-300 dark:border-fuchsia-800">
+                            🛍️ Mandado / compra
+                          </span>
+                        )}
                         {viajeActual.cantidadPasajeros && viajeActual.cantidadPasajeros > 1 && (
                           <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-800">
                             👥 {viajeActual.cantidadPasajeros} pas.
@@ -2256,6 +2266,47 @@ export default function ChoferApp() {
                   )}
                 </div>
               </div>
+
+              {/* Detalle de Envío o Mandado siempre visible para el chofer */}
+              {viajeActual.tipoServicio && viajeActual.tipoServicio !== 'VIAJE' && (
+                <div
+                  className={`rounded-xl p-2.5 border text-xs space-y-1 ${
+                    viajeActual.tipoServicio === 'ENVIO'
+                      ? 'bg-orange-50/90 dark:bg-orange-950/30 border-orange-200 dark:border-orange-800/60 text-orange-950 dark:text-orange-100'
+                      : 'bg-fuchsia-50/90 dark:bg-fuchsia-950/30 border-fuchsia-200 dark:border-fuchsia-800/60 text-fuchsia-950 dark:text-fuchsia-100'
+                  }`}
+                >
+                  <p className="font-black text-[11px] uppercase tracking-wide">
+                    {viajeActual.tipoServicio === 'ENVIO' ? '📦 Qué hay que llevar:' : '🛍️ Qué hay que comprar / retirar:'}
+                  </p>
+                  {viajeActual.detalleEncargo && (
+                    <p className="font-semibold text-gray-900 dark:text-white leading-snug">
+                      {viajeActual.detalleEncargo}
+                    </p>
+                  )}
+                  {(viajeActual.destinatarioNombre || viajeActual.destinatarioTelefono) && (
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] pt-0.5">
+                      <span>
+                        <strong>Recibe:</strong> {viajeActual.destinatarioNombre || 'Destinatario'}
+                      </span>
+                      {viajeActual.destinatarioTelefono && (
+                        <a
+                          href={`tel:${viajeActual.destinatarioTelefono}`}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold"
+                        >
+                          <Phone className="w-3 h-3" />
+                          {viajeActual.destinatarioTelefono}
+                        </a>
+                      )}
+                    </div>
+                  )}
+                  {typeof viajeActual.montoCompraEstimado === 'number' && viajeActual.montoCompraEstimado > 0 && (
+                    <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                      💵 Compra aprox.: ${Number(viajeActual.montoCompraEstimado).toLocaleString('es-AR')}
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Direcciones compactas en 1 línea cada una (cuando está reducido) */}
               {!viajeExpandido && (
