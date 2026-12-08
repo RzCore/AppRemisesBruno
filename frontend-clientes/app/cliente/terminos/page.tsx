@@ -133,7 +133,15 @@ export default function TerminosPage() {
 
         <Seccion id="cuenta" titulo="3. Tu cuenta">
           <ul className="list-disc pl-5 space-y-1">
-            <li>Ingresás con tu DNI y un PIN personal. El PIN es secreto: no lo compartas con nadie.</li>
+            <li>
+              Ingresás con tu DNI y un PIN personal (y, si querés, podés activar el ingreso con la huella o biometría
+              de tu celular). El PIN es secreto: no lo compartas con nadie.
+            </li>
+            <li>
+              Al registrarte por primera vez te pedimos escanear el <strong>código de barras que trae el DNI</strong>{' '}
+              (en el frente de la tarjeta) para validar que los datos sean reales y evitar cuentas falsas. Si no podés
+              escanearlo, el coordinador de turno puede darte de alta en la central.
+            </li>
             <li>Los datos que cargás (nombre, celular, correo, domicilio) tienen que ser verdaderos y estar actualizados.</li>
             <li>Sos responsable de los pedidos que se hagan desde tu cuenta.</li>
             <li>
@@ -230,6 +238,12 @@ export default function TerminosPage() {
         </Seccion>
 
         <Seccion id="datos" titulo="9. Datos personales">
+          <p>
+            <strong>Escaneo del DNI (sin guardado de imágenes):</strong> el escaneo o foto del código de barras que trae
+            el DNI se procesa únicamente en tu propio celular para leer tu nombre, apellido, DNI y fecha de nacimiento
+            al momento de crear la cuenta. <strong>No guardamos ni enviamos ninguna foto o imagen de tu DNI</strong>, ni
+            tampoco almacenamos el número de trámite.
+          </p>
           <p>
             Usamos tus datos (DNI, nombre, celular, correo, domicilios, ubicación y viajes) solo para prestarte el
             servicio, coordinar los viajes con los choferes, cobrar, recuperar tu PIN y atender reclamos. No los vendemos

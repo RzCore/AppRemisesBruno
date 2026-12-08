@@ -6,6 +6,7 @@ import { prisma } from '../lib/prisma';
 import { sendClientePinResetCode } from '../lib/mailer';
 import { AuthenticatedRequest } from '../types';
 import { invalidateAuthUserCache } from '../middleware/auth';
+import { parsearCodigoDni } from '../lib/dniBarcodeParser';
 
 // ==============================================================================
 // ACCESO DE PASAJEROS A LA APP (DNI + PIN, recuperación de PIN por correo)
@@ -198,11 +199,14 @@ export const clienteAccesoController = {
         });
       }
 
-      const conPin = await tienePinPropio(cliente.user.passwordHash, dni);
+      const [conPin, cantHuellas] = await Promise.all([
+        tienePinPropio(cliente.user.passwordHash, dni),
+        prisma.webAuthnCredencial.count({ where: { userId: cliente.userId } }),
+      ]);
       return res.json({
         success: true,
         // Sin el nombre: este endpoint es público y no debe revelar de quién es un DNI
-        data: { estado: conPin ? 'CON_PIN' : 'SIN_PIN' },
+        data: { estado: conPin ? 'CON_PIN' : 'SIN_PIN', tieneHuella: cantHuellas > 0 },
       });
     } catch (error) {
       console.error('Error en estado de cliente:', error);
@@ -261,20 +265,34 @@ export const clienteAccesoController = {
     }
   },
 
-  /** POST /api/auth/cliente/registro  { dni, nombre, apellido, telefono, email, pin, direccion? } */
+  /** POST /api/auth/cliente/registro  { dni, codigoDni, telefono, email, pin, direccion? } */
   async registro(req: Request, res: Response) {
     try {
-      const dni = limpiarDni(req.body?.dni);
-      const nombre = String(req.body?.nombre ?? '').trim();
-      const apellido = String(req.body?.apellido ?? '').trim();
+      const dniIngresado = limpiarDni(req.body?.dni);
+      const parsedDni = parsearCodigoDni(req.body?.codigoDni);
+      if (!parsedDni) {
+        return res.status(400).json({
+          success: false,
+          code: 'DNI_BARCODE_INVALIDO',
+          error: 'Escaneá el código de barras que trae el frente de tu DNI para validar tu cuenta.',
+        });
+      }
+      if (dniIngresado && parsedDni.dni !== dniIngresado) {
+        return res.status(400).json({
+          success: false,
+          code: 'DNI_NO_COINCIDE',
+          error: 'El código de barras escaneado corresponde a otro DNI. Verificá que sea tu documento.',
+        });
+      }
+
+      const dni = parsedDni.dni;
+      const nombre = parsedDni.nombre;
+      const apellido = parsedDni.apellido;
       const telefono = String(req.body?.telefono ?? '').replace(/\D/g, '');
       const email = normalizarEmail(req.body?.email);
       const pin = limpiarPin(req.body?.pin);
       const direccion = String(req.body?.direccion ?? '').trim();
 
-      if (!/^\d{7,8}$/.test(dni)) return res.status(400).json({ success: false, error: 'El DNI debe tener 7 u 8 números' });
-      if (nombre.length < 2 || !SOLO_LETRAS_REGEX.test(nombre)) return res.status(400).json({ success: false, error: 'Ingresá tu nombre (solo letras)' });
-      if (apellido.length < 2 || !SOLO_LETRAS_REGEX.test(apellido)) return res.status(400).json({ success: false, error: 'Ingresá tu apellido (solo letras)' });
       if (!/^\d{8,15}$/.test(telefono)) return res.status(400).json({ success: false, error: 'Ingresá un celular válido (al menos 8 números)' });
       if (!EMAIL_REGEX.test(email) || esEmailAutogeneradoCliente(email)) return res.status(400).json({ success: false, error: 'Ingresá un correo válido' });
       const errorPin = validarPinNuevo(pin);
@@ -308,7 +326,8 @@ export const clienteAccesoController = {
             telefono,
             email,
             direccion: direccion || 'Chivilcoy, Buenos Aires',
-            fechaNacimiento: new Date('1990-01-01'),
+            fechaNacimiento: parsedDni.fechaNacimiento,
+            genero: parsedDni.genero,
             userId: user.id,
             remiseriaId: remiseria?.id || null,
           },

@@ -9,7 +9,9 @@ import ThemeToggle from '@/components/ThemeToggle';
 import InstallAppButton from '@/components/InstallAppButton';
 import { TELEFONOS_FIJOS, WHATSAPP_REMISERIA } from '@/lib/constants/telefonos';
 import { toast } from 'react-hot-toast';
-import { ArrowRight, ArrowLeft, Sparkles, Mail, RotateCcw, MessageCircle, Phone, Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Sparkles, Mail, RotateCcw, MessageCircle, Phone, Eye, EyeOff, CheckCircle2, Fingerprint } from 'lucide-react';
+import DniBarcodeScanner from '@/components/DniBarcodeScanner';
+import type { DniEscaneado } from '@/lib/dniBarcodeParser';
 
 const soloNumeros = (val: string) => val.replace(/\D/g, '');
 const soloLetras = (val: string) =>
@@ -237,6 +239,8 @@ export default function ClienteLoginPage() {
 
   const [dni, setDni] = useState('');
   const [nombreCuenta, setNombreCuenta] = useState('');
+  const [tieneHuella, setTieneHuella] = useState(false);
+  const [soportaHuella, setSoportaHuella] = useState(false);
   const [pin, setPin] = useState('');
 
   // PIN nuevo (registro, activación o recuperación)
@@ -248,6 +252,7 @@ export default function ClienteLoginPage() {
   const [email2, setEmail2] = useState('');
 
   // Registro
+  const [codigoDni, setCodigoDni] = useState('');
   const [nombre, setNombre] = useState('');
   const [apellido, setApellido] = useState('');
   const [telefono, setTelefono] = useState('');
@@ -267,6 +272,12 @@ export default function ClienteLoginPage() {
   useEffect(() => {
     if (user && user.rol === 'CLIENTE') router.replace('/cliente/app');
   }, [user, router]);
+
+  useEffect(() => {
+    import('@simplewebauthn/browser')
+      .then((m) => setSoportaHuella(m.browserSupportsWebAuthn()))
+      .catch(() => setSoportaHuella(false));
+  }, []);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -339,12 +350,16 @@ export default function ClienteLoginPage() {
       }
       const estado = res.data?.estado;
       setNombreCuenta(res.data?.nombre || '');
+      setTieneHuella(Boolean(res.data?.tieneHuella));
       setPin('');
       limpiarPinesNuevos();
       setMostrarAyuda(false);
       if (estado === 'CON_PIN') setPaso('PIN');
       else if (estado === 'SIN_PIN') setPaso('ACTIVAR');
       else {
+        setCodigoDni('');
+        setNombre('');
+        setApellido('');
         setRegistroPaso(1);
         setPaso('REGISTRO');
       }
@@ -378,6 +393,29 @@ export default function ClienteLoginPage() {
     }
   };
 
+  const handleHuellaLogin = async () => {
+    if (loading) return;
+    setLoading(true);
+    try {
+      const optRes = await clienteAuthService.webauthnLoginOpciones(dni);
+      if (!optRes.success || !optRes.data) {
+        toast.error(optRes.message || 'No se pudo iniciar el ingreso con huella');
+        return;
+      }
+      const { startAuthentication } = await import('@simplewebauthn/browser');
+      const assertion = await startAuthentication({ optionsJSON: optRes.data });
+      const verRes = await clienteAuthService.webauthnLoginVerificar(dni, assertion);
+      if (ingresar(verRes, '¡Bienvenido!')) return;
+      toast.error(verRes.message || 'No pudimos verificar tu huella');
+    } catch (err: any) {
+      if (err?.name !== 'NotAllowedError') {
+        toast.error('No se pudo leer la huella. Podés ingresar con tu PIN.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // ---------------------------------------------------------------------------
   // Paso 2b: cuenta existente sin PIN → correo + PIN
   // ---------------------------------------------------------------------------
@@ -399,9 +437,15 @@ export default function ClienteLoginPage() {
   // ---------------------------------------------------------------------------
   // Paso 2c: registro de DNI nuevo
   // ---------------------------------------------------------------------------
+  const handleDniEscaneado = (datos: DniEscaneado) => {
+    setCodigoDni(datos.raw);
+    setNombre(datos.nombre);
+    setApellido(datos.apellido);
+    toast.success(`DNI verificado: ${datos.nombre} ${datos.apellido}`);
+  };
+
   const validarDatosRegistro = (): boolean => {
-    if (soloLetras(nombre).trim().length < 2) return void toast.error('Ingresá tu nombre'), false;
-    if (soloLetras(apellido).trim().length < 2) return void toast.error('Ingresá tu apellido'), false;
+    if (!codigoDni) return void toast.error('Primero escaneá el código de barras que trae tu DNI'), false;
     if (telefono.length < 8) return void toast.error('Ingresá tu celular con código de área (ej: 2346551234)'), false;
     return true;
   };
@@ -413,8 +457,6 @@ export default function ClienteLoginPage() {
 
   const handleRegistro = async (e: React.FormEvent) => {
     e.preventDefault();
-    const nom = soloLetras(nombre).trim();
-    const ape = soloLetras(apellido).trim();
     if (!validarDatosRegistro()) return void setRegistroPaso(1);
     if (!validarEmails() || !validarPinesNuevos()) return;
     if (!aceptaTerminos) return void toast.error('Para continuar tenés que aceptar los Términos y Condiciones');
@@ -423,8 +465,9 @@ export default function ClienteLoginPage() {
     try {
       const res = await clienteAuthService.registro({
         dni,
-        nombre: nom,
-        apellido: ape,
+        codigoDni,
+        nombre: nombre.trim(),
+        apellido: apellido.trim(),
         telefono,
         email: email.toLowerCase(),
         pin: pinNuevo,
@@ -559,6 +602,18 @@ export default function ClienteLoginPage() {
               </BotonPrincipal>
             </form>
 
+            {tieneHuella && soportaHuella && (
+              <button
+                type="button"
+                onClick={handleHuellaLogin}
+                disabled={loading}
+                className="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600/20 dark:hover:bg-emerald-600/30 text-white dark:text-emerald-300 border border-slate-800 dark:border-emerald-700/50 font-bold text-sm rounded-2xl transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <Fingerprint className="w-5 h-5" />
+                <span>Ingresar con huella</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={pedirCodigo}
@@ -615,68 +670,73 @@ export default function ClienteLoginPage() {
               </p>
             </div>
             {registroPaso === 1 ? (
-            <form onSubmit={handleRegistroDatos} className="space-y-3 animate-fade-in">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <Etiqueta>Nombre *</Etiqueta>
-                  <input
-                    type="text"
-                    autoFocus
-                    required
-                    maxLength={50}
-                    value={nombre}
-                    onChange={(e) => setNombre(soloLetras(e.target.value))}
-                    autoComplete="given-name"
-                    placeholder="Ej: Juan"
-                    className={inputBase}
-                  />
+              !codigoDni ? (
+                <div className="space-y-3 animate-fade-in">
+                  <DniBarcodeScanner expectedDni={dni} onSuccess={handleDniEscaneado} />
+                  <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 leading-relaxed pt-1">
+                    ¿No tenés DNI tarjeta o no podés escanearlo? Comunicate con la central para que el coordinador de turno te dé de alta.
+                  </p>
                 </div>
-                <div>
-                  <Etiqueta>Apellido *</Etiqueta>
-                  <input
-                    type="text"
-                    required
-                    maxLength={50}
-                    value={apellido}
-                    onChange={(e) => setApellido(soloLetras(e.target.value))}
-                    autoComplete="family-name"
-                    placeholder="Ej: Pérez"
-                    className={inputBase}
-                  />
-                </div>
-              </div>
-              <div>
-                <Etiqueta>Celular *</Etiqueta>
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={15}
-                  required
-                  value={telefono}
-                  onChange={(e) => setTelefono(soloNumeros(e.target.value).slice(0, 15))}
-                  autoComplete="tel-national"
-                  placeholder="Ej: 2346551234"
-                  className={`${inputBase} font-bold`}
-                />
-              </div>
-              <div>
-                <Etiqueta>Domicilio (opcional)</Etiqueta>
-                <input
-                  type="text"
-                  maxLength={150}
-                  autoComplete="street-address"
-                  value={direccion}
-                  onChange={(e) => setDireccion(e.target.value)}
-                  placeholder="Ej: Av. Soárez 150, Chivilcoy"
-                  className={inputBase}
-                />
-              </div>
-              <BotonPrincipal loading={false}>
-                <span>Continuar</span>
-                <ArrowRight className="w-4 h-4" />
-              </BotonPrincipal>
-            </form>
+              ) : (
+                <form onSubmit={handleRegistroDatos} className="space-y-3 animate-fade-in">
+                  <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 uppercase">
+                          DNI verificado
+                        </p>
+                        <p className="text-sm font-black text-slate-900 dark:text-white truncate">
+                          {nombre} {apellido}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCodigoDni('');
+                        setNombre('');
+                        setApellido('');
+                      }}
+                      className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline shrink-0"
+                    >
+                      Re-escanear
+                    </button>
+                  </div>
+                  <div>
+                    <Etiqueta>Celular *</Etiqueta>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={15}
+                      autoFocus
+                      required
+                      value={telefono}
+                      onChange={(e) => setTelefono(soloNumeros(e.target.value).slice(0, 15))}
+                      autoComplete="tel-national"
+                      placeholder="Ej: 2346551234"
+                      className={`${inputBase} font-bold`}
+                    />
+                  </div>
+                  <div>
+                    <Etiqueta>Domicilio (opcional)</Etiqueta>
+                    <input
+                      type="text"
+                      maxLength={150}
+                      autoComplete="street-address"
+                      value={direccion}
+                      onChange={(e) => setDireccion(e.target.value)}
+                      placeholder="Ej: Av. Soárez 150, Chivilcoy"
+                      className={inputBase}
+                    />
+                  </div>
+                  <BotonPrincipal loading={false}>
+                    <span>Continuar</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </BotonPrincipal>
+                </form>
+              )
             ) : (
             <form onSubmit={handleRegistro} className="space-y-3 animate-fade-in">
               <CamposEmail email={email} setEmail={setEmail} email2={email2} setEmail2={setEmail2} />

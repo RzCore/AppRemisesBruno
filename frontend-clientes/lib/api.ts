@@ -1242,7 +1242,16 @@ function crearMetodosAccesoCliente() {
   return {
     estadoCuenta: (dni: string) => llamar('/auth/cliente/estado', { dni }, 'No pudimos consultar tu DNI'),
     loginCliente: (dni: string, pin: string) => llamar('/auth/cliente/login', { dni, pin }, 'Error al ingresar'),
-    registro: (data: { dni: string; nombre: string; apellido: string; telefono: string; email: string; pin: string; direccion?: string }) =>
+    registro: (data: {
+      dni: string;
+      codigoDni: string;
+      nombre?: string;
+      apellido?: string;
+      telefono: string;
+      email: string;
+      pin: string;
+      direccion?: string;
+    }) =>
       llamar('/auth/cliente/registro', { ...data, aceptaTerminos: true, versionTerminos: VERSION_TERMINOS }, 'Error al crear la cuenta'),
     activarCuenta: (dni: string, email: string, pin: string) =>
       llamar(
@@ -1253,6 +1262,30 @@ function crearMetodosAccesoCliente() {
     recuperarPin: (dni: string) => llamar('/auth/cliente/recuperar-pin', { dni }, 'No pudimos enviar el código'),
     restablecerPin: (dni: string, codigo: string, pin: string) =>
       llamar('/auth/cliente/restablecer-pin', { dni, codigo, pin }, 'No pudimos crear el PIN nuevo'),
+    webauthnEstado: async (): Promise<ApiResponse<any>> => {
+      try {
+        const response = await api.get('/auth/cliente/webauthn/estado');
+        return handleApiResponse<any>(response);
+      } catch (error: any) {
+        return { success: false, message: error.response?.data?.error || 'Error al consultar biometría' };
+      }
+    },
+    webauthnRegistroOpciones: () =>
+      llamar('/auth/cliente/webauthn/registro/opciones', {}, 'No se pudo iniciar el registro de huella'),
+    webauthnRegistroVerificar: (response: unknown, nombreDispositivo?: string) =>
+      llamar('/auth/cliente/webauthn/registro/verificar', { response, nombreDispositivo }, 'No se pudo activar la huella'),
+    webauthnEliminar: async (id: string): Promise<ApiResponse<any>> => {
+      try {
+        const response = await api.delete(`/auth/cliente/webauthn/${id}`);
+        return handleApiResponse<any>(response);
+      } catch (error: any) {
+        return { success: false, message: error.response?.data?.error || 'Error al quitar dispositivo' };
+      }
+    },
+    webauthnLoginOpciones: (dni: string) =>
+      llamar('/auth/cliente/webauthn/login/opciones', { dni }, 'No se pudo iniciar el ingreso con huella'),
+    webauthnLoginVerificar: (dni: string, response: unknown) =>
+      llamar('/auth/cliente/webauthn/login/verificar', { dni, response }, 'No pudimos verificar tu huella'),
   };
 }
 

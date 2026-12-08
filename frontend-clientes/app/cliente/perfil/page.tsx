@@ -6,7 +6,7 @@ import { useAppTracking } from '@/hooks/useAppTracking';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import ThemeToggle from '@/components/ThemeToggle';
-import { clienteService, coordinadorDashboardService } from '@/lib/api';
+import { clienteService, clienteAuthService, coordinadorDashboardService } from '@/lib/api';
 import { DireccionFrecuente } from '@/types';
 import {
   User,
@@ -41,6 +41,7 @@ import {
   ChevronRight,
   LogOut,
   MessageSquare,
+  Fingerprint,
 } from 'lucide-react';
 import ReportarProblema from '@/components/ReportarProblema';
 import Link from 'next/link';
@@ -146,6 +147,11 @@ export default function ClientePerfilPage() {
   const [mostrarPin, setMostrarPin] = useState(false);
   const [guardandoPin, setGuardandoPin] = useState(false);
 
+  // Huella / biometría WebAuthn
+  const [soportaHuella, setSoportaHuella] = useState(false);
+  const [credencialesHuella, setCredencialesHuella] = useState<Array<{ id: string; nombreDispositivo?: string; createdAt: string }>>([]);
+  const [cargandoHuella, setCargandoHuella] = useState(false);
+
   // Preferencia de sexo de chofer
   const [preferenciaSexoChofer, setPreferenciaSexoChofer] = useState<'INDISTINTO' | 'FEMENINO' | 'MASCULINO'>('INDISTINTO');
   const [guardandoPreferenciaSexo, setGuardandoPreferenciaSexo] = useState(false);
@@ -228,6 +234,19 @@ export default function ClientePerfilPage() {
           setTienePinPersonalizado(res.data.tienePinPersonalizado);
         }
       }).catch(() => {});
+
+      import('@simplewebauthn/browser')
+        .then((m) => {
+          if (m.browserSupportsWebAuthn()) {
+            setSoportaHuella(true);
+            clienteAuthService.webauthnEstado().then((res) => {
+              if (res.success && res.data?.credenciales) {
+                setCredencialesHuella(res.data.credenciales);
+              }
+            });
+          }
+        })
+        .catch(() => setSoportaHuella(false));
     }
   }, [user, reset]);
 
@@ -454,6 +473,56 @@ export default function ClientePerfilPage() {
       toast.error('Error de conexión al guardar el PIN');
     } finally {
       setGuardandoPin(false);
+    }
+  };
+
+  const handleActivarHuella = async () => {
+    setCargandoHuella(true);
+    try {
+      const optRes = await clienteAuthService.webauthnRegistroOpciones();
+      if (!optRes.success || !optRes.data) {
+        toast.error(optRes.message || 'No se pudo iniciar la configuración de huella');
+        return;
+      }
+      const { startRegistration } = await import('@simplewebauthn/browser');
+      const attResp = await startRegistration({ optionsJSON: optRes.data });
+      const nombreDispositivo =
+        typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
+          ? 'Celular Android'
+          : /iPhone|iPad/i.test(navigator.userAgent)
+          ? 'iPhone / iPad'
+          : 'Este dispositivo';
+      const verRes = await clienteAuthService.webauthnRegistroVerificar(attResp, nombreDispositivo);
+      if (verRes.success) {
+        toast.success('¡Ingreso con huella activado!');
+        const estado = await clienteAuthService.webauthnEstado();
+        if (estado.success && estado.data?.credenciales) {
+          setCredencialesHuella(estado.data.credenciales);
+        }
+      } else {
+        toast.error(verRes.message || 'No se pudo activar la huella');
+      }
+    } catch (err: any) {
+      if (err?.name !== 'NotAllowedError') {
+        toast.error('Tu dispositivo no pudo registrar la huella');
+      }
+    } finally {
+      setCargandoHuella(false);
+    }
+  };
+
+  const handleQuitarHuella = async (id: string) => {
+    setCargandoHuella(true);
+    try {
+      const res = await clienteAuthService.webauthnEliminar(id);
+      if (res.success) {
+        setCredencialesHuella((prev) => prev.filter((c) => c.id !== id));
+        toast.success('Huella desactivada en ese dispositivo');
+      } else {
+        toast.error(res.message || 'No se pudo desactivar');
+      }
+    } finally {
+      setCargandoHuella(false);
     }
   };
 
@@ -1012,6 +1081,56 @@ export default function ClientePerfilPage() {
               </button>
             </div>
           </form>
+
+          {soportaHuella && (
+            <div className="pt-4 border-t border-gray-100 dark:border-slate-800 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400">
+                    <Fingerprint className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-white">Ingreso con huella</h3>
+                    <p className="text-xs text-gray-500 dark:text-slate-400">
+                      Usá la huella o biometría de tu celular además del PIN
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleActivarHuella}
+                  disabled={cargandoHuella}
+                  className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition-colors disabled:opacity-50 shrink-0 flex items-center gap-1.5"
+                >
+                  <Fingerprint className="w-3.5 h-3.5" />
+                  <span>{cargandoHuella ? 'Activando...' : 'Activar en este celular'}</span>
+                </button>
+              </div>
+
+              {credencialesHuella.length > 0 && (
+                <div className="space-y-1.5">
+                  {credencialesHuella.map((c) => (
+                    <div
+                      key={c.id}
+                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs"
+                    >
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                        {c.nombreDispositivo || 'Dispositivo registrado'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleQuitarHuella(c.id)}
+                        disabled={cargandoHuella}
+                        className="text-red-600 dark:text-red-400 font-bold hover:underline"
+                      >
+                        Quitar
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* TARJETA 2: DIRECCIONES FRECUENTES / FAVORITAS (3 O MÁS) */}

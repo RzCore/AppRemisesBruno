@@ -12,6 +12,7 @@ import {
   loginChofer
 } from '../controllers/authController';
 import { clienteAccesoController } from '../controllers/clienteAccesoController';
+import { clienteWebAuthnController } from '../controllers/clienteWebAuthnController';
 import { authenticateToken } from '../middleware/auth';
 import { body } from 'express-validator';
 
@@ -47,6 +48,14 @@ router.post('/cliente/registro', clienteAccesoController.registro);
 router.post('/cliente/activar', clienteAccesoController.activar);
 router.post('/cliente/recuperar-pin', clienteAccesoController.recuperarPin);
 router.post('/cliente/restablecer-pin', clienteAccesoController.restablecerPin);
+
+// Biometría WebAuthn (huella / Face ID) para clientes
+router.get('/cliente/webauthn/estado', authenticateToken, clienteWebAuthnController.estado);
+router.post('/cliente/webauthn/registro/opciones', authenticateToken, clienteWebAuthnController.registroOpciones);
+router.post('/cliente/webauthn/registro/verificar', authenticateToken, clienteWebAuthnController.registroVerificar);
+router.delete('/cliente/webauthn/:id', authenticateToken, clienteWebAuthnController.eliminar);
+router.post('/cliente/webauthn/login/opciones', clienteWebAuthnController.loginOpciones);
+router.post('/cliente/webauthn/login/verificar', clienteWebAuthnController.loginVerificar);
 
 // Ruta exclusiva para login de Choferes solo con número de DNI (sin clave)
 router.post('/chofer/login', loginChofer);

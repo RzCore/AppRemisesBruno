@@ -42,6 +42,9 @@ model User {
   pushSubscriptions PushSubscription[]
   fcmTokens         FcmToken[]
 
+  // Relación 1:N con credenciales biométricas WebAuthn (huella / Face ID)
+  webAuthnCredenciales WebAuthnCredencial[]
+
   @@map("users")
 }
 
@@ -1138,4 +1141,22 @@ model DireccionConfirmada {
 
   @@index([latitud, longitud])
   @@map("direcciones_confirmadas")
+}
+
+model WebAuthnCredencial {
+  id                String    @id @default(cuid())
+  credentialId      String    @unique
+  publicKey         Bytes
+  counter           Int       @default(0)
+  transports        String?
+  deviceType        String?
+  backedUp          Boolean   @default(false)
+  nombreDispositivo String?
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime  @default(now())
+  lastUsedAt        DateTime?
+
+  @@index([userId])
+  @@map("webauthn_credenciales")
 }
