@@ -7174,6 +7174,8 @@ export const choferController = {
       }
 
       const nombreCompleto = `${chofer.nombre} ${chofer.apellido}${chofer.esFranquero ? ' (Franquero)' : ''}`.trim();
+      const rawVel = Number(req.body?.velocidadKmh);
+      const velocidadKmh = Number.isFinite(rawVel) && rawVel >= 0 ? rawVel : undefined;
       const result = await procesarActualizacionGpsChofer({
         choferId: chofer.id,
         vehiculoId: chofer.vehiculoId || undefined,
@@ -7182,6 +7184,7 @@ export const choferController = {
         lat,
         lng,
         estado: typeof req.body?.estado === 'string' ? req.body.estado : undefined,
+        velocidadKmh,
         socketId: 'http-bg',
       });
 

@@ -245,6 +245,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [avisoLlegandoEnviado, setAvisoLlegandoEnviado] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [latestCoords, setLatestCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const lastSpeedKmhRef = useRef<number | null>(null);
 
   // WakeLock preference (persisted in localStorage, defaults to true)
   const [wakeLockEnabled, setWakeLockEnabled] = useState<boolean>(() => {
@@ -661,7 +662,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const enviarUbicacionHttpNativa = useCallback(
-    async (lat: number, lon: number, estado: string) => {
+    async (lat: number, lon: number, estado: string, velocidadKmh?: number | null) => {
       if (typeof window === 'undefined') return;
       const token =
         sessionStorage.getItem('interno_accessToken') ||
@@ -669,7 +670,12 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!token) return;
 
       const url = `${getApiBaseUrl()}/choferes/ubicacion`;
-      const payload = { lat, lng: lon, estado };
+      const payload = {
+        lat,
+        lng: lon,
+        estado,
+        ...(typeof velocidadKmh === 'number' ? { velocidadKmh } : {}),
+      };
       const headers = {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
@@ -721,6 +727,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           lat,
           lng: lon,
           estado: estadoFinal,
+          ...(typeof lastSpeedKmhRef.current === 'number' ? { velocidadKmh: lastSpeedKmhRef.current } : {}),
         });
       }
 
@@ -736,7 +743,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (necesitaHttp && ahora - lastHttpGpsEmitRef.current >= 3000) {
         lastHttpGpsEmitRef.current = ahora;
-        void enviarUbicacionHttpNativa(lat, lon, estadoFinal);
+        void enviarUbicacionHttpNativa(lat, lon, estadoFinal, lastSpeedKmhRef.current);
       }
     },
     [getCapacitorRuntime, enviarUbicacionHttpNativa]
@@ -1713,6 +1720,15 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }
           }
         }
+      }
+
+      // Guardar última velocidad GPS en km/h
+      const rawSpeedMs =
+        typeof speedMsInput === 'number' && !Number.isNaN(speedMsInput) && speedMsInput >= 0
+          ? speedMsInput
+          : null;
+      if (rawSpeedMs !== null) {
+        lastSpeedKmhRef.current = Math.round(rawSpeedMs * 3.6);
       }
 
       // === WAIT IN MOTION ALERT + AUTO-PAUSE ===

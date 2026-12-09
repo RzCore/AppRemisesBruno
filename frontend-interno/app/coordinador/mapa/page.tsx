@@ -66,6 +66,7 @@ interface Vehiculo {
   };
   ultimaActualizacion: string;
   direccionActual: string;
+  velocidadKmh?: number | null;
 }
 
 export default function MapaTiempoReal() {
@@ -233,6 +234,12 @@ export default function MapaTiempoReal() {
                   : (v.propietario || 'Sin Chofer'),
                 estado,
                 ubicacion: { lat, lng },
+                velocidadKmh:
+                  typeof (v as any).velocidadKmh === 'number'
+                    ? (v as any).velocidadKmh
+                    : usePrevCoords
+                    ? prevMatch?.velocidadKmh ?? null
+                    : null,
                 ultimaActualizacion,
                 direccionActual:
                   estado === 'en_pausa'
@@ -353,7 +360,11 @@ export default function MapaTiempoReal() {
                 : data.direccionActual ||
                   (hasValidLoc ? `${data.ubicacion.lat.toFixed(5)}, ${data.ubicacion.lng.toFixed(5)}` : prev.direccionActual),
             ultimaActualizacion: data.ultimaActualizacion || new Date().toISOString(),
-            estado: estadoNormalizado
+            estado: estadoNormalizado,
+            velocidadKmh:
+              typeof data.velocidadKmh === 'number'
+                ? data.velocidadKmh
+                : prev.velocidadKmh ?? null,
           };
           return updated;
         }
@@ -371,7 +382,8 @@ export default function MapaTiempoReal() {
             estado: estadoNormalizado,
             ubicacion: data.ubicacion,
             ultimaActualizacion: data.ultimaActualizacion || new Date().toISOString(),
-            direccionActual: data.direccionActual || `${data.ubicacion.lat.toFixed(5)}, ${data.ubicacion.lng.toFixed(5)}`
+            direccionActual: data.direccionActual || `${data.ubicacion.lat.toFixed(5)}, ${data.ubicacion.lng.toFixed(5)}`,
+            velocidadKmh: typeof data.velocidadKmh === 'number' ? data.velocidadKmh : null,
           }
         ];
       });
@@ -892,6 +904,18 @@ export default function MapaTiempoReal() {
                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                   <MapPin className="w-3 h-3 mr-1" />
                                   A {formatDistance(distKm)} de la Base
+                                </span>
+                              )}
+
+                              {typeof vehiculo.velocidadKmh === 'number' && (
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                    vehiculo.velocidadKmh > 0
+                                      ? 'bg-sky-50 text-sky-700 border-sky-200'
+                                      : 'bg-gray-100 text-gray-600 border-gray-200'
+                                  }`}
+                                >
+                                  {vehiculo.velocidadKmh > 0 ? `${vehiculo.velocidadKmh} km/h` : 'Detenido'}
                                 </span>
                               )}
                             </div>

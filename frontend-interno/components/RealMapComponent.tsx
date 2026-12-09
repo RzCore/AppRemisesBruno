@@ -46,6 +46,7 @@ interface Vehiculo {
   };
   ultimaActualizacion: string;
   direccionActual: string;
+  velocidadKmh?: number | null;
 }
 
 export interface RemiseriaBase {
@@ -190,10 +191,11 @@ export default function RealMapComponent({
   }, [baseNombre]);
 
   // Marcador SVG dinámico según el estado del vehículo
-  const createCustomIcon = (estado: string, patente: string, isSelected: boolean) => {
+  const createCustomIcon = (estado: string, patente: string, isSelected: boolean, velocidadKmh?: number | null) => {
     const color = getVehicleColor(estado);
     const pulseClass = estado === 'en_viaje' ? 'animate-pulse' : '';
     const borderClass = isSelected ? 'border-4 border-yellow-400 scale-125 z-[1000]' : 'border-2 border-white shadow-lg';
+    const speedLabel = typeof velocidadKmh === 'number' ? ` · ${velocidadKmh} km/h` : '';
 
     return L.divIcon({
       className: `custom-marker-wrapper z-[500]`,
@@ -203,8 +205,8 @@ export default function RealMapComponent({
           <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
           </svg>
-          <div class="absolute -bottom-6 left-1/2 transform -translate-x-1/2 bg-gray-900 text-white text-[9px] px-1 py-0.5 rounded shadow whitespace-nowrap border border-gray-700 font-semibold">
-            ${patente}
+          <div class="absolute -bottom-6 left-1/2 transform -translate-x-1/2 bg-gray-900 text-white text-[9px] px-1.5 py-0.5 rounded shadow whitespace-nowrap border border-gray-700 font-semibold">
+            ${patente}${speedLabel}
           </div>
         </div>
       `,
@@ -298,7 +300,7 @@ export default function RealMapComponent({
             <Marker
               key={vehiculo.id}
               position={[vehiculo.ubicacion.lat, vehiculo.ubicacion.lng]}
-              icon={createCustomIcon(vehiculo.estado, vehiculo.patente, isSelected)}
+              icon={createCustomIcon(vehiculo.estado, vehiculo.patente, isSelected, vehiculo.velocidadKmh)}
               eventHandlers={{
                 click: () => handleMarkerClick(vehiculo),
               }}
@@ -334,6 +336,15 @@ export default function RealMapComponent({
                         {esRuta ? `A ${formatDistance(distKm)} de la Base (En ruta)` : `A ${formatDistance(distKm)} de la Base (Urbano)`}
                       </span>
                     </p>
+
+                    {typeof vehiculo.velocidadKmh === 'number' && (
+                      <p className="flex items-center space-x-1 text-[11px]">
+                        <span className="font-semibold text-gray-600">Velocidad:</span>
+                        <span className={vehiculo.velocidadKmh > 0 ? 'text-emerald-700 font-bold' : 'text-gray-500 font-medium'}>
+                          {vehiculo.velocidadKmh > 0 ? `${vehiculo.velocidadKmh} km/h` : 'Detenido (0 km/h)'}
+                        </span>
+                      </p>
+                    )}
 
                     <p className="text-[10px] text-gray-400 pt-1">
                       Actualizado: {new Date(vehiculo.ultimaActualizacion).toLocaleTimeString()}

@@ -30,6 +30,7 @@ export interface LiveGpsEntry {
   lat: number;
   lng: number;
   estado: string;
+  velocidadKmh?: number | null;
   ultimaActualizacion: string;
   socketId?: string;
 }
@@ -114,6 +115,7 @@ export interface ProcesarGpsInput {
   remiseriaId: string;
   choferNombre?: string;
   estado?: string;
+  velocidadKmh?: number | null;
   socketId?: string;
   onMetaResolved?: (meta: {
     choferId?: string;
@@ -143,6 +145,7 @@ export async function procesarActualizacionGpsChofer({
   remiseriaId,
   choferNombre,
   estado,
+  velocidadKmh,
   socketId,
   onMetaResolved,
 }: ProcesarGpsInput): Promise<ProcesarGpsResult> {
@@ -267,7 +270,35 @@ export async function procesarActualizacionGpsChofer({
 
   // 2. Actualizar snapshot GPS en memoria (para getVehiculosTiempoReal, incluyendo Auto Propio)
   const isoNow = new Date(ahora).toISOString();
-  const existingSnapshot = choferId ? liveGpsByChoferMap.get(choferId) : undefined;
+  const existingSnapshot =
+    (choferId ? liveGpsByChoferMap.get(choferId) : undefined) ||
+    (vId ? liveGpsByVehiculoMap.get(vId) : undefined);
+
+  // Resolver velocidad en km/h: usar la reportada por el GPS del teléfono o estimar por desplazamiento
+  let resolvedVelocidadKmh: number | null = null;
+  if (typeof velocidadKmh === 'number' && Number.isFinite(velocidadKmh) && velocidadKmh >= 0) {
+    resolvedVelocidadKmh = Math.min(200, Math.round(velocidadKmh));
+  } else if (existingSnapshot) {
+    const dtSec = (ahora - new Date(existingSnapshot.ultimaActualizacion).getTime()) / 1000;
+    if (dtSec >= 1 && dtSec <= 60) {
+      const toRad = (deg: number) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat - existingSnapshot.lat);
+      const dLng = toRad(lng - existingSnapshot.lng);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(existingSnapshot.lat)) * Math.cos(toRad(lat)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      const distKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      const estKmh = (distKm / dtSec) * 3600;
+      if (estKmh <= 180) {
+        resolvedVelocidadKmh = estKmh < 3 ? 0 : Math.round(estKmh);
+      }
+    } else if (dtSec > 60) {
+      resolvedVelocidadKmh = 0;
+    } else if (typeof existingSnapshot.velocidadKmh === 'number') {
+      resolvedVelocidadKmh = existingSnapshot.velocidadKmh;
+    }
+  }
+
   const resolvedSocketId = socketId || existingSnapshot?.socketId || 'http-bg';
   const snapshotEntry: LiveGpsEntry = {
     choferId,
@@ -276,6 +307,7 @@ export async function procesarActualizacionGpsChofer({
     lat,
     lng,
     estado: estadoVehiculo,
+    velocidadKmh: resolvedVelocidadKmh,
     ultimaActualizacion: isoNow,
     socketId: resolvedSocketId,
   };
@@ -328,6 +360,7 @@ export async function procesarActualizacionGpsChofer({
     patente: patente,
     chofer: nombre || 'Chofer',
     estado: estadoVehiculo,
+    velocidadKmh: resolvedVelocidadKmh,
     ubicacion: { lat, lng },
     ultimaActualizacion: isoNow,
     direccionActual: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
@@ -397,7 +430,8 @@ export const initSocket = (server: HttpServer): Server => {
       lng,
       remiseriaId,
       choferNombre,
-      estado
+      estado,
+      velocidadKmh
     }: {
       vehiculoId?: string;
       choferId?: string;
@@ -406,6 +440,7 @@ export const initSocket = (server: HttpServer): Server => {
       remiseriaId: string;
       choferNombre?: string;
       estado?: string;
+      velocidadKmh?: number | null;
     }) => {
       try {
         await procesarActualizacionGpsChofer({
@@ -416,6 +451,7 @@ export const initSocket = (server: HttpServer): Server => {
           remiseriaId,
           choferNombre,
           estado,
+          velocidadKmh,
           socketId: socket.id,
           onMetaResolved: (meta) => {
             if (meta.choferId) socket.data.choferId = meta.choferId;
