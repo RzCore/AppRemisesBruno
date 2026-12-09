@@ -56,6 +56,7 @@ export default function DuenioClientesPage() {
   const [direccionEmpresaSeleccionada, setDireccionEmpresaSeleccionada] = useState(false);
   const [nuevaEmpresaForm, setNuevaEmpresaForm] = useState({
     nombre: '',
+    cuit: '',
     codigoUnico: '',
     telefono: '',
     direccion: '',
@@ -232,14 +233,25 @@ export default function DuenioClientesPage() {
 
   const handleCrearEmpresa = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanCuit = nuevaEmpresaForm.cuit.replace(/\D/g, '');
+    const cleanAdminDni = nuevaEmpresaForm.adminDni.replace(/\D/g, '');
     if (!nuevaEmpresaForm.nombre.trim() || !nuevaEmpresaForm.codigoUnico.trim()) {
       toast.error('Completá el nombre de la empresa y el código único');
+      return;
+    }
+    if (cleanCuit.length !== 11) {
+      toast.error('Ingresá un CUIT válido de 11 dígitos');
+      return;
+    }
+    if (cleanAdminDni.length < 7 || cleanAdminDni.length > 8) {
+      toast.error('Debés designar un administrador con DNI válido (7 u 8 dígitos)');
       return;
     }
     setCreandoEmpresa(true);
     try {
       const res = await duenioClienteService.crearEmpresa({
         nombre: nuevaEmpresaForm.nombre.trim(),
+        cuit: cleanCuit,
         codigoUnico: nuevaEmpresaForm.codigoUnico.trim().toUpperCase(),
         telefono: nuevaEmpresaForm.telefono.trim() || undefined,
         direccion: nuevaEmpresaForm.direccion.trim() || undefined,
@@ -253,7 +265,7 @@ export default function DuenioClientesPage() {
         choferPrecioTramo: nuevaEmpresaForm.pagaChoferTipo === 'PERSONALIZADO' ? nuevaEmpresaForm.choferPrecioTramo : undefined,
         choferValorKm: nuevaEmpresaForm.pagaChoferTipo === 'PERSONALIZADO' ? nuevaEmpresaForm.choferValorKm : undefined,
         choferValorHoraEspera: nuevaEmpresaForm.pagaChoferTipo === 'PERSONALIZADO' ? nuevaEmpresaForm.choferValorHoraEspera : undefined,
-        adminDni: nuevaEmpresaForm.adminDni.replace(/\D/g, '') || undefined,
+        adminDni: cleanAdminDni,
         adminNombre: nuevaEmpresaForm.adminNombre.trim() || undefined,
         adminApellido: nuevaEmpresaForm.adminApellido.trim() || undefined,
       });
@@ -262,6 +274,7 @@ export default function DuenioClientesPage() {
         setModalNuevaEmpresaOpen(false);
         setNuevaEmpresaForm({
           nombre: '',
+          cuit: '',
           codigoUnico: '',
           telefono: '',
           direccion: '',
@@ -1833,26 +1846,45 @@ export default function DuenioClientesPage() {
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Código Único *</label>
-                <input
-                  type="text"
-                  required
-                  maxLength={20}
-                  value={nuevaEmpresaForm.codigoUnico}
-                  onChange={(e) =>
-                    setNuevaEmpresaForm({
-                      ...nuevaEmpresaForm,
-                      codigoUnico: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''),
-                    })
-                  }
-                  placeholder="Ej: AMCOR, HOGAR"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono uppercase"
-                />
-                <p className="text-[11px] text-slate-500 mt-1">
-                  El coordinador podrá elegirla con 1 clic o buscando este código. También sirve para entrar en la App Cliente.
-                </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">CUIT de la Empresa *</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={13}
+                    value={nuevaEmpresaForm.cuit}
+                    onChange={(e) =>
+                      setNuevaEmpresaForm({
+                        ...nuevaEmpresaForm,
+                        cuit: e.target.value.replace(/[^\d-]/g, ''),
+                      })
+                    }
+                    placeholder="Ej: 30-71234567-9"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Código Único *</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={20}
+                    value={nuevaEmpresaForm.codigoUnico}
+                    onChange={(e) =>
+                      setNuevaEmpresaForm({
+                        ...nuevaEmpresaForm,
+                        codigoUnico: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''),
+                      })
+                    }
+                    placeholder="Ej: AMCOR, HOGAR"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono uppercase"
+                  />
+                </div>
               </div>
+              <p className="text-[11px] text-slate-500 -mt-2">
+                Los empleados usarán el CUIT + su DNI en la App Cliente para validar que están autorizados.
+              </p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Teléfono (opcional)</label>
@@ -2072,10 +2104,10 @@ export default function DuenioClientesPage() {
                 )}
               </div>
 
-              {/* ADMIN DE LA EMPRESA (Opcional) */}
+              {/* ADMIN DE LA EMPRESA (Obligatorio) */}
               <div className="pt-2 border-t border-slate-100 space-y-2 bg-indigo-50/50 p-3 rounded-xl border border-indigo-100">
                 <span className="text-xs font-bold text-indigo-900 block">
-                  👤 Administrador de la Cuenta (opcional)
+                  👤 Administrador de la Cuenta *
                 </span>
                 <p className="text-[11px] text-indigo-700">
                   Ingresá el DNI del encargado de la empresa. Al entrar a la App Cliente con su DNI, podrá cargar y quitar los DNIs autorizados a viajar.
@@ -2083,12 +2115,13 @@ export default function DuenioClientesPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input
                     type="text"
+                    required
                     maxLength={8}
                     value={nuevaEmpresaForm.adminDni}
                     onChange={(e) =>
                       setNuevaEmpresaForm({ ...nuevaEmpresaForm, adminDni: e.target.value.replace(/\D/g, '') })
                     }
-                    placeholder="DNI Admin (7-8 díg)"
+                    placeholder="DNI Admin (7-8 díg) *"
                     className="px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-xs font-mono"
                   />
                   <input

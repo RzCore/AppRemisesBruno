@@ -1117,6 +1117,7 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       paradas,
       metodoPago,
       empresaCuentaCorrienteId,
+      cuitEmpresa,
       pagaCon,
       preferenciaSexoChofer,
       conMascota,
@@ -1200,8 +1201,24 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
     if (metodoPago === 'TRANSFERENCIA') {
       metodoPagoFinal = 'TRANSFERENCIA';
     } else if (metodoPago === 'CUENTA_CORRIENTE') {
-      if (empresaCuentaCorrienteId && String(empresaCuentaCorrienteId).trim() !== clienteId) {
-        const empresaIdSolicitada = String(empresaCuentaCorrienteId).trim();
+      const cleanCuitSolicitado = cuitEmpresa ? String(cuitEmpresa).replace(/\D/g, '') : '';
+      let empresaIdSolicitada = empresaCuentaCorrienteId ? String(empresaCuentaCorrienteId).trim() : '';
+
+      if (cleanCuitSolicitado && !empresaIdSolicitada) {
+        const empByCuit = await prisma.cliente.findFirst({
+          where: { cuit: cleanCuitSolicitado },
+          select: { id: true }
+        });
+        if (!empByCuit) {
+          return res.status(404).json({
+            success: false,
+            error: 'No existe ninguna empresa registrada con ese CUIT.'
+          });
+        }
+        empresaIdSolicitada = empByCuit.id;
+      }
+
+      if (empresaIdSolicitada && empresaIdSolicitada !== clienteId) {
         const autorizado = clienteActual?.dni
           ? await prisma.empresaAutorizado.findUnique({
               where: {
@@ -3897,5 +3914,103 @@ export const getDatosPagoViaje = async (req: AuthenticatedRequest, res: Response
   } catch (error) {
     console.error('Error consultando datos de pago del viaje:', error);
     return res.status(500).json({ success: false, error: 'No pudimos cargar los datos de pago' });
+  }
+};
+
+/**
+ * POST /api/cliente/verificar-autorizacion-empresa
+ * Verifica por CUIT de empresa + DNI del pasajero si está autorizado a viajar a cargo de esa empresa.
+ */
+export const verificarAutorizacionEmpresa = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'Usuario no autenticado' });
+    }
+
+    const clienteActual = await prisma.cliente.findUnique({
+      where: { userId },
+      select: { id: true, dni: true }
+    });
+    if (!clienteActual) {
+      return res.status(404).json({ success: false, message: 'Cliente no encontrado' });
+    }
+
+    const cleanCuit = String(req.body?.cuit || '').replace(/\D/g, '');
+    const cleanDni = String(req.body?.dni || '').replace(/\D/g, '');
+
+    if (cleanCuit.length !== 11) {
+      return res.status(400).json({
+        success: false,
+        message: 'Ingresá un CUIT válido de 11 dígitos'
+      });
+    }
+    if (cleanDni.length < 7 || cleanDni.length > 8) {
+      return res.status(400).json({
+        success: false,
+        message: 'Ingresá un DNI válido de 7 u 8 dígitos'
+      });
+    }
+    if (cleanDni !== clienteActual.dni) {
+      return res.status(403).json({
+        success: false,
+        message: 'El DNI ingresado debe coincidir con el DNI de tu cuenta'
+      });
+    }
+
+    const empresa = await prisma.cliente.findFirst({
+      where: { cuit: cleanCuit },
+      select: {
+        id: true,
+        nombre: true,
+        dni: true,
+        cuit: true,
+        cuentaCorrienteHabilitada: true
+      }
+    });
+
+    if (!empresa) {
+      return res.status(404).json({
+        success: false,
+        message: 'No encontramos ninguna empresa registrada con ese CUIT'
+      });
+    }
+    if (!empresa.cuentaCorrienteHabilitada) {
+      return res.status(403).json({
+        success: false,
+        message: 'La cuenta corriente de esta empresa no está habilitada'
+      });
+    }
+
+    const autorizado = await prisma.empresaAutorizado.findUnique({
+      where: {
+        empresaId_dni: {
+          empresaId: empresa.id,
+          dni: cleanDni
+        }
+      },
+      select: { activo: true }
+    });
+
+    if (!autorizado?.activo) {
+      return res.status(403).json({
+        success: false,
+        message: `El DNI ${cleanDni} no está autorizado a viajar por ${empresa.nombre}`
+      });
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        empresaId: empresa.id,
+        nombre: empresa.nombre,
+        cuit: empresa.cuit,
+        codigoUnico: empresa.dni
+      },
+      message: `Autorizado para viajar por ${empresa.nombre}`
+    });
+  } catch (error) {
+    console.error('Error al verificar autorización de empresa:', error);
+    return res.status(500).json({ success: false, message: 'Error al verificar autorización de empresa' });
   }
 };

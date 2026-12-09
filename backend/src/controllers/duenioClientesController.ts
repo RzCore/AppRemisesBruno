@@ -577,6 +577,7 @@ export const duenioClientesController = {
 
       const {
         nombre,
+        cuit,
         codigoUnico,
         telefono,
         direccion,
@@ -596,6 +597,7 @@ export const duenioClientesController = {
         adminTelefono
       } = req.body;
       const cleanNombre = String(nombre || '').trim();
+      const cleanCuit = limpiarSoloDigitos(cuit);
       const cleanCodigo = String(codigoUnico || '')
         .trim()
         .toUpperCase()
@@ -604,6 +606,12 @@ export const duenioClientesController = {
       if (!cleanNombre || cleanNombre.length < 2) {
         return res.status(400).json({ success: false, message: 'Ingresá el nombre de la empresa o institución' });
       }
+      if (cleanCuit.length !== 11) {
+        return res.status(400).json({
+          success: false,
+          message: 'El CUIT de la empresa debe tener 11 dígitos (ej: 30712345679)'
+        });
+      }
       if (!cleanCodigo || cleanCodigo.length < 3 || cleanCodigo.length > 20) {
         return res.status(400).json({
           success: false,
@@ -611,21 +619,28 @@ export const duenioClientesController = {
         });
       }
 
-      const cleanAdminDni = adminDni ? limpiarSoloDigitos(adminDni) : '';
-      if (adminDni && (cleanAdminDni.length < 7 || cleanAdminDni.length > 8)) {
+      const cleanAdminDni = limpiarSoloDigitos(adminDni);
+      if (cleanAdminDni.length < 7 || cleanAdminDni.length > 8) {
         return res.status(400).json({
           success: false,
-          message: 'El DNI del administrador debe tener 7 u 8 dígitos'
+          message: 'Debés designar un administrador con DNI válido (7 u 8 dígitos)'
         });
       }
 
-      const existente = await prisma.cliente.findFirst({
-        where: { dni: { equals: cleanCodigo, mode: 'insensitive' } }
-      });
-      if (existente) {
+      const [existenteCodigo, existenteCuit] = await Promise.all([
+        prisma.cliente.findFirst({ where: { dni: { equals: cleanCodigo, mode: 'insensitive' } } }),
+        prisma.cliente.findFirst({ where: { cuit: cleanCuit } })
+      ]);
+      if (existenteCodigo) {
         return res.status(400).json({
           success: false,
           message: `Ya existe una cuenta registrada con el código "${cleanCodigo}"`
+        });
+      }
+      if (existenteCuit) {
+        return res.status(400).json({
+          success: false,
+          message: `Ya existe una empresa registrada con el CUIT ${cleanCuit}`
         });
       }
 
@@ -658,6 +673,7 @@ export const duenioClientesController = {
           nombre: cleanNombre,
           apellido: '(Empresa)',
           dni: cleanCodigo,
+          cuit: cleanCuit,
           telefono: cleanTel,
           email: emailGenerado,
           direccion: cleanDir,
@@ -735,6 +751,7 @@ export const duenioClientesController = {
           nombre: true,
           apellido: true,
           dni: true,
+          cuit: true,
           cuentaCorrienteHabilitada: true,
           adminsDeEmpresa: {
             where: { activo: true },
@@ -763,6 +780,7 @@ export const duenioClientesController = {
             id: empresa.id,
             nombre: empresa.nombre,
             codigoUnico: empresa.dni,
+            cuit: empresa.cuit,
             cuentaCorrienteHabilitada: empresa.cuentaCorrienteHabilitada
           },
           admins: empresa.adminsDeEmpresa.map((a) => ({
@@ -944,6 +962,39 @@ export const duenioClientesController = {
     } catch (error) {
       console.error('Error al eliminar autorizado de empresa:', error);
       return res.status(500).json({ success: false, message: 'Error interno al eliminar autorizado' });
+    }
+  },
+
+  /**
+   * PATCH /api/duenios/clientes/:id/cuit
+   * Permite actualizar el CUIT de una cuenta empresa existente.
+   */
+  async actualizarCuitEmpresa(req: AuthenticatedRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const cleanCuit = limpiarSoloDigitos(req.body?.cuit);
+      if (cleanCuit.length !== 11) {
+        return res.status(400).json({ success: false, message: 'El CUIT debe tener 11 dígitos' });
+      }
+      const duplicado = await prisma.cliente.findFirst({
+        where: { cuit: cleanCuit, id: { not: id } },
+        select: { id: true, nombre: true }
+      });
+      if (duplicado) {
+        return res.status(400).json({
+          success: false,
+          message: `El CUIT ${cleanCuit} ya pertenece a "${duplicado.nombre}"`
+        });
+      }
+      const actualizado = await prisma.cliente.update({
+        where: { id },
+        data: { cuit: cleanCuit },
+        select: { id: true, cuit: true, nombre: true }
+      });
+      return res.json({ success: true, data: actualizado, message: `CUIT ${cleanCuit} actualizado` });
+    } catch (error) {
+      console.error('Error al actualizar CUIT:', error);
+      return res.status(500).json({ success: false, message: 'Error interno al actualizar CUIT' });
     }
   }
 };

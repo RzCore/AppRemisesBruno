@@ -50,7 +50,7 @@ import {
   ShoppingBag
 } from 'lucide-react';
 import { DireccionFrecuente, ParadaIntermedia, TipoServicio } from '@/types';
-import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl } from '@/lib/api';
+import { clienteService, coordinadorDashboardService, remiseriaService, empresaAdminService, getSocketUrl } from '@/lib/api';
 import AvisoDeudasPendientes from '@/components/AvisoDeudasPendientes';
 import DatosPagoViaje from '@/components/DatosPagoViaje';
 import SugerenciaTexto from '@/components/SugerenciaDireccion';
@@ -285,12 +285,45 @@ export default function ClienteApp() {
 
   // Método de pago
   const [metodoPago, setMetodoPago] = useState<'EFECTIVO' | 'TRANSFERENCIA' | 'CUENTA_CORRIENTE'>('EFECTIVO');
-  const [empresaCuentaCorrienteId, setEmpresaCuentaCorrienteId] = useState<string>('');
+  const [modoEmpresa, setModoEmpresa] = useState(false);
+  const [cuitEmpresaInput, setCuitEmpresaInput] = useState('');
+  const [dniEmpresaInput, setDniEmpresaInput] = useState('');
+  const [verificandoEmpresa, setVerificandoEmpresa] = useState(false);
+  const [empresaVerificada, setEmpresaVerificada] = useState<{
+    empresaId: string;
+    nombre: string;
+    cuit: string;
+    codigoUnico: string;
+  } | null>(null);
   const empresasAdministradas = user?.cliente?.empresasAdministradas || [];
-  const empresasAutorizadas = user?.cliente?.empresasAutorizadas || [];
-  const tieneCuentaCorrienteDisponible = Boolean(
-    user?.cliente?.cuentaCorrienteHabilitada || empresasAutorizadas.length > 0
-  );
+  const tieneCuentaCorrientePersonal = Boolean(user?.cliente?.cuentaCorrienteHabilitada);
+
+  const handleVerificarEmpresa = async () => {
+    const cleanCuit = cuitEmpresaInput.replace(/\D/g, '');
+    const cleanDni = dniEmpresaInput.replace(/\D/g, '');
+    if (cleanCuit.length !== 11) {
+      toast.error('Ingresá el CUIT de la empresa (11 dígitos)');
+      return;
+    }
+    if (cleanDni.length < 7 || cleanDni.length > 8) {
+      toast.error('Ingresá tu DNI (7 u 8 dígitos)');
+      return;
+    }
+    setVerificandoEmpresa(true);
+    try {
+      const res = await empresaAdminService.verificarAutorizacionEmpresa(cleanCuit, cleanDni);
+      if (res.success && res.data) {
+        setEmpresaVerificada(res.data);
+        setMetodoPago('CUENTA_CORRIENTE');
+        toast.success(res.message || `Autorizado para viajar por ${res.data.nombre}`);
+      } else {
+        setEmpresaVerificada(null);
+        toast.error(res.message || 'No estás autorizado para viajar por esta empresa');
+      }
+    } finally {
+      setVerificandoEmpresa(false);
+    }
+  };
   const [preferenciaSexoChofer, setPreferenciaSexoChofer] = useState<'INDISTINTO' | 'FEMENINO' | 'MASCULINO'>('INDISTINTO');
   const [conMascota, setConMascota] = useState(false);
   const [conSillaRuedas, setConSillaRuedas] = useState(false);
@@ -1877,8 +1910,12 @@ export default function ClienteApp() {
         paradas: paradasPayload.length > 0 ? paradasPayload : undefined,
         metodoPago,
         empresaCuentaCorrienteId:
-          metodoPago === 'CUENTA_CORRIENTE' && empresaCuentaCorrienteId
-            ? empresaCuentaCorrienteId
+          metodoPago === 'CUENTA_CORRIENTE' && empresaVerificada
+            ? empresaVerificada.empresaId
+            : undefined,
+        cuitEmpresa:
+          metodoPago === 'CUENTA_CORRIENTE' && empresaVerificada
+            ? empresaVerificada.cuit
             : undefined,
         preferenciaSexoChofer,
         conMascota: tipoServicioPedido === 'VIAJE' ? conMascota : false,
@@ -1902,6 +1939,11 @@ export default function ClienteApp() {
             ? (res as any).viajes
             : [res.data];
         aplicarListaViajesActivos(creados, creados[0]?.id);
+        setEmpresaVerificada(null);
+        setModoEmpresa(false);
+        setCuitEmpresaInput('');
+        setDniEmpresaInput('');
+        setMetodoPago('EFECTIVO');
         const viajeData: any = creados[0];
         const rId = viajeData?.remiseriaId || viajeData?.remiseria?.id;
         if (rId && socketRef.current) {
@@ -3075,11 +3117,13 @@ export default function ClienteApp() {
                 <label className="block text-xs font-bold text-gray-600 dark:text-slate-300 uppercase tracking-wider">
                   Forma de pago
                 </label>
-                <div className={`grid gap-2 ${tieneCuentaCorrienteDisponible ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                <div className={`grid gap-2 ${tieneCuentaCorrientePersonal || empresaVerificada ? 'grid-cols-3' : 'grid-cols-2'}`}>
                   <button
                     type="button"
                     onClick={() => {
                       setMetodoPago('EFECTIVO');
+                      setModoEmpresa(false);
+                      setEmpresaVerificada(null);
                       if (!presupuesto?.requiereCotizacionCoordinador && user?.cliente?.tipoTarifa === 'PERSONALIZADA') {
                         calcularPrecio('EFECTIVO', { soloImporte: true });
                       }
@@ -3097,6 +3141,8 @@ export default function ClienteApp() {
                     type="button"
                     onClick={() => {
                       setMetodoPago('TRANSFERENCIA');
+                      setModoEmpresa(false);
+                      setEmpresaVerificada(null);
                       if (!presupuesto?.requiereCotizacionCoordinador && user?.cliente?.tipoTarifa === 'PERSONALIZADA') {
                         calcularPrecio('TRANSFERENCIA', { soloImporte: true });
                       }
@@ -3110,14 +3156,11 @@ export default function ClienteApp() {
                     <CreditCard className="w-4 h-4 text-blue-600" />
                     <span>Transferencia</span>
                   </button>
-                  {tieneCuentaCorrienteDisponible && (
+                  {(tieneCuentaCorrientePersonal || empresaVerificada) && (
                     <button
                       type="button"
                       onClick={() => {
                         setMetodoPago('CUENTA_CORRIENTE');
-                        if (!user?.cliente?.cuentaCorrienteHabilitada && empresasAutorizadas.length > 0 && !empresaCuentaCorrienteId) {
-                          setEmpresaCuentaCorrienteId(empresasAutorizadas[0].id);
-                        }
                         if (!presupuesto?.requiereCotizacionCoordinador) {
                           calcularPrecio('CUENTA_CORRIENTE', { soloImporte: true });
                         }
@@ -3134,43 +3177,94 @@ export default function ClienteApp() {
                   )}
                 </div>
 
-                {metodoPago === 'CUENTA_CORRIENTE' && (
-                  <div className="p-3 bg-amber-50/80 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800/60 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-                        {empresasAutorizadas.length > 0 && (!user?.cliente?.cuentaCorrienteHabilitada || empresaCuentaCorrienteId)
-                          ? 'Se carga a la Cuenta Corriente de la empresa'
-                          : 'Se carga a tu cuenta corriente'}
-                      </span>
-                      {user?.cliente?.tipoTarifa === 'PERSONALIZADA' && !empresaCuentaCorrienteId && (
-                        <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-amber-200 dark:bg-amber-800 text-amber-950 dark:text-amber-100">
-                          Tarifa Especial
-                        </span>
-                      )}
-                    </div>
-                    {empresasAutorizadas.length > 0 && (
-                      <div className="space-y-1">
-                        <label className="block text-[11px] font-semibold text-amber-900 dark:text-amber-200">
-                          Empresa autorizante:
-                        </label>
-                        <select
-                          value={empresaCuentaCorrienteId}
-                          onChange={(e) => setEmpresaCuentaCorrienteId(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-xs font-semibold"
+                {/* Viajar por Empresa (CUIT + DNI) */}
+                {!empresaVerificada ? (
+                  <div className="pt-1">
+                    {!modoEmpresa ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModoEmpresa(true);
+                          setDniEmpresaInput(user?.cliente?.dni || '');
+                        }}
+                        className="w-full py-2 px-3 rounded-xl border border-dashed border-indigo-300 dark:border-indigo-700 bg-indigo-50/50 dark:bg-indigo-950/30 hover:bg-indigo-50 text-indigo-700 dark:text-indigo-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <span>🏢 ¿Viajás por una Empresa? Ingresá CUIT + DNI</span>
+                      </button>
+                    ) : (
+                      <div className="p-3 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/40 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-indigo-900 dark:text-indigo-200">
+                            🏢 Viajar a cargo de Empresa
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setModoEmpresa(false)}
+                            className="text-[11px] text-slate-500 hover:text-slate-700 font-semibold"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            maxLength={13}
+                            value={cuitEmpresaInput}
+                            onChange={(e) => setCuitEmpresaInput(e.target.value.replace(/[^\d-]/g, ''))}
+                            placeholder="1° CUIT Empresa (11 dígitos)"
+                            className="px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-900 text-xs font-mono"
+                          />
+                          <input
+                            type="text"
+                            maxLength={8}
+                            value={dniEmpresaInput}
+                            onChange={(e) => setDniEmpresaInput(e.target.value.replace(/\D/g, ''))}
+                            placeholder="2° Tu DNI (7-8 dígitos)"
+                            className="px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-900 text-xs font-mono"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleVerificarEmpresa}
+                          disabled={verificandoEmpresa}
+                          className="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50"
                         >
-                          {user?.cliente?.cuentaCorrienteHabilitada && (
-                            <option value="">Mi Cuenta Corriente personal</option>
-                          )}
-                          {empresasAutorizadas.map((emp) => (
-                            <option key={emp.id} value={emp.id}>
-                              🏢 {emp.nombre} ({emp.codigoUnico})
-                            </option>
-                          ))}
-                        </select>
+                          {verificandoEmpresa ? 'Verificando...' : 'Verificar autorización'}
+                        </button>
                       </div>
                     )}
+                  </div>
+                ) : (
+                  <div className="p-3 bg-amber-50/90 dark:bg-amber-950/40 rounded-xl border border-amber-300 dark:border-amber-800/60 flex items-center justify-between gap-2">
+                    <div className="text-xs">
+                      <span className="font-bold text-amber-900 dark:text-amber-200 block">
+                        🏢 Viaje autorizado por {empresaVerificada.nombre}
+                      </span>
+                      <span className="text-[11px] text-amber-800 dark:text-amber-300">
+                        CUIT {empresaVerificada.cuit} • Se carga a Cuenta Corriente de la empresa
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmpresaVerificada(null);
+                        setModoEmpresa(false);
+                        setMetodoPago('EFECTIVO');
+                      }}
+                      className="text-[11px] font-bold text-rose-600 hover:underline shrink-0"
+                    >
+                      Viajar por mi cuenta
+                    </button>
+                  </div>
+                )}
+
+                {metodoPago === 'CUENTA_CORRIENTE' && !empresaVerificada && tieneCuentaCorrientePersonal && (
+                  <div className="p-3 bg-amber-50/80 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800/60 space-y-1">
+                    <span className="text-xs font-bold text-amber-900 dark:text-amber-200 block">
+                      Se carga a tu cuenta corriente personal
+                    </span>
                     <p className="text-xs text-amber-800 dark:text-amber-300">
-                      No le pagás al chofer: el importe se registra en la cuenta corriente correspondiente.
+                      No le pagás al chofer: el importe se suma a tu cuenta del mes.
                     </p>
                   </div>
                 )}

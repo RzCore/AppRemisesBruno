@@ -28,7 +28,8 @@ import {
   desbloquearChofer,
   getCotizacionLargaDistancia,
   getDeudasPendientesCliente,
-  getDatosPagoViaje
+  getDatosPagoViaje,
+  verificarAutorizacionEmpresa
 } from '../controllers/clienteController';
 import { clienteAccesoController } from '../controllers/clienteAccesoController';
 import { empresaAdminController } from '../controllers/empresaAdminController';
@@ -91,6 +92,7 @@ router.delete('/choferes-bloqueados/:choferId', authenticateToken, requireRoles(
 router.get('/cotizaciones-larga-distancia/:id', authenticateToken, requireRoles('CLIENTE'), getCotizacionLargaDistancia);
 
 // Administración de Empresas / Instituciones (solo admins asignados por el dueño)
+router.post('/verificar-autorizacion-empresa', authenticateToken, requireRoles('CLIENTE'), verificarAutorizacionEmpresa);
 router.get('/empresa-admin/mis-empresas', authenticateToken, requireRoles('CLIENTE'), empresaAdminController.getMisEmpresas);
 router.post('/empresa-admin/:empresaId/autorizados', authenticateToken, requireRoles('CLIENTE'), empresaAdminController.agregarAutorizado);
 router.delete('/empresa-admin/:empresaId/autorizados/:autorizadoId', authenticateToken, requireRoles('CLIENTE'), empresaAdminController.eliminarAutorizado);

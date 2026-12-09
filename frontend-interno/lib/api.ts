@@ -2859,6 +2859,7 @@ export const artEmpresaService = {
 export const duenioClienteService = {
   crearEmpresa: async (data: {
     nombre: string;
+    cuit: string;
     codigoUnico: string;
     telefono?: string;
     direccion?: string;
@@ -2872,7 +2873,7 @@ export const duenioClienteService = {
     choferPrecioTramo?: number;
     choferValorKm?: number;
     choferValorHoraEspera?: number;
-    adminDni?: string;
+    adminDni: string;
     adminNombre?: string;
     adminApellido?: string;
     adminTelefono?: string;
@@ -2962,6 +2963,18 @@ export const duenioClienteService = {
       return {
         success: false,
         message: error.response?.data?.message || 'Error al eliminar autorizado',
+      };
+    }
+  },
+
+  actualizarCuitEmpresa: async (empresaId: string, cuit: string): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.patch(`/duenios/clientes/${empresaId}/cuit`, { cuit });
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al actualizar CUIT',
       };
     }
   },

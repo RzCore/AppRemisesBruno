@@ -611,6 +611,7 @@ export interface SolicitudViajeData {
   paradas?: ParadaIntermedia[];
   metodoPago?: 'EFECTIVO' | 'TRANSFERENCIA' | 'CUENTA_CORRIENTE';
   empresaCuentaCorrienteId?: string;
+  cuitEmpresa?: string;
   pagaCon?: number;
   preferenciaSexoChofer?: 'INDISTINTO' | 'FEMENINO' | 'MASCULINO';
   conMascota?: boolean;

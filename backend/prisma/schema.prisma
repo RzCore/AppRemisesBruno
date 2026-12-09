@@ -185,6 +185,7 @@ model Cliente {
   nombre    String
   apellido  String
   dni       String   @unique
+  cuit      String?  @unique
   telefono  String
   email     String   @unique
   direccion String

@@ -2867,6 +2867,18 @@ export const pushService = {
 };
 
 export const empresaAdminService = {
+  verificarAutorizacionEmpresa: async (cuit: string, dni: string): Promise<ApiResponse<{ empresaId: string; nombre: string; cuit: string; codigoUnico: string }>> => {
+    try {
+      const response = await api.post('/cliente/verificar-autorizacion-empresa', { cuit, dni });
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.response?.data?.error || 'No se pudo verificar la autorización',
+      };
+    }
+  },
+
   getMisEmpresas: async (): Promise<ApiResponse<any[]>> => {
     try {
       const response = await api.get('/cliente/empresa-admin/mis-empresas');
