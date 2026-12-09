@@ -1107,7 +1107,17 @@ export default function ClienteApp() {
           const nextSaldo = Number(freshCliente.saldoCuentaCorriente || 0);
           const prevTipoTarifa = currentUser.cliente?.tipoTarifa;
           const nextTipoTarifa = freshCliente.tipoTarifa;
-          if (prevCC !== nextCC || prevSaldo !== nextSaldo || prevTipoTarifa !== nextTipoTarifa) {
+          const prevAdminsJson = JSON.stringify(currentUser.cliente?.empresasAdministradas || []);
+          const nextAdminsJson = JSON.stringify(freshCliente.empresasAdministradas || []);
+          const prevAutJson = JSON.stringify(currentUser.cliente?.empresasAutorizadas || []);
+          const nextAutJson = JSON.stringify(freshCliente.empresasAutorizadas || []);
+          if (
+            prevCC !== nextCC ||
+            prevSaldo !== nextSaldo ||
+            prevTipoTarifa !== nextTipoTarifa ||
+            prevAdminsJson !== nextAdminsJson ||
+            prevAutJson !== nextAutJson
+          ) {
             updateUser({
               ...currentUser,
               cliente: {

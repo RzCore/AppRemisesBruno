@@ -7,6 +7,7 @@ import { sendClientePinResetCode } from '../lib/mailer';
 import { AuthenticatedRequest } from '../types';
 import { invalidateAuthUserCache } from '../middleware/auth';
 import { parsearCodigoDni } from '../lib/dniBarcodeParser';
+import { obtenerContextoEmpresasCliente } from '../lib/empresaClienteUtils';
 
 // ==============================================================================
 // ACCESO DE PASAJEROS A LA APP (DNI + PIN, recuperación de PIN por correo)
@@ -110,7 +111,7 @@ const CLIENTE_INCLUDE = {
   },
 } as const;
 
-function emitirSesion(res: Response, cliente: any, message: string, status = 200) {
+async function emitirSesion(res: Response, cliente: any, message: string, status = 200) {
   const jwtSecret = process.env.JWT_SECRET;
   const jwtRefreshSecret = process.env.JWT_REFRESH_SECRET;
   if (!jwtSecret || !jwtRefreshSecret) {
@@ -123,12 +124,26 @@ function emitirSesion(res: Response, cliente: any, message: string, status = 200
   const accessToken = jwt.sign(claims, jwtSecret, { expiresIn: ACCESS_TOKEN_TTL });
   const refreshToken = jwt.sign(claims, jwtRefreshSecret, { expiresIn: REFRESH_TOKEN_TTL });
 
+  const { empresasAdministradas, empresasAutorizadas } = await obtenerContextoEmpresasCliente(
+    cliente.id,
+    cliente.dni
+  );
+
   const { user: _u, ...clienteSinUser } = cliente;
   const payload = {
     token: accessToken,
     accessToken,
     refreshToken,
-    user: { id: user.id, email: user.email, rol: user.rol, cliente: clienteSinUser },
+    user: {
+      id: user.id,
+      email: user.email,
+      rol: user.rol,
+      cliente: {
+        ...clienteSinUser,
+        empresasAdministradas,
+        empresasAutorizadas,
+      },
+    },
   };
 
   return res.status(status).json({ success: true, message, data: payload, ...payload });
@@ -258,7 +273,7 @@ export const clienteAccesoController = {
       }
 
       intentosPin.delete(dni);
-      return emitirSesion(res, cliente, `¡Hola ${cliente.nombre}!`);
+      return await emitirSesion(res, cliente, `¡Hola ${cliente.nombre}!`);
     } catch (error) {
       console.error('Error en login de cliente:', error);
       return res.status(500).json({ success: false, error: 'Error al ingresar' });
@@ -336,7 +351,7 @@ export const clienteAccesoController = {
       });
 
       await registrarAceptacionTerminos(req, creado.userId, email);
-      return emitirSesion(res, creado, '¡Cuenta creada! Ya podés pedir tu remís', 201);
+      return await emitirSesion(res, creado, '¡Cuenta creada! Ya podés pedir tu remís', 201);
     } catch (error: any) {
       if (error?.code === 'P2002') {
         return res.status(409).json({ success: false, error: 'El DNI o el correo ya están registrados' });
@@ -385,7 +400,7 @@ export const clienteAccesoController = {
       const actualizado = await buscarClientePorDni(dni);
       intentosPin.delete(dni);
       await registrarAceptacionTerminos(req, cliente.userId, email);
-      return emitirSesion(res, actualizado, `¡Listo ${cliente.nombre}! Tu cuenta quedó activada`);
+      return await emitirSesion(res, actualizado, `¡Listo ${cliente.nombre}! Tu cuenta quedó activada`);
     } catch (error: any) {
       if (error?.code === 'P2002') {
         return res.status(409).json({ success: false, code: 'EMAIL_EN_USO', error: 'Ese correo ya está usado en otra cuenta' });
@@ -501,7 +516,7 @@ export const clienteAccesoController = {
       intentosPin.delete(dni);
 
       const actualizado = await buscarClientePorDni(dni);
-      return emitirSesion(res, actualizado, '¡PIN actualizado!');
+      return await emitirSesion(res, actualizado, '¡PIN actualizado!');
     } catch (error) {
       console.error('Error restableciendo PIN de cliente:', error);
       return res.status(500).json({ success: false, error: 'Error al crear el PIN nuevo' });

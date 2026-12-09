@@ -3,6 +3,7 @@ import { tieneCuentaTransferencia } from '../lib/datosTransferencia';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
+import { obtenerContextoEmpresasCliente } from '../lib/empresaClienteUtils';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../types';
 import { checkAgenciaEstado } from '../services/agencyScheduleService';
@@ -250,49 +251,10 @@ export const getClienteProfile = async (req: AuthenticatedRequest, res: Response
       });
     }
 
-    const [adminsDe, autorizacionesDe] = await Promise.all([
-      prisma.empresaAdmin.findMany({
-        where: { adminClienteId: cliente.id, activo: true },
-        include: {
-          empresa: {
-            select: {
-              id: true,
-              nombre: true,
-              dni: true,
-              cuentaCorrienteHabilitada: true
-            }
-          }
-        }
-      }),
-      prisma.empresaAutorizado.findMany({
-        where: { dni: cliente.dni, activo: true },
-        include: {
-          empresa: {
-            select: {
-              id: true,
-              nombre: true,
-              dni: true,
-              cuentaCorrienteHabilitada: true
-            }
-          }
-        }
-      })
-    ]);
-
-    const empresasAdministradas = adminsDe.map((a) => ({
-      id: a.empresa.id,
-      nombre: a.empresa.nombre,
-      codigoUnico: a.empresa.dni,
-      cuentaCorrienteHabilitada: a.empresa.cuentaCorrienteHabilitada
-    }));
-
-    const empresasAutorizadas = autorizacionesDe
-      .filter((au) => au.empresa.cuentaCorrienteHabilitada)
-      .map((au) => ({
-        id: au.empresa.id,
-        nombre: au.empresa.nombre,
-        codigoUnico: au.empresa.dni
-      }));
+    const { empresasAdministradas, empresasAutorizadas } = await obtenerContextoEmpresasCliente(
+      cliente.id,
+      cliente.dni
+    );
 
     res.json({
       success: true,
