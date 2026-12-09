@@ -58,6 +58,7 @@ interface Vehiculo {
   id: string;
   choferId?: string;
   patente: string;
+  numeroChofer?: string | null;
   chofer: string;
   estado: 'disponible' | 'en_viaje' | 'en_pausa' | 'fuera_servicio';
   ubicacion: {
@@ -229,6 +230,7 @@ export default function MapaTiempoReal() {
                 id: v.id,
                 choferId: chofer?.id,
                 patente: v.patente || 'Móvil',
+                numeroChofer: chofer?.numeroChofer || prevMatch?.numeroChofer || null,
                 chofer: chofer
                   ? `${chofer.nombre} ${chofer.apellido}${chofer.esFranquero ? ' (Franquero)' : ''}`
                   : (v.propietario || 'Sin Chofer'),
@@ -351,6 +353,7 @@ export default function MapaTiempoReal() {
             choferId: data.choferId || prev.choferId,
             chofer: data.chofer || prev.chofer,
             patente: data.patente || prev.patente,
+            numeroChofer: data.numeroChofer ?? prev.numeroChofer ?? null,
             ubicacion: hasValidLoc ? data.ubicacion : prev.ubicacion,
             direccionActual:
               estadoNormalizado === 'en_pausa'
@@ -378,6 +381,7 @@ export default function MapaTiempoReal() {
             id: data.vehiculoId || data.id || data.choferId,
             choferId: data.choferId,
             patente: data.patente || 'Auto Propio',
+            numeroChofer: data.numeroChofer || null,
             chofer: data.chofer || 'Chofer',
             estado: estadoNormalizado,
             ubicacion: data.ubicacion,
@@ -463,10 +467,11 @@ export default function MapaTiempoReal() {
 
       if (busqueda.trim()) {
         const query = busqueda.toLowerCase();
+        const coincideNumero = (vehiculo.numeroChofer || '').toLowerCase().includes(query);
         const coincidePatente = vehiculo.patente.toLowerCase().includes(query);
         const coincideChofer = vehiculo.chofer.toLowerCase().includes(query);
         const coincideDir = vehiculo.direccionActual.toLowerCase().includes(query);
-        if (!coincidePatente && !coincideChofer && !coincideDir) {
+        if (!coincideNumero && !coincidePatente && !coincideChofer && !coincideDir) {
           return false;
         }
       }
@@ -891,7 +896,9 @@ export default function MapaTiempoReal() {
                           
                           <div className="min-w-0">
                             <div className="flex items-center space-x-2 flex-wrap">
-                              <span className="font-bold text-gray-900 text-sm">{vehiculo.patente}</span>
+                              <span className="font-bold text-gray-900 text-sm">
+                                {vehiculo.numeroChofer ? `Móvil #${vehiculo.numeroChofer}` : vehiculo.patente}
+                              </span>
                               <span className="text-gray-400">•</span>
                               <span className="text-xs text-gray-700 font-medium truncate">{vehiculo.chofer}</span>
                               

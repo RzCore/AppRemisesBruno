@@ -2426,6 +2426,7 @@ export const coordinatorDashboardController = {
             id: c.id,
             nombre: c.nombre,
             apellido: c.apellido,
+            numeroChofer: c.numeroChofer,
             telefono: c.telefono,
             isOnline: c.isOnline
           }]

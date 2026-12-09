@@ -38,6 +38,7 @@ interface Vehiculo {
   id: string;
   choferId?: string;
   patente: string;
+  numeroChofer?: string | null;
   chofer: string;
   estado: 'disponible' | 'en_viaje' | 'en_pausa' | 'fuera_servicio';
   ubicacion: {
@@ -191,7 +192,7 @@ export default function RealMapComponent({
   }, [baseNombre]);
 
   // Marcador SVG dinámico según el estado del vehículo
-  const createCustomIcon = (estado: string, patente: string, isSelected: boolean, velocidadKmh?: number | null) => {
+  const createCustomIcon = (estado: string, etiqueta: string, isSelected: boolean, velocidadKmh?: number | null) => {
     const color = getVehicleColor(estado);
     const pulseClass = estado === 'en_viaje' ? 'animate-pulse' : '';
     const borderClass = isSelected ? 'border-4 border-yellow-400 scale-125 z-[1000]' : 'border-2 border-white shadow-lg';
@@ -206,7 +207,7 @@ export default function RealMapComponent({
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
           </svg>
           <div class="absolute -bottom-6 left-1/2 transform -translate-x-1/2 bg-gray-900 text-white text-[9px] px-1.5 py-0.5 rounded shadow whitespace-nowrap border border-gray-700 font-semibold">
-            ${patente}${speedLabel}
+            ${etiqueta}${speedLabel}
           </div>
         </div>
       `,
@@ -295,12 +296,13 @@ export default function RealMapComponent({
             baseCoords[1]
           );
           const esRuta = distKm > 12;
+          const etiquetaMovil = vehiculo.numeroChofer ? `#${vehiculo.numeroChofer}` : vehiculo.patente;
 
           return (
             <Marker
               key={vehiculo.id}
               position={[vehiculo.ubicacion.lat, vehiculo.ubicacion.lng]}
-              icon={createCustomIcon(vehiculo.estado, vehiculo.patente, isSelected, vehiculo.velocidadKmh)}
+              icon={createCustomIcon(vehiculo.estado, etiquetaMovil, isSelected, vehiculo.velocidadKmh)}
               eventHandlers={{
                 click: () => handleMarkerClick(vehiculo),
               }}
@@ -310,7 +312,7 @@ export default function RealMapComponent({
                   <div className="flex items-center justify-between border-b pb-2 mb-2">
                     <h3 className="font-bold text-gray-900 flex items-center space-x-1.5">
                       <Car className="w-4 h-4 text-blue-600" />
-                      <span>{vehiculo.patente}</span>
+                      <span>{vehiculo.numeroChofer ? `Móvil #${vehiculo.numeroChofer}` : vehiculo.patente}</span>
                     </h3>
                     <span 
                       className="text-[10px] px-2 py-0.5 rounded-full text-white font-semibold"

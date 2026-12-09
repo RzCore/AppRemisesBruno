@@ -8,6 +8,7 @@ let io: Server | null = null;
 // Caché en memoria para evitar saturar PostgreSQL con pings GPS cada 3 segundos
 interface ChoferMetaCache {
   nombre: string;
+  numeroChofer: string | null;
   vId?: string;
   patente: string;
   enParadaVirtual: boolean;
@@ -162,6 +163,7 @@ export async function procesarActualizacionGpsChofer({
   const ahora = Date.now();
   let vId = vehiculoId;
   let nombre = choferNombre;
+  let numeroChofer: string | null = null;
   let patente = 'Auto Propio';
   let estadoVehiculo = estado || 'disponible';
 
@@ -206,6 +208,7 @@ export async function procesarActualizacionGpsChofer({
 
           cached = {
             nombre: `${choferActual.nombre} ${choferActual.apellido}${choferActual.esFranquero ? ' (Franquero)' : ''}`.trim(),
+            numeroChofer: choferActual.numeroChofer || null,
             vId: choferActual.vehiculoId || undefined,
             patente: choferActual.vehiculo?.patente || 'Auto Propio',
             enParadaVirtual: Boolean(choferActual.enParadaVirtual),
@@ -228,6 +231,7 @@ export async function procesarActualizacionGpsChofer({
         }
 
         if (!nombre) nombre = cached.nombre;
+        if (!numeroChofer) numeroChofer = cached.numeroChofer;
         if (!vId && cached.vId) vId = cached.vId;
         if (cached.patente) patente = cached.patente;
 
@@ -376,6 +380,7 @@ export async function procesarActualizacionGpsChofer({
     choferId: choferId,
     vehiculoId: vId,
     patente: patente,
+    numeroChofer: numeroChofer,
     chofer: nombre || 'Chofer',
     estado: estadoVehiculo,
     velocidadKmh: resolvedVelocidadKmh,
