@@ -86,7 +86,9 @@ export function calcularLiquidacionViajes(
     } | null;
   }>,
   esPropietario: boolean,
-  combustible = 0
+  combustible = 0,
+  comisionAgenciaLargaPct = COMISION_AGENCIA_LARGA_PCT,
+  comisionAgenciaCortaPct = COMISION_AGENCIA_CORTA_PCT
 ): CalculoLiquidacionResult {
   let totalRecaudado = 0;
   let totalEfectivoViajes = 0;
@@ -109,7 +111,7 @@ export function calcularLiquidacionViajes(
     const precio = calcularBaseLiquidacionViaje(v);
     const km = Number(v.distanciaKmConPasajero) || 0;
     const esLargaDistancia = km >= UMBRAL_LARGA_DISTANCIA_KM;
-    const agenciaPct = esLargaDistancia ? COMISION_AGENCIA_LARGA_PCT : COMISION_AGENCIA_CORTA_PCT;
+    const agenciaPct = esLargaDistancia ? comisionAgenciaLargaPct : comisionAgenciaCortaPct;
 
     totalRecaudado += precio;
 
@@ -318,8 +320,9 @@ export const liquidacionController = {
 
       // Calcular totales y comisiones viaje por viaje (< 20 km: 20% agencia | >= 20 km: 15% agencia)
       // incluyendo automáticamente el combustible registrado por el chofer en el turno/cierre
-      const calcSinCombustible = calcularLiquidacionViajes(viajes, chofer.esPropietario, 0);
-      const calc = calcularLiquidacionViajes(viajes, chofer.esPropietario, totalCombustibleCargado);
+      const comisionLargaPct = Number(chofer.remiseria.comisionLargaDistancia ?? COMISION_AGENCIA_LARGA_PCT);
+      const calcSinCombustible = calcularLiquidacionViajes(viajes, chofer.esPropietario, 0, comisionLargaPct);
+      const calc = calcularLiquidacionViajes(viajes, chofer.esPropietario, totalCombustibleCargado, comisionLargaPct);
 
       res.json({
         success: true,
@@ -332,7 +335,8 @@ export const liquidacionController = {
             esPropietario: chofer.esPropietario,
             esFranquero: chofer.esFranquero,
             comisionPorcentaje: chofer.comisionPorcentaje,
-            comisionDuenioAuto: chofer.remiseria.comisionDuenioAuto
+            comisionDuenioAuto: chofer.remiseria.comisionDuenioAuto,
+            comisionLargaDistancia: comisionLargaPct
           },
           viajes,
           gastos: {
@@ -484,7 +488,8 @@ export const liquidacionController = {
         });
       }
 
-      const calc = calcularLiquidacionViajes(viajes, chofer.esPropietario, combustibleVal);
+      const comisionLargaPct = Number(chofer.remiseria.comisionLargaDistancia ?? COMISION_AGENCIA_LARGA_PCT);
+      const calc = calcularLiquidacionViajes(viajes, chofer.esPropietario, combustibleVal, comisionLargaPct);
 
       // Validar medio de pago del chofer y/o saldo a favor
       const metodosPagoValidos = ['EFECTIVO', 'TRANSFERENCIA', 'AMBOS'];

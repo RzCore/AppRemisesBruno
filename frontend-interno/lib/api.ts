@@ -2872,6 +2872,10 @@ export const duenioClienteService = {
     choferPrecioTramo?: number;
     choferValorKm?: number;
     choferValorHoraEspera?: number;
+    adminDni?: string;
+    adminNombre?: string;
+    adminApellido?: string;
+    adminTelefono?: string;
   }): Promise<ApiResponse<Cliente>> => {
     try {
       const response = await api.post('/duenios/clientes/empresa', data);
@@ -2892,6 +2896,72 @@ export const duenioClienteService = {
       return {
         success: false,
         message: error.response?.data?.message || error.response?.data?.error || 'Error al obtener clientes',
+      };
+    }
+  },
+
+  getEmpresaGestion: async (empresaId: string): Promise<ApiResponse<{ empresa: any; admins: any[]; autorizados: any[] }>> => {
+    try {
+      const response = await api.get(`/duenios/clientes/${empresaId}/empresa-gestion`);
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al obtener admins y autorizados',
+      };
+    }
+  },
+
+  asignarAdminEmpresa: async (
+    empresaId: string,
+    data: { dni: string; nombre?: string; apellido?: string; telefono?: string }
+  ): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post(`/duenios/clientes/${empresaId}/empresa-admins`, data);
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al asignar administrador',
+      };
+    }
+  },
+
+  quitarAdminEmpresa: async (empresaId: string, adminClienteId: string): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.delete(`/duenios/clientes/${empresaId}/empresa-admins/${adminClienteId}`);
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al quitar administrador',
+      };
+    }
+  },
+
+  agregarAutorizadoEmpresa: async (
+    empresaId: string,
+    data: { dni: string; nombre?: string; apellido?: string }
+  ): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post(`/duenios/clientes/${empresaId}/empresa-autorizados`, data);
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al autorizar DNI',
+      };
+    }
+  },
+
+  eliminarAutorizadoEmpresa: async (empresaId: string, autorizadoId: string): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.delete(`/duenios/clientes/${empresaId}/empresa-autorizados/${autorizadoId}`);
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al eliminar autorizado',
       };
     }
   },

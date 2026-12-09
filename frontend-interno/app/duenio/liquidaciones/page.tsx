@@ -3197,7 +3197,7 @@ export default function HistorialLiquidacionesPage() {
                         <div className="flex justify-between text-emerald-300"><span>30 % chofer</span><span>= ${cierreCalculos.comisionChofer.toLocaleString('es-AR')}</span></div>
                       )}
                       <div className="flex justify-between text-amber-300"><span>20 % agencia</span><span>= ${cierreCalculos.comisionAgencia20.toLocaleString('es-AR')}</span></div>
-                      <div className="flex justify-between text-amber-300"><span>15 % agencia</span><span>= ${cierreCalculos.comisionAgencia15.toLocaleString('es-AR')}</span></div>
+                      <div className="flex justify-between text-amber-300"><span>{cierrePendingData.chofer.comisionLargaDistancia ?? 15} % agencia (≥20 km)</span><span>= ${cierreCalculos.comisionAgencia15.toLocaleString('es-AR')}</span></div>
                       {!cierrePendingData.chofer.esPropietario && (
                         <div className="flex justify-between text-rose-300"><span>Combustible</span><span>= ${(parseFloat(cierreCombustible) || 0).toLocaleString('es-AR')}</span></div>
                       )}

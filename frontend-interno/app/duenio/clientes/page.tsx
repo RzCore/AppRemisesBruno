@@ -69,7 +69,138 @@ export default function DuenioClientesPage() {
     choferPrecioTramo: 3500,
     choferValorKm: 1200,
     choferValorHoraEspera: 10000,
+    adminDni: '',
+    adminNombre: '',
+    adminApellido: '',
   });
+
+  // Modal Gestión de Admins y DNIs Autorizados de Empresa
+  const [modalGestionEmpresaOpen, setModalGestionEmpresaOpen] = useState(false);
+  const [gestionEmpresaCliente, setGestionEmpresaCliente] = useState<Cliente | null>(null);
+  const [gestionAdmins, setGestionAdmins] = useState<any[]>([]);
+  const [gestionAutorizados, setGestionAutorizados] = useState<any[]>([]);
+  const [cargandoGestion, setCargandoGestion] = useState(false);
+  const [nuevoAdminDni, setNuevoAdminDni] = useState('');
+  const [nuevoAdminNombre, setNuevoAdminNombre] = useState('');
+  const [nuevoAdminApellido, setNuevoAdminApellido] = useState('');
+  const [guardandoAdmin, setGuardandoAdmin] = useState(false);
+  const [nuevoAutDni, setNuevoAutDni] = useState('');
+  const [nuevoAutNombre, setNuevoAutNombre] = useState('');
+  const [nuevoAutApellido, setNuevoAutApellido] = useState('');
+  const [guardandoAut, setGuardandoAut] = useState(false);
+
+  const cargarGestionEmpresa = async (empresaId: string) => {
+    setCargandoGestion(true);
+    try {
+      const res = await duenioClienteService.getEmpresaGestion(empresaId);
+      if (res.success && res.data) {
+        setGestionAdmins(res.data.admins || []);
+        setGestionAutorizados(res.data.autorizados || []);
+      } else {
+        toast.error(res.message || 'No se pudo cargar la gestión de empresa');
+      }
+    } catch {
+      toast.error('Error al cargar admins y autorizados');
+    } finally {
+      setCargandoGestion(false);
+    }
+  };
+
+  const abrirModalGestionEmpresa = (cliente: Cliente) => {
+    setGestionEmpresaCliente(cliente);
+    setModalGestionEmpresaOpen(true);
+    setNuevoAdminDni('');
+    setNuevoAdminNombre('');
+    setNuevoAdminApellido('');
+    setNuevoAutDni('');
+    setNuevoAutNombre('');
+    setNuevoAutApellido('');
+    cargarGestionEmpresa(cliente.id);
+  };
+
+  const handleAsignarAdmin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!gestionEmpresaCliente) return;
+    const cleanDni = nuevoAdminDni.replace(/\D/g, '');
+    if (cleanDni.length < 7 || cleanDni.length > 8) {
+      toast.error('El DNI del administrador debe tener 7 u 8 dígitos');
+      return;
+    }
+    setGuardandoAdmin(true);
+    try {
+      const res = await duenioClienteService.asignarAdminEmpresa(gestionEmpresaCliente.id, {
+        dni: cleanDni,
+        nombre: nuevoAdminNombre.trim() || undefined,
+        apellido: nuevoAdminApellido.trim() || undefined,
+      });
+      if (res.success) {
+        toast.success(res.message || 'Administrador asignado');
+        setNuevoAdminDni('');
+        setNuevoAdminNombre('');
+        setNuevoAdminApellido('');
+        await cargarGestionEmpresa(gestionEmpresaCliente.id);
+        cargarClientes(true);
+      } else {
+        toast.error(res.message || 'No se pudo asignar el administrador');
+      }
+    } finally {
+      setGuardandoAdmin(false);
+    }
+  };
+
+  const handleQuitarAdmin = async (adminClienteId: string) => {
+    if (!gestionEmpresaCliente) return;
+    const res = await duenioClienteService.quitarAdminEmpresa(gestionEmpresaCliente.id, adminClienteId);
+    if (res.success) {
+      toast.success(res.message || 'Administrador desvinculado');
+      await cargarGestionEmpresa(gestionEmpresaCliente.id);
+      cargarClientes(true);
+    } else {
+      toast.error(res.message || 'No se pudo quitar el administrador');
+    }
+  };
+
+  const handleAgregarAutorizado = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!gestionEmpresaCliente) return;
+    const cleanDni = nuevoAutDni.replace(/\D/g, '');
+    if (cleanDni.length < 7 || cleanDni.length > 8) {
+      toast.error('El DNI autorizado debe tener 7 u 8 dígitos');
+      return;
+    }
+    setGuardandoAut(true);
+    try {
+      const res = await duenioClienteService.agregarAutorizadoEmpresa(gestionEmpresaCliente.id, {
+        dni: cleanDni,
+        nombre: nuevoAutNombre.trim() || undefined,
+        apellido: nuevoAutApellido.trim() || undefined,
+      });
+      if (res.success) {
+        toast.success(res.message || 'DNI autorizado agregado');
+        setNuevoAutDni('');
+        setNuevoAutNombre('');
+        setNuevoAutApellido('');
+        await cargarGestionEmpresa(gestionEmpresaCliente.id);
+        cargarClientes(true);
+      } else {
+        toast.error(res.message || 'No se pudo agregar el DNI autorizado');
+      }
+    } finally {
+      setGuardandoAut(false);
+    }
+  };
+
+  const handleEliminarAutorizado = async (autorizadoId: string) => {
+    if (!gestionEmpresaCliente) return;
+    const res = await duenioClienteService.eliminarAutorizadoEmpresa(gestionEmpresaCliente.id, autorizadoId);
+    if (res.success) {
+      toast.success(res.message || 'DNI eliminado');
+      await cargarGestionEmpresa(gestionEmpresaCliente.id);
+      cargarClientes(true);
+    } else {
+      toast.error(res.message || 'No se pudo eliminar');
+    }
+  };
 
   useEffect(() => {
     if (!modalNuevaEmpresaOpen || direccionEmpresaSeleccionada) {
@@ -122,6 +253,9 @@ export default function DuenioClientesPage() {
         choferPrecioTramo: nuevaEmpresaForm.pagaChoferTipo === 'PERSONALIZADO' ? nuevaEmpresaForm.choferPrecioTramo : undefined,
         choferValorKm: nuevaEmpresaForm.pagaChoferTipo === 'PERSONALIZADO' ? nuevaEmpresaForm.choferValorKm : undefined,
         choferValorHoraEspera: nuevaEmpresaForm.pagaChoferTipo === 'PERSONALIZADO' ? nuevaEmpresaForm.choferValorHoraEspera : undefined,
+        adminDni: nuevaEmpresaForm.adminDni.replace(/\D/g, '') || undefined,
+        adminNombre: nuevaEmpresaForm.adminNombre.trim() || undefined,
+        adminApellido: nuevaEmpresaForm.adminApellido.trim() || undefined,
       });
       if (res.success) {
         toast.success(res.message || 'Empresa creada con Cuenta Corriente activa');
@@ -141,6 +275,9 @@ export default function DuenioClientesPage() {
           choferPrecioTramo: 3500,
           choferValorKm: 1200,
           choferValorHoraEspera: 10000,
+          adminDni: '',
+          adminNombre: '',
+          adminApellido: '',
         });
         setSugerenciasDireccionEmpresa([]);
         setDireccionEmpresaSeleccionada(false);
@@ -666,6 +803,15 @@ export default function DuenioClientesPage() {
                         <FileText className="w-3.5 h-3.5" />
                         Viajes
                       </button>
+                      {(cliente.apellido === '(Empresa)' || cliente.apellido === '(Institución)') && (
+                        <button
+                          onClick={() => abrirModalGestionEmpresa(cliente)}
+                          className="col-span-3 flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition-all active:scale-95"
+                        >
+                          <Users className="w-3.5 h-3.5" />
+                          Admins y DNIs Autorizados
+                        </button>
+                      )}
                       {saldo > 0 ? (
                         <button
                           onClick={() => abrirModalRegistrarPago(cliente)}
@@ -843,6 +989,16 @@ export default function DuenioClientesPage() {
                       {/* Acciones */}
                       <td className="py-3.5 px-4 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1.5">
+                          {(cliente.apellido === '(Empresa)' || cliente.apellido === '(Institución)') && (
+                            <button
+                              onClick={() => abrirModalGestionEmpresa(cliente)}
+                              className="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs transition-colors"
+                              title="Asignar administrador y DNIs autorizados a viajar"
+                            >
+                              <Users className="w-3.5 h-3.5 inline mr-1" />
+                              Admins / DNIs
+                            </button>
+                          )}
                           <button
                             onClick={() => abrirModalViajes(cliente)}
                             className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-colors"
@@ -1916,6 +2072,42 @@ export default function DuenioClientesPage() {
                 )}
               </div>
 
+              {/* ADMIN DE LA EMPRESA (Opcional) */}
+              <div className="pt-2 border-t border-slate-100 space-y-2 bg-indigo-50/50 p-3 rounded-xl border border-indigo-100">
+                <span className="text-xs font-bold text-indigo-900 block">
+                  👤 Administrador de la Cuenta (opcional)
+                </span>
+                <p className="text-[11px] text-indigo-700">
+                  Ingresá el DNI del encargado de la empresa. Al entrar a la App Cliente con su DNI, podrá cargar y quitar los DNIs autorizados a viajar.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    maxLength={8}
+                    value={nuevaEmpresaForm.adminDni}
+                    onChange={(e) =>
+                      setNuevaEmpresaForm({ ...nuevaEmpresaForm, adminDni: e.target.value.replace(/\D/g, '') })
+                    }
+                    placeholder="DNI Admin (7-8 díg)"
+                    className="px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-xs font-mono"
+                  />
+                  <input
+                    type="text"
+                    value={nuevaEmpresaForm.adminNombre}
+                    onChange={(e) => setNuevaEmpresaForm({ ...nuevaEmpresaForm, adminNombre: e.target.value })}
+                    placeholder="Nombre (opcional)"
+                    className="px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={nuevaEmpresaForm.adminApellido}
+                    onChange={(e) => setNuevaEmpresaForm({ ...nuevaEmpresaForm, adminApellido: e.target.value })}
+                    placeholder="Apellido (opcional)"
+                    className="px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-xs"
+                  />
+                </div>
+              </div>
+
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
@@ -1933,6 +2125,163 @@ export default function DuenioClientesPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL GESTIÓN DE ADMINS Y DNIs AUTORIZADOS DE EMPRESA */}
+      {modalGestionEmpresaOpen && gestionEmpresaCliente && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 my-auto">
+            <div className="bg-indigo-600 text-white px-6 py-4 rounded-t-2xl flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-base">👥 Admins y Autorizados — {gestionEmpresaCliente.nombre}</h3>
+                <p className="text-xs text-indigo-100">
+                  Solo el dueño de la remisería y los admins asignados aquí pueden cargar DNIs autorizados a viajar.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalGestionEmpresaOpen(false)}
+                className="text-white/80 hover:text-white text-xl leading-none"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="p-5 space-y-5 max-h-[80vh] overflow-y-auto">
+              {cargandoGestion ? (
+                <div className="py-10 text-center text-sm text-slate-500">Cargando...</div>
+              ) : (
+                <>
+                  {/* SECCIÓN ADMINS */}
+                  <div className="space-y-3">
+                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      🔑 Administradores de la Cuenta ({gestionAdmins.length})
+                    </h4>
+                    <form onSubmit={handleAsignarAdmin} className="grid grid-cols-1 sm:grid-cols-4 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                      <input
+                        type="text"
+                        required
+                        maxLength={8}
+                        value={nuevoAdminDni}
+                        onChange={(e) => setNuevoAdminDni(e.target.value.replace(/\D/g, ''))}
+                        placeholder="DNI Admin *"
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono bg-white"
+                      />
+                      <input
+                        type="text"
+                        value={nuevoAdminNombre}
+                        onChange={(e) => setNuevoAdminNombre(e.target.value)}
+                        placeholder="Nombre"
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
+                      />
+                      <input
+                        type="text"
+                        value={nuevoAdminApellido}
+                        onChange={(e) => setNuevoAdminApellido(e.target.value)}
+                        placeholder="Apellido"
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
+                      />
+                      <button
+                        type="submit"
+                        disabled={guardandoAdmin}
+                        className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50"
+                      >
+                        {guardandoAdmin ? 'Asignando...' : '+ Asignar Admin'}
+                      </button>
+                    </form>
+
+                    {gestionAdmins.length === 0 ? (
+                      <p className="text-xs text-slate-400 italic">No hay administradores asignados todavía.</p>
+                    ) : (
+                      <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                        {gestionAdmins.map((adm) => (
+                          <div key={adm.id} className="flex items-center justify-between px-3 py-2 text-xs bg-white">
+                            <div>
+                              <span className="font-bold text-slate-800">{adm.nombre} {adm.apellido}</span>
+                              <span className="ml-2 font-mono text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">
+                                DNI {adm.dni}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleQuitarAdmin(adm.adminClienteId)}
+                              className="text-rose-600 hover:underline font-semibold"
+                            >
+                              Quitar
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* SECCIÓN DNIs AUTORIZADOS */}
+                  <div className="space-y-3 pt-3 border-t border-slate-200">
+                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      🪪 DNIs Autorizados a Viajar ({gestionAutorizados.length})
+                    </h4>
+                    <form onSubmit={handleAgregarAutorizado} className="grid grid-cols-1 sm:grid-cols-4 gap-2 bg-emerald-50/50 p-3 rounded-xl border border-emerald-200">
+                      <input
+                        type="text"
+                        required
+                        maxLength={8}
+                        value={nuevoAutDni}
+                        onChange={(e) => setNuevoAutDni(e.target.value.replace(/\D/g, ''))}
+                        placeholder="DNI Autorizado *"
+                        className="px-2.5 py-1.5 rounded-lg border border-emerald-300 text-xs font-mono bg-white"
+                      />
+                      <input
+                        type="text"
+                        value={nuevoAutNombre}
+                        onChange={(e) => setNuevoAutNombre(e.target.value)}
+                        placeholder="Nombre"
+                        className="px-2.5 py-1.5 rounded-lg border border-emerald-300 text-xs bg-white"
+                      />
+                      <input
+                        type="text"
+                        value={nuevoAutApellido}
+                        onChange={(e) => setNuevoAutApellido(e.target.value)}
+                        placeholder="Apellido"
+                        className="px-2.5 py-1.5 rounded-lg border border-emerald-300 text-xs bg-white"
+                      />
+                      <button
+                        type="submit"
+                        disabled={guardandoAut}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50"
+                      >
+                        {guardandoAut ? 'Guardando...' : '+ Autorizar DNI'}
+                      </button>
+                    </form>
+
+                    {gestionAutorizados.length === 0 ? (
+                      <p className="text-xs text-slate-400 italic">No hay DNIs autorizados cargados aún.</p>
+                    ) : (
+                      <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden max-h-56 overflow-y-auto">
+                        {gestionAutorizados.map((aut) => (
+                          <div key={aut.id} className="flex items-center justify-between px-3 py-2 text-xs bg-white">
+                            <div>
+                              <span className="font-mono font-bold text-slate-800 mr-2">DNI {aut.dni}</span>
+                              {(aut.nombre || aut.apellido) && (
+                                <span className="text-slate-600">{[aut.nombre, aut.apellido].filter(Boolean).join(' ')}</span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleEliminarAutorizado(aut.id)}
+                              className="text-rose-600 hover:underline font-semibold"
+                            >
+                              Quitar
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}

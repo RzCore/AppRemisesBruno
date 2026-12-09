@@ -120,6 +120,17 @@ export interface Cliente {
   viajesCompletados?: number;
   viajesCuentaCorriente?: number;
   ultimoViaje?: any;
+  empresasAdministradas?: Array<{
+    id: string;
+    nombre: string;
+    codigoUnico: string;
+    cuentaCorrienteHabilitada?: boolean;
+  }>;
+  empresasAutorizadas?: Array<{
+    id: string;
+    nombre: string;
+    codigoUnico: string;
+  }>;
   createdAt: string;
   updatedAt: string;
   userId: string;
@@ -599,6 +610,7 @@ export interface SolicitudViajeData {
   longitudDestino?: number;
   paradas?: ParadaIntermedia[];
   metodoPago?: 'EFECTIVO' | 'TRANSFERENCIA' | 'CUENTA_CORRIENTE';
+  empresaCuentaCorrienteId?: string;
   pagaCon?: number;
   preferenciaSexoChofer?: 'INDISTINTO' | 'FEMENINO' | 'MASCULINO';
   conMascota?: boolean;

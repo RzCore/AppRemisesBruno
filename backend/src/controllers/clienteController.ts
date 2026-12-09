@@ -250,9 +250,57 @@ export const getClienteProfile = async (req: AuthenticatedRequest, res: Response
       });
     }
 
+    const [adminsDe, autorizacionesDe] = await Promise.all([
+      prisma.empresaAdmin.findMany({
+        where: { adminClienteId: cliente.id, activo: true },
+        include: {
+          empresa: {
+            select: {
+              id: true,
+              nombre: true,
+              dni: true,
+              cuentaCorrienteHabilitada: true
+            }
+          }
+        }
+      }),
+      prisma.empresaAutorizado.findMany({
+        where: { dni: cliente.dni, activo: true },
+        include: {
+          empresa: {
+            select: {
+              id: true,
+              nombre: true,
+              dni: true,
+              cuentaCorrienteHabilitada: true
+            }
+          }
+        }
+      })
+    ]);
+
+    const empresasAdministradas = adminsDe.map((a) => ({
+      id: a.empresa.id,
+      nombre: a.empresa.nombre,
+      codigoUnico: a.empresa.dni,
+      cuentaCorrienteHabilitada: a.empresa.cuentaCorrienteHabilitada
+    }));
+
+    const empresasAutorizadas = autorizacionesDe
+      .filter((au) => au.empresa.cuentaCorrienteHabilitada)
+      .map((au) => ({
+        id: au.empresa.id,
+        nombre: au.empresa.nombre,
+        codigoUnico: au.empresa.dni
+      }));
+
     res.json({
       success: true,
-      data: cliente
+      data: {
+        ...cliente,
+        empresasAdministradas,
+        empresasAutorizadas
+      }
     });
   } catch (error) {
     console.error('Error obteniendo perfil de cliente:', error);
@@ -1106,6 +1154,7 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       longitudDestino,
       paradas,
       metodoPago,
+      empresaCuentaCorrienteId,
       pagaCon,
       preferenciaSexoChofer,
       conMascota,
@@ -1182,10 +1231,45 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
 
     // Manejo de método de pago y validación de cuenta corriente
     let metodoPagoFinal: 'EFECTIVO' | 'TRANSFERENCIA' | 'CUENTA_CORRIENTE' = 'EFECTIVO';
+    let clienteCobroEmpresa = clienteActual;
+    let clienteIdFinal = clienteId;
+    let empresaNombreEtiqueta: string | null = null;
+
     if (metodoPago === 'TRANSFERENCIA') {
       metodoPagoFinal = 'TRANSFERENCIA';
     } else if (metodoPago === 'CUENTA_CORRIENTE') {
-      if (!clienteActual?.cuentaCorrienteHabilitada) {
+      if (empresaCuentaCorrienteId && String(empresaCuentaCorrienteId).trim() !== clienteId) {
+        const empresaIdSolicitada = String(empresaCuentaCorrienteId).trim();
+        const autorizado = clienteActual?.dni
+          ? await prisma.empresaAutorizado.findUnique({
+              where: {
+                empresaId_dni: {
+                  empresaId: empresaIdSolicitada,
+                  dni: clienteActual.dni
+                }
+              },
+              select: { activo: true }
+            })
+          : null;
+        if (!autorizado?.activo) {
+          return res.status(403).json({
+            success: false,
+            error: 'Tu DNI no está autorizado para viajar a cargo de esta empresa.'
+          });
+        }
+        const empresa = await prisma.cliente.findUnique({
+          where: { id: empresaIdSolicitada }
+        });
+        if (!empresa || !empresa.cuentaCorrienteHabilitada) {
+          return res.status(403).json({
+            success: false,
+            error: 'La cuenta corriente de esta empresa no está habilitada.'
+          });
+        }
+        clienteCobroEmpresa = empresa;
+        clienteIdFinal = empresa.id;
+        empresaNombreEtiqueta = empresa.nombre;
+      } else if (!clienteActual?.cuentaCorrienteHabilitada) {
         return res.status(403).json({
           success: false,
           error: 'No tenés habilitada la cuenta corriente. Comunicate con la remisería para activarla.'
@@ -1198,9 +1282,9 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
     // viaje.precio = lo que gana el chofer (tarifa especial del chofer o lista normal) y el precio
     // de la empresa se guarda aparte en precioEmpresa (privado del dueño).
     const esTarifaEmpresa = Boolean(
-      metodoPagoFinal === 'CUENTA_CORRIENTE' && clienteActual && aplicaTarifaEmpresa(clienteActual, metodoPagoFinal)
+      metodoPagoFinal === 'CUENTA_CORRIENTE' && clienteCobroEmpresa && aplicaTarifaEmpresa(clienteCobroEmpresa, metodoPagoFinal)
     );
-    const customTarifas = esTarifaEmpresa && clienteActual ? tarifasChofer(clienteActual) : undefined;
+    const customTarifas = esTarifaEmpresa && clienteCobroEmpresa ? tarifasChofer(clienteCobroEmpresa) : undefined;
 
     // Calcular precio considerando paradas intermedias y tarifas personalizadas
     const cotizacion = await calcularPrecioViaje(
@@ -1233,9 +1317,9 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
         : null;
 
     let precioEmpresa: number | null = null;
-    if (esTarifaEmpresa && clienteActual) {
+    if (esTarifaEmpresa && clienteCobroEmpresa) {
       const remTarifa = await prisma.remiseria.findFirst({ where: { estado: true }, select: { bajadaBandera: true, valorKm: true } });
-      precioEmpresa = precioEmpresaParaDistancia(clienteActual, cotizacion.distanciaKm, {
+      precioEmpresa = precioEmpresaParaDistancia(clienteCobroEmpresa, cotizacion.distanciaKm, {
         bajadaBanderaDefault: remTarifa?.bajadaBandera || 3500,
         valorKmDefault: remTarifa?.valorKm || 1200,
         cantidadParadas: Array.isArray(paradas) ? paradas.length : 0,
@@ -1339,9 +1423,13 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       });
     }
 
-    const clienteNombre = cliente
+    const baseNombrePasajero = cliente
       ? `${cliente.nombre} ${cliente.apellido}`
       : undefined;
+    const clienteNombre =
+      empresaNombreEtiqueta && baseNombrePasajero
+        ? `${empresaNombreEtiqueta} · ${baseNombrePasajero}${clienteActual?.dni ? ` (${clienteActual.dni})` : ''}`
+        : baseNombrePasajero;
 
     let pagaConNum: number | null = null;
     let vueltoEstimadoNum: number | null = null;
@@ -1448,7 +1536,7 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
             vehiculoNumero,
             grupoViajeId,
             observaciones,
-            clienteId,
+            clienteId: clienteIdFinal,
             clienteNombre,
             clienteTelefono: cliente?.telefono,
             clienteEmail: cliente?.email,

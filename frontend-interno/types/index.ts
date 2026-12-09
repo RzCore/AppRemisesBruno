@@ -45,6 +45,7 @@ export interface Remiseria {
   valorHoraEspera?: number;
   comisionDuenioAuto?: number;
   comisionPorcentaje?: number;
+  comisionLargaDistancia?: number;
   agenciaAbierta?: boolean;
   mensajeCierre?: string;
   cierreAutomaticoFiestas?: boolean;
@@ -454,6 +455,7 @@ export interface UpdateRemiseriaData {
   valorHoraEspera?: number;
   comisionDuenioAuto?: number;
   comisionPorcentaje?: number;
+  comisionLargaDistancia?: number;
   agenciaAbierta?: boolean;
   mensajeCierre?: string;
   cierreAutomaticoFiestas?: boolean;
@@ -782,6 +784,7 @@ export interface LiquidacionPendienteResumen {
     esPropietario: boolean;
     comisionPorcentaje: number;
     comisionDuenioAuto: number;
+    comisionLargaDistancia?: number;
   };
   viajes: Viaje[];
   gastos?: {

@@ -13,6 +13,50 @@ async function getDuenioRemiseriaId(userId?: string): Promise<string | null> {
   return first?.id || null;
 }
 
+const limpiarSoloDigitos = (v: unknown) => String(v ?? '').replace(/\D/g, '');
+
+async function resolverOCrearClienteAdminPorDni(params: {
+  dni: string;
+  nombre?: string;
+  apellido?: string;
+  telefono?: string;
+  pin?: string;
+  remiseriaId: string | null;
+}) {
+  const cleanDni = limpiarSoloDigitos(params.dni);
+  const existente = await prisma.cliente.findUnique({ where: { dni: cleanDni } });
+  if (existente) return existente;
+
+  const bcrypt = await import('bcryptjs');
+  const pinFinal = limpiarSoloDigitos(params.pin || '123456') || '123456';
+  const passwordHash = await bcrypt.hash(pinFinal, 10);
+  const emailGenerado = `${cleanDni}@cliente.brunoremises.com.ar`;
+
+  const user = await prisma.user.create({
+    data: {
+      email: emailGenerado,
+      passwordHash,
+      rol: 'CLIENTE',
+      activo: true
+    }
+  });
+
+  return prisma.cliente.create({
+    data: {
+      nombre: params.nombre?.trim() || 'Admin',
+      apellido: params.apellido?.trim() || 'Empresa',
+      dni: cleanDni,
+      telefono: limpiarSoloDigitos(params.telefono) || '00000000',
+      email: emailGenerado,
+      direccion: 'Chivilcoy, Buenos Aires',
+      fechaNacimiento: new Date('1990-01-01T12:00:00.000Z'),
+      activo: true,
+      userId: user.id,
+      remiseriaId: params.remiseriaId
+    }
+  });
+}
+
 export const duenioClientesController = {
   // Listar clientes para el módulo del dueño con métricas de Cuenta Corriente
   async getClientes(req: AuthenticatedRequest, res: Response) {
@@ -52,7 +96,20 @@ export const duenioClientesController = {
         where: whereClause,
         include: {
           _count: {
-            select: { viajes: true, pagosCuentaCorriente: true }
+            select: {
+              viajes: true,
+              pagosCuentaCorriente: true,
+              adminsDeEmpresa: { where: { activo: true } },
+              autorizadosEmpresa: { where: { activo: true } }
+            }
+          },
+          adminsDeEmpresa: {
+            where: { activo: true },
+            include: {
+              adminCliente: {
+                select: { id: true, nombre: true, apellido: true, dni: true, telefono: true }
+              }
+            }
           },
           pagosCuentaCorriente: {
             take: 5,
@@ -532,7 +589,11 @@ export const duenioClientesController = {
         pagaChoferTipo,
         choferPrecioTramo,
         choferValorKm,
-        choferValorHoraEspera
+        choferValorHoraEspera,
+        adminDni,
+        adminNombre,
+        adminApellido,
+        adminTelefono
       } = req.body;
       const cleanNombre = String(nombre || '').trim();
       const cleanCodigo = String(codigoUnico || '')
@@ -547,6 +608,14 @@ export const duenioClientesController = {
         return res.status(400).json({
           success: false,
           message: 'El código único debe tener entre 3 y 20 letras/números (ej: AMCOR, HOGAR)'
+        });
+      }
+
+      const cleanAdminDni = adminDni ? limpiarSoloDigitos(adminDni) : '';
+      if (adminDni && (cleanAdminDni.length < 7 || cleanAdminDni.length > 8)) {
+        return res.status(400).json({
+          success: false,
+          message: 'El DNI del administrador debe tener 7 u 8 dígitos'
         });
       }
 
@@ -610,14 +679,271 @@ export const duenioClientesController = {
         }
       });
 
+      let adminAsignado = null;
+      if (cleanAdminDni) {
+        const adminCliente = await resolverOCrearClienteAdminPorDni({
+          dni: cleanAdminDni,
+          nombre: adminNombre,
+          apellido: adminApellido || cleanNombre,
+          telefono: adminTelefono || cleanTel,
+          remiseriaId
+        });
+        adminAsignado = await prisma.empresaAdmin.upsert({
+          where: {
+            empresaId_adminClienteId: {
+              empresaId: clienteEmpresa.id,
+              adminClienteId: adminCliente.id
+            }
+          },
+          update: { activo: true, asignadoPorUserId: userId },
+          create: {
+            empresaId: clienteEmpresa.id,
+            adminClienteId: adminCliente.id,
+            activo: true,
+            asignadoPorUserId: userId
+          },
+          include: {
+            adminCliente: { select: { id: true, nombre: true, apellido: true, dni: true, telefono: true } }
+          }
+        });
+      }
+
       return res.status(201).json({
         success: true,
-        data: clienteEmpresa,
-        message: `Empresa "${cleanNombre}" creada con código único ${cleanCodigo} y Cuenta Corriente activa.`
+        data: { ...clienteEmpresa, adminAsignado },
+        message: cleanAdminDni
+          ? `Empresa "${cleanNombre}" creada (${cleanCodigo}) y admin DNI ${cleanAdminDni} asignado.`
+          : `Empresa "${cleanNombre}" creada con código único ${cleanCodigo} y Cuenta Corriente activa.`
       });
     } catch (error) {
       console.error('Error al crear cuenta empresa:', error);
       return res.status(500).json({ success: false, message: 'Error interno al crear empresa' });
+    }
+  },
+
+  /**
+   * GET /api/duenios/clientes/:id/empresa-gestion
+   * Lista admins asignados y DNIs autorizados de una empresa/institución (solo Dueño / Admin).
+   */
+  async getEmpresaGestion(req: AuthenticatedRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const empresa = await prisma.cliente.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          nombre: true,
+          apellido: true,
+          dni: true,
+          cuentaCorrienteHabilitada: true,
+          adminsDeEmpresa: {
+            where: { activo: true },
+            orderBy: { createdAt: 'desc' },
+            include: {
+              adminCliente: {
+                select: { id: true, nombre: true, apellido: true, dni: true, telefono: true }
+              }
+            }
+          },
+          autorizadosEmpresa: {
+            where: { activo: true },
+            orderBy: { createdAt: 'desc' }
+          }
+        }
+      });
+
+      if (!empresa) {
+        return res.status(404).json({ success: false, message: 'Empresa no encontrada' });
+      }
+
+      return res.json({
+        success: true,
+        data: {
+          empresa: {
+            id: empresa.id,
+            nombre: empresa.nombre,
+            codigoUnico: empresa.dni,
+            cuentaCorrienteHabilitada: empresa.cuentaCorrienteHabilitada
+          },
+          admins: empresa.adminsDeEmpresa.map((a) => ({
+            id: a.id,
+            adminClienteId: a.adminClienteId,
+            dni: a.adminCliente.dni,
+            nombre: a.adminCliente.nombre,
+            apellido: a.adminCliente.apellido,
+            telefono: a.adminCliente.telefono,
+            createdAt: a.createdAt
+          })),
+          autorizados: empresa.autorizadosEmpresa
+        }
+      });
+    } catch (error) {
+      console.error('Error obteniendo gestión de empresa:', error);
+      return res.status(500).json({ success: false, message: 'Error interno al obtener gestión de empresa' });
+    }
+  },
+
+  /**
+   * POST /api/duenios/clientes/:id/empresa-admins
+   * Asigna un administrador (por DNI) a una cuenta empresa/institución.
+   */
+  async asignarAdminEmpresa(req: AuthenticatedRequest, res: Response) {
+    try {
+      const userId = req.user?.id;
+      const { id } = req.params;
+      const { dni, nombre, apellido, telefono } = req.body;
+      const cleanDni = limpiarSoloDigitos(dni);
+
+      if (cleanDni.length < 7 || cleanDni.length > 8) {
+        return res.status(400).json({ success: false, message: 'El DNI del administrador debe tener 7 u 8 dígitos' });
+      }
+
+      const empresa = await prisma.cliente.findUnique({
+        where: { id },
+        select: { id: true, nombre: true, remiseriaId: true }
+      });
+      if (!empresa) {
+        return res.status(404).json({ success: false, message: 'Empresa no encontrada' });
+      }
+
+      const remiseriaId = empresa.remiseriaId || (await getDuenioRemiseriaId(userId));
+      const adminCliente = await resolverOCrearClienteAdminPorDni({
+        dni: cleanDni,
+        nombre,
+        apellido: apellido || empresa.nombre,
+        telefono,
+        remiseriaId
+      });
+
+      const asignacion = await prisma.empresaAdmin.upsert({
+        where: {
+          empresaId_adminClienteId: {
+            empresaId: id,
+            adminClienteId: adminCliente.id
+          }
+        },
+        update: { activo: true, asignadoPorUserId: userId || null },
+        create: {
+          empresaId: id,
+          adminClienteId: adminCliente.id,
+          activo: true,
+          asignadoPorUserId: userId || null
+        },
+        include: {
+          adminCliente: { select: { id: true, nombre: true, apellido: true, dni: true, telefono: true } }
+        }
+      });
+
+      return res.status(201).json({
+        success: true,
+        data: {
+          id: asignacion.id,
+          adminClienteId: asignacion.adminClienteId,
+          dni: asignacion.adminCliente.dni,
+          nombre: asignacion.adminCliente.nombre,
+          apellido: asignacion.adminCliente.apellido,
+          telefono: asignacion.adminCliente.telefono
+        },
+        message: `Admin DNI ${cleanDni} asignado a ${empresa.nombre}`
+      });
+    } catch (error) {
+      console.error('Error al asignar admin de empresa:', error);
+      return res.status(500).json({ success: false, message: 'Error interno al asignar administrador' });
+    }
+  },
+
+  /**
+   * DELETE /api/duenios/clientes/:id/empresa-admins/:adminClienteId
+   * Quita un administrador de la empresa.
+   */
+  async quitarAdminEmpresa(req: AuthenticatedRequest, res: Response) {
+    try {
+      const { id, adminClienteId } = req.params;
+      const existente = await prisma.empresaAdmin.findUnique({
+        where: { empresaId_adminClienteId: { empresaId: id, adminClienteId } }
+      });
+      if (!existente) {
+        return res.status(404).json({ success: false, message: 'Administrador no encontrado en esta empresa' });
+      }
+
+      await prisma.empresaAdmin.delete({
+        where: { empresaId_adminClienteId: { empresaId: id, adminClienteId } }
+      });
+
+      return res.json({ success: true, message: 'Administrador desvinculado correctamente' });
+    } catch (error) {
+      console.error('Error al quitar admin de empresa:', error);
+      return res.status(500).json({ success: false, message: 'Error interno al quitar administrador' });
+    }
+  },
+
+  /**
+   * POST /api/duenios/clientes/:id/empresa-autorizados
+   * El dueño carga un DNI autorizado a viajar a cargo de una empresa/institución.
+   */
+  async agregarAutorizadoEmpresa(req: AuthenticatedRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { dni, nombre, apellido } = req.body;
+      const cleanDni = limpiarSoloDigitos(dni);
+
+      if (cleanDni.length < 7 || cleanDni.length > 8) {
+        return res.status(400).json({ success: false, message: 'El DNI autorizado debe tener 7 u 8 dígitos' });
+      }
+
+      const empresa = await prisma.cliente.findUnique({ where: { id }, select: { id: true } });
+      if (!empresa) {
+        return res.status(404).json({ success: false, message: 'Empresa no encontrada' });
+      }
+
+      const autorizado = await prisma.empresaAutorizado.upsert({
+        where: { empresaId_dni: { empresaId: id, dni: cleanDni } },
+        update: {
+          activo: true,
+          nombre: nombre ? String(nombre).trim() : undefined,
+          apellido: apellido ? String(apellido).trim() : undefined,
+          creadoPorUserId: req.user?.id || null
+        },
+        create: {
+          empresaId: id,
+          dni: cleanDni,
+          nombre: nombre ? String(nombre).trim() : null,
+          apellido: apellido ? String(apellido).trim() : null,
+          activo: true,
+          creadoPorUserId: req.user?.id || null
+        }
+      });
+
+      return res.status(201).json({
+        success: true,
+        data: autorizado,
+        message: `DNI ${cleanDni} autorizado correctamente`
+      });
+    } catch (error) {
+      console.error('Error al agregar autorizado de empresa:', error);
+      return res.status(500).json({ success: false, message: 'Error interno al autorizar DNI' });
+    }
+  },
+
+  /**
+   * DELETE /api/duenios/clientes/:id/empresa-autorizados/:autorizadoId
+   * El dueño elimina un DNI autorizado de una empresa/institución.
+   */
+  async eliminarAutorizadoEmpresa(req: AuthenticatedRequest, res: Response) {
+    try {
+      const { id, autorizadoId } = req.params;
+      const existente = await prisma.empresaAutorizado.findFirst({
+        where: { id: autorizadoId, empresaId: id }
+      });
+      if (!existente) {
+        return res.status(404).json({ success: false, message: 'Autorizado no encontrado' });
+      }
+
+      await prisma.empresaAutorizado.delete({ where: { id: autorizadoId } });
+      return res.json({ success: true, message: `DNI ${existente.dni} eliminado de autorizados` });
+    } catch (error) {
+      console.error('Error al eliminar autorizado de empresa:', error);
+      return res.status(500).json({ success: false, message: 'Error interno al eliminar autorizado' });
     }
   }
 };

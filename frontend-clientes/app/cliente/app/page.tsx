@@ -285,6 +285,12 @@ export default function ClienteApp() {
 
   // Método de pago
   const [metodoPago, setMetodoPago] = useState<'EFECTIVO' | 'TRANSFERENCIA' | 'CUENTA_CORRIENTE'>('EFECTIVO');
+  const [empresaCuentaCorrienteId, setEmpresaCuentaCorrienteId] = useState<string>('');
+  const empresasAdministradas = user?.cliente?.empresasAdministradas || [];
+  const empresasAutorizadas = user?.cliente?.empresasAutorizadas || [];
+  const tieneCuentaCorrienteDisponible = Boolean(
+    user?.cliente?.cuentaCorrienteHabilitada || empresasAutorizadas.length > 0
+  );
   const [preferenciaSexoChofer, setPreferenciaSexoChofer] = useState<'INDISTINTO' | 'FEMENINO' | 'MASCULINO'>('INDISTINTO');
   const [conMascota, setConMascota] = useState(false);
   const [conSillaRuedas, setConSillaRuedas] = useState(false);
@@ -1860,6 +1866,10 @@ export default function ClienteApp() {
         observaciones: observaciones || undefined,
         paradas: paradasPayload.length > 0 ? paradasPayload : undefined,
         metodoPago,
+        empresaCuentaCorrienteId:
+          metodoPago === 'CUENTA_CORRIENTE' && empresaCuentaCorrienteId
+            ? empresaCuentaCorrienteId
+            : undefined,
         preferenciaSexoChofer,
         conMascota: tipoServicioPedido === 'VIAJE' ? conMascota : false,
         conSillaRuedas: tipoServicioPedido === 'VIAJE' ? conSillaRuedas : false,
@@ -2643,6 +2653,28 @@ export default function ClienteApp() {
                 </div>
               )}
 
+              {/* Acceso para Administradores de Empresa / Institución */}
+              {empresasAdministradas.length > 0 && (
+                <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
+                  <Link
+                    href="/cliente/empresa"
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800/80 transition-colors"
+                  >
+                    <div className="text-xs">
+                      <span className="font-bold text-indigo-900 dark:text-indigo-200 block">
+                        🏢 Administrar Empresa ({empresasAdministradas.map((e) => e.nombre).join(', ')})
+                      </span>
+                      <span className="text-[11px] text-indigo-700 dark:text-indigo-300">
+                        Dar de alta o quitar DNIs autorizados a viajar
+                      </span>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold shrink-0">
+                      Gestionar
+                    </span>
+                  </Link>
+                </div>
+              )}
+
               {/* Lugares Frecuentes */}
               {direccionesFrecuentesList.length > 0 && (
                 <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
@@ -3033,7 +3065,7 @@ export default function ClienteApp() {
                 <label className="block text-xs font-bold text-gray-600 dark:text-slate-300 uppercase tracking-wider">
                   Forma de pago
                 </label>
-                <div className={`grid gap-2 ${user?.cliente?.cuentaCorrienteHabilitada ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                <div className={`grid gap-2 ${tieneCuentaCorrienteDisponible ? 'grid-cols-3' : 'grid-cols-2'}`}>
                   <button
                     type="button"
                     onClick={() => {
@@ -3068,11 +3100,14 @@ export default function ClienteApp() {
                     <CreditCard className="w-4 h-4 text-blue-600" />
                     <span>Transferencia</span>
                   </button>
-                  {user?.cliente?.cuentaCorrienteHabilitada && (
+                  {tieneCuentaCorrienteDisponible && (
                     <button
                       type="button"
                       onClick={() => {
                         setMetodoPago('CUENTA_CORRIENTE');
+                        if (!user?.cliente?.cuentaCorrienteHabilitada && empresasAutorizadas.length > 0 && !empresaCuentaCorrienteId) {
+                          setEmpresaCuentaCorrienteId(empresasAutorizadas[0].id);
+                        }
                         if (!presupuesto?.requiereCotizacionCoordinador) {
                           calcularPrecio('CUENTA_CORRIENTE', { soloImporte: true });
                         }
@@ -3090,21 +3125,42 @@ export default function ClienteApp() {
                 </div>
 
                 {metodoPago === 'CUENTA_CORRIENTE' && (
-                  <div className="p-3 bg-amber-50/80 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800/60 space-y-1">
+                  <div className="p-3 bg-amber-50/80 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800/60 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-                        Se carga a tu cuenta corriente
+                        {empresasAutorizadas.length > 0 && (!user?.cliente?.cuentaCorrienteHabilitada || empresaCuentaCorrienteId)
+                          ? 'Se carga a la Cuenta Corriente de la empresa'
+                          : 'Se carga a tu cuenta corriente'}
                       </span>
-                      {user?.cliente?.tipoTarifa === 'PERSONALIZADA' && (
+                      {user?.cliente?.tipoTarifa === 'PERSONALIZADA' && !empresaCuentaCorrienteId && (
                         <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-amber-200 dark:bg-amber-800 text-amber-950 dark:text-amber-100">
                           Tarifa Especial
                         </span>
                       )}
                     </div>
+                    {empresasAutorizadas.length > 0 && (
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                          Empresa autorizante:
+                        </label>
+                        <select
+                          value={empresaCuentaCorrienteId}
+                          onChange={(e) => setEmpresaCuentaCorrienteId(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-xs font-semibold"
+                        >
+                          {user?.cliente?.cuentaCorrienteHabilitada && (
+                            <option value="">Mi Cuenta Corriente personal</option>
+                          )}
+                          {empresasAutorizadas.map((emp) => (
+                            <option key={emp.id} value={emp.id}>
+                              🏢 {emp.nombre} ({emp.codigoUnico})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                     <p className="text-xs text-amber-800 dark:text-amber-300">
-                      {user?.cliente?.tipoTarifa === 'PERSONALIZADA'
-                        ? 'Con la tarifa especial de tu cuenta. No le pagás al chofer.'
-                        : 'No le pagás al chofer: el importe se suma a tu cuenta del mes.'}
+                      No le pagás al chofer: el importe se registra en la cuenta corriente correspondiente.
                     </p>
                   </div>
                 )}

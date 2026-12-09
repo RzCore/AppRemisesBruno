@@ -78,6 +78,7 @@ model Remiseria {
   estado        Boolean  @default(true)
   comisionPorcentaje Float @default(30.0)
   comisionDuenioAuto Float @default(20.0)
+  comisionLargaDistancia Float @default(15.0)
   valorKm       Float    @default(1200)
   valorKmRuta   Float    @default(900)
   bajadaBandera Float    @default(3500)
@@ -241,6 +242,11 @@ model Cliente {
   // Relación 1:N con Bloqueos Cliente-Chofer y Cotizaciones Larga Distancia
   bloqueosClienteChofer      BloqueoClienteChofer[]
   cotizacionesLargaDistancia CotizacionLargaDistancia[]
+
+  // Administración y autorizados de cuentas Empresa / Institución
+  adminsDeEmpresa       EmpresaAdmin[]       @relation("EmpresaAdmins")
+  empresasQueAdministra EmpresaAdmin[]       @relation("AdminEmpresas")
+  autorizadosEmpresa    EmpresaAutorizado[]
 
   @@map("clientes")
 }
@@ -1159,4 +1165,41 @@ model WebAuthnCredencial {
 
   @@index([userId])
   @@map("webauthn_credenciales")
+}
+
+// Administradores asignados por el dueño a una cuenta Empresa / Institución
+model EmpresaAdmin {
+  id                String   @id @default(cuid())
+  empresaId         String
+  adminClienteId    String
+  activo            Boolean  @default(true)
+  asignadoPorUserId String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  empresa      Cliente @relation("EmpresaAdmins", fields: [empresaId], references: [id], onDelete: Cascade)
+  adminCliente Cliente @relation("AdminEmpresas", fields: [adminClienteId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, adminClienteId])
+  @@index([adminClienteId, activo])
+  @@map("empresa_admins")
+}
+
+// DNIs autorizados a viajar a cargo de una cuenta Empresa / Institución
+model EmpresaAutorizado {
+  id              String   @id @default(cuid())
+  empresaId       String
+  dni             String
+  nombre          String?
+  apellido        String?
+  activo          Boolean  @default(true)
+  creadoPorUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  empresa Cliente @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, dni])
+  @@index([dni, activo])
+  @@map("empresa_autorizados")
 }

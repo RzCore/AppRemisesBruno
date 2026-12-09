@@ -30,6 +30,7 @@ export const getRemiseriaActiva = async (req: Request, res: Response) => {
         valorHoraEspera: true,
         comisionPorcentaje: true,
         comisionDuenioAuto: true,
+        comisionLargaDistancia: true,
         agenciaAbierta: true,
         mensajeCierre: true,
         cierreAutomaticoFiestas: true,
@@ -430,6 +431,7 @@ export const updateRemiseria = async (req: AuthenticatedRequest, res: Response) 
       valorHoraEspera, 
       comisionDuenioAuto, 
       comisionPorcentaje, 
+      comisionLargaDistancia,
       latitud, 
       longitud,
       agenciaAbierta,
@@ -511,6 +513,7 @@ export const updateRemiseria = async (req: AuthenticatedRequest, res: Response) 
     if (valorHoraEspera !== undefined) updateData.valorHoraEspera = valorHoraEspera;
     if (comisionDuenioAuto !== undefined) updateData.comisionDuenioAuto = comisionDuenioAuto;
     if (comisionPorcentaje !== undefined) updateData.comisionPorcentaje = comisionPorcentaje;
+    if (comisionLargaDistancia !== undefined) updateData.comisionLargaDistancia = Number(comisionLargaDistancia);
     if (agenciaAbierta !== undefined) updateData.agenciaAbierta = Boolean(agenciaAbierta);
     if (mensajeCierre !== undefined) updateData.mensajeCierre = mensajeCierre;
     if (cierreAutomaticoFiestas !== undefined) updateData.cierreAutomaticoFiestas = Boolean(cierreAutomaticoFiestas);

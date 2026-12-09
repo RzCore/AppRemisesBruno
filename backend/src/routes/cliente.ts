@@ -31,6 +31,7 @@ import {
   getDatosPagoViaje
 } from '../controllers/clienteController';
 import { clienteAccesoController } from '../controllers/clienteAccesoController';
+import { empresaAdminController } from '../controllers/empresaAdminController';
 import {
   getDetalleSugerencia,
   getDireccionDesdeCoords,
@@ -88,5 +89,10 @@ router.delete('/choferes-bloqueados/:choferId', authenticateToken, requireRoles(
 
 // R5: Consultar cotización de larga distancia (>= 20 km)
 router.get('/cotizaciones-larga-distancia/:id', authenticateToken, requireRoles('CLIENTE'), getCotizacionLargaDistancia);
+
+// Administración de Empresas / Instituciones (solo admins asignados por el dueño)
+router.get('/empresa-admin/mis-empresas', authenticateToken, requireRoles('CLIENTE'), empresaAdminController.getMisEmpresas);
+router.post('/empresa-admin/:empresaId/autorizados', authenticateToken, requireRoles('CLIENTE'), empresaAdminController.agregarAutorizado);
+router.delete('/empresa-admin/:empresaId/autorizados/:autorizadoId', authenticateToken, requireRoles('CLIENTE'), empresaAdminController.eliminarAutorizado);
 
 export default router;

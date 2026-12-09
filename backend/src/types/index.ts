@@ -92,6 +92,7 @@ export interface UpdateRemiseriaRequest {
   valorHoraEspera?: number;
   comisionDuenioAuto?: number;
   comisionPorcentaje?: number;
+  comisionLargaDistancia?: number;
   agenciaAbierta?: boolean;
   mensajeCierre?: string;
   cierreAutomaticoFiestas?: boolean;

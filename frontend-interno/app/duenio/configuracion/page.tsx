@@ -73,6 +73,7 @@ export default function ConfiguracionPage() {
       valorHoraEspera: miRemiseria.valorHoraEspera || 10000,
       comisionPorcentaje: miRemiseria.comisionPorcentaje || 30.0,
       comisionDuenioAuto: miRemiseria.comisionDuenioAuto || 20.0,
+      comisionLargaDistancia: miRemiseria.comisionLargaDistancia ?? 15.0,
       agenciaAbierta: miRemiseria.agenciaAbierta !== false,
       mensajeCierre: miRemiseria.mensajeCierre || 'La agencia permanecerá cerrada por festividades desde el 24/12 a las 18:00 hs hasta el 25/12 a las 19:00 hs. ¡Felices Fiestas!',
       cierreAutomaticoFiestas: miRemiseria.cierreAutomaticoFiestas !== false,
@@ -142,6 +143,7 @@ export default function ConfiguracionPage() {
         valorHoraEspera: Number(data.valorHoraEspera),
         comisionPorcentaje: Number(data.comisionPorcentaje),
         comisionDuenioAuto: Number(data.comisionDuenioAuto),
+        comisionLargaDistancia: Number(data.comisionLargaDistancia ?? 15),
         agenciaAbierta: data.agenciaAbierta,
         mensajeCierre: data.mensajeCierre?.trim(),
         cierreAutomaticoFiestas: data.cierreAutomaticoFiestas,
@@ -533,7 +535,7 @@ export default function ConfiguracionPage() {
               <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-3">
                 Esquema de Comisiones y Liquidación
               </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Comisión de la Agencia (%) *
@@ -574,6 +576,27 @@ export default function ConfiguracionPage() {
                     <span className="absolute right-3 top-2.5 text-slate-400 text-sm font-bold">%</span>
                   </div>
                   <p className="text-[11px] text-slate-400 mt-1">Si el chofer no es propietario</p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Comisión Larga Distancia (%) *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      step="0.5"
+                      {...register('comisionLargaDistancia', {
+                        required: 'Requerido',
+                        min: { value: 0, message: 'Mínimo 0%' },
+                        max: { value: 100, message: 'Máximo 100%' }
+                      })}
+                      className="input pr-8 text-sm font-semibold"
+                      placeholder="15"
+                    />
+                    <span className="absolute right-3 top-2.5 text-slate-400 text-sm font-bold">%</span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-1">Viajes de ≥ 20 km (liquidación)</p>
                 </div>
               </div>
             </div>

@@ -2866,4 +2866,45 @@ export const pushService = {
   },
 };
 
+export const empresaAdminService = {
+  getMisEmpresas: async (): Promise<ApiResponse<any[]>> => {
+    try {
+      const response = await api.get('/cliente/empresa-admin/mis-empresas');
+      return handleApiResponse<any[]>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al obtener empresas administradas',
+      };
+    }
+  },
+
+  agregarAutorizado: async (
+    empresaId: string,
+    data: { dni: string; nombre?: string; apellido?: string }
+  ): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post(`/cliente/empresa-admin/${empresaId}/autorizados`, data);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al autorizar DNI',
+      };
+    }
+  },
+
+  eliminarAutorizado: async (empresaId: string, autorizadoId: string): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.delete(`/cliente/empresa-admin/${empresaId}/autorizados/${autorizadoId}`);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al eliminar autorizado',
+      };
+    }
+  },
+};
+
 export default api;

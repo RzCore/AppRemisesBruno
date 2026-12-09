@@ -157,3 +157,13 @@ test('calcularBaseLiquidacionViaje aplica tarifa personalizada de pago a chofer 
   assert.equal(liq.comisionChofer, 6000); // 80% de 7500
   assert.equal(liq.saldoAFavorChofer, 6000);
 });
+
+test('calcularLiquidacionViajes respeta comisionAgenciaLargaPct configurable (>= 20 km)', () => {
+  const viajes = [
+    { precio: 10000, metodoPago: 'EFECTIVO', distanciaKmConPasajero: 25 },
+  ];
+  const res = calcularLiquidacionViajes(viajes, true, 0, 12);
+  assert.equal(res.comisionAgencia15, 1200);
+  assert.equal(res.comisionAgencia, 1200);
+  assert.equal(res.comisionChofer, 8800);
+});
