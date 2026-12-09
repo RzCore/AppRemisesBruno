@@ -2778,17 +2778,22 @@ export const getUbicacionActual = async (req: AuthenticatedRequest, res: Respons
   try {
     const latParam = req.query.lat as string | undefined;
     const lngParam = req.query.lng as string | undefined;
+    const parsedLat = latParam !== undefined ? parseFloat(latParam) : NaN;
+    const parsedLng = lngParam !== undefined ? parseFloat(lngParam) : NaN;
+    const hasCoords =
+      latParam !== undefined &&
+      lngParam !== undefined &&
+      Number.isFinite(parsedLat) &&
+      Number.isFinite(parsedLng);
 
-    const remiseria = await prisma.remiseria.findFirst({
-      where: { estado: true },
-      select: { latitud: true, longitud: true, direccion: true }
-    });
+    let lat: number;
+    let lng: number;
+    let direccion = '';
 
-    let lat = latParam ? parseFloat(latParam) : (remiseria?.latitud || -34.8957);
-    let lng = lngParam ? parseFloat(lngParam) : (remiseria?.longitud || -60.0189);
-    let direccion = remiseria?.direccion || 'Chivilcoy, Buenos Aires';
+    if (hasCoords) {
+      lat = parsedLat;
+      lng = parsedLng;
 
-    if (latParam && lngParam && !isNaN(lat) && !isNaN(lng)) {
       const googleDir = await reverseGeocodeGoogle(lat, lng);
       if (googleDir) {
         direccion = googleDir;
@@ -2812,6 +2817,14 @@ export const getUbicacionActual = async (req: AuthenticatedRequest, res: Respons
           console.warn('Reverse geocode fallback:', geoErr);
         }
       }
+    } else {
+      const remiseria = await prisma.remiseria.findFirst({
+        where: { estado: true },
+        select: { latitud: true, longitud: true, direccion: true }
+      });
+      lat = remiseria?.latitud || -34.8957;
+      lng = remiseria?.longitud || -60.0189;
+      direccion = remiseria?.direccion || 'Chivilcoy, Buenos Aires';
     }
 
     const ubicacion = {
