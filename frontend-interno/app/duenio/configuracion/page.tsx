@@ -53,6 +53,7 @@ export default function ConfiguracionPage() {
   const watchedAnillo2Pct = watch('anillo2RecargoPorcentaje', 30);
   const watchedAnillo3Pct = watch('anillo3RecargoPorcentaje', 85);
   const watchedComision = watch('comisionPorcentaje', 30);
+  const watchedComisionAgencia = watch('comisionDuenioAuto', 20);
   const watchedAgenciaAbierta = watch('agenciaAbierta', true);
 
   const applyConfigForm = useCallback((miRemiseria: Remiseria) => {
@@ -176,11 +177,13 @@ export default function ConfiguracionPage() {
   // Cálculo para el simulador de viaje de 5 km
   const bajadaNum = Number(watchedBajada) || 0;
   const kmNum = Number(watchedKm) || 0;
-  const comisionPct = Number(watchedComision) || 0;
+  const comisionChoferNoPropPct = Number(watchedComision) || 0;
+  const comisionPct = Number(watchedComisionAgencia) || 0;
   // Ejemplo: 5 km (1 km cubierto con bajada + 4 km adicionales)
   const ejemploViaje5km = bajadaNum + Math.max(0, (5 - 1) * kmNum);
   const gananciaAgencia5km = Math.round((ejemploViaje5km * comisionPct) / 100);
-  const gananciaChofer5km = ejemploViaje5km - gananciaAgencia5km;
+  const gananciaChoferProp5km = ejemploViaje5km - gananciaAgencia5km;
+  const gananciaChoferNoProp5km = Math.round((ejemploViaje5km * comisionChoferNoPropPct) / 100);
 
   if (loading) {
     return (
@@ -538,7 +541,7 @@ export default function ConfiguracionPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Comisión de la Agencia (%) *
+                    Comisión Chofer (No Propietario) (%) *
                   </label>
                   <div className="relative">
                     <input
@@ -554,12 +557,12 @@ export default function ConfiguracionPage() {
                     />
                     <span className="absolute right-3 top-2.5 text-slate-400 text-sm font-bold">%</span>
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-1">Porcentaje retenido por viaje</p>
+                  <p className="text-[11px] text-slate-400 mt-1">Lo que se le paga al chofer no propietario</p>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Comisión por Dueño de Auto (%) *
+                    Comisión Agencia — Local (%) *
                   </label>
                   <div className="relative">
                     <input
@@ -575,12 +578,12 @@ export default function ConfiguracionPage() {
                     />
                     <span className="absolute right-3 top-2.5 text-slate-400 text-sm font-bold">%</span>
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-1">Si el chofer no es propietario</p>
+                  <p className="text-[11px] text-slate-400 mt-1">Viajes locales (&lt; 20 km)</p>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Comisión Larga Distancia (%) *
+                    Comisión Agencia — Larga Distancia (%) *
                   </label>
                   <div className="relative">
                     <input
@@ -865,12 +868,16 @@ export default function ConfiguracionPage() {
 
             <div className="mt-4 pt-4 border-t border-slate-100 space-y-2 text-xs">
               <div className="flex justify-between text-slate-500">
-                <span>Comisión Remisería ({comisionPct}%):</span>
+                <span>Comisión Agencia Local ({comisionPct}%):</span>
                 <span className="font-bold text-emerald-600">+${gananciaAgencia5km.toLocaleString('es-AR')}</span>
               </div>
               <div className="flex justify-between text-slate-500">
-                <span>Ingreso Chofer:</span>
-                <span className="font-bold text-slate-700">${gananciaChofer5km.toLocaleString('es-AR')}</span>
+                <span>Ingreso Chofer Propietario ({100 - comisionPct}%):</span>
+                <span className="font-bold text-slate-700">${gananciaChoferProp5km.toLocaleString('es-AR')}</span>
+              </div>
+              <div className="flex justify-between text-slate-500">
+                <span>Pago Chofer No Propietario ({comisionChoferNoPropPct}%):</span>
+                <span className="font-bold text-slate-700">${gananciaChoferNoProp5km.toLocaleString('es-AR')}</span>
               </div>
             </div>
           </div>
