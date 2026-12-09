@@ -938,7 +938,10 @@ ${v.origen || ''} → ${v.destino || ''}`,
       avisarOfertaDirecta(data, '⏰ Chofer sin responder', '#92400e');
     });
     socket.on('oferta_directa_rechazada', (data: any) => {
-      avisarOfertaDirecta(data, '❌ Viaje rechazado por el chofer', '#991b1b');
+      avisarOfertaDirecta(data, data?.esArt ? '❌ Viaje ART rechazado por el chofer' : '❌ Viaje rechazado por el chofer', '#991b1b');
+    });
+    socket.on('oferta_directa_aceptada', (data: any) => {
+      avisarOfertaDirecta(data, data?.esArt ? '✅ Viaje ART aceptado por el chofer' : '✅ Viaje aceptado por el chofer', '#065f46');
     });
 
     socket.on('nuevo_viaje_recibido', (viaje: any) => {

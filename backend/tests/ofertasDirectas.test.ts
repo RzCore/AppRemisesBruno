@@ -4,7 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prisma } from '../src/lib/prisma';
 import { pushNotificationService } from '../src/services/pushNotificationService';
-import { revisarOfertasDirectas } from '../src/services/ofertasDirectasService';
+import {
+  revisarOfertasDirectas,
+  avisarAceptacionOfertaDirecta,
+  avisarRechazoOfertaDirecta,
+} from '../src/services/ofertasDirectasService';
 import { esViajeProgramado, limiteViajeVigente } from '../src/lib/viajesAsignados';
 
 const MIN = 60 * 1000;
@@ -149,4 +153,25 @@ test('programado aceptado que entra en su ventana: aviso al chofer de que es hor
   );
   assert.equal(r.pushChofer.length, 1);
   assert.match(r.pushChofer[0].title, /hora/i);
+});
+
+test('aviso al dueño cuando el chofer acepta o rechaza un viaje normal o ART', async () => {
+  const pushUsuario: any[] = [];
+  const chofer = { id: 'c1', nombre: 'Carlos', apellido: 'Cavadini', numeroChofer: '07' };
+  await withPatches(
+    [
+      [prisma.remiseriaDuenio, 'findMany', async () => [{ duenio: { userId: 'u-duenio' } }]],
+      [pushNotificationService, 'enviarAUsuario', async (id: string, p: any) => (pushUsuario.push({ id, ...p }), true)],
+    ],
+    async () => {
+      await avisarAceptacionOfertaDirecta(viajePendiente({ artEmpresaId: null }), chofer);
+      await avisarAceptacionOfertaDirecta(viajePendiente({ id: 'v-art', artEmpresaId: 'art-1' }), chofer);
+      await avisarRechazoOfertaDirecta(viajePendiente({ id: 'v-art-2', artEmpresaId: 'art-1' }), chofer);
+    }
+  );
+  assert.equal(pushUsuario.length, 3);
+  assert.match(pushUsuario[0].title, /Viaje aceptado/);
+  assert.match(pushUsuario[0].body, /Carlos Cavadini/);
+  assert.match(pushUsuario[1].title, /Viaje ART aceptado/);
+  assert.match(pushUsuario[2].title, /Viaje ART rechazado/);
 });

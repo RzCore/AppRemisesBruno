@@ -1455,7 +1455,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     socket.on('viaje_estado_actualizado', (data: any) => {
       const myChoferId = choferIdRef.current || userRef.current?.chofer?.id;
       if (data?.viaje && myChoferId && data.viaje.choferId === myChoferId) {
-        if ((data.viaje.artEmpresaId || data.esProgramadoArt) && data.estado === 'ACEPTADO') {
+        if ((data.viaje.artEmpresaId || data.esProgramadoArt) && (data.estado === 'ACEPTADO' || data.estado === 'PENDIENTE')) {
           setViajesProgramados((prev) => {
             const yaExiste = prev.some((v) => v.id === data.viaje.id);
             if (yaExiste) {

@@ -43,6 +43,7 @@ interface ViajeResumen {
   destino: string;
   remiseriaId: string;
   asignadoPorRol: string | null;
+  artEmpresaId?: string | null;
 }
 
 function nombreChofer(c: ChoferResumen): string {
@@ -66,7 +67,7 @@ async function usuariosDuenioDeRemiseria(remiseriaId: string): Promise<string[]>
 /** Aviso a la central: alerta en el panel del coordinador/dueño (socket) + push al celular del dueño. */
 async function avisarCentral(
   remiseriaId: string,
-  evento: 'oferta_directa_sin_respuesta' | 'oferta_directa_rechazada',
+  evento: 'oferta_directa_sin_respuesta' | 'oferta_directa_rechazada' | 'oferta_directa_aceptada',
   payload: Record<string, unknown>,
   push: { title: string; body: string; tag: string }
 ) {
@@ -97,7 +98,9 @@ async function avisarCentral(
 /** El chofer rechazó un viaje que le asignó la central: avisar al dueño para que lo reasigne. */
 export async function avisarRechazoOfertaDirecta(viaje: ViajeResumen, chofer: ChoferResumen) {
   const programado = esViajeProgramado(viaje.fecha);
+  const esArt = Boolean(viaje.artEmpresaId);
   const cuando = formatearFechaHoraArgentina(viaje.fecha);
+  const etiquetaTipo = esArt ? 'de ART ' : '';
   await avisarCentral(
     viaje.remiseriaId,
     'oferta_directa_rechazada',
@@ -110,12 +113,42 @@ export async function avisarRechazoOfertaDirecta(viaje: ViajeResumen, chofer: Ch
       origen: viaje.origen,
       destino: viaje.destino,
       esProgramado: programado,
-      mensaje: `${nombreChofer(chofer)} rechazó el viaje ${programado ? `del ${cuando} hs` : 'para ahora'} (${recortar(viaje.origen)}). Reasignalo a otro chofer.`,
+      esArt,
+      mensaje: `${nombreChofer(chofer)} rechazó el viaje ${etiquetaTipo}${programado ? `del ${cuando} hs` : 'para ahora'} (${recortar(viaje.origen)}). Reasignalo a otro chofer.`,
     },
     {
-      title: '❌ Viaje rechazado por el chofer',
-      body: `${nombreChofer(chofer)} rechazó el viaje ${programado ? `del ${cuando} hs` : 'para ahora'} desde ${recortar(viaje.origen)}. Reasignalo.`,
+      title: esArt ? '❌ Viaje ART rechazado por el chofer' : '❌ Viaje rechazado por el chofer',
+      body: `${nombreChofer(chofer)} rechazó el viaje ${etiquetaTipo}${programado ? `del ${cuando} hs` : 'para ahora'} desde ${recortar(viaje.origen)}. Reasignalo.`,
       tag: `oferta-rechazada-${viaje.id}`,
+    }
+  );
+}
+
+/** El chofer aceptó un viaje asignado por la central (normal o ART): avisar al dueño. */
+export async function avisarAceptacionOfertaDirecta(viaje: ViajeResumen, chofer: ChoferResumen) {
+  const programado = esViajeProgramado(viaje.fecha);
+  const esArt = Boolean(viaje.artEmpresaId);
+  const cuando = formatearFechaHoraArgentina(viaje.fecha);
+  const etiquetaTipo = esArt ? 'de ART ' : '';
+  await avisarCentral(
+    viaje.remiseriaId,
+    'oferta_directa_aceptada',
+    {
+      viajeId: viaje.id,
+      choferId: chofer.id,
+      choferNombre: nombreChofer(chofer),
+      fecha: viaje.fecha.toISOString(),
+      fechaTexto: cuando,
+      origen: viaje.origen,
+      destino: viaje.destino,
+      esProgramado: programado,
+      esArt,
+      mensaje: `${nombreChofer(chofer)} aceptó el viaje ${etiquetaTipo}${programado ? `del ${cuando} hs` : 'para ahora'} (${recortar(viaje.origen)}).`,
+    },
+    {
+      title: esArt ? '✅ Viaje ART aceptado por el chofer' : '✅ Viaje aceptado por el chofer',
+      body: `${nombreChofer(chofer)} aceptó el viaje ${etiquetaTipo}${programado ? `del ${cuando} hs` : 'para ahora'} desde ${recortar(viaje.origen)}.`,
+      tag: `oferta-aceptada-${viaje.id}`,
     }
   );
 }

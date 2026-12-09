@@ -946,7 +946,10 @@ export const artEmpresaController = {
           numeroSiniestro: numeroSiniestro ? String(numeroSiniestro).trim() : null,
           observaciones: observaciones ? String(observaciones).trim() : null,
           prioridad: 'ALTA',
-          estado: 'ACEPTADO', // Directamente aceptado y asignado por el dueño
+          estado: 'PENDIENTE', // Queda pendiente hasta que el chofer lo acepte o rechace
+          ofertaDirectaEn: new Date(),
+          ofertaRecordatorioEn: null,
+          ofertaAvisoDuenioEn: null,
           motivoReasignacion: rolAsignador === 'DUENIO' ? 'ASIGNADO_POR_DUENIO' : 'ASIGNADO_POR_COORDINACION',
           asignadoPorRol: rolAsignador
         },
@@ -1001,7 +1004,7 @@ export const artEmpresaController = {
           // 3. Actualización de estado marcando que es un viaje programado de ART
           io.to(remiseriaId).emit('viaje_estado_actualizado', {
             viajeId: nuevoViaje.id,
-            estado: 'ACEPTADO',
+            estado: 'PENDIENTE',
             asignadoPorRol: rolAsignador,
             esProgramadoArt: true,
             mensaje:
@@ -1141,7 +1144,10 @@ export const artEmpresaController = {
           motivoReasignacion: motivoFinal,
           asignadoPorRol: rolReasignador,
           ...(horaSalidaChofer ? { horaSalidaChofer: String(horaSalidaChofer).trim() } : {}),
-          estado: 'ACEPTADO'
+          estado: 'PENDIENTE',
+          ofertaDirectaEn: new Date(),
+          ofertaRecordatorioEn: null,
+          ofertaAvisoDuenioEn: null
         },
         include: {
           artEmpresa: true,
@@ -1186,8 +1192,9 @@ export const artEmpresaController = {
 
           io.to(viaje.remiseriaId).emit('viaje_estado_actualizado', {
             viajeId,
-            estado: 'ACEPTADO',
+            estado: 'PENDIENTE',
             asignadoPorRol: rolReasignador,
+            esProgramadoArt: true,
             mensaje: `Viaje ART reasignado a ${nuevoChofer.nombre} ${nuevoChofer.apellido}`,
             viaje: viajeActualizado
           });

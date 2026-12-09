@@ -939,24 +939,18 @@ export const coordinatorDashboardController = {
 
       const rolAsignador = req.user?.rol || 'COORDINADOR';
       const finalVehiculoId = vehiculoId || chofer.vehiculoId || null;
-      // Viajes de ART: la asignación de la central queda confirmada. El resto se le OFRECE al chofer:
-      // queda PENDIENTE hasta que lo acepte o rechace (recordatorios y aviso al dueño en
-      // ofertasDirectasService); al pasajero se le avisa recién cuando el chofer acepta.
-      const confirmaDirecto = Boolean(viaje.artEmpresaId);
-
-      // Si el chofer no tenía ese vehículo asociado y se eligió uno, opcionalmente lo vinculamos al viaje
+      // Tanto viajes normales como de ART se ofrecen al chofer: queda PENDIENTE hasta que
+      // lo acepte o rechace (recordatorios y aviso al dueño en ofertasDirectasService).
       const updatedViaje = await prisma.viaje.update({
         where: { id },
         data: {
           choferId: chofer.id,
           vehiculoId: finalVehiculoId,
           remiseriaId: scope.remiseriaId,
-          estado: confirmaDirecto ? 'ACEPTADO' : 'PENDIENTE',
+          estado: 'PENDIENTE',
           asignadoPorRol: rolAsignador,
           ofertaDirectaEn: new Date(),
-          // ACEPTADO programado: ofertaRecordatorioEn null = falta el aviso de "ya es hora".
-          // PENDIENTE: null = todavía no se le recordó al chofer.
-          ofertaRecordatorioEn: confirmaDirecto && !esViajeProgramado(viaje.fecha) ? new Date() : null,
+          ofertaRecordatorioEn: null,
           ofertaAvisoDuenioEn: null,
           clienteNombre: viaje.clienteNombre || (viaje.cliente ? `${viaje.cliente.nombre} ${viaje.cliente.apellido}` : undefined),
           clienteTelefono: viaje.clienteTelefono || viaje.cliente?.telefono || undefined,
@@ -1038,59 +1032,23 @@ export const coordinatorDashboardController = {
             asignadoPorRol: rolAsignador,
             viaje: updatedViaje
           });
-          if (!confirmaDirecto) {
-            io.to(scope.remiseriaId).emit('viaje_estado_actualizado', {
-              viajeId: updatedViaje.id,
-              estado: 'PENDIENTE',
-              choferId: chofer.id,
-              asignadoPorRol: rolAsignador,
-              mensaje: 'Viaje ofrecido al chofer, pendiente de aceptación',
-              viaje: updatedViaje
-            });
-          } else {
-            io.to(scope.remiseriaId).emit('viaje_estado_actualizado', {
-              viajeId: updatedViaje.id,
-              estado: 'ACEPTADO',
-              asignadoPorRol: rolAsignador,
-              mensaje: `¡Tu viaje fue aceptado por ${nombreChoferAsignado}! Auto: ${autoDescAsignado}`,
-              choferNombre: nombreChoferAsignado,
-              vehiculo: {
-                marca: marcaAsignada,
-                modelo: modeloAsignado,
-                color: colorAsignado,
-                patente: patenteAsignada,
-              },
-              viaje: updatedViaje
-            });
-          }
+          io.to(scope.remiseriaId).emit('viaje_estado_actualizado', {
+            viajeId: updatedViaje.id,
+            estado: 'PENDIENTE',
+            choferId: chofer.id,
+            asignadoPorRol: rolAsignador,
+            esProgramadoArt: Boolean(updatedViaje.artEmpresaId),
+            mensaje: 'Viaje ofrecido al chofer, pendiente de aceptación',
+            viaje: updatedViaje
+          });
         }
       } catch (sErr) {
         console.warn('Socket asignarViaje warning:', sErr);
       }
 
-      // Notificación inmediata al cliente por WhatsApp (solo si la asignación quedó confirmada;
-      // si no, se la manda aceptarViaje cuando el chofer acepta)
-      const telCli = updatedViaje.clienteTelefono || updatedViaje.cliente?.telefono;
-      if (confirmaDirecto && telCli) {
-        try {
-          const { whatsappService } = await import('../services/whatsappService');
-          const msgWhatsApp =
-            `🚕 *¡TU VIAJE FUE ACEPTADO!*\n` +
-            `━━━━━━━━━━━━━━━━━━━\n` +
-            `👤 *Chofer:* ${nombreChoferAsignado}\n` +
-            `🚗 *Auto:* ${marcaAsignada} ${modeloAsignado}\n` +
-            `🎨 *Color:* ${colorAsignado}\n` +
-            `🔢 *Patente:* *${patenteAsignada}*\n` +
-            `━━━━━━━━━━━━━━━━━━━\n` +
-            `📍 *Origen:* ${updatedViaje.origen}\n` +
-            `${updatedViaje.codigoPin ? `🔒 *PIN de seguridad:* *${updatedViaje.codigoPin}*\n\n` : '\n'}` +
-            `El conductor ya se encuentra en camino hacia tu ubicación. Te avisaremos en cuanto esté en la puerta.`;
-
-          await whatsappService.enviarTexto(telCli, msgWhatsApp);
-        } catch (waErr) {
-          console.warn('Aviso envío WhatsApp viaje asignado coordinatorDashboardController:', waErr);
-        }
-      }
+      // Al pasajero se le avisa recién cuando el chofer acepta en aceptarViaje.
+      void nombreChoferAsignado;
+      void autoDescAsignado;
 
       // Notificación al chofer (Push + WhatsApp/Email si desconectado o asignado por el dueño)
       const notificacionChofer = await enviarAvisoViajeAsignadoOffline({
@@ -1099,39 +1057,11 @@ export const coordinatorDashboardController = {
         asignadoPorRol: rolAsignador,
       });
 
-      // Notificación Push nativa al cliente en su celular bloqueado (solo asignación confirmada)
-      if (confirmaDirecto) {
-        try {
-          const { pushNotificationService } = await import('../services/pushNotificationService');
-          if (updatedViaje.clienteId) {
-            const vehiculo = updatedViaje.vehiculo;
-            const autoStr = vehiculo ? ` (${vehiculo.marca} ${vehiculo.modelo} - ${vehiculo.patente})` : '';
-            pushNotificationService.enviarACliente(updatedViaje.clienteId, {
-              title: '🚕 ¡Chofer asignado!',
-              body: `${chofer.nombre || 'Un chofer'}${autoStr} fue asignado a tu viaje y va en camino.`,
-              url: '/cliente/app',
-              tag: `asignado-${updatedViaje.id}`,
-              data: { viajeId: updatedViaje.id },
-            }).catch((e) => console.warn('Push error cliente asignar viaje:', e));
-          }
-
-          // Notificación automática por WhatsApp al pasajero
-          try {
-            const { whatsappBotService } = await import('../services/whatsappBotService');
-            whatsappBotService.notificarCambioEstadoPasajero(updatedViaje, 'ACEPTADO').catch(() => {});
-          } catch {}
-        } catch (pErr) {
-          console.warn('Push error asignar viaje:', pErr);
-        }
-      }
-
       res.json({
         success: true,
         data: updatedViaje,
         notificacionChofer,
-        message: confirmaDirecto
-          ? 'Auto y chofer asignados exitosamente'
-          : 'Viaje enviado al chofer (pendiente de aceptación)'
+        message: 'Viaje enviado al chofer (pendiente de aceptación)'
       });
     } catch (error) {
       console.error('Error asignando viaje:', error);
@@ -3355,9 +3285,7 @@ export const coordinatorDashboardController = {
 
       const rolAsignador = req.user?.rol || 'COORDINADOR';
       const finalVehiculoId = nuevoVehiculoId || nuevoChofer.vehiculoId || null;
-      // Igual que asignarViaje: salvo ART, el nuevo chofer tiene que aceptar o rechazar el viaje
-      const confirmaDirecto = Boolean(viaje.artEmpresaId);
-
+      // Tanto viajes normales como de ART esperan aceptación o rechazo del nuevo chofer.
       const viajeActualizado = await prisma.viaje.update({
         where: { id },
         data: {
@@ -3365,10 +3293,10 @@ export const coordinatorDashboardController = {
           vehiculoId: finalVehiculoId,
           choferAnteriorId: choferAnteriorId || undefined,
           motivoReasignacion: motivo || 'Reasignación operativa por central',
-          estado: confirmaDirecto ? 'ACEPTADO' : 'PENDIENTE',
+          estado: 'PENDIENTE',
           asignadoPorRol: rolAsignador,
           ofertaDirectaEn: new Date(),
-          ofertaRecordatorioEn: confirmaDirecto && !esViajeProgramado(viaje.fecha) ? new Date() : null,
+          ofertaRecordatorioEn: null,
           ofertaAvisoDuenioEn: null
         },
         include: {
@@ -3428,21 +3356,12 @@ export const coordinatorDashboardController = {
             estado: viajeActualizado.estado,
             choferId: nuevoChofer.id,
             asignadoPorRol: rolAsignador,
-            mensaje: confirmaDirecto
-              ? `Viaje reasignado a ${nuevoChofer.nombre} ${nuevoChofer.apellido}`
-              : `Viaje ofrecido a ${nuevoChofer.nombre} ${nuevoChofer.apellido}, pendiente de aceptación`,
+            esProgramadoArt: Boolean(viajeActualizado.artEmpresaId),
+            mensaje: `Viaje ofrecido a ${nuevoChofer.nombre} ${nuevoChofer.apellido}, pendiente de aceptación`,
             viaje: viajeActualizado
           });
 
           // Al pasajero se le informa el nuevo chofer recién cuando acepta (aceptarViaje)
-          if (confirmaDirecto) io.to(scope.remiseriaId).emit('chofer_reasignado', {
-            viajeId: id,
-            nuevoChofer: {
-              nombre: `${nuevoChofer.nombre} ${nuevoChofer.apellido}`,
-              telefono: nuevoChofer.telefono,
-              vehiculo: nuevoChofer.vehiculo ? `${nuevoChofer.vehiculo.marca} ${nuevoChofer.vehiculo.modelo} (${nuevoChofer.vehiculo.patente})` : 'Auto Asignado'
-            }
-          });
         }
       } catch (socketErr) {
         console.warn('Aviso socket reasignar viaje:', socketErr);
@@ -3458,9 +3377,7 @@ export const coordinatorDashboardController = {
         success: true,
         data: viajeActualizado,
         notificacionChofer,
-        message: confirmaDirecto
-          ? `Viaje reasignado con éxito a ${nuevoChofer.nombre} ${nuevoChofer.apellido}`
-          : `Viaje enviado a ${nuevoChofer.nombre} ${nuevoChofer.apellido} (pendiente de aceptación)`
+        message: `Viaje enviado a ${nuevoChofer.nombre} ${nuevoChofer.apellido} (pendiente de aceptación)`
       });
     } catch (error) {
       console.error('Error al reasignar viaje:', error);

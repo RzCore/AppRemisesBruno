@@ -20,7 +20,12 @@ import {
   vehiculoService,
   coordinadorDashboardService,
   viajeImpagoService,
+  remiseriaService,
+  getSocketUrl,
 } from '@/lib/api';
+import { io, Socket } from 'socket.io-client';
+import { toast } from 'react-hot-toast';
+import { useAuth } from '@/contexts/AuthContext';
 import { evaluarDocumentacionClient } from '@/lib/documentacionUtils';
 import { useDuenioData, DUENIO_CACHE_KEYS } from '@/contexts/DuenioDataContext';
 
@@ -37,10 +42,12 @@ interface OwnerNotification {
 }
 
 export default function DuenioNotifications() {
+  const { user } = useAuth();
   const { fetchResource } = useDuenioData();
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [notifications, setNotifications] = useState<OwnerNotification[]>([]);
+  const [realtimeEvents, setRealtimeEvents] = useState<OwnerNotification[]>([]);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -345,6 +352,105 @@ export default function DuenioNotifications() {
     return () => clearInterval(interval);
   }, [loadNotifications]);
 
+  // Escucha en tiempo real (Socket.IO) de aceptación/rechazo de viajes asignados (normales y ART)
+  useEffect(() => {
+    if (!user || user.rol !== 'DUENIO') return;
+    let socket: Socket | null = null;
+    let cancelled = false;
+
+    const conectar = async () => {
+      try {
+        const res = await fetchResource(
+          DUENIO_CACHE_KEYS.REMISERIAS_LITE,
+          () => remiseriaService.getAll(),
+          { staleTimeMs: 120_000 }
+        );
+        if (cancelled) return;
+        const remiserias = (res?.data || []).filter(
+          (r: any) => !r.duenios?.length || r.duenios.some((d: any) => d.duenioId === user?.duenio?.id)
+        );
+        const remIds: string[] = remiserias.map((r: any) => r.id).filter(Boolean);
+        if (remIds.length === 0) return;
+
+        socket = io(getSocketUrl(), {
+          transports: ['websocket', 'polling'],
+          withCredentials: true,
+        });
+
+        const joinAll = () => {
+          remIds.forEach((remiseriaId) => {
+            socket?.emit('join_room', { remiseriaId });
+          });
+        };
+
+        socket.on('connect', joinAll);
+        if (socket.connected) joinAll();
+
+        const registrarEvento = (
+          data: any,
+          titulo: string,
+          fondo: string,
+          severity: NotificationSeverity,
+          esArtFallback = false
+        ) => {
+          const esArt = Boolean(data?.esArt ?? esArtFallback);
+          const msg = data?.mensaje || `${data?.choferNombre || 'Chofer'} (${data?.origen || 'Viaje'})`;
+          toast(`${titulo}\n${msg}`, {
+            id: `duenio-oferta-${data?.viajeId}-${severity}`,
+            duration: severity === 'info' ? 12000 : 30000,
+            style: { background: fondo, color: '#fff', fontWeight: 'bold', whiteSpace: 'pre-line' },
+          });
+          setRealtimeEvents((prev) => [
+            {
+              id: `rt-${data?.viajeId || Date.now()}-${Date.now()}`,
+              title: titulo,
+              description: msg,
+              href: esArt ? '/duenio/art' : '/duenio/dashboard',
+              severity,
+              category: esArt ? 'ART' : 'CHOFER',
+            },
+            ...prev.slice(0, 9),
+          ]);
+        };
+
+        socket.on('oferta_directa_aceptada', (data: any) => {
+          registrarEvento(
+            data,
+            data?.esArt ? '✅ Viaje ART aceptado por el chofer' : '✅ Viaje aceptado por el chofer',
+            '#065f46',
+            'info'
+          );
+        });
+
+        socket.on('oferta_directa_rechazada', (data: any) => {
+          registrarEvento(
+            data,
+            data?.esArt ? '❌ Viaje ART rechazado por el chofer' : '❌ Viaje rechazado por el chofer',
+            '#991b1b',
+            'critical'
+          );
+        });
+
+        socket.on('oferta_directa_sin_respuesta', (data: any) => {
+          registrarEvento(
+            data,
+            data?.esArt ? '⏰ Viaje ART sin respuesta del chofer' : '⏰ Chofer sin responder',
+            '#92400e',
+            'warning'
+          );
+        });
+      } catch (err) {
+        console.warn('Error conectando socket en DuenioNotifications:', err);
+      }
+    };
+
+    conectar();
+    return () => {
+      cancelled = true;
+      if (socket) socket.disconnect();
+    };
+  }, [user, fetchResource]);
+
   // Cerrar al hacer click afuera
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -371,9 +477,10 @@ export default function DuenioNotifications() {
     }
   };
 
-  const totalCount = notifications.length;
-  const hasCritical = notifications.some((n) => n.severity === 'critical');
-  const hasWarning = notifications.some((n) => n.severity === 'warning');
+  const allNotifications = [...realtimeEvents, ...notifications];
+  const totalCount = allNotifications.length;
+  const hasCritical = allNotifications.some((n) => n.severity === 'critical');
+  const hasWarning = allNotifications.some((n) => n.severity === 'warning');
 
   const getIcon = (n: OwnerNotification) => {
     switch (n.category) {
@@ -478,12 +585,12 @@ export default function DuenioNotifications() {
 
           {/* Body */}
           <div className="max-h-[65vh] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
-            {loading && notifications.length === 0 ? (
+            {loading && allNotifications.length === 0 ? (
               <div className="py-10 px-4 text-center text-sm text-slate-500 dark:text-slate-400">
                 <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-primary-500" />
                 Buscando novedades...
               </div>
-            ) : notifications.length === 0 ? (
+            ) : allNotifications.length === 0 ? (
               <div className="py-10 px-6 text-center">
                 <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-3">
                   <CheckCircle2 className="w-6 h-6" />
@@ -496,7 +603,7 @@ export default function DuenioNotifications() {
                 </p>
               </div>
             ) : (
-              notifications.map((item) => {
+              allNotifications.map((item) => {
                 const Icon = getIcon(item);
                 const styles = getSeverityStyles(item.severity);
                 return (

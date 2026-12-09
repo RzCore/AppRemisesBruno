@@ -2741,12 +2741,17 @@ export const choferController = {
               estado: 'ACEPTADO',
               asignadoPorRol: viajeActualizado.asignadoPorRol ?? null,
               esProgramado: true,
+              esProgramadoArt: Boolean(viajeActualizado.artEmpresaId),
               mensaje: `${chofer.nombre} ${chofer.apellido}`.trim() + ' confirmó el viaje programado para el ' + formatearFechaHoraArgentina(viaje.fecha) + ' hs.',
               viaje: viajeActualizado,
             });
           }
         } catch (wsErr) {
           console.warn('Aviso socket al aceptar viaje programado:', wsErr);
+        }
+        if (viaje.ofertaDirectaEn || ['DUENIO', 'COORDINADOR', 'ADMIN'].includes(String(viaje.asignadoPorRol || '').toUpperCase())) {
+          const { avisarAceptacionOfertaDirecta } = await import('../services/ofertasDirectasService');
+          avisarAceptacionOfertaDirecta(viaje, chofer).catch(() => {});
         }
         return res.json({
           success: true,
@@ -2844,6 +2849,11 @@ export const choferController = {
         }
       } catch (wsErr) {
         console.warn('Aviso socket al aceptar viaje:', wsErr);
+      }
+
+      if (viaje.ofertaDirectaEn || ['DUENIO', 'COORDINADOR', 'ADMIN'].includes(String(viaje.asignadoPorRol || '').toUpperCase())) {
+        const { avisarAceptacionOfertaDirecta } = await import('../services/ofertasDirectasService');
+        avisarAceptacionOfertaDirecta(viaje, chofer).catch(() => {});
       }
 
       // Notificación inmediata al cliente por WhatsApp
@@ -5708,13 +5718,23 @@ export const choferController = {
     const inicioTurno = turno?.fechaInicio || new Date(new Date().setHours(0, 0, 0, 0));
     const finTurno = turno?.fechaFin || new Date();
 
-    // Viajes y gastos del turno en paralelo
+    // Viajes y gastos del turno en paralelo.
+    // Los viajes de ART son programados (su `fecha` es el horario de salida pactado, que puede
+    // quedar fuera de [inicioTurno, finTurno] si el chofer se conectó después o finalizó antes),
+    // por lo que también incluimos ART completados en este turno aún sin liquidar.
     const [viajes, gastos] = await Promise.all([
       prisma.viaje.findMany({
         where: {
           choferId,
           estado: 'COMPLETADO',
-          fecha: { gte: inicioTurno, lte: finTurno },
+          OR: [
+            { fecha: { gte: inicioTurno, lte: finTurno } },
+            {
+              artEmpresaId: { not: null },
+              liquidacionId: null,
+              updatedAt: { gte: inicioTurno, lte: finTurno },
+            },
+          ],
         },
         orderBy: { fecha: 'asc' },
       }),
@@ -5752,7 +5772,9 @@ export const choferController = {
         comisionAgencia20 += (monto * 20) / 100;
       }
 
-      if (v.metodoPago === 'EFECTIVO') {
+      if (v.artEmpresaId || v.metodoPago === 'CUENTA_CORRIENTE') {
+        totalCuentaCorriente += monto;
+      } else if (v.metodoPago === 'EFECTIVO') {
         totalEfectivo += monto;
       } else if (v.metodoPago === 'TRANSFERENCIA') {
         totalTransferencia += monto;
@@ -5761,8 +5783,6 @@ export const choferController = {
         } else {
           totalTransferenciaAgencia += monto;
         }
-      } else if (v.metodoPago === 'CUENTA_CORRIENTE') {
-        totalCuentaCorriente += monto;
       } else {
         totalOtros += monto;
       }
@@ -5849,6 +5869,7 @@ export const choferController = {
           distanciaKmConPasajero: v.distanciaKmConPasajero,
           fecha: v.fecha,
           esViajeCalle: v.esViajeCalle,
+          esArt: Boolean(v.artEmpresaId),
         })),
       },
       gastos: {

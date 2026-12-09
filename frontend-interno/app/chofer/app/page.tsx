@@ -79,6 +79,7 @@ export default function ChoferApp() {
     alertaViaje,
     setAlertaViaje,
     viajesProgramados,
+    setViajesProgramados,
     reservasPropias,
     alertaViajeArtProgramado,
     setAlertaViajeArtProgramado,
@@ -123,6 +124,50 @@ export default function ChoferApp() {
 
   const [viajesArtExpandidos, setViajesArtExpandidos] = useState(false);
   const [modalDetalleArt, setModalDetalleArt] = useState<any | null>(null);
+
+  const aceptarViajeArt = async (viajeArt: any) => {
+    const viajeId = viajeArt?.id || viajeArt?.viajeId;
+    if (!viajeId || actionLoading) return;
+    setActionLoading(true);
+    try {
+      const res = await choferService.aceptarViaje(viajeId);
+      if (res?.success) {
+        setViajesProgramados((prev) =>
+          prev.map((v) => (v.id === viajeId ? { ...v, estado: 'ACEPTADO' } : v))
+        );
+        setAlertaViajeArtProgramado(null);
+        toast.success('Viaje ART aceptado y guardado en tu cola de espera.');
+        await sincronizarEstado(isActive);
+      } else {
+        toast.error(res?.message || 'No se pudo aceptar el viaje ART.');
+      }
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'Error al aceptar el viaje ART.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const rechazarViajeArt = async (viajeArt: any) => {
+    const viajeId = viajeArt?.id || viajeArt?.viajeId;
+    if (!viajeId || actionLoading) return;
+    setActionLoading(true);
+    try {
+      const res = await choferService.rechazarViaje(viajeId);
+      if (res?.success) {
+        setViajesProgramados((prev) => prev.filter((v) => v.id !== viajeId));
+        setAlertaViajeArtProgramado(null);
+        toast('Viaje ART rechazado. Le avisamos al dueño/central para que lo reasigne.', { icon: 'ℹ️' });
+        await sincronizarEstado(isActive);
+      } else {
+        toast.error(res?.message || 'No se pudo rechazar el viaje ART.');
+      }
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'Error al rechazar el viaje ART.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
   const [viajeExpandido, setViajeExpandido] = useState(false);
   const [navbarSlot, setNavbarSlot] = useState<HTMLElement | null>(null);
   const [alertasDocExpandidas, setAlertasDocExpandidas] = useState(false);
@@ -1956,15 +2001,38 @@ export default function ChoferApp() {
                           </div>
 
                           <div className="flex items-center gap-2 pt-1">
-                            <button
-                              type="button"
-                              onClick={() => iniciarViajeArt(progViaje)}
-                              disabled={actionLoading}
-                              className="flex-1 py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                            >
-                              <Car className="w-3.5 h-3.5" />
-                              <span>Iniciar Salida</span>
-                            </button>
+                            {progViaje.estado === 'PENDIENTE' ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => aceptarViajeArt(progViaje)}
+                                  disabled={actionLoading}
+                                  className="flex-1 py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                  <span>Aceptar</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => rechazarViajeArt(progViaje)}
+                                  disabled={actionLoading}
+                                  className="flex-1 py-2 px-3 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                  <span>Rechazar</span>
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => iniciarViajeArt(progViaje)}
+                                disabled={actionLoading}
+                                className="flex-1 py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                              >
+                                <Car className="w-3.5 h-3.5" />
+                                <span>Iniciar Salida</span>
+                              </button>
+                            )}
 
                             <button
                               type="button"
@@ -4067,30 +4135,49 @@ export default function ChoferApp() {
             </div>
 
             <div className="space-y-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setAlertaViajeArtProgramado(null);
-                  toast.success('¡Viaje guardado en tu cola de espera! Marcá que estás saliendo cuando sea la hora.');
-                }}
-                className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm uppercase tracking-wider shadow-lg shadow-emerald-950 transition-all active:scale-95"
-              >
-                📋 Aceptar y Dejar en Cola de Espera
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => {
+                    const v = alertaViajeArtProgramado.viaje || alertaViajeArtProgramado;
+                    aceptarViajeArt(v);
+                  }}
+                  className="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-950 transition-all active:scale-95 disabled:opacity-50"
+                >
+                  ✅ Aceptar Viaje
+                </button>
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => {
+                    const v = alertaViajeArtProgramado.viaje || alertaViajeArtProgramado;
+                    rechazarViajeArt(v);
+                  }}
+                  className="py-3 px-4 rounded-xl bg-red-600/80 hover:bg-red-600 text-white font-black text-xs uppercase tracking-wider shadow-lg transition-all active:scale-95 disabled:opacity-50"
+                >
+                  ❌ Rechazar
+                </button>
+              </div>
 
               {/* Botón directo si el viaje es para hoy o ya es la hora */}
               {obtenerEtiquetaFechaRelativa(alertaViajeArtProgramado.fecha || alertaViajeArtProgramado.fechaStr).dias === 0 && (
                 <button
                   type="button"
-                  onClick={() => {
+                  disabled={actionLoading}
+                  onClick={async () => {
                     const v = alertaViajeArtProgramado.viaje || alertaViajeArtProgramado;
-                    setAlertaViajeArtProgramado(null);
+                    if (v?.estado === 'PENDIENTE') {
+                      await aceptarViajeArt(v);
+                    } else {
+                      setAlertaViajeArtProgramado(null);
+                    }
                     iniciarViajeArt(v);
                   }}
-                  className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md transition-all active:scale-95 flex items-center justify-center gap-1.5"
+                  className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md transition-all active:scale-95 flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
                   <Car className="w-4 h-4" />
-                  <span>🚗 Marcar que estoy saliendo ahora</span>
+                  <span>🚗 Aceptar e Iniciar Salida Ahora</span>
                 </button>
               )}
             </div>
