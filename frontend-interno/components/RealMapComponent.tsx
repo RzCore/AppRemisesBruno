@@ -79,12 +79,14 @@ function MapController({
   actionSignal,
   vehiculos,
   selectedVehiculo,
-  baseCoords
+  baseCoords,
+  height
 }: {
   actionSignal: MapActionSignal | null;
   vehiculos: Vehiculo[];
   selectedVehiculo: Vehiculo | null;
   baseCoords: [number, number];
+  height: string;
 }) {
   const map = useMap();
   const lastSignalIdRef = useRef<number | null>(null);
@@ -122,6 +124,13 @@ function MapController({
       map.flyTo(actionSignal.target, 16, { duration: 1.2 });
     }
   }, [actionSignal, map]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      map.invalidateSize();
+    }, 80);
+    return () => clearTimeout(t);
+  }, [height, map]);
 
   // Centrar suavemente cuando se selecciona un vehículo o cambia su posición estando seleccionado
   const selectedId = selectedVehiculo?.id || null;
@@ -230,6 +239,7 @@ export default function RealMapComponent({
           vehiculos={vehiculos} 
           selectedVehiculo={selectedVehiculo} 
           baseCoords={baseCoords}
+          height={height}
         />
 
         {/* Capa de mapa OpenStreetMap */}

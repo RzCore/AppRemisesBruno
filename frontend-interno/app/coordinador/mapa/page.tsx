@@ -16,6 +16,7 @@ import {
   Navigation,
   Building2,
   Maximize2,
+  Minimize2,
   Compass,
   Search,
   Phone
@@ -79,7 +80,50 @@ export default function MapaTiempoReal() {
   const [mostrarDetalles, setMostrarDetalles] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [vehiculoSeleccionado, setVehiculoSeleccionado] = useState<Vehiculo | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const mapWrapperRef = useRef<HTMLDivElement>(null);
   const socketRef = useRef<Socket | null>(null);
+
+  const toggleFullscreen = useCallback(async () => {
+    if (!isFullscreen) {
+      setIsFullscreen(true);
+      try {
+        if (mapWrapperRef.current && mapWrapperRef.current.requestFullscreen) {
+          await mapWrapperRef.current.requestFullscreen();
+        }
+      } catch {
+        // Fallback CSS fixed overlay ya está activo con isFullscreen = true
+      }
+    } else {
+      setIsFullscreen(false);
+      try {
+        if (typeof document !== 'undefined' && document.fullscreenElement) {
+          await document.exitFullscreen();
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }, [isFullscreen]);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      if (typeof document !== 'undefined' && !document.fullscreenElement) {
+        setIsFullscreen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreen) {
+        setIsFullscreen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isFullscreen]);
 
   // Ubicación base oficial de la remisería configurada por el dueño
   const baseLat = remiseria?.latitud || -34.901138;
@@ -719,8 +763,15 @@ export default function MapaTiempoReal() {
           {/* Mapa interactivo principal y lista de móviles */}
           <div className="lg:col-span-3 space-y-6 min-w-0">
             {/* Contenedor del Mapa */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-              <div className="p-4 sm:p-5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
+            <div
+              ref={mapWrapperRef}
+              className={
+                isFullscreen
+                  ? 'fixed inset-0 z-50 bg-white flex flex-col overflow-hidden'
+                  : 'bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden'
+              }
+            >
+              <div className="p-4 sm:p-5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center space-x-2">
                   <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
                     <MapPin className="h-5 w-5" />
@@ -747,17 +798,40 @@ export default function MapaTiempoReal() {
                   <span className="font-semibold text-gray-700">
                     {vehiculosFiltrados.length} visibles
                   </span>
+                  <span className="text-gray-300">|</span>
+                  <button
+                    type="button"
+                    onClick={toggleFullscreen}
+                    className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
+                      isFullscreen
+                        ? 'bg-gray-900 hover:bg-gray-800 text-white'
+                        : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200'
+                    }`}
+                    title={isFullscreen ? 'Salir de pantalla completa (Esc)' : 'Ver mapa en pantalla completa'}
+                  >
+                    {isFullscreen ? (
+                      <>
+                        <Minimize2 className="w-3.5 h-3.5" />
+                        <span>Salir</span>
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="w-3.5 h-3.5" />
+                        <span>Pantalla completa</span>
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
               
-              <div className="p-3 sm:p-4">
+              <div className={isFullscreen ? 'flex-1 p-2 sm:p-3 min-h-0' : 'p-3 sm:p-4'}>
                 <MapComponent
                   vehiculos={vehiculosFiltrados}
                   remiseria={remiseria}
                   onVehiculoClick={centrarEnVehiculo}
                   center={[baseLat, baseLng]}
                   zoom={MAP_CONFIG.DEFAULT_ZOOM}
-                  height="520px"
+                  height={isFullscreen ? '100%' : '520px'}
                   selectedVehiculo={vehiculoSeleccionado}
                 />
               </div>
