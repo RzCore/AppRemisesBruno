@@ -1722,13 +1722,19 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
       }
 
-      // Guardar última velocidad GPS en km/h
+      // Guardar última velocidad GPS en km/h (solo si la lectura es confiable; si no hay dato, limpiar para no arrastrar valor viejo)
       const rawSpeedMs =
-        typeof speedMsInput === 'number' && !Number.isNaN(speedMsInput) && speedMsInput >= 0
+        gpsConfiable &&
+        typeof speedMsInput === 'number' &&
+        !Number.isNaN(speedMsInput) &&
+        speedMsInput >= 0
           ? speedMsInput
           : null;
       if (rawSpeedMs !== null) {
-        lastSpeedKmhRef.current = Math.round(rawSpeedMs * 3.6);
+        const kmh = Math.round(rawSpeedMs * 3.6);
+        lastSpeedKmhRef.current = kmh < 3 ? 0 : Math.min(160, kmh);
+      } else {
+        lastSpeedKmhRef.current = null;
       }
 
       // === WAIT IN MOTION ALERT + AUTO-PAUSE ===

@@ -274,13 +274,22 @@ export async function procesarActualizacionGpsChofer({
     (choferId ? liveGpsByChoferMap.get(choferId) : undefined) ||
     (vId ? liveGpsByVehiculoMap.get(vId) : undefined);
 
-  // Resolver velocidad en km/h: usar la reportada por el GPS del teléfono o estimar por desplazamiento
+  // Resolver velocidad en km/h: priorizar dato nativo del GPS y evitar picos por saltos de antena/WiFi
   let resolvedVelocidadKmh: number | null = null;
+  const prevVel =
+    typeof existingSnapshot?.velocidadKmh === 'number' ? existingSnapshot.velocidadKmh : null;
+
   if (typeof velocidadKmh === 'number' && Number.isFinite(velocidadKmh) && velocidadKmh >= 0) {
-    resolvedVelocidadKmh = Math.min(200, Math.round(velocidadKmh));
+    const rawKmh = velocidadKmh < 3 ? 0 : Math.min(160, Math.round(velocidadKmh));
+    if (prevVel !== null && rawKmh > 0) {
+      // Suavizado exponencial para filtrar lecturas puntuales ruidosas del chip GPS
+      resolvedVelocidadKmh = Math.round(prevVel * 0.4 + rawKmh * 0.6);
+    } else {
+      resolvedVelocidadKmh = rawKmh;
+    }
   } else if (existingSnapshot) {
     const dtSec = (ahora - new Date(existingSnapshot.ultimaActualizacion).getTime()) / 1000;
-    if (dtSec >= 1 && dtSec <= 60) {
+    if (dtSec >= 5 && dtSec <= 45) {
       const toRad = (deg: number) => (deg * Math.PI) / 180;
       const dLat = toRad(lat - existingSnapshot.lat);
       const dLng = toRad(lng - existingSnapshot.lng);
@@ -288,14 +297,23 @@ export async function procesarActualizacionGpsChofer({
         Math.sin(dLat / 2) * Math.sin(dLat / 2) +
         Math.cos(toRad(existingSnapshot.lat)) * Math.cos(toRad(lat)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
       const distKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      const estKmh = (distKm / dtSec) * 3600;
-      if (estKmh <= 180) {
-        resolvedVelocidadKmh = estKmh < 3 ? 0 : Math.round(estKmh);
+      if (distKm < 0.03) {
+        // Menos de 30 metros en >= 5s suele ser deriva de GPS estando detenido
+        resolvedVelocidadKmh = 0;
+      } else {
+        const estKmh = (distKm / dtSec) * 3600;
+        if (estKmh <= 130) {
+          resolvedVelocidadKmh = prevVel !== null ? Math.round(prevVel * 0.4 + estKmh * 0.6) : Math.round(estKmh);
+        } else {
+          // Salto irreal de GPS (>130 km/h por triangulación): conservar la última velocidad válida
+          resolvedVelocidadKmh = prevVel;
+        }
       }
-    } else if (dtSec > 60) {
+    } else if (dtSec > 45) {
       resolvedVelocidadKmh = 0;
-    } else if (typeof existingSnapshot.velocidadKmh === 'number') {
-      resolvedVelocidadKmh = existingSnapshot.velocidadKmh;
+    } else {
+      // < 5s entre pings sin velocidad nativa: mantener último valor sin recalcular sobre ventana corta
+      resolvedVelocidadKmh = prevVel;
     }
   }
 
