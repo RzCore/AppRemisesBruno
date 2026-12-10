@@ -75,11 +75,18 @@ export default function MisViajesPage() {
         clienteService.getViajes(),
         clienteService.getReservas(),
         clienteService.getChoferesBloqueados(),
-        remiseriaService.obtenerEstadoAgencia().catch(() => null),
+        remiseriaService.getActiva().catch(() => null),
       ]);
 
-      if (agenciaRes?.success && agenciaRes.data?.estadoOperativo) {
-        setEstadoAgencia(agenciaRes.data.estadoOperativo);
+      if (agenciaRes?.success && agenciaRes.data) {
+        if (agenciaRes.data.estadoOperativo) {
+          setEstadoAgencia(agenciaRes.data.estadoOperativo);
+        } else if (agenciaRes.data.agenciaAbierta !== undefined) {
+          setEstadoAgencia({
+            abierta: agenciaRes.data.agenciaAbierta,
+            mensaje: agenciaRes.data.mensajeCierre || undefined,
+          });
+        }
       }
 
       if (viajesRes.success) {
