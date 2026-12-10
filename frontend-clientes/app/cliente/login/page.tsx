@@ -9,7 +9,8 @@ import ThemeToggle from '@/components/ThemeToggle';
 import InstallAppButton from '@/components/InstallAppButton';
 import { TELEFONOS_FIJOS, WHATSAPP_REMISERIA } from '@/lib/constants/telefonos';
 import { toast } from 'react-hot-toast';
-import { ArrowRight, ArrowLeft, Sparkles, Mail, RotateCcw, MessageCircle, Phone, Eye, EyeOff, CheckCircle2, Fingerprint } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Sparkles, Mail, RotateCcw, MessageCircle, Phone, Eye, EyeOff, CheckCircle2, Fingerprint, ScanFace } from 'lucide-react';
+import { esDispositivoApple } from '@/lib/biometria';
 import DniBarcodeScanner from '@/components/DniBarcodeScanner';
 import type { DniEscaneado } from '@/lib/dniBarcodeParser';
 
@@ -241,6 +242,7 @@ export default function ClienteLoginPage() {
   const [nombreCuenta, setNombreCuenta] = useState('');
   const [tieneHuella, setTieneHuella] = useState(false);
   const [soportaHuella, setSoportaHuella] = useState(false);
+  const [esApple, setEsApple] = useState(false);
   const [pin, setPin] = useState('');
 
   // PIN nuevo (registro, activación o recuperación)
@@ -274,6 +276,7 @@ export default function ClienteLoginPage() {
   }, [user, router]);
 
   useEffect(() => {
+    setEsApple(esDispositivoApple());
     import('@simplewebauthn/browser')
       .then((m) => setSoportaHuella(m.browserSupportsWebAuthn()))
       .catch(() => setSoportaHuella(false));
@@ -417,20 +420,21 @@ export default function ClienteLoginPage() {
   const handleHuellaLogin = async () => {
     if (loading) return;
     setLoading(true);
+    const nombreBiometria = esApple ? 'Face ID' : 'huella';
     try {
       const optRes = await clienteAuthService.webauthnLoginOpciones(dni);
       if (!optRes.success || !optRes.data) {
-        toast.error(optRes.message || 'No se pudo iniciar el ingreso con huella');
+        toast.error(optRes.message || `No se pudo iniciar el ingreso con ${nombreBiometria}`);
         return;
       }
       const { startAuthentication } = await import('@simplewebauthn/browser');
       const assertion = await startAuthentication({ optionsJSON: optRes.data });
       const verRes = await clienteAuthService.webauthnLoginVerificar(dni, assertion);
       if (ingresar(verRes, '¡Bienvenido!')) return;
-      toast.error(verRes.message || 'No pudimos verificar tu huella');
+      toast.error(verRes.message || `No pudimos verificar tu ${nombreBiometria}`);
     } catch (err: any) {
       if (err?.name !== 'NotAllowedError') {
-        toast.error(`No se pudo leer la huella (${err?.name || 'Error'}). Podés ingresar con tu PIN.`);
+        toast.error(`No se pudo verificar con ${nombreBiometria} (${err?.name || 'Error'}). Podés ingresar con tu PIN.`);
       }
     } finally {
       setLoading(false);
@@ -635,8 +639,8 @@ export default function ClienteLoginPage() {
                 disabled={loading}
                 className="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600/20 dark:hover:bg-emerald-600/30 text-white dark:text-emerald-300 border border-slate-800 dark:border-emerald-700/50 font-bold text-sm rounded-2xl transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
-                <Fingerprint className="w-5 h-5" />
-                <span>Ingresar con huella</span>
+                {esApple ? <ScanFace className="w-5 h-5" /> : <Fingerprint className="w-5 h-5" />}
+                <span>{esApple ? 'Ingresar con Face ID' : 'Ingresar con huella'}</span>
               </button>
             )}
 

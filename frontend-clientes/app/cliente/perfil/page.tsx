@@ -42,8 +42,10 @@ import {
   LogOut,
   MessageSquare,
   Fingerprint,
+  ScanFace,
   Settings,
 } from 'lucide-react';
+import { esDispositivoApple } from '@/lib/biometria';
 import ReportarProblema from '@/components/ReportarProblema';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -151,8 +153,9 @@ export default function ClientePerfilPage() {
   const [mostrarPin, setMostrarPin] = useState(false);
   const [guardandoPin, setGuardandoPin] = useState(false);
 
-  // Huella / biometría WebAuthn
+  // Huella / Face ID / biometría WebAuthn
   const [soportaHuella, setSoportaHuella] = useState(false);
+  const [esApple, setEsApple] = useState(false);
   const [credencialesHuella, setCredencialesHuella] = useState<Array<{ id: string; nombreDispositivo?: string; createdAt: string }>>([]);
   const [cargandoHuella, setCargandoHuella] = useState(false);
 
@@ -239,6 +242,7 @@ export default function ClientePerfilPage() {
         }
       }).catch(() => {});
 
+      setEsApple(esDispositivoApple());
       import('@simplewebauthn/browser')
         .then((m) => {
           if (m.browserSupportsWebAuthn()) {
@@ -482,10 +486,11 @@ export default function ClientePerfilPage() {
 
   const handleActivarHuella = async () => {
     setCargandoHuella(true);
+    const nombreBiometria = esApple ? 'Face ID' : 'huella';
     try {
       const optRes = await clienteAuthService.webauthnRegistroOpciones();
       if (!optRes.success || !optRes.data) {
-        toast.error(optRes.message || 'No se pudo iniciar la configuración de huella');
+        toast.error(optRes.message || `No se pudo iniciar la configuración de ${nombreBiometria}`);
         return;
       }
       const { startRegistration } = await import('@simplewebauthn/browser');
@@ -493,30 +498,30 @@ export default function ClientePerfilPage() {
       const nombreDispositivo =
         typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
           ? 'Celular Android'
-          : /iPhone|iPad/i.test(navigator.userAgent)
+          : esDispositivoApple()
           ? 'iPhone / iPad'
           : 'Este dispositivo';
       const verRes = await clienteAuthService.webauthnRegistroVerificar(attResp, nombreDispositivo);
       if (verRes.success) {
-        toast.success('¡Ingreso con huella activado!');
+        toast.success(esApple ? '¡Ingreso con Face ID activado!' : '¡Ingreso con huella activado!');
         const estado = await clienteAuthService.webauthnEstado();
         if (estado.success && estado.data?.credenciales) {
           setCredencialesHuella(estado.data.credenciales);
         }
       } else {
-        toast.error(verRes.message || 'No se pudo activar la huella');
+        toast.error(verRes.message || `No se pudo activar ${nombreBiometria}`);
       }
     } catch (err: any) {
       if (err?.name === 'NotAllowedError') {
         // Usuario canceló o cerró el diálogo
       } else if (err?.name === 'InvalidStateError') {
-        toast.error('Este dispositivo ya tiene la huella activada.');
+        toast.error(`Este dispositivo ya tiene ${esApple ? 'Face ID activado' : 'la huella activada'}.`);
       } else if (err?.name === 'NotSupportedError') {
-        toast.error('Este navegador o dispositivo no soporta el lector de huella.');
+        toast.error(`Este navegador o dispositivo no soporta ${nombreBiometria}.`);
       } else if (err?.name === 'SecurityError') {
-        toast.error('La huella requiere HTTPS y un dominio válido.');
+        toast.error(`${esApple ? 'Face ID' : 'La huella'} requiere HTTPS y un dominio válido.`);
       } else {
-        toast.error(`No se pudo registrar la huella (${err?.name || 'Error'}: ${err?.message || 'reintentá'})`);
+        toast.error(`No se pudo registrar ${nombreBiometria} (${err?.name || 'Error'}: ${err?.message || 'reintentá'})`);
       }
     } finally {
       setCargandoHuella(false);
@@ -529,7 +534,7 @@ export default function ClientePerfilPage() {
       const res = await clienteAuthService.webauthnEliminar(id);
       if (res.success) {
         setCredencialesHuella((prev) => prev.filter((c) => c.id !== id));
-        toast.success('Huella desactivada en ese dispositivo');
+        toast.success(esApple ? 'Face ID desactivado en ese dispositivo' : 'Huella desactivada en ese dispositivo');
       } else {
         toast.error(res.message || 'No se pudo desactivar');
       }
@@ -1674,12 +1679,16 @@ export default function ClientePerfilPage() {
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400">
-                    <Fingerprint className="w-5 h-5" />
+                    {esApple ? <ScanFace className="w-5 h-5" /> : <Fingerprint className="w-5 h-5" />}
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-gray-900 dark:text-white">Ingreso con huella</h3>
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                      {esApple ? 'Ingreso con Face ID' : 'Ingreso con huella'}
+                    </h3>
                     <p className="text-xs text-gray-500 dark:text-slate-400">
-                      Usá la huella o biometría de tu celular además del PIN
+                      {esApple
+                        ? 'Usá Face ID de tu iPhone / iPad además del PIN'
+                        : 'Usá la huella o biometría de tu celular además del PIN'}
                     </p>
                   </div>
                 </div>
@@ -1689,7 +1698,7 @@ export default function ClientePerfilPage() {
                   disabled={cargandoHuella}
                   className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition-colors disabled:opacity-50 shrink-0 flex items-center gap-1.5"
                 >
-                  <Fingerprint className="w-3.5 h-3.5" />
+                  {esApple ? <ScanFace className="w-3.5 h-3.5" /> : <Fingerprint className="w-3.5 h-3.5" />}
                   <span>{cargandoHuella ? 'Activando...' : 'Activar en este celular'}</span>
                 </button>
               </div>
