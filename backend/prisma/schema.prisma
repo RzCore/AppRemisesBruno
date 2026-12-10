@@ -466,6 +466,7 @@ model Viaje {
   destinatarioNombre            String?   // Envío: quién recibe en el destino
   destinatarioTelefono          String?
   montoCompraEstimado           Float?    // Mandado: lo que el chofer tiene que pagar en el comercio (aprox.)
+  mandadoPagoCompra             String?   // Mandado: "PAGO_EN_COMERCIO" | "COORDINAR_CON_CLIENTE" | "TRANSFERENCIA_CHOFER" | "RETIRAR_EFECTIVO"
 
   // Viaje asignado por la central (dueño o coordinador) a un chofer, esperando que acepte o rechace.
   // Mientras espera, NO bloquea al chofer: puede seguir tomando otros viajes.
@@ -1107,6 +1108,7 @@ model CotizacionLargaDistancia {
   destinatarioNombre    String?
   destinatarioTelefono  String?
   montoCompraEstimado   Float?
+  mandadoPagoCompra     String?   // "PAGO_EN_COMERCIO" | "COORDINAR_CON_CLIENTE" | "TRANSFERENCIA_CHOFER" | "RETIRAR_EFECTIVO"
   fechaInicioReserva    DateTime?
   horaInicioReserva     String?
   fechaReservaTexto     String?

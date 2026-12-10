@@ -56,6 +56,9 @@ export default function CoordinadorLargaDistanciaModal({
 }: Props) {
   const [preciosById, setPreciosById] = useState<Record<string, string>>({});
   const [notasById, setNotasById] = useState<Record<string, string>>({});
+  const [mandadoPagoById, setMandadoPagoById] = useState<
+    Record<string, 'TRANSFERENCIA_CHOFER' | 'RETIRAR_EFECTIVO'>
+  >({});
   const [motivosCancelById, setMotivosCancelById] = useState<Record<string, string>>({});
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [submittingId, setSubmittingId] = useState<string | null>(null);
@@ -70,12 +73,23 @@ export default function CoordinadorLargaDistanciaModal({
       return;
     }
 
+    const requiereAcuerdoMandado =
+      c.tipoServicio === 'MANDADO' && c.mandadoPagoCompra !== 'PAGO_EN_COMERCIO';
+    const acuerdoSeleccionado = mandadoPagoById[c.id];
+    if (requiereAcuerdoMandado && !acuerdoSeleccionado) {
+      toast.error('Seleccioná si el cliente transfiere al chofer o si se pasa a buscar el efectivo');
+      return;
+    }
+
     setSubmittingId(c.id);
     try {
       const notas = (notasById[c.id] || '').trim();
       const res = await coordinadorDashboardService.responderCotizacionLargaDistancia(c.id, {
         precio: precioNum,
         notasCoordinador: notas || undefined,
+        ...(requiereAcuerdoMandado && acuerdoSeleccionado
+          ? { mandadoPagoCompra: acuerdoSeleccionado }
+          : {}),
       });
 
       if (res.success) {
@@ -91,6 +105,11 @@ export default function CoordinadorLargaDistanciaModal({
           return next;
         });
         setNotasById((prev) => {
+          const next = { ...prev };
+          delete next[c.id];
+          return next;
+        });
+        setMandadoPagoById((prev) => {
           const next = { ...prev };
           delete next[c.id];
           return next;
@@ -332,10 +351,44 @@ export default function CoordinadorLargaDistanciaModal({
                           <p className="text-[11px] font-semibold text-fuchsia-900 bg-fuchsia-100/80 border border-fuchsia-200 rounded-lg px-2.5 py-1.5">
                             🛍️ Recordatorio: sumar plus de $2.000–$3.000 por compra. Los mandados se asignan manualmente a un chofer.
                           </p>
-                          {(c.montoCompraEstimado || 0) > 30000 && (
-                            <p className="text-[11px] font-black text-amber-950 bg-amber-100 border border-amber-300 rounded-lg px-2.5 py-1.5">
-                              ⚠️ Compra mayor a $30.000: el chofer debe ir primero al domicilio del cliente a buscar el dinero.
+                          {c.mandadoPagoCompra === 'PAGO_EN_COMERCIO' ? (
+                            <p className="text-[11px] font-bold text-emerald-900 bg-emerald-100 border border-emerald-300 rounded-lg px-2.5 py-1.5">
+                              ✅ Ya está pago en el negocio — Cotizar solo el viaje (el chofer solo retira).
                             </p>
+                          ) : (
+                            <div className="space-y-1.5 bg-amber-50 border border-amber-300 rounded-lg p-2.5">
+                              <p className="text-[11px] font-black text-amber-950">
+                                📞 Hablar con el cliente antes de cotizar y definir cómo paga la compra:
+                              </p>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setMandadoPagoById((prev) => ({ ...prev, [c.id]: 'TRANSFERENCIA_CHOFER' }))
+                                  }
+                                  className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
+                                    mandadoPagoById[c.id] === 'TRANSFERENCIA_CHOFER'
+                                      ? 'bg-indigo-600 text-white border-indigo-700'
+                                      : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  💳 Transfiere al chofer
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setMandadoPagoById((prev) => ({ ...prev, [c.id]: 'RETIRAR_EFECTIVO' }))
+                                  }
+                                  className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
+                                    mandadoPagoById[c.id] === 'RETIRAR_EFECTIVO'
+                                      ? 'bg-amber-600 text-white border-amber-700'
+                                      : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  💵 Pasar a buscar efectivo
+                                </button>
+                              </div>
+                            </div>
                           )}
                         </>
                       )}

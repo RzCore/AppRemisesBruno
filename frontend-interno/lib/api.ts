@@ -2179,7 +2179,7 @@ export const coordinadorDashboardService = {
 
   responderCotizacionLargaDistancia: async (
     id: string,
-    payload: { precio: number; notasCoordinador?: string }
+    payload: { precio: number; notasCoordinador?: string; mandadoPagoCompra?: string }
   ): Promise<ApiResponse<CotizacionLargaDistancia>> => {
     try {
       const response = await api.post(`/coordinator-dashboard/cotizaciones-larga-distancia/${id}/responder`, payload);

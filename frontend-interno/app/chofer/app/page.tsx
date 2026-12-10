@@ -388,8 +388,7 @@ export default function ChoferApp() {
     const yendoABuscar = viajeActual.estado === 'ACEPTADO' || viajeActual.estado === 'EN_CAMINO';
     const esMandadoRetiroDinero =
       viajeActual.tipoServicio === 'MANDADO' &&
-      typeof viajeActual.montoCompraEstimado === 'number' &&
-      viajeActual.montoCompraEstimado > 30000;
+      viajeActual.mandadoPagoCompra === 'RETIRAR_EFECTIVO';
 
     if (app === 'google') {
       if (!tipoObjetivo && yendoABuscar) {
@@ -2266,8 +2265,7 @@ export default function ChoferApp() {
                     {(() => {
                       const esRetiroDinero =
                         viajeActual.tipoServicio === 'MANDADO' &&
-                        typeof viajeActual.montoCompraEstimado === 'number' &&
-                        viajeActual.montoCompraEstimado > 30000;
+                        viajeActual.mandadoPagoCompra === 'RETIRAR_EFECTIVO';
                       if (viajeActual.estado === 'ACEPTADO') {
                         if (esRetiroDinero) return 'YENDO A BUSCAR DINERO';
                         if (viajeActual.tipoServicio === 'ENVIO') return 'YENDO A RETIRAR PAQUETE';
@@ -2433,9 +2431,19 @@ export default function ChoferApp() {
                       💵 Cobrar el envío al retirar el paquete en origen. Si no atiende nadie en destino, avisar a la central para coordinar devolución.
                     </p>
                   )}
-                  {viajeActual.tipoServicio === 'MANDADO' && typeof viajeActual.montoCompraEstimado === 'number' && viajeActual.montoCompraEstimado > 30000 && (
+                  {viajeActual.tipoServicio === 'MANDADO' && viajeActual.mandadoPagoCompra === 'PAGO_EN_COMERCIO' && (
+                    <p className="text-[11px] font-bold text-emerald-900 dark:text-emerald-200 bg-emerald-100/90 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-700 rounded-lg px-2 py-1 mt-1">
+                      ✅ Compra ya paga en el negocio: solo retirar el pedido y entregar.
+                    </p>
+                  )}
+                  {viajeActual.tipoServicio === 'MANDADO' && viajeActual.mandadoPagoCompra === 'TRANSFERENCIA_CHOFER' && (
+                    <p className="text-[11px] font-bold text-indigo-900 dark:text-indigo-200 bg-indigo-100/90 dark:bg-indigo-950/50 border border-indigo-300 dark:border-indigo-700 rounded-lg px-2 py-1 mt-1">
+                      💳 Compra por transferencia: el cliente te transfiere el importe al confirmar en el comercio.
+                    </p>
+                  )}
+                  {viajeActual.tipoServicio === 'MANDADO' && viajeActual.mandadoPagoCompra === 'RETIRAR_EFECTIVO' && (
                     <p className="text-[11px] font-black text-rose-900 dark:text-rose-200 bg-rose-100/90 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 rounded-lg px-2 py-1 mt-1">
-                      ⚠️ Compra mayor a $30.000: pasar PRIMERO por la casa del cliente (destino) a buscar el dinero antes de ir al comercio.
+                      ⚠️ Pasar PRIMERO por la casa del cliente (destino) a buscar el efectivo antes de ir al comercio.
                     </p>
                   )}
                 </div>
@@ -2756,8 +2764,7 @@ export default function ChoferApp() {
                     <CheckCircle className="w-4 h-4 shrink-0" />
                     <span>
                       {viajeActual.tipoServicio === 'MANDADO' &&
-                      typeof viajeActual.montoCompraEstimado === 'number' &&
-                      viajeActual.montoCompraEstimado > 30000
+                      viajeActual.mandadoPagoCompra === 'RETIRAR_EFECTIVO'
                         ? 'LLEGUÉ AL DOMICILIO (BUSCAR DINERO)'
                         : viajeActual.tipoServicio === 'ENVIO'
                         ? 'LLEGUÉ A RETIRAR EL PAQUETE'
@@ -2790,8 +2797,7 @@ export default function ChoferApp() {
                     className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl disabled:opacity-50 text-sm transition-colors cursor-pointer"
                   >
                     {viajeActual.tipoServicio === 'MANDADO' &&
-                    typeof viajeActual.montoCompraEstimado === 'number' &&
-                    viajeActual.montoCompraEstimado > 30000
+                    viajeActual.mandadoPagoCompra === 'RETIRAR_EFECTIVO'
                       ? 'INICIAR MANDADO (YA TENGO EL DINERO)'
                       : viajeActual.tipoServicio === 'ENVIO'
                       ? 'PAQUETE RETIRADO — INICIAR ENVÍO'

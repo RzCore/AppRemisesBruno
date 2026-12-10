@@ -1128,7 +1128,8 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       detalleEncargo: rawDetalleEncargo,
       destinatarioNombre: rawDestinatarioNombre,
       destinatarioTelefono: rawDestinatarioTelefono,
-      montoCompraEstimado: rawMontoCompraEstimado
+      montoCompraEstimado: rawMontoCompraEstimado,
+      mandadoPagoCompra: rawMandadoPagoCompra
     } = req.body;
 
     if (!origen || !destino) {
@@ -1294,6 +1295,18 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       montoCompraParsed !== null && Number.isFinite(montoCompraParsed) && montoCompraParsed >= 0
         ? montoCompraParsed
         : null;
+    const mandadoPagoValoresValidos = new Set([
+      'PAGO_EN_COMERCIO',
+      'COORDINAR_CON_CLIENTE',
+      'TRANSFERENCIA_CHOFER',
+      'RETIRAR_EFECTIVO',
+    ]);
+    let mandadoPagoCompraFinal: string | null =
+      tipoServicioSolicitado === 'MANDADO' &&
+      typeof rawMandadoPagoCompra === 'string' &&
+      mandadoPagoValoresValidos.has(rawMandadoPagoCompra.trim())
+        ? rawMandadoPagoCompra.trim()
+        : null;
 
     let precioEmpresa: number | null = null;
     if (esTarifaEmpresa && clienteCobroEmpresa) {
@@ -1378,6 +1391,9 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       if (!destinatarioTelefonoFinal && cot.destinatarioTelefono) destinatarioTelefonoFinal = cot.destinatarioTelefono;
       if (montoCompraEstimadoFinal === null && typeof cot.montoCompraEstimado === 'number') {
         montoCompraEstimadoFinal = cot.montoCompraEstimado;
+      }
+      if (cot.mandadoPagoCompra) {
+        mandadoPagoCompraFinal = cot.mandadoPagoCompra;
       }
     } else if (esEnvioOMandadoSolicitado) {
       return res.status(400).json({
@@ -1533,7 +1549,8 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
             detalleEncargo: detalleEncargoFinal,
             destinatarioNombre: destinatarioNombreFinal,
             destinatarioTelefono: destinatarioTelefonoFinal,
-            montoCompraEstimado: montoCompraEstimadoFinal
+            montoCompraEstimado: montoCompraEstimadoFinal,
+            mandadoPagoCompra: mandadoPagoCompraFinal
           },
           include: viajeInclude
         });
@@ -1675,6 +1692,7 @@ export const calcularPrecio = async (req: Request, res: Response) => {
       destinatarioNombre,
       destinatarioTelefono,
       montoCompraEstimado,
+      mandadoPagoCompra,
     } = req.body;
 
     if (!origen || !destino) {
@@ -1690,8 +1708,17 @@ export const calcularPrecio = async (req: Request, res: Response) => {
     const detalleEncargoLimpio = detalleEncargo ? String(detalleEncargo).trim() || null : null;
     const destinatarioNombreLimpio = destinatarioNombre ? String(destinatarioNombre).trim() || null : null;
     const destinatarioTelefonoLimpio = destinatarioTelefono ? String(destinatarioTelefono).trim() || null : null;
+    const mandadoPagoCompraLimpio =
+      tipoServicio === 'MANDADO'
+        ? mandadoPagoCompra === 'PAGO_EN_COMERCIO'
+          ? 'PAGO_EN_COMERCIO'
+          : 'COORDINAR_CON_CLIENTE'
+        : null;
     const montoCompraNum =
-      montoCompraEstimado !== undefined && montoCompraEstimado !== null && montoCompraEstimado !== ''
+      mandadoPagoCompraLimpio !== 'PAGO_EN_COMERCIO' &&
+      montoCompraEstimado !== undefined &&
+      montoCompraEstimado !== null &&
+      montoCompraEstimado !== ''
         ? Number(montoCompraEstimado)
         : null;
     const montoCompraLimpio =
@@ -1816,6 +1843,7 @@ export const calcularPrecio = async (req: Request, res: Response) => {
             destinatarioNombre: destinatarioNombreLimpio,
             destinatarioTelefono: destinatarioTelefonoLimpio,
             montoCompraEstimado: montoCompraLimpio,
+            mandadoPagoCompra: mandadoPagoCompraLimpio,
             estado: 'PENDIENTE_PRECIO',
           },
         }));
@@ -3763,6 +3791,7 @@ export const getCotizacionLargaDistancia = async (req: AuthenticatedRequest, res
         destinatarioNombre: true,
         destinatarioTelefono: true,
         montoCompraEstimado: true,
+        mandadoPagoCompra: true,
       },
     });
 
@@ -3790,6 +3819,7 @@ export const getCotizacionLargaDistancia = async (req: AuthenticatedRequest, res
         destinatarioNombre: cotizacion.destinatarioNombre,
         destinatarioTelefono: cotizacion.destinatarioTelefono,
         montoCompraEstimado: cotizacion.montoCompraEstimado,
+        mandadoPagoCompra: cotizacion.mandadoPagoCompra,
       },
     });
   } catch (error) {

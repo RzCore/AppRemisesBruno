@@ -1833,6 +1833,7 @@ export const choferController = {
               destinatarioNombre: true,
               destinatarioTelefono: true,
               montoCompraEstimado: true,
+              mandadoPagoCompra: true,
               asignadoPorRol: true,
               ofertaDirectaEn: true,
             },
@@ -2041,6 +2042,7 @@ export const choferController = {
                     destinatarioNombre: v.destinatarioNombre ?? null,
                     destinatarioTelefono: v.destinatarioTelefono ?? null,
                     montoCompraEstimado: v.montoCompraEstimado ?? null,
+                    mandadoPagoCompra: v.mandadoPagoCompra ?? null,
                   }
                 : {}),
               id: v.id,

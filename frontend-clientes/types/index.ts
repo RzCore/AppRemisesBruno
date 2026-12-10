@@ -623,6 +623,7 @@ export interface SolicitudViajeData {
   destinatarioNombre?: string;
   destinatarioTelefono?: string;
   montoCompraEstimado?: number;
+  mandadoPagoCompra?: string;
 }
 
 export interface CalculoPrecioData {
@@ -662,6 +663,7 @@ export interface CotizacionLargaDistanciaCliente {
   destinatarioNombre?: string | null;
   destinatarioTelefono?: string | null;
   montoCompraEstimado?: number | null;
+  mandadoPagoCompra?: string | null;
 }
 
 export interface ChoferBloqueadoCliente {
@@ -717,6 +719,7 @@ export interface ViajeCliente {
   destinatarioNombre?: string | null;
   destinatarioTelefono?: string | null;
   montoCompraEstimado?: number | null;
+  mandadoPagoCompra?: string | null;
   cantidadPasajeros?: number;
   cantidadVehiculos?: number;
   vehiculoNumero?: number;

@@ -1163,6 +1163,7 @@ export interface CotizacionLargaDistancia {
   destinatarioNombre?: string | null;
   destinatarioTelefono?: string | null;
   montoCompraEstimado?: number | null;
+  mandadoPagoCompra?: string | null;
   fechaInicioReserva?: string | null;
   horaInicioReserva?: string | null;
   fechaReservaTexto?: string | null;

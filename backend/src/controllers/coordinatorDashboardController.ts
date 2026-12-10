@@ -4028,7 +4028,7 @@ export const coordinatorDashboardController = {
       }
 
       const { id } = req.params;
-      const { precio, notasCoordinador } = req.body || {};
+      const { precio, notasCoordinador, mandadoPagoCompra } = req.body || {};
       const precioNum = Number(precio);
 
       if (!Number.isFinite(precioNum) || precioNum <= 0) {
@@ -4053,6 +4053,17 @@ export const coordinatorDashboardController = {
         });
       }
 
+      const mandadoPagoAcordado =
+        cotizacion.tipoServicio === 'MANDADO'
+          ? cotizacion.mandadoPagoCompra === 'PAGO_EN_COMERCIO'
+            ? 'PAGO_EN_COMERCIO'
+            : mandadoPagoCompra === 'TRANSFERENCIA_CHOFER' || mandadoPagoCompra === 'RETIRAR_EFECTIVO'
+            ? mandadoPagoCompra
+            : mandadoPagoCompra === 'PAGO_EN_COMERCIO'
+            ? 'PAGO_EN_COMERCIO'
+            : cotizacion.mandadoPagoCompra || 'COORDINAR_CON_CLIENTE'
+          : null;
+
       const precioRedondeado = Math.round(precioNum);
       const updated = await prisma.cotizacionLargaDistancia.update({
         where: { id },
@@ -4060,6 +4071,7 @@ export const coordinatorDashboardController = {
           estado: 'COTIZADA',
           precioAsignado: precioRedondeado,
           notasCoordinador: notasCoordinador ? String(notasCoordinador).trim() : null,
+          ...(mandadoPagoAcordado !== null ? { mandadoPagoCompra: mandadoPagoAcordado } : {}),
           coordinadorId: req.user?.id || null,
           cotizadaEn: new Date(),
         },
@@ -4080,6 +4092,7 @@ export const coordinatorDashboardController = {
           destino: updated.destino,
           distanciaKm: updated.distanciaKm,
           tipoServicio: updated.tipoServicio,
+          mandadoPagoCompra: updated.mandadoPagoCompra,
         });
       } catch (sockErr) {
         console.warn('Socket aviso responderCotizacionLargaDistancia:', sockErr);
@@ -4174,6 +4187,7 @@ export const coordinatorDashboardController = {
           destino: updated.destino,
           distanciaKm: updated.distanciaKm,
           tipoServicio: updated.tipoServicio,
+          mandadoPagoCompra: updated.mandadoPagoCompra,
         });
       } catch {}
 

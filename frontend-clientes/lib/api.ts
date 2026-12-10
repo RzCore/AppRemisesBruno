@@ -1846,6 +1846,7 @@ export const clienteService = {
       destinatarioNombre?: string;
       destinatarioTelefono?: string;
       montoCompraEstimado?: number;
+      mandadoPagoCompra?: string;
     }
   ): Promise<ApiResponse<CalculoPrecioData & { esTarifaDiferenciada?: boolean }>> => {
     try {

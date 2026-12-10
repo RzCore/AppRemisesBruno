@@ -343,6 +343,7 @@ export default function ClienteApp() {
   const [destinatarioNombre, setDestinatarioNombre] = useState('');
   const [destinatarioTelefono, setDestinatarioTelefono] = useState('');
   const [montoCompraEstimado, setMontoCompraEstimado] = useState('');
+  const [mandadoPagoCompra, setMandadoPagoCompra] = useState<'PAGO_EN_COMERCIO' | 'COORDINAR_CON_CLIENTE'>('PAGO_EN_COMERCIO');
   
   // Viaje(s) Activo(s) y Polling (soporta 1, 2 o 3 vehículos simultáneos)
   const [activeViajes, setActiveViajes] = useState<any[]>([]);
@@ -588,6 +589,7 @@ export default function ClienteApp() {
     estado?: string;
     precioAsignado?: number | null;
     notasCoordinador?: string | null;
+    mandadoPagoCompra?: string | null;
   }) => {
     const targetId = data?.cotizacionId || data?.id;
     const currentPresupuesto = presupuestoRef.current;
@@ -603,6 +605,7 @@ export default function ClienteApp() {
               precio: data.precioAsignado,
               cotizacionEstado: 'COTIZADA',
               notasCoordinador: data.notasCoordinador ?? prev.notasCoordinador ?? null,
+              mandadoPagoCompra: data.mandadoPagoCompra ?? prev.mandadoPagoCompra ?? null,
             }
           : prev
       );
@@ -1046,6 +1049,7 @@ export default function ClienteApp() {
             estado: res.data.estado,
             precioAsignado: res.data.precioAsignado,
             notasCoordinador: res.data.notasCoordinador,
+            mandadoPagoCompra: res.data.mandadoPagoCompra,
           });
         }
       } catch {
@@ -1520,9 +1524,13 @@ export default function ClienteApp() {
       destinatarioNombre: tipoServicio === 'ENVIO' ? destinatarioNombre.trim() || null : null,
       destinatarioTelefono: tipoServicio === 'ENVIO' ? destinatarioTelefono.trim() || null : null,
       montoCompraEstimado:
-        tipoServicio === 'MANDADO' && montoCompraEstimado.trim() !== '' && Number.isFinite(Number(montoCompraEstimado))
+        tipoServicio === 'MANDADO' &&
+        mandadoPagoCompra !== 'PAGO_EN_COMERCIO' &&
+        montoCompraEstimado.trim() !== '' &&
+        Number.isFinite(Number(montoCompraEstimado))
           ? Number(montoCompraEstimado)
           : null,
+      mandadoPagoCompra: tipoServicio === 'MANDADO' ? mandadoPagoCompra : null,
       cotizacionId: data.cotizacionId || null,
       cotizacionEstado: requiereCotizacion ? 'PENDIENTE_PRECIO' : null,
       notasCoordinador: null,
@@ -1538,9 +1546,14 @@ export default function ClienteApp() {
       destinatarioNombre: tipoServicio === 'ENVIO' ? destinatarioNombre.trim() || undefined : undefined,
       destinatarioTelefono: tipoServicio === 'ENVIO' ? destinatarioTelefono.trim() || undefined : undefined,
       montoCompraEstimado:
-        tipoServicio === 'MANDADO' && montoNum !== undefined && Number.isFinite(montoNum) && montoNum >= 0
+        tipoServicio === 'MANDADO' &&
+        mandadoPagoCompra !== 'PAGO_EN_COMERCIO' &&
+        montoNum !== undefined &&
+        Number.isFinite(montoNum) &&
+        montoNum >= 0
           ? montoNum
           : undefined,
+      mandadoPagoCompra: tipoServicio === 'MANDADO' ? mandadoPagoCompra : undefined,
     };
   };
 
@@ -1927,8 +1940,12 @@ export default function ClienteApp() {
         destinatarioNombre: tipoServicioPedido === 'ENVIO' ? (presupuesto.destinatarioNombre || destinatarioNombre.trim() || undefined) : undefined,
         destinatarioTelefono: tipoServicioPedido === 'ENVIO' ? (presupuesto.destinatarioTelefono || destinatarioTelefono.trim() || undefined) : undefined,
         montoCompraEstimado:
-          tipoServicioPedido === 'MANDADO'
+          tipoServicioPedido === 'MANDADO' && (presupuesto.mandadoPagoCompra || mandadoPagoCompra) !== 'PAGO_EN_COMERCIO'
             ? (presupuesto.montoCompraEstimado ?? (montoCompraNum !== undefined && Number.isFinite(montoCompraNum) ? montoCompraNum : undefined))
+            : undefined,
+        mandadoPagoCompra:
+          tipoServicioPedido === 'MANDADO'
+            ? (presupuesto.mandadoPagoCompra || mandadoPagoCompra)
             : undefined,
       };
 
@@ -2263,7 +2280,7 @@ export default function ClienteApp() {
                   {tipoServicio === 'ENVIO' ? (
                     <span>📦 <strong>Envío de paquete:</strong> el chofer cobra el traslado al retirar el paquete en el origen. Si no hay nadie en destino, se coordina la devolución.</span>
                   ) : (
-                    <span>🛍️ <strong>Mandado / compra:</strong> incluye un adicional por gestión (aprox. $2.000–$3.000). Si la compra supera los $30.000, el chofer pasa primero por tu domicilio a retirar el dinero.</span>
+                    <span>🛍️ <strong>Mandado / compra:</strong> incluye un adicional por gestión (aprox. $2.000–$3.000). Si ya lo pagaste en el negocio, solo cotizamos el viaje; si no, el coordinador te contactará antes para acordar transferencia o retiro de efectivo.</span>
                   )}
                 </div>
               )}
@@ -2682,23 +2699,53 @@ export default function ClienteApp() {
                       </div>
                     </div>
                   ) : (
-                    <div>
-                      <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-300 mb-1">
-                        Importe aprox. de la compra ($, opcional)
+                    <div className="space-y-2">
+                      <label className="block text-[11px] font-bold text-gray-600 dark:text-slate-300">
+                        ¿Cómo se paga la compra en el comercio?
                       </label>
-                      <input
-                        type="number"
-                        min="0"
-                        inputMode="numeric"
-                        value={montoCompraEstimado}
-                        onChange={(e) => setMontoCompraEstimado(e.target.value)}
-                        placeholder="Ej: 10000 (para que el chofer lleve efectivo si hace falta)"
-                        className="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs focus:ring-2 focus:ring-primary-500 text-gray-900 dark:text-white"
-                      />
-                      {Number(montoCompraEstimado) > 30000 && (
-                        <p className="mt-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2.5 py-1.5">
-                          💵 Como supera los $30.000, el chofer pasará primero por tu domicilio a retirar el dinero antes de ir al comercio.
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setMandadoPagoCompra('PAGO_EN_COMERCIO')}
+                          className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold text-left transition-colors cursor-pointer ${
+                            mandadoPagoCompra === 'PAGO_EN_COMERCIO'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-800 dark:text-emerald-200'
+                              : 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300'
+                          }`}
+                        >
+                          ✅ Ya está pago en el negocio
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMandadoPagoCompra('COORDINAR_CON_CLIENTE')}
+                          className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold text-left transition-colors cursor-pointer ${
+                            mandadoPagoCompra === 'COORDINAR_CON_CLIENTE'
+                              ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-500 text-amber-900 dark:text-amber-200'
+                              : 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300'
+                          }`}
+                        >
+                          💳 Lo abona el chofer
+                        </button>
+                      </div>
+                      {mandadoPagoCompra === 'PAGO_EN_COMERCIO' ? (
+                        <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-lg px-2.5 py-1.5">
+                          🛍️ Solo cotizamos el traslado y el chofer pasa directo a retirar tu pedido.
                         </p>
+                      ) : (
+                        <>
+                          <input
+                            type="number"
+                            min="0"
+                            inputMode="numeric"
+                            value={montoCompraEstimado}
+                            onChange={(e) => setMontoCompraEstimado(e.target.value)}
+                            placeholder="Importe aprox. de la compra ($, opcional)"
+                            className="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs focus:ring-2 focus:ring-primary-500 text-gray-900 dark:text-white"
+                          />
+                          <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2.5 py-1.5">
+                            📞 El coordinador se comunicará con vos antes de despachar para acordar si transferís o si el chofer pasa primero a buscar el efectivo.
+                          </p>
+                        </>
                       )}
                     </div>
                   )}
@@ -3081,11 +3128,17 @@ export default function ClienteApp() {
                       Recibe: {[presupuesto.destinatarioNombre, presupuesto.destinatarioTelefono].filter(Boolean).join(' · ')}
                     </p>
                   )}
-                  {typeof presupuesto.montoCompraEstimado === 'number' && presupuesto.montoCompraEstimado > 0 && (
+                  {presupuesto.tipoServicio === 'MANDADO' && (
                     <p className="text-amber-700 dark:text-amber-300 font-semibold">
-                      Compra aprox.: ${Number(presupuesto.montoCompraEstimado).toLocaleString('es-AR')}
-                      {presupuesto.montoCompraEstimado > 30000
-                        ? ' • El chofer pasa primero por tu domicilio a buscar el dinero.'
+                      {presupuesto.mandadoPagoCompra === 'PAGO_EN_COMERCIO'
+                        ? '✅ Compra ya paga en el negocio (solo retirar).'
+                        : presupuesto.mandadoPagoCompra === 'TRANSFERENCIA_CHOFER'
+                        ? '💳 Compra acordada por transferencia al chofer.'
+                        : presupuesto.mandadoPagoCompra === 'RETIRAR_EFECTIVO'
+                        ? '💵 El chofer pasa primero por tu domicilio a buscar el efectivo.'
+                        : '📞 El coordinador acordará con vos si transferís o si se retira el efectivo.'}
+                      {typeof presupuesto.montoCompraEstimado === 'number' && presupuesto.montoCompraEstimado > 0
+                        ? ` (Compra aprox.: $${Number(presupuesto.montoCompraEstimado).toLocaleString('es-AR')})`
                         : ''}
                     </p>
                   )}
