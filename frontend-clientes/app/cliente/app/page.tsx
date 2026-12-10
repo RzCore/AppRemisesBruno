@@ -235,6 +235,7 @@ export default function ClienteApp() {
   // Pantalla para mover el pin y marcar el punto exacto
   const [ajustandoPunto, setAjustandoPunto] = useState<'origen' | 'destino' | null>(null);
   const gpsAutoIntentadoRef = useRef(false);
+  const origenEditadoManualRef = useRef(false);
 
   // "Repetir viaje" desde Mis Viajes: /cliente/app?repetirOrigen=...&repetirDestino=...
   // Carga el mismo recorrido y lo cotiza. Va antes del GPS automático para que no pise el origen.
@@ -1301,6 +1302,7 @@ export default function ClienteApp() {
     setIsDestinoSelected(false);
     setEditandoOrigen(false);
     gpsAutoIntentadoRef.current = false;
+    origenEditadoManualRef.current = false;
     setObservaciones('');
     setCantidadPasajeros(1);
     setChoferLlegandoAviso(false);
@@ -1636,6 +1638,9 @@ export default function ClienteApp() {
   };
 
   const usarUbicacionActual = (silencioso = false) => {
+    if (!silencioso) {
+      origenEditadoManualRef.current = false;
+    }
     if (typeof window === 'undefined' || !navigator.geolocation) {
       if (!silencioso) {
         toast.error('Tu dispositivo o navegador no soporta geolocalización GPS');
@@ -1646,6 +1651,7 @@ export default function ClienteApp() {
     }
 
     const aplicarOrigenGps = (pos: PosicionPrecisa, dir: DireccionGps | null, texto: string) => {
+      if (silencioso && origenEditadoManualRef.current) return;
       setOrigen(texto);
       setOrigenCoords({ lat: pos.lat, lon: pos.lon });
       setOrigenGps(dir);
@@ -2359,7 +2365,10 @@ export default function ClienteApp() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setEditandoOrigen(true)}
+                      onClick={() => {
+                        origenEditadoManualRef.current = true;
+                        setEditandoOrigen(true);
+                      }}
                       className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline px-1.5 py-0.5"
                     >
                       Cambiar
@@ -2483,9 +2492,12 @@ export default function ClienteApp() {
                         type="text" 
                         value={origen}
                         onChange={(e) => {
+                          origenEditadoManualRef.current = true;
                           setOrigen(e.target.value);
                           setIsOrigenSelected(false);
                           setOrigenCoords(null);
+                          setOrigenGps(null);
+                          setOrigenSuggestions([]);
                           setPresupuesto(null);
                         }}
                         onFocus={() => setCampoEnfocado('origen')}
@@ -2647,6 +2659,7 @@ export default function ClienteApp() {
                         setDestino(e.target.value);
                         setIsDestinoSelected(false);
                         setDestinoCoords(null);
+                        setDestinoSuggestions([]);
                         setPresupuesto(null);
                       }}
                       placeholder={
