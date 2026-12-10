@@ -8,6 +8,7 @@ import { triggerEmergencyPhoneFallback } from '@/components/EmergencyPhoneFallba
 import { PhoneCall, BellRing, X, Car, ClipboardList, User } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useAuth } from '@/contexts/AuthContext';
 import {
   subscribeToPushNotifications,
   isPushNotificationSupported,
@@ -21,10 +22,25 @@ export default function ClienteLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const { isAuthenticated, loading: authLoading } = useAuth();
   const [mostrarBannerPush, setMostrarBannerPush] = useState(false);
   const [activandoPush, setActivandoPush] = useState(false);
 
+  // Normalizar rutas reescritas por middleware.ts para que SSR e hidratación coincidan
+  const rutaNormalizada = (() => {
+    if (!pathname) return '';
+    if (pathname === '/' || pathname === '/app') return '/cliente/app';
+    if (pathname === '/login' || pathname === '/registro' || pathname === '/register') return '/cliente/login';
+    if (['/viajes', '/reserva', '/perfil', '/terminos'].includes(pathname)) return `/cliente${pathname}`;
+    return pathname;
+  })();
+
   useEffect(() => {
+    if (authLoading) return;
+    if (!isAuthenticated) {
+      setMostrarBannerPush(false);
+      return;
+    }
     if (!isPushNotificationSupported()) return;
 
     const perm = getNotificationPermissionState();
@@ -43,7 +59,7 @@ export default function ClienteLayout({
       window.addEventListener('cliente:viaje-pedido', ofrecerAviso);
       return () => window.removeEventListener('cliente:viaje-pedido', ofrecerAviso);
     }
-  }, []);
+  }, [authLoading, isAuthenticated]);
 
   const handleActivarNotificaciones = async () => {
     setActivandoPush(true);
@@ -70,12 +86,12 @@ export default function ClienteLayout({
     sessionStorage.setItem('push_banner_cliente_descartado', 'true');
   };
 
-  const isPedirActive = pathname === '/cliente/app' || pathname === '/cliente/reserva';
-  const isViajesActive = pathname === '/cliente/viajes';
-  const isPerfilActive = pathname === '/cliente/perfil';
+  const isPedirActive = rutaNormalizada === '/cliente/app' || rutaNormalizada === '/cliente/reserva';
+  const isViajesActive = rutaNormalizada === '/cliente/viajes';
+  const isPerfilActive = rutaNormalizada === '/cliente/perfil';
 
   // Login y Términos (se abren también sin sesión): renderizar limpio sin header ni nav de app
-  if (pathname === '/cliente/login' || pathname === '/cliente/terminos') {
+  if (rutaNormalizada === '/cliente/login' || rutaNormalizada === '/cliente/terminos') {
     return <ThemeModuleProvider>{children}</ThemeModuleProvider>;
   }
 

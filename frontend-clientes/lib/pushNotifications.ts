@@ -101,6 +101,16 @@ export async function subscribeToPushNotifications(): Promise<{
     };
   }
 
+  const token =
+    sessionStorage.getItem('cliente_accessToken') ||
+    localStorage.getItem('cliente_accessToken');
+  if (!token) {
+    return {
+      success: false,
+      message: 'Iniciá sesión para activar las notificaciones.',
+    };
+  }
+
   try {
     // 1. Pedir permiso al usuario
     const permission = await Notification.requestPermission();
