@@ -531,6 +531,19 @@ export default function ClienteApp() {
   const notificacionesLlegadaRef = useRef<Set<string>>(new Set());
   const notificacionesLlegandoRef = useRef<Set<string>>(new Set());
   const [choferLlegandoAviso, setChoferLlegandoAviso] = useState<boolean>(false);
+  const [avisoMovilModal, setAvisoMovilModal] = useState<{
+    tipo: 'llegando' | 'en_puerta';
+    choferNombre: string;
+    autoStr: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!avisoMovilModal) return;
+    const timer = setTimeout(() => {
+      setAvisoMovilModal(null);
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [avisoMovilModal]);
 
   const resolvedRemiseriaId = user?.cliente?.remiseriaId || activeViaje?.remiseriaId || remiseriaIdActiva || null;
   const resolvedRemiseriaIdRef = useRef<string | null>(resolvedRemiseriaId);
@@ -636,23 +649,11 @@ export default function ClienteApp() {
     const vehiculo = viajeTarget?.vehiculo || viajeTarget?.chofer?.vehiculo || activeViajeRef.current?.vehiculo || activeViajeRef.current?.chofer?.vehiculo;
     const autoStr = vehiculo ? ` (${vehiculo.marca} ${vehiculo.modelo} - ${vehiculo.patente})` : '';
 
-    toast(
-      `🚕 ¡${choferNombre}${autoStr} está en la puerta esperándote!`,
-      {
-        id: `llegada-puerta-${vId || 'activo'}`,
-        duration: 9000,
-        icon: '🔔',
-        style: {
-          background: '#047857',
-          color: '#ffffff',
-          fontWeight: 'bold',
-          fontSize: '13px',
-          borderRadius: '16px',
-          padding: '16px',
-          boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.25)',
-        },
-      }
-    );
+    setAvisoMovilModal({
+      tipo: 'en_puerta',
+      choferNombre,
+      autoStr,
+    });
 
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
       try {
@@ -680,23 +681,11 @@ export default function ClienteApp() {
     const vehiculo = viajeTarget?.vehiculo || viajeTarget?.chofer?.vehiculo || activeViajeRef.current?.vehiculo || activeViajeRef.current?.chofer?.vehiculo;
     const autoStr = vehiculo ? ` (${vehiculo.marca} ${vehiculo.modelo} - ${vehiculo.patente})` : '';
 
-    toast(
-      `🚕 ¡${choferNombre}${autoStr} está llegando a tu ubicación! Podés ir preparándote.`,
-      {
-        id: `llegando-aviso-${vId || 'activo'}`,
-        duration: 8500,
-        icon: '📍',
-        style: {
-          background: '#1d4ed8',
-          color: '#ffffff',
-          fontWeight: 'bold',
-          fontSize: '13px',
-          borderRadius: '16px',
-          padding: '16px',
-          boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.25)',
-        },
-      }
-    );
+    setAvisoMovilModal({
+      tipo: 'llegando',
+      choferNombre,
+      autoStr,
+    });
 
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
       try {
@@ -2182,6 +2171,62 @@ export default function ClienteApp() {
           onConfirmar={confirmarPuntoMapa}
           onCerrar={() => setAjustandoPunto(null)}
         />
+      )}
+
+      {/* MODAL CENTRADO: AVISO DE AUTO LLEGANDO O EN LA PUERTA (se cierra solo) */}
+      {avisoMovilModal && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
+          onClick={() => setAvisoMovilModal(null)}
+        >
+          <div
+            className={`w-full max-w-sm rounded-3xl shadow-2xl border-2 p-6 text-center space-y-4 animate-scale-up bg-white dark:bg-slate-900 ${
+              avisoMovilModal.tipo === 'en_puerta'
+                ? 'border-emerald-500'
+                : 'border-blue-500'
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              className={`w-16 h-16 mx-auto rounded-2xl flex items-center justify-center shadow-md ${
+                avisoMovilModal.tipo === 'en_puerta'
+                  ? 'bg-emerald-500 text-white animate-bounce'
+                  : 'bg-blue-600 text-white animate-pulse'
+              }`}
+            >
+              {avisoMovilModal.tipo === 'en_puerta' ? (
+                <BellRing className="w-8 h-8" />
+              ) : (
+                <Car className="w-8 h-8" />
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="text-xl font-black text-gray-900 dark:text-white leading-tight">
+                {avisoMovilModal.tipo === 'en_puerta'
+                  ? '¡Tu remís está en la puerta!'
+                  : '¡Tu remís está llegando!'}
+              </h3>
+              <p className="text-sm font-semibold text-gray-700 dark:text-slate-200 leading-relaxed">
+                {avisoMovilModal.tipo === 'en_puerta'
+                  ? `${avisoMovilModal.choferNombre}${avisoMovilModal.autoStr} ya llegó y te está esperando afuera.`
+                  : `${avisoMovilModal.choferNombre}${avisoMovilModal.autoStr} está a pocas cuadras. Podés ir preparándote.`}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAvisoMovilModal(null)}
+              className={`w-full py-3 rounded-2xl font-bold text-sm text-white shadow-md transition-all active:scale-95 ${
+                avisoMovilModal.tipo === 'en_puerta'
+                  ? 'bg-emerald-600 hover:bg-emerald-700'
+                  : 'bg-blue-600 hover:bg-blue-700'
+              }`}
+            >
+              ¡Entendido!
+            </button>
+          </div>
+        </div>
       )}
 
       {/* MAPA REAL (pantalla de pedido): muestra el origen y, al elegirlo, el destino */}
