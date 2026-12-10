@@ -42,6 +42,7 @@ import {
   LogOut,
   MessageSquare,
   Fingerprint,
+  Settings,
 } from 'lucide-react';
 import ReportarProblema from '@/components/ReportarProblema';
 import Link from 'next/link';
@@ -119,6 +120,9 @@ export default function ClientePerfilPage() {
   const { user, updateUser, logout } = useAuth();
   const router = useRouter();
   useAppTracking('CLIENTE_PROFILE_ACCESS');
+
+  // Vista principal del perfil vs sub-vista de configuración
+  const [vista, setVista] = useState<'perfil' | 'configuracion'>('perfil');
 
   // Baja de la cuenta
   const [modalBaja, setModalBaja] = useState(false);
@@ -821,32 +825,74 @@ export default function ClientePerfilPage() {
 
   const fotoActual = user.cliente.fotoUrl;
 
+  const abrirConfiguracion = () => {
+    setVista('configuracion');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const volverAPerfil = () => {
+    setVista('perfil');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-slate-100 transition-colors pb-24">
       {/* Header */}
       <div className="bg-white dark:bg-slate-900 shadow-2xs border-b border-gray-200 dark:border-slate-800 transition-colors sticky top-0 z-10">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between py-4">
+          <div className="flex items-center justify-between gap-3 py-4">
             <div className="flex items-center space-x-3">
-              <Link
-                href="/cliente/app"
-                className="p-2 text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </Link>
+              {vista === 'configuracion' ? (
+                <button
+                  type="button"
+                  onClick={volverAPerfil}
+                  className="p-2 text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+                  aria-label="Volver al perfil"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+              ) : (
+                <Link
+                  href="/cliente/app"
+                  className="p-2 text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Link>
+              )}
               <div>
-                <h1 className="text-xl font-bold text-gray-900 dark:text-white">Mi Perfil</h1>
+                <h1 className="text-xl font-bold text-gray-900 dark:text-white">
+                  {vista === 'configuracion' ? 'Configuración' : 'Mi Perfil'}
+                </h1>
                 <p className="text-xs text-gray-500 dark:text-slate-400">
-                  Gestiona tu foto, direcciones y datos personales
+                  {vista === 'configuracion'
+                    ? 'Preferencias de viaje, seguridad, apariencia y cuenta'
+                    : 'Gestiona tu foto, direcciones y datos personales'}
                 </p>
               </div>
             </div>
+
+            {vista === 'perfil' && (
+              <button
+                type="button"
+                onClick={abrirConfiguracion}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-200 text-xs font-bold transition-colors shrink-0"
+              >
+                <Settings className="w-4 h-4" />
+                <span>Configuración</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
 
       {/* Contenido principal */}
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {vista === 'perfil' && (
+          <>
         {/* TARJETA 1: FOTO DE PERFIL DEL CLIENTE */}
         <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 p-5 transition-colors">
           <div className="flex flex-col sm:flex-row items-center gap-5">
@@ -913,232 +959,6 @@ export default function ClientePerfilPage() {
               </div>
             </div>
           </div>
-        </div>
-
-        {/* TARJETA: PREFERENCIA DE CHOFER */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 p-5 transition-colors space-y-3.5">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-pink-50 dark:bg-pink-950/60 text-pink-600 dark:text-pink-400">
-              <User className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                Preferencia de Chofer
-              </h2>
-              <p className="text-xs text-gray-500 dark:text-slate-400">
-                Elegí si preferís viajar con chofer mujer, chofer hombre o indistinto. Se aplica por defecto en tus viajes y podés cambiarlo cuando quieras.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { value: 'INDISTINTO' as const, label: 'Indistinto', sub: 'Cualquier chofer', icon: '🚕' },
-              { value: 'FEMENINO' as const, label: 'Chofer mujer', sub: 'Solo femenino', icon: '♀' },
-              { value: 'MASCULINO' as const, label: 'Chofer hombre', sub: 'Solo masculino', icon: '♂' },
-            ].map((opt) => {
-              const active = preferenciaSexoChofer === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  disabled={guardandoPreferenciaSexo}
-                  onClick={() => handleCambiarPreferenciaSexo(opt.value)}
-                  className={`p-3 rounded-xl border-2 text-center transition-all flex flex-col items-center justify-center gap-1 ${
-                    active
-                      ? opt.value === 'FEMENINO'
-                        ? 'border-pink-500 bg-pink-50 dark:bg-pink-950/40 text-pink-800 dark:text-pink-200 shadow-xs'
-                        : opt.value === 'MASCULINO'
-                        ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-200 shadow-xs'
-                        : 'border-primary-500 bg-primary-50 dark:bg-primary-950/40 text-primary-800 dark:text-primary-200 shadow-xs'
-                      : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <span className="text-lg leading-none">{opt.icon}</span>
-                  <span className="text-xs font-bold leading-tight">{opt.label}</span>
-                  <span className="text-xs opacity-75 leading-tight">{opt.sub}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* TARJETA: PIN DE INGRESO (4 A 6 DÍGITOS) */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 p-5 transition-colors space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
-                <Lock className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                  Mi PIN de Ingreso
-                </h2>
-                <p className="text-xs text-gray-500 dark:text-slate-400">
-                  Cambiá tu PIN numérico para entrar con tu DNI. No vence nunca.
-                </p>
-              </div>
-            </div>
-
-            {tienePinPersonalizado !== null && (
-              <span
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border w-fit shrink-0 ${
-                  tienePinPersonalizado
-                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
-                    : 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60'
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                {tienePinPersonalizado ? 'PIN configurado' : 'Sin PIN propio'}
-              </span>
-            )}
-          </div>
-
-          <form onSubmit={handleGuardarPin} className="space-y-3 pt-1">
-            {tienePinPersonalizado && (
-              <div className="sm:w-1/2 sm:pr-1.5">
-                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1.5">PIN actual</label>
-                <div className="relative">
-                  <input
-                    type={mostrarPin ? 'text' : 'password'}
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={6}
-                    autoComplete="current-password"
-                    value={pinActual}
-                    onChange={(e) => setPinActual(soloNumeros(e.target.value).slice(0, 6))}
-                    placeholder="El que usás para entrar"
-                    className="w-full pl-9 pr-3 py-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-xl text-sm font-bold tracking-[0.3em] placeholder:tracking-normal placeholder:font-normal text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  />
-                  <Lock className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-                </div>
-              </div>
-            )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1.5">
-                  {tienePinPersonalizado ? 'Nuevo PIN (4 a 6 números)' : 'Elegí tu PIN (4 a 6 números)'}
-                </label>
-                <div className="relative">
-                  <input
-                    type={mostrarPin ? 'text' : 'password'}
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={6}
-                    required
-                    value={nuevoPin}
-                    onChange={(e) => setNuevoPin(soloNumeros(e.target.value).slice(0, 6))}
-                    placeholder="Ej: 1234"
-                    className="w-full pl-9 pr-10 py-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-xl text-sm font-bold tracking-[0.3em] placeholder:tracking-normal placeholder:font-normal text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  />
-                  <Lock className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-                  <button
-                    type="button"
-                    onClick={() => setMostrarPin(!mostrarPin)}
-                    className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-600 dark:hover:text-slate-200"
-                    title={mostrarPin ? 'Ocultar PIN' : 'Mostrar PIN'}
-                  >
-                    {mostrarPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1.5">
-                  Confirmar PIN
-                </label>
-                <div className="relative">
-                  <input
-                    type={mostrarPin ? 'text' : 'password'}
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={6}
-                    required
-                    value={confirmarPin}
-                    onChange={(e) => setConfirmarPin(soloNumeros(e.target.value).slice(0, 6))}
-                    placeholder="Repetí el PIN"
-                    className="w-full pl-9 pr-10 py-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-xl text-sm font-bold tracking-[0.3em] placeholder:tracking-normal placeholder:font-normal text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  />
-                  <Lock className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-3 pt-1">
-              <p className="text-xs text-gray-500 dark:text-slate-400">
-                Solo se permiten números (0 al 9).
-              </p>
-              <button
-                type="submit"
-                disabled={
-                  guardandoPin ||
-                  nuevoPin.length < 4 ||
-                  confirmarPin.length < 4 ||
-                  (!!tienePinPersonalizado && pinActual.length < 4)
-                }
-                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition-colors disabled:opacity-50 flex items-center gap-1.5 shadow-xs shrink-0"
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>
-                  {guardandoPin
-                    ? 'Guardando...'
-                    : tienePinPersonalizado
-                    ? 'Actualizar PIN'
-                    : 'Guardar mi PIN'}
-                </span>
-              </button>
-            </div>
-          </form>
-
-          {soportaHuella && (
-            <div className="pt-4 border-t border-gray-100 dark:border-slate-800 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400">
-                    <Fingerprint className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-gray-900 dark:text-white">Ingreso con huella</h3>
-                    <p className="text-xs text-gray-500 dark:text-slate-400">
-                      Usá la huella o biometría de tu celular además del PIN
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleActivarHuella}
-                  disabled={cargandoHuella}
-                  className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition-colors disabled:opacity-50 shrink-0 flex items-center gap-1.5"
-                >
-                  <Fingerprint className="w-3.5 h-3.5" />
-                  <span>{cargandoHuella ? 'Activando...' : 'Activar en este celular'}</span>
-                </button>
-              </div>
-
-              {credencialesHuella.length > 0 && (
-                <div className="space-y-1.5">
-                  {credencialesHuella.map((c) => (
-                    <div
-                      key={c.id}
-                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs"
-                    >
-                      <span className="font-semibold text-slate-700 dark:text-slate-200">
-                        {c.nombreDispositivo || 'Dispositivo registrado'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleQuitarHuella(c.id)}
-                        disabled={cargandoHuella}
-                        className="text-red-600 dark:text-red-400 font-bold hover:underline"
-                      >
-                        Quitar
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
         {/* TARJETA 2: DIRECCIONES FRECUENTES / FAVORITAS (3 O MÁS) */}
@@ -1257,24 +1077,6 @@ export default function ClientePerfilPage() {
               ))}
             </div>
           )}
-        </div>
-
-        {/* TARJETA 3: APARIENCIA Y MODO OSCURO */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 p-5 transition-colors">
-          <div className="flex items-center gap-2.5 mb-3">
-            <div className="p-2 rounded-xl bg-primary-50 dark:bg-slate-800 text-primary-600 dark:text-primary-400">
-              <Moon className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                Apariencia y Modo Oscuro
-              </h2>
-              <p className="text-xs text-gray-500 dark:text-slate-400">
-                Elegí cómo querés ver la aplicación
-              </p>
-            </div>
-          </div>
-          <ThemeToggle variant="inline" />
         </div>
 
         {/* TARJETA 4: INFORMACIÓN PERSONAL */}
@@ -1621,11 +1423,27 @@ export default function ClientePerfilPage() {
           </form>
         </div>
 
-        {/* TARJETA 5: LEGAL Y CUENTA */}
+        {/* TARJETA 5: CONFIGURACIÓN, AYUDA Y SESIÓN */}
         <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 transition-colors divide-y divide-gray-100 dark:divide-slate-800">
+          <button
+            type="button"
+            onClick={abrirConfiguracion}
+            className="w-full flex items-center gap-3 p-4 text-left hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-t-2xl transition-colors"
+          >
+            <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+              <Settings className="w-5 h-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-gray-900 dark:text-white">Configuración</p>
+              <p className="text-xs text-gray-500 dark:text-slate-400">
+                Preferencia de chofer, PIN, huella, modo oscuro y baja de cuenta
+              </p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-gray-400" />
+          </button>
           <Link
             href="/cliente/terminos"
-            className="flex items-center gap-3 p-4 hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-t-2xl transition-colors"
+            className="flex items-center gap-3 p-4 hover:bg-gray-50 dark:hover:bg-slate-800/60 transition-colors"
           >
             <div className="p-2 rounded-xl bg-primary-50 dark:bg-slate-800 text-primary-600 dark:text-primary-400">
               <FileText className="w-5 h-5" />
@@ -1659,7 +1477,7 @@ export default function ClientePerfilPage() {
               logout();
               router.replace('/cliente/login');
             }}
-            className="w-full flex items-center gap-3 p-4 text-left hover:bg-gray-50 dark:hover:bg-slate-800/60 transition-colors"
+            className="w-full flex items-center gap-3 p-4 text-left hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-b-2xl transition-colors"
           >
             <div className="p-2 rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300">
               <LogOut className="w-5 h-5" />
@@ -1670,21 +1488,275 @@ export default function ClientePerfilPage() {
             </div>
             <ChevronRight className="w-4 h-4 text-gray-400" />
           </button>
+        </div>
+          </>
+        )}
+
+        {vista === 'configuracion' && (
+          <>
+        {/* TARJETA: PREFERENCIA DE CHOFER */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 p-5 transition-colors space-y-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-pink-50 dark:bg-pink-950/60 text-pink-600 dark:text-pink-400">
+              <User className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-gray-900 dark:text-white">
+                Preferencia de Chofer
+              </h2>
+              <p className="text-xs text-gray-500 dark:text-slate-400">
+                Elegí si preferís viajar con chofer mujer, chofer hombre o indistinto. Se aplica por defecto en tus viajes y podés cambiarlo cuando quieras.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { value: 'INDISTINTO' as const, label: 'Indistinto', sub: 'Cualquier chofer', icon: '🚕' },
+              { value: 'FEMENINO' as const, label: 'Chofer mujer', sub: 'Solo femenino', icon: '♀' },
+              { value: 'MASCULINO' as const, label: 'Chofer hombre', sub: 'Solo masculino', icon: '♂' },
+            ].map((opt) => {
+              const active = preferenciaSexoChofer === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  disabled={guardandoPreferenciaSexo}
+                  onClick={() => handleCambiarPreferenciaSexo(opt.value)}
+                  className={`p-3 rounded-xl border-2 text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                    active
+                      ? opt.value === 'FEMENINO'
+                        ? 'border-pink-500 bg-pink-50 dark:bg-pink-950/40 text-pink-800 dark:text-pink-200 shadow-xs'
+                        : opt.value === 'MASCULINO'
+                        ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-200 shadow-xs'
+                        : 'border-primary-500 bg-primary-50 dark:bg-primary-950/40 text-primary-800 dark:text-primary-200 shadow-xs'
+                      : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <span className="text-lg leading-none">{opt.icon}</span>
+                  <span className="text-xs font-bold leading-tight">{opt.label}</span>
+                  <span className="text-xs opacity-75 leading-tight">{opt.sub}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* TARJETA: PIN DE INGRESO (4 A 6 DÍGITOS) */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 p-5 transition-colors space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+                <Lock className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-gray-900 dark:text-white">
+                  Mi PIN de Ingreso
+                </h2>
+                <p className="text-xs text-gray-500 dark:text-slate-400">
+                  Cambiá tu PIN numérico para entrar con tu DNI. No vence nunca.
+                </p>
+              </div>
+            </div>
+
+            {tienePinPersonalizado !== null && (
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border w-fit shrink-0 ${
+                  tienePinPersonalizado
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                    : 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                {tienePinPersonalizado ? 'PIN configurado' : 'Sin PIN propio'}
+              </span>
+            )}
+          </div>
+
+          <form onSubmit={handleGuardarPin} className="space-y-3 pt-1">
+            {tienePinPersonalizado && (
+              <div className="sm:w-1/2 sm:pr-1.5">
+                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1.5">PIN actual</label>
+                <div className="relative">
+                  <input
+                    type={mostrarPin ? 'text' : 'password'}
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={6}
+                    autoComplete="current-password"
+                    value={pinActual}
+                    onChange={(e) => setPinActual(soloNumeros(e.target.value).slice(0, 6))}
+                    placeholder="El que usás para entrar"
+                    className="w-full pl-9 pr-3 py-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-xl text-sm font-bold tracking-[0.3em] placeholder:tracking-normal placeholder:font-normal text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  />
+                  <Lock className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                </div>
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1.5">
+                  {tienePinPersonalizado ? 'Nuevo PIN (4 a 6 números)' : 'Elegí tu PIN (4 a 6 números)'}
+                </label>
+                <div className="relative">
+                  <input
+                    type={mostrarPin ? 'text' : 'password'}
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={6}
+                    required
+                    value={nuevoPin}
+                    onChange={(e) => setNuevoPin(soloNumeros(e.target.value).slice(0, 6))}
+                    placeholder="Ej: 1234"
+                    className="w-full pl-9 pr-10 py-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-xl text-sm font-bold tracking-[0.3em] placeholder:tracking-normal placeholder:font-normal text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  />
+                  <Lock className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                  <button
+                    type="button"
+                    onClick={() => setMostrarPin(!mostrarPin)}
+                    className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-600 dark:hover:text-slate-200"
+                    title={mostrarPin ? 'Ocultar PIN' : 'Mostrar PIN'}
+                  >
+                    {mostrarPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1.5">
+                  Confirmar PIN
+                </label>
+                <div className="relative">
+                  <input
+                    type={mostrarPin ? 'text' : 'password'}
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={6}
+                    required
+                    value={confirmarPin}
+                    onChange={(e) => setConfirmarPin(soloNumeros(e.target.value).slice(0, 6))}
+                    placeholder="Repetí el PIN"
+                    className="w-full pl-9 pr-10 py-2.5 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-xl text-sm font-bold tracking-[0.3em] placeholder:tracking-normal placeholder:font-normal text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  />
+                  <Lock className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <p className="text-xs text-gray-500 dark:text-slate-400">
+                Solo se permiten números (0 al 9).
+              </p>
+              <button
+                type="submit"
+                disabled={
+                  guardandoPin ||
+                  nuevoPin.length < 4 ||
+                  confirmarPin.length < 4 ||
+                  (!!tienePinPersonalizado && pinActual.length < 4)
+                }
+                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition-colors disabled:opacity-50 flex items-center gap-1.5 shadow-xs shrink-0"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>
+                  {guardandoPin
+                    ? 'Guardando...'
+                    : tienePinPersonalizado
+                    ? 'Actualizar PIN'
+                    : 'Guardar mi PIN'}
+                </span>
+              </button>
+            </div>
+          </form>
+
+          {soportaHuella && (
+            <div className="pt-4 border-t border-gray-100 dark:border-slate-800 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400">
+                    <Fingerprint className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-white">Ingreso con huella</h3>
+                    <p className="text-xs text-gray-500 dark:text-slate-400">
+                      Usá la huella o biometría de tu celular además del PIN
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleActivarHuella}
+                  disabled={cargandoHuella}
+                  className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition-colors disabled:opacity-50 shrink-0 flex items-center gap-1.5"
+                >
+                  <Fingerprint className="w-3.5 h-3.5" />
+                  <span>{cargandoHuella ? 'Activando...' : 'Activar en este celular'}</span>
+                </button>
+              </div>
+
+              {credencialesHuella.length > 0 && (
+                <div className="space-y-1.5">
+                  {credencialesHuella.map((c) => (
+                    <div
+                      key={c.id}
+                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs"
+                    >
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                        {c.nombreDispositivo || 'Dispositivo registrado'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleQuitarHuella(c.id)}
+                        disabled={cargandoHuella}
+                        className="text-red-600 dark:text-red-400 font-bold hover:underline"
+                      >
+                        Quitar
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* TARJETA: APARIENCIA Y MODO OSCURO */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 p-5 transition-colors">
+          <div className="flex items-center gap-2.5 mb-3">
+            <div className="p-2 rounded-xl bg-primary-50 dark:bg-slate-800 text-primary-600 dark:text-primary-400">
+              <Moon className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-gray-900 dark:text-white">
+                Apariencia y Modo Oscuro
+              </h2>
+              <p className="text-xs text-gray-500 dark:text-slate-400">
+                Elegí cómo querés ver la aplicación
+              </p>
+            </div>
+          </div>
+          <ThemeToggle variant="inline" />
+        </div>
+
+        {/* TARJETA: ZONA DE BAJA DE CUENTA (SEPARADA DE CERRAR SESIÓN) */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-red-200/80 dark:border-red-900/50 transition-colors">
           <button
             type="button"
             onClick={() => setModalBaja(true)}
-            className="w-full flex items-center gap-3 p-4 text-left hover:bg-red-50 dark:hover:bg-red-950/20 rounded-b-2xl transition-colors"
+            className="w-full flex items-center gap-3 p-4 text-left hover:bg-red-50 dark:hover:bg-red-950/20 rounded-2xl transition-colors"
           >
             <div className="p-2 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400">
               <UserX className="w-5 h-5" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-bold text-red-600 dark:text-red-400">Dar de baja mi cuenta</p>
-              <p className="text-xs text-gray-500 dark:text-slate-400">Borra tus datos personales de la app</p>
+              <p className="text-xs text-gray-500 dark:text-slate-400">Borra tus datos personales de la app de forma permanente</p>
             </div>
             <ChevronRight className="w-4 h-4 text-gray-400" />
           </button>
         </div>
+          </>
+        )}
       </div>
 
       {/* MODAL: BAJA DE LA CUENTA */}
