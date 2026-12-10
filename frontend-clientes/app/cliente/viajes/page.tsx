@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { memoriaSesion } from '@/lib/memoriaSesion';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppTracking } from '@/hooks/useAppTracking';
-import { clienteService } from '@/lib/api';
+import { clienteService, remiseriaService } from '@/lib/api';
 import { ViajeCliente, ReservaCliente, ChoferBloqueadoCliente } from '@/types';
 import { 
   Car, 
@@ -42,6 +42,11 @@ export default function MisViajesPage() {
     () => memoriaSesion.misViajes?.bloqueados || []
   );
   const [isLoading, setIsLoading] = useState(() => !memoriaSesion.misViajes);
+  const [estadoAgencia, setEstadoAgencia] = useState<{
+    abierta: boolean;
+    mensaje?: string | null;
+    reaperturaEstimada?: string | null;
+  }>({ abierta: true });
   const [cancelarId, setCancelarId] = useState<string | null>(null);
   const [cancelarTipo, setCancelarTipo] = useState<'viaje' | 'reserva' | null>(null);
   const [isCanceling, setIsCanceling] = useState(false);
@@ -66,11 +71,16 @@ export default function MisViajesPage() {
   const loadData = async () => {
     if (!memoriaSesion.misViajes) setIsLoading(true);
     try {
-      const [viajesRes, reservasRes, bloqueadosRes] = await Promise.all([
+      const [viajesRes, reservasRes, bloqueadosRes, agenciaRes] = await Promise.all([
         clienteService.getViajes(),
         clienteService.getReservas(),
-        clienteService.getChoferesBloqueados()
+        clienteService.getChoferesBloqueados(),
+        remiseriaService.obtenerEstadoAgencia().catch(() => null),
       ]);
+
+      if (agenciaRes?.success && agenciaRes.data?.estadoOperativo) {
+        setEstadoAgencia(agenciaRes.data.estadoOperativo);
+      }
 
       if (viajesRes.success) {
         setViajes(viajesRes.data || []);
@@ -186,19 +196,19 @@ export default function MisViajesPage() {
   const getEstadoBadge = (estado: string) => {
     switch (estado) {
       case 'PENDIENTE':
-        return <span className="bg-yellow-50 dark:bg-yellow-950/60 text-yellow-700 dark:text-yellow-300 border border-yellow-200 dark:border-yellow-800 px-2.5 py-0.5 rounded-full text-xs font-semibold animate-pulse">Buscando Chofer</span>;
+        return <span className="bg-yellow-50 dark:bg-yellow-950/60 text-yellow-700 dark:text-yellow-300 border border-yellow-200 dark:border-yellow-800 px-2.5 py-0.5 rounded-full text-xs font-semibold animate-pulse shrink-0 whitespace-nowrap">Buscando Chofer</span>;
       case 'ACEPTADO':
       case 'EN_CAMINO':
-        return <span className="bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2.5 py-0.5 rounded-full text-xs font-semibold">Chofer en Camino</span>;
+        return <span className="bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 whitespace-nowrap">Chofer en Camino</span>;
       case 'EN_CURSO':
-        return <span className="bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 px-2.5 py-0.5 rounded-full text-xs font-semibold">En Curso</span>;
+        return <span className="bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 whitespace-nowrap">En Curso</span>;
       case 'COMPLETADO':
-        return <span className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 rounded-full text-xs font-semibold">Completado</span>;
+        return <span className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 whitespace-nowrap">Completado</span>;
       case 'CANCELADO':
       case 'CANCELADA':
-        return <span className="bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 px-2.5 py-0.5 rounded-full text-xs font-semibold">Cancelado</span>;
+        return <span className="bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 whitespace-nowrap">Cancelado</span>;
       default:
-        return <span className="bg-gray-50 dark:bg-slate-800 text-gray-700 dark:text-slate-300 border border-gray-200 dark:border-slate-700 px-2.5 py-0.5 rounded-full text-xs font-semibold">{estado}</span>;
+        return <span className="bg-gray-50 dark:bg-slate-800 text-gray-700 dark:text-slate-300 border border-gray-200 dark:border-slate-700 px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 whitespace-nowrap">{estado}</span>;
     }
   };
 
@@ -252,28 +262,71 @@ export default function MisViajesPage() {
           </button>
         </div>
 
+        {/* Aviso si la agencia está cerrada */}
+        {!estadoAgencia.abierta && (
+          <div className="mb-5 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800/60 rounded-2xl p-4 flex items-start gap-3 text-amber-900 dark:text-amber-200">
+            <Clock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-xs space-y-1 min-w-0">
+              <p className="font-bold uppercase tracking-wider">Agencia cerrada</p>
+              <p className="font-medium">
+                {estadoAgencia.mensaje || 'La agencia está cerrada momentáneamente. Podrás pedir o programar viajes cuando vuelva a abrir.'}
+              </p>
+              {estadoAgencia.reaperturaEstimada && (
+                <p className="font-bold">Reabrimos: {estadoAgencia.reaperturaEstimada}</p>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Acciones Rápidas */}
         <div className="grid grid-cols-2 gap-4 mb-6">
-          <Link 
-            href="/cliente/app" 
-            className="bg-white dark:bg-slate-900 hover:bg-primary-50 dark:hover:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center text-center shadow-sm hover:shadow-md transition-all group"
-          >
-            <div className="w-12 h-12 bg-primary-100 dark:bg-primary-950/60 rounded-full flex items-center justify-center text-primary-600 dark:text-primary-400 mb-2 group-hover:scale-110 transition-transform">
-              <Car className="w-6 h-6" />
-            </div>
-            <span className="font-bold text-gray-900 dark:text-white text-sm">Pedir Remís Ahora</span>
-            <span className="text-xs text-gray-500 dark:text-slate-400 mt-1">Viaje inmediato</span>
-          </Link>
-          <Link 
-            href="/cliente/reserva" 
-            className="bg-white dark:bg-slate-900 hover:bg-primary-50 dark:hover:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center text-center shadow-sm hover:shadow-md transition-all group"
-          >
-            <div className="w-12 h-12 bg-emerald-100 dark:bg-emerald-950/60 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-2 group-hover:scale-110 transition-transform">
-              <Calendar className="w-6 h-6" />
-            </div>
-            <span className="font-bold text-gray-900 dark:text-white text-sm">Programar Viaje</span>
-            <span className="text-xs text-gray-500 dark:text-slate-400 mt-1">Reserva anticipada</span>
-          </Link>
+          {estadoAgencia.abierta ? (
+            <>
+              <Link 
+                href="/cliente/app" 
+                className="bg-white dark:bg-slate-900 hover:bg-primary-50 dark:hover:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center text-center shadow-sm hover:shadow-md transition-all group min-w-0"
+              >
+                <div className="w-12 h-12 bg-primary-100 dark:bg-primary-950/60 rounded-full flex items-center justify-center text-primary-600 dark:text-primary-400 mb-2 group-hover:scale-110 transition-transform">
+                  <Car className="w-6 h-6" />
+                </div>
+                <span className="font-bold text-gray-900 dark:text-white text-sm">Pedir Remís Ahora</span>
+                <span className="text-xs text-gray-500 dark:text-slate-400 mt-1">Viaje inmediato</span>
+              </Link>
+              <Link 
+                href="/cliente/reserva" 
+                className="bg-white dark:bg-slate-900 hover:bg-primary-50 dark:hover:bg-slate-800 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center text-center shadow-sm hover:shadow-md transition-all group min-w-0"
+              >
+                <div className="w-12 h-12 bg-emerald-100 dark:bg-emerald-950/60 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-2 group-hover:scale-110 transition-transform">
+                  <Calendar className="w-6 h-6" />
+                </div>
+                <span className="font-bold text-gray-900 dark:text-white text-sm">Programar Viaje</span>
+                <span className="text-xs text-gray-500 dark:text-slate-400 mt-1">Reserva anticipada</span>
+              </Link>
+            </>
+          ) : (
+            <>
+              <div
+                aria-disabled="true"
+                className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center text-center opacity-50 cursor-not-allowed min-w-0"
+              >
+                <div className="w-12 h-12 bg-gray-100 dark:bg-slate-800 rounded-full flex items-center justify-center text-gray-400 mb-2">
+                  <Car className="w-6 h-6" />
+                </div>
+                <span className="font-bold text-gray-500 dark:text-slate-400 text-sm">Pedir Remís Ahora</span>
+                <span className="text-xs text-gray-400 dark:text-slate-500 mt-1">Agencia cerrada</span>
+              </div>
+              <div
+                aria-disabled="true"
+                className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center text-center opacity-50 cursor-not-allowed min-w-0"
+              >
+                <div className="w-12 h-12 bg-gray-100 dark:bg-slate-800 rounded-full flex items-center justify-center text-gray-400 mb-2">
+                  <Calendar className="w-6 h-6" />
+                </div>
+                <span className="font-bold text-gray-500 dark:text-slate-400 text-sm">Programar Viaje</span>
+                <span className="text-xs text-gray-400 dark:text-slate-500 mt-1">Agencia cerrada</span>
+              </div>
+            </>
+          )}
         </div>
 
         {isLoading ? (
@@ -295,8 +348,8 @@ export default function MisViajesPage() {
                       {viajesActivos.map((viaje) => (
                         <div key={viaje.id} className="bg-white dark:bg-slate-900 rounded-2xl p-5 shadow-sm border border-gray-150 dark:border-slate-800 relative overflow-hidden transition-colors">
                           {/* Franja de estado */}
-                          <div className="flex justify-between items-start mb-4">
-                            <div className="flex items-center space-x-2">
+                          <div className="flex justify-between items-start gap-2 mb-4">
+                            <div className="flex items-center space-x-2 min-w-0">
                               <span className="p-2 bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 rounded-lg">
                                 <Car className="w-5 h-5" />
                               </span>
@@ -465,12 +518,22 @@ export default function MisViajesPage() {
                         ? 'Podés pedir un auto ahora o programar una reserva para más tarde'
                         : 'Pide un auto ahora o agenda uno para más tarde en pocos clicks'}
                     </p>
-                    <Link 
-                      href="/cliente/app" 
-                      className="bg-primary-600 hover:bg-primary-700 text-white font-bold px-6 py-3 rounded-xl shadow-lg transition-colors text-sm"
-                    >
-                      {tieneHistorialPrevio ? 'Pedir un Auto' : 'Pedir mi primer Auto'}
-                    </Link>
+                    {estadoAgencia.abierta ? (
+                      <Link 
+                        href="/cliente/app" 
+                        className="bg-primary-600 hover:bg-primary-700 text-white font-bold px-6 py-3 rounded-xl shadow-lg transition-colors text-sm"
+                      >
+                        {tieneHistorialPrevio ? 'Pedir un Auto' : 'Pedir mi primer Auto'}
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        className="bg-gray-200 dark:bg-slate-800 text-gray-500 dark:text-slate-400 font-bold px-6 py-3 rounded-xl text-sm cursor-not-allowed"
+                      >
+                        Agencia cerrada
+                      </button>
+                    )}
                   </div>
                 )}
               </>
@@ -486,8 +549,8 @@ export default function MisViajesPage() {
                         const isViaje = item.itemType === 'viaje';
                         return (
                           <div key={item.id} className="bg-white dark:bg-slate-900 rounded-2xl p-5 shadow-sm border border-gray-150 dark:border-slate-800 opacity-80 hover:opacity-100 transition-all">
-                            <div className="flex justify-between items-start mb-3">
-                              <div className="flex items-center space-x-2">
+                            <div className="flex justify-between items-start gap-2 mb-3">
+                              <div className="flex items-center space-x-2 min-w-0">
                                 <span className={`p-2 rounded-lg ${isViaje ? 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300' : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'}`}>
                                   {isViaje ? <Car className="w-4 h-4" /> : <Calendar className="w-4 h-4" />}
                                 </span>
@@ -570,14 +633,18 @@ export default function MisViajesPage() {
                                 <button
                                   type="button"
                                   onClick={() => setViajeDetalle(item as ViajeCliente)}
-                                  className="py-2 rounded-lg bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-xs font-bold hover:bg-gray-200 dark:hover:bg-slate-700"
+                                  className="py-2 px-2 min-w-0 leading-tight rounded-lg bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-xs font-bold hover:bg-gray-200 dark:hover:bg-slate-700"
                                 >
                                   {conAyuda ? 'Detalle y ayuda' : 'Detalle'}
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => router.push(urlRepetirViaje(item as ViajeCliente))}
-                                  className="py-2 rounded-lg bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-300 text-xs font-bold hover:bg-primary-100 dark:hover:bg-primary-900/50"
+                                  disabled={!estadoAgencia.abierta}
+                                  onClick={() => {
+                                    if (!estadoAgencia.abierta) return;
+                                    router.push(urlRepetirViaje(item as ViajeCliente));
+                                  }}
+                                  className="py-2 px-2 min-w-0 leading-tight rounded-lg bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-300 text-xs font-bold hover:bg-primary-100 dark:hover:bg-primary-900/50 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                   Repetir viaje
                                 </button>
@@ -585,7 +652,7 @@ export default function MisViajesPage() {
                                 <button
                                   type="button"
                                   onClick={() => contactarCentralPorViaje(item as ViajeCliente, 'me olvidé algo en el auto')}
-                                  className="py-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-bold hover:bg-amber-100 dark:hover:bg-amber-900/40"
+                                  className="py-2 px-2 min-w-0 leading-tight rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-bold hover:bg-amber-100 dark:hover:bg-amber-900/40"
                                 >
                                   Me olvidé algo
                                 </button>
@@ -611,7 +678,13 @@ export default function MisViajesPage() {
         )}
       </div>
 
-      {viajeDetalle && <DetalleViajeModal viaje={viajeDetalle} onClose={() => setViajeDetalle(null)} />}
+      {viajeDetalle && (
+        <DetalleViajeModal
+          viaje={viajeDetalle}
+          onClose={() => setViajeDetalle(null)}
+          agenciaAbierta={estadoAgencia.abierta}
+        />
+      )}
 
       {/* CONFIRMATION DIALOG */}
       {cancelarId && (

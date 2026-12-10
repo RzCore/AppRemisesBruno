@@ -2130,9 +2130,8 @@ export const clienteService = {
     try {
       const response = await api.get('/cliente/geocode', { params: { q: queryString } });
       const res = handleApiResponse<any[]>(response);
-      // El servidor ya prueba Google, Nominatim y Photon: si respondió (aunque sea vacío) se respeta.
-      // El respaldo directo desde el celular queda solo para cuando el servidor no responde.
-      if (res.success && Array.isArray(res.data)) {
+      // Si el servidor devolvió resultados, usarlos; si devolvió vacío o falló, probar respaldo directo desde el navegador
+      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
         return res;
       }
     } catch {
