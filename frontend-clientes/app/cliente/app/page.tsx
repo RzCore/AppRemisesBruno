@@ -291,6 +291,7 @@ export default function ClienteApp() {
     cuit: string;
     codigoUnico: string;
   } | null>(null);
+  const empresasAdministradas = user?.cliente?.empresasAdministradas || [];
   const empresasAutorizadas = user?.cliente?.empresasAutorizadas || [];
   const tieneCuentaCorrientePersonal = Boolean(user?.cliente?.cuentaCorrienteHabilitada);
   const [preferenciaSexoChofer, setPreferenciaSexoChofer] = useState<'INDISTINTO' | 'FEMENINO' | 'MASCULINO'>('INDISTINTO');
