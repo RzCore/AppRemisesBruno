@@ -234,12 +234,18 @@ function formatSuggestionDisplayName(
   return fallbackDisplay;
 }
 
-async function fetchNominatimList(qParam: string, limit: number, viewboxParam: string): Promise<any[]> {
+async function fetchNominatimList(
+  qParam: string,
+  limit: number,
+  viewboxParam: string,
+  includeGeoJson = false
+): Promise<any[]> {
   try {
     const viewboxSuffix = viewboxParam ? `&${viewboxParam}&bounded=0` : '';
+    const geoJsonSuffix = includeGeoJson ? '&polygon_geojson=1' : '';
     const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
       qParam
-    )}&countrycodes=ar&limit=${limit}&addressdetails=1${viewboxSuffix}`;
+    )}&countrycodes=ar&limit=${limit}&addressdetails=1${viewboxSuffix}${geoJsonSuffix}`;
     const response = await fetch(url, {
       headers: {
         'User-Agent': 'RemisesBrunoApp/1.1 (contacto@brunoremises.com.ar)',
@@ -397,6 +403,85 @@ function analizarConsulta(queryString: string) {
 }
 
 /**
+ * Cuando OSM conoce la calle en Chivilcoy pero no la altura exacta, interpola la posición
+ * aproximada a lo largo de la traza de la calle (~125 m por cada 100 números desde el centro)
+ * para evitar que todas las direcciones sin altura colapsen al centro de la ciudad.
+ */
+export function interpolarAlturaEnCalleChivilcoy(item: any, typedHouseNumber?: string): any {
+  if (!typedHouseNumber || !item || alturaReal(item) === typedHouseNumber) return item;
+  const num = parseInt(typedHouseNumber, 10);
+  if (!Number.isFinite(num) || num <= 0 || num > 4000) return item;
+  if (!cercaDeChivilcoy(item)) return item;
+  if (item.geojson?.type !== 'LineString' || !Array.isArray(item.geojson.coordinates) || item.geojson.coordinates.length < 2) {
+    return item;
+  }
+
+  const rawCoords: Array<[number, number]> = item.geojson.coordinates.filter(
+    (c: any) => Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number'
+  );
+  if (rawCoords.length < 2) return item;
+
+  const dFirst = haversineDistanceKm(DEFAULT_BASE_LAT, DEFAULT_BASE_LON, rawCoords[0][1], rawCoords[0][0]);
+  const dLast = haversineDistanceKm(
+    DEFAULT_BASE_LAT,
+    DEFAULT_BASE_LON,
+    rawCoords[rawCoords.length - 1][1],
+    rawCoords[rawCoords.length - 1][0]
+  );
+  const coords = dLast < dFirst ? [...rawCoords].reverse() : rawCoords;
+  const distStart = Math.min(dFirst, dLast);
+
+  // En Chivilcoy cada cuadra (~100 números) mide ~125 metros desde los ejes céntricos.
+  const targetDistKm = Math.min(3.5, (num / 100) * 0.125);
+  let remainingKm = Math.max(0, targetDistKm - distStart);
+
+  let targetLat = coords[0][1];
+  let targetLon = coords[0][0];
+  let reached = remainingKm === 0;
+
+  if (!reached) {
+    let accum = 0;
+    for (let i = 0; i < coords.length - 1; i++) {
+      const [lon1, lat1] = coords[i];
+      const [lon2, lat2] = coords[i + 1];
+      const segLen = haversineDistanceKm(lat1, lon1, lat2, lon2);
+      if (segLen <= 0) continue;
+      if (accum + segLen >= remainingKm) {
+        const t = (remainingKm - accum) / segLen;
+        targetLat = lat1 + (lat2 - lat1) * t;
+        targetLon = lon1 + (lon2 - lon1) * t;
+        reached = true;
+        break;
+      }
+      accum += segLen;
+    }
+
+    if (!reached) {
+      const extraKm = remainingKm - accum;
+      const [startLon, startLat] = coords[0];
+      const [endLon, endLat] = coords[coords.length - 1];
+      const segTotal = haversineDistanceKm(startLat, startLon, endLat, endLon);
+      if (segTotal > 0.01) {
+        const dBaseEnd = haversineDistanceKm(DEFAULT_BASE_LAT, DEFAULT_BASE_LON, endLat, endLon);
+        const maxExtra = Math.max(0, Math.min(extraKm, 3.5 - dBaseEnd));
+        const ratio = maxExtra / segTotal;
+        targetLat = endLat + (endLat - startLat) * ratio;
+        targetLon = endLon + (endLon - startLon) * ratio;
+      } else {
+        targetLat = endLat;
+        targetLon = endLon;
+      }
+    }
+  }
+
+  return {
+    ...item,
+    lat: String(targetLat),
+    lon: String(targetLon),
+  };
+}
+
+/**
  * Solo OpenStreetMap (nunca Google). `soloPhoton` para las sugerencias mientras se escribe:
  * Nominatim no permite usarse letra por letra.
  * Devuelve los resultados y si alguno es exacto.
@@ -414,35 +499,70 @@ export async function buscarDireccionesOsm(
   // En Chivilcoy (o sin otra ciudad escrita) solo valen resultados cercanos: evita homónimos a 150 km
   const local = (lista: any[]) => (q.hasCityConstraint && !q.mencionaChivilcoy ? lista : lista.filter(cercaDeChivilcoy));
   const hayExacto = (lista: any[]) => knownMatches.length > 0 || lista.some((i) => esResultadoOsmExacto(i, queryString));
+  const filtrarAlturaErronea = (lista: any[]) => {
+    if (!q.typedHouseNumber) return lista;
+    const filtrados = lista.filter((i) => {
+      const alt = alturaReal(i);
+      return !alt || alt === q.typedHouseNumber;
+    });
+    return filtrados.length > 0 ? filtrados : lista;
+  };
 
   // Photon primero: rápido y con buena numeración en el centro
-  let data = local(await fetchPhotonFallback(q.primaryQuery, limit));
+  let data = filtrarAlturaErronea(local(await fetchPhotonFallback(q.primaryQuery, limit)));
 
   if (!hayExacto(data) && !opciones.soloPhoton) {
-    let nominatim = local(await fetchNominatimList(q.primaryQuery, limit, q.viewboxParam));
+    let nominatim = filtrarAlturaErronea(
+      local(await fetchNominatimList(q.primaryQuery, limit, q.viewboxParam, Boolean(q.typedHouseNumber)))
+    );
     // Si el usuario incluyó coma en un lugar/institución, reintentar sin comas (Nominatim resuelve mejor los POI)
     if (nominatim.length === 0 && q.primaryQuery.includes(',')) {
       const sinComas = q.primaryQuery.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
-      nominatim = local(await fetchNominatimList(sinComas, limit, q.viewboxParam));
+      nominatim = filtrarAlturaErronea(
+        local(await fetchNominatimList(sinComas, limit, q.viewboxParam, Boolean(q.typedHouseNumber)))
+      );
     }
     if (hayExacto(nominatim) || data.length === 0) data = nominatim;
   }
 
-  // Sin nada: al menos la calle (aproximada) para cuando Google tampoco esté disponible
-  if (data.length === 0 && q.streetOnly.length >= 3) {
+  // Sin nada, o sin altura exacta en Chivilcoy cuando no es autocompletado: buscar la traza de la calle para interpolar
+  const necesitaTrazaCalle =
+    q.streetOnly.length >= 3 &&
+    (data.length === 0 || (!opciones.soloPhoton && Boolean(q.typedHouseNumber) && !hayExacto(data)));
+
+  if (necesitaTrazaCalle) {
     const calle = q.hasCityConstraint ? q.streetOnly : `${q.streetOnly}, Chivilcoy`;
-    data = local(await fetchPhotonFallback(calle, limit, q.typedHouseNumber));
-    if (data.length === 0 && !opciones.soloPhoton) {
-      data = local(await fetchNominatimList(calle, limit, q.viewboxParam));
+    if (data.length === 0) {
+      data = filtrarAlturaErronea(local(await fetchPhotonFallback(calle, limit, q.typedHouseNumber)));
+    }
+    if (!opciones.soloPhoton) {
+      const nomLimit = q.typedHouseNumber ? Math.max(limit, 5) : limit;
+      const nomCalle = filtrarAlturaErronea(
+        local(await fetchNominatimList(calle, nomLimit, q.viewboxParam, Boolean(q.typedHouseNumber)))
+      );
+      if (nomCalle.length > 0) {
+        if (q.typedHouseNumber) {
+          nomCalle.sort((a, b) => {
+            const lenA = a?.geojson?.type === 'LineString' && Array.isArray(a.geojson.coordinates) ? a.geojson.coordinates.length : 0;
+            const lenB = b?.geojson?.type === 'LineString' && Array.isArray(b.geojson.coordinates) ? b.geojson.coordinates.length : 0;
+            return lenB - lenA;
+          });
+        }
+        data = nomCalle;
+      }
     }
   }
 
   const exacta = hayExacto(data);
+  const esChivilcoy = !q.hasCityConstraint || q.mencionaChivilcoy;
   // Los exactos primero
   const ordenados = [
     ...data.filter((i) => esResultadoOsmExacto(i, queryString)),
     ...data.filter((i) => !esResultadoOsmExacto(i, queryString)),
-  ].map((i) => prolijarResultadoOsm(i, q.typedHouseNumber));
+  ].map((i) => {
+    const conAltura = esChivilcoy && q.typedHouseNumber ? interpolarAlturaEnCalleChivilcoy(i, q.typedHouseNumber) : i;
+    return prolijarResultadoOsm(conAltura, q.typedHouseNumber);
+  });
 
   const merged = [
     ...knownMatches,

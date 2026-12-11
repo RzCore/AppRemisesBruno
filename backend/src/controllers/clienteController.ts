@@ -3059,7 +3059,7 @@ export async function calcularPrecioViaje(
   puntosValidos.push({ lat: latDes, lon: lonDes });
 
   if (puntosValidos.length >= 2) {
-    const coordsQuery = puntosValidos.map((pt) => `${pt.lon.toFixed(3)},${pt.lat.toFixed(3)}`).join(';');
+    const coordsQuery = puntosValidos.map((pt) => `${pt.lon.toFixed(4)},${pt.lat.toFixed(4)}`).join(';');
     const ahora = Date.now();
     const cachedRoute = routeCache.get(coordsQuery);
 

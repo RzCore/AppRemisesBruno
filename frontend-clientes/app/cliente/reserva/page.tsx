@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppTracking } from '@/hooks/useAppTracking';
-import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl } from '@/lib/api';
+import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl, resolverCoordenadasSiFalta } from '@/lib/api';
 import { subscribeToPushNotifications } from '@/lib/pushNotifications';
 import { io, Socket } from 'socket.io-client';
 import {
@@ -380,35 +380,9 @@ export default function NuevaReserva() {
 
     setIsCalculandoCotizacion(true);
     try {
-      const resolverSiFalta = async (
-        texto: string,
-        actual: { lat: number; lon: number } | null,
-        sugerencias: any[],
-        campo: 'origen' | 'destino'
-      ): Promise<{ lat: number; lon: number } | null> => {
-        if (actual) return actual;
-        if (Array.isArray(sugerencias) && sugerencias.length > 0) {
-          const s = sugerencias[0];
-          const completa = s?.lat && s?.lon ? s : await clienteService.completarSugerencia(s, campo);
-          const lat = parseFloat(completa?.lat);
-          const lon = parseFloat(completa?.lon);
-          if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
-        }
-        try {
-          const geoRes = await clienteService.geocode(texto);
-          const first = geoRes.success && Array.isArray(geoRes.data) ? geoRes.data[0] : null;
-          if (first) {
-            const lat = parseFloat(first.lat);
-            const lon = parseFloat(first.lon);
-            if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
-          }
-        } catch {}
-        return null;
-      };
-
       const [resolvedOrigen, resolvedDestino] = await Promise.all([
-        resolverSiFalta(formData.origen, origenCoords, origenSuggestions, 'origen'),
-        resolverSiFalta(formData.destino, destinoCoords, destinoSuggestions, 'destino'),
+        resolverCoordenadasSiFalta(formData.origen, origenCoords, origenSuggestions, 'origen'),
+        resolverCoordenadasSiFalta(formData.destino, destinoCoords, destinoSuggestions, 'destino'),
       ]);
 
       if (resolvedOrigen && !origenCoords) {

@@ -1,7 +1,7 @@
 // Regla de búsqueda: OpenStreetMap solo cuenta como "encontrada" si es exacta; si no, se consulta Google.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { esResultadoOsmExacto } from '../src/controllers/coordinatorDashboardController';
+import { esResultadoOsmExacto, interpolarAlturaEnCalleChivilcoy } from '../src/controllers/coordinatorDashboardController';
 
 const osm = (road: string, alturaOsm: string, name?: string) => ({
   lat: '-34.89',
@@ -35,4 +35,35 @@ test('sin altura: lugares con nombre y calles que coincidan con todas las palabr
   assert.ok(!esResultadoOsmExacto(osm('Lavalle', '', 'Club Atlético Chivilcoy'), 'Club Social'));
   // Nada que ver con lo buscado
   assert.ok(!esResultadoOsmExacto(osm('Chivilcoy', ''), 'Coto'));
+});
+
+test('interpolarAlturaEnCalleChivilcoy desplaza la altura a lo largo de la traza de la calle', () => {
+  // Tramo de Rivadavia desde el centro (-34.8955, -60.0191) hacia el NO (-34.8851, -60.0325)
+  const calleSinAltura = {
+    lat: '-34.8955',
+    lon: '-60.0191',
+    alturaOsm: '',
+    address: { road: 'Rivadavia', city: 'Chivilcoy' },
+    geojson: {
+      type: 'LineString',
+      coordinates: [
+        [-60.0191, -34.8955],
+        [-60.0258, -34.8903],
+        [-60.0325, -34.8851],
+      ],
+    },
+  };
+
+  const interpolado = interpolarAlturaEnCalleChivilcoy(calleSinAltura, '1500');
+  const lat = parseFloat(interpolado.lat);
+  const lon = parseFloat(interpolado.lon);
+  // 1500 debe quedar alejado del centro (~1.8 km al NO), nunca pegado a -34.8955, -60.0191
+  assert.ok(lat > -34.89, `esperaba lat más al norte que -34.89, obtuvo ${lat}`);
+  assert.ok(lon < -60.028, `esperaba lon más al oeste que -60.028, obtuvo ${lon}`);
+
+  // Si OSM ya tenía la altura exacta, no se modifica
+  const conAlturaExacta = { ...calleSinAltura, lat: '-34.8920', lon: '-60.0230', alturaOsm: '300' };
+  const sinCambios = interpolarAlturaEnCalleChivilcoy(conAlturaExacta, '300');
+  assert.equal(sinCambios.lat, '-34.8920');
+  assert.equal(sinCambios.lon, '-60.0230');
 });

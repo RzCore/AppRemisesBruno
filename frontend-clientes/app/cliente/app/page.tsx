@@ -50,7 +50,7 @@ import {
   ShoppingBag
 } from 'lucide-react';
 import { DireccionFrecuente, ParadaIntermedia, TipoServicio } from '@/types';
-import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl } from '@/lib/api';
+import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl, resolverCoordenadasSiFalta } from '@/lib/api';
 import AvisoDeudasPendientes from '@/components/AvisoDeudasPendientes';
 import DatosPagoViaje from '@/components/DatosPagoViaje';
 import SugerenciaTexto from '@/components/SugerenciaDireccion';
@@ -1773,37 +1773,9 @@ export default function ClienteApp() {
         .filter((p) => p.direccion.trim().length > 0)
         .map((p) => ({ direccion: p.direccion, lat: p.lat, lon: p.lon }));
 
-      // Si el cliente escribió la dirección sin tocar el autocompletado, intentar resolverla
-      // usando las sugerencias ya cargadas o el geocodificador (con respaldo del navegador)
-      const resolverSiFalta = async (
-        texto: string,
-        actual: { lat: number; lon: number } | null,
-        sugerencias: any[],
-        campo: 'origen' | 'destino'
-      ): Promise<{ lat: number; lon: number } | null> => {
-        if (actual) return actual;
-        if (Array.isArray(sugerencias) && sugerencias.length > 0) {
-          const s = sugerencias[0];
-          const completa = s?.lat && s?.lon ? s : await clienteService.completarSugerencia(s, campo);
-          const lat = parseFloat(completa?.lat);
-          const lon = parseFloat(completa?.lon);
-          if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
-        }
-        try {
-          const geoRes = await clienteService.geocode(texto);
-          const first = geoRes.success && Array.isArray(geoRes.data) ? geoRes.data[0] : null;
-          if (first) {
-            const lat = parseFloat(first.lat);
-            const lon = parseFloat(first.lon);
-            if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
-          }
-        } catch {}
-        return null;
-      };
-
       const [resolvedOrigen, resolvedDestino] = await Promise.all([
-        resolverSiFalta(origen, origenCoords, origenSuggestions, 'origen'),
-        resolverSiFalta(destino, destinoCoords, destinoSuggestions, 'destino'),
+        resolverCoordenadasSiFalta(origen, origenCoords, origenSuggestions, 'origen'),
+        resolverCoordenadasSiFalta(destino, destinoCoords, destinoSuggestions, 'destino'),
       ]);
 
       if (resolvedOrigen && !origenCoords) {
