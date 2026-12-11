@@ -452,13 +452,18 @@ export default function ClienteApp() {
     };
 
     if (aplicarEnOrigen) {
+      origenEditadoManualRef.current = true;
       setIsOrigenSelected(true);
       setOrigen(dir.direccion);
       setOrigenCoords(coordsGuardadas);
+      setOrigenGps(null);
+      setPrecisionGps(null);
+      setEditandoAltura(false);
+      setOrigenSuggestions([]);
       setPresupuesto(null);
       // Vuelve a la vista compacta "Desde: ..." con el lugar elegido
       setEditandoOrigen(false);
-      const coords = await obtenerCoords();
+      const coords = coordsGuardadas ?? (await obtenerCoords());
       if (coords) setOrigenCoords(coords);
       toast.success(`Origen fijado: ${dir.alias}`);
     } else {
@@ -1317,16 +1322,20 @@ export default function ClienteApp() {
       setOrigenSuggestions([]);
       return;
     }
+    let cancelado = false;
     const delayDebounceFn = setTimeout(async () => {
       try {
         const res = await clienteService.buscarSugerencias(origen, 'origen');
-        if (res.success && res.data) {
+        if (!cancelado && res.success && res.data) {
           setOrigenSuggestions(res.data);
         }
       } catch (err) {}
     }, 400);
 
-    return () => clearTimeout(delayDebounceFn);
+    return () => {
+      cancelado = true;
+      clearTimeout(delayDebounceFn);
+    };
   }, [origen, isOrigenSelected]);
 
   // Autocompletado de dirección de destino
@@ -1335,16 +1344,20 @@ export default function ClienteApp() {
       setDestinoSuggestions([]);
       return;
     }
+    let cancelado = false;
     const delayDebounceFn = setTimeout(async () => {
       try {
         const res = await clienteService.buscarSugerencias(destino, 'destino');
-        if (res.success && res.data) {
+        if (!cancelado && res.success && res.data) {
           setDestinoSuggestions(res.data);
         }
       } catch (err) {}
     }, 400);
 
-    return () => clearTimeout(delayDebounceFn);
+    return () => {
+      cancelado = true;
+      clearTimeout(delayDebounceFn);
+    };
   }, [destino, isDestinoSelected]);
 
   // Autocompletado de dirección para la parada en curso con búsqueda en Maps
@@ -1388,12 +1401,15 @@ export default function ClienteApp() {
   };
 
   const handleSelectOrigen = (s: any) => {
+    origenEditadoManualRef.current = true;
+    const lat = parseFloat(s.lat);
+    const lon = parseFloat(s.lon);
     setIsOrigenSelected(true);
     setOrigen(s.display_name);
-    setOrigenCoords({
-      lat: parseFloat(s.lat),
-      lon: parseFloat(s.lon)
-    });
+    setOrigenCoords(Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null);
+    setOrigenGps(null);
+    setPrecisionGps(null);
+    setEditandoAltura(false);
     setOrigenSuggestions([]);
     setEditandoOrigen(false);
     setPresupuesto(null);
@@ -1402,6 +1418,9 @@ export default function ClienteApp() {
   // Elegir una dirección reciente: si el viaje guardó las coordenadas se usan directo
   const aplicarReciente = async (campo: 'origen' | 'destino', r: DireccionReciente) => {
     setCampoEnfocado(null);
+    if (campo === 'origen') {
+      origenEditadoManualRef.current = true;
+    }
     let lat = r.lat;
     let lon = r.lon;
     if (lat === null || lon === null) {
@@ -1416,7 +1435,6 @@ export default function ClienteApp() {
     const item = { display_name: r.direccion, lat: String(lat ?? ''), lon: String(lon ?? '') };
     if (campo === 'origen') {
       handleSelectOrigen(item);
-      if (lat === null || lon === null) setOrigenCoords(null);
     } else {
       handleSelectDestino(item);
       if (lat === null || lon === null) setDestinoCoords(null);
@@ -1425,6 +1443,8 @@ export default function ClienteApp() {
 
   const confirmarPuntoMapa = ({ punto, dir, texto }: { punto: { lat: number; lon: number }; dir: DireccionGps | null; texto: string }) => {
     if (ajustandoPunto === 'origen') {
+      const ajustandoGpsActual = Boolean(origenGps) && !origenEditadoManualRef.current;
+      origenEditadoManualRef.current = true;
       setOrigen(texto);
       setOrigenCoords(punto);
       setOrigenGps(dir);
@@ -1433,7 +1453,9 @@ export default function ClienteApp() {
       setEditandoOrigen(false);
       setEditandoAltura(false);
       setOrigenSuggestions([]);
-      guardarUltimaUbicacion({ ...punto, precisionM: 0 }, dir, texto);
+      if (ajustandoGpsActual) {
+        guardarUltimaUbicacion({ ...punto, precisionM: 0 }, dir, texto);
+      }
     } else {
       setDestino(texto);
       setDestinoCoords(punto);
@@ -1681,7 +1703,9 @@ export default function ClienteApp() {
       } catch (error: any) {
         console.error('Error GPS:', error);
         setDetectandoGps(false);
-        setEditandoOrigen(true);
+        if (!(silencioso && origenEditadoManualRef.current)) {
+          setEditandoOrigen(true);
+        }
         if (!silencioso && toastId) {
           if (error?.code === 1) {
             toast.error('No tenemos permiso para ver tu ubicación. Habilitalo en los ajustes del celular o escribí la dirección.', { id: toastId, duration: 5000 });
