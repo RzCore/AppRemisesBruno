@@ -15,7 +15,7 @@ const GPS_VIGENTE_MS = 2 * 60 * 1000;
 /** Si el auto está más lejos que esto del punto que se había pedido, no se toma (pudo marcar tarde) */
 const DISTANCIA_MAXIMA_M = 250;
 /** Al buscar, una dirección confirmada se usa solo si tiene al menos esta cantidad de confirmaciones */
-const CONFIRMACIONES_MINIMAS = 1;
+const CONFIRMACIONES_MINIMAS = 3;
 
 const distanciaM = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
   const R = 6371000;
@@ -61,7 +61,7 @@ export async function registrarDireccionConfirmada(
 
     const punto = { lat: latitud, lon: longitud };
     const pedido = coordsDesdeDetallado(momento === 'origen' ? viaje.origenDetallado : viaje.destinoDetallado);
-    if (pedido && distanciaM(pedido, punto) > DISTANCIA_MAXIMA_M) return;
+    if (!pedido || distanciaM(pedido, punto) > DISTANCIA_MAXIMA_M) return;
 
     const existente = await prisma.direccionConfirmada.findUnique({ where: { clave } });
     if (!existente) {
