@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useDuenioData, DUENIO_CACHE_KEYS } from '@/contexts/DuenioDataContext';
 import { choferService, remiseriaService, vehiculoService } from '@/lib/api';
 import { Chofer, CreateChoferData, Remiseria, Vehiculo } from '@/types';
-import { Truck, Car, Plus, Edit, Trash2, Eye, EyeOff, Search, Filter, ArrowLeft, User, Calendar, Phone, Mail, MapPin, FileText, CheckCircle, XCircle, Clock, ChevronRight, ChevronLeft, ChevronDown, Check, Sparkles, ShieldCheck, ShieldAlert, Bell, Download, UserPlus } from 'lucide-react';
+import { Truck, Car, Plus, Edit, Trash2, MessageCircle, Search, Filter, ArrowLeft, User, Calendar, Phone, Mail, MapPin, FileText, CheckCircle, XCircle, Clock, ChevronRight, ChevronLeft, ChevronDown, Check, Sparkles, ShieldCheck, ShieldAlert, Bell, Download, UserPlus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { evaluarDocumentacionClient, getDocumentoBadgeClasses } from '@/lib/documentacionUtils';
 import SelectorDuenoVehiculo from '@/components/duenio/SelectorDuenoVehiculo';
@@ -40,7 +40,10 @@ function ChoferesPageContent() {
   const [selectedChofer, setSelectedChofer] = useState<Chofer | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterEstado, setFilterEstado] = useState<'all' | 'PENDIENTE_APROBACION' | 'ACTIVO' | 'SUSPENDIDO' | 'RECHAZADO' | 'DADO_DE_BAJA'>('all');
+  const [filterTipoAuto, setFilterTipoAuto] = useState<'all' | 'propio' | 'agencia'>('all');
+  const [filterOnline, setFilterOnline] = useState<'all' | 'online' | 'offline'>('all');
   const [filterLicencia, setFilterLicencia] = useState<'all' | 'vencida' | 'por_vencer'>('all');
+  const [changingEstadoId, setChangingEstadoId] = useState<string | null>(null);
 
   useEffect(() => {
     const param = searchParams.get('filtroLicencia');
@@ -530,19 +533,26 @@ function ChoferesPageContent() {
     }
   };
 
-  const handleToggleStatus = async (id: string) => {
+  const handleChangeEstado = async (chofer: Chofer, nuevoEstado: Chofer['estado']) => {
+    if (nuevoEstado === chofer.estado || changingEstadoId === chofer.id) return;
+    setChangingEstadoId(chofer.id);
     try {
-      const response = await choferService.toggleStatus(id);
+      const response = await choferService.update(chofer.id, { estado: nuevoEstado });
       if (response.success) {
+        setChoferes((prev) =>
+          prev.map((item) => (item.id === chofer.id ? { ...item, estado: nuevoEstado } : item))
+        );
         invalidate(['choferes:', 'remiserias:']);
-        toast.success(response.message || 'Estado cambiado exitosamente');
+        toast.success(`Estado de ${chofer.nombre} actualizado a ${getEstadoText(nuevoEstado)}`);
         loadChoferes(true);
       } else {
         toast.error(response.message || 'Error al cambiar estado');
       }
     } catch (error) {
-      console.error('Error toggling chofer status:', error);
+      console.error('Error changing chofer status:', error);
       toast.error('Error al cambiar estado');
+    } finally {
+      setChangingEstadoId(null);
     }
   };
 
@@ -647,6 +657,14 @@ function ChoferesPageContent() {
     
     const matchesFilter = filterEstado === 'all' || chofer.estado === filterEstado;
 
+    const matchesTipoAuto =
+      filterTipoAuto === 'all' ||
+      (filterTipoAuto === 'propio' ? Boolean(chofer.esPropietario) : !chofer.esPropietario);
+
+    const matchesOnline =
+      filterOnline === 'all' ||
+      (filterOnline === 'online' ? Boolean(chofer.isOnline) : !chofer.isOnline);
+
     let matchesLicencia = true;
     if (filterLicencia !== 'all') {
       if (chofer.estado !== 'ACTIVO' || !chofer.vtoLicencia) {
@@ -660,8 +678,10 @@ function ChoferesPageContent() {
       }
     }
     
-    return matchesSearch && matchesFilter && matchesLicencia;
+    return matchesSearch && matchesFilter && matchesTipoAuto && matchesOnline && matchesLicencia;
   });
+
+  const totalOnline = choferes.filter((c) => Boolean(c.isOnline)).length;
 
   const handleAprobarChofer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -764,6 +784,37 @@ function ChoferesPageContent() {
     return `+549${sin15}`;
   };
 
+  const getWhatsappUrl = (tel?: string) => {
+    const normalized = normalizarTelefonoWhatsapp(tel);
+    const digits = normalized.replace(/\D/g, '');
+    return digits ? `https://wa.me/${digits}` : '';
+  };
+
+  const renderEstadoControl = (chofer: Chofer, compact = false) => {
+    if (chofer.estado === 'PENDIENTE_APROBACION') {
+      return (
+        <span className={`inline-flex px-2.5 py-1 ${compact ? 'text-[11px]' : 'text-xs'} font-semibold rounded-full border shrink-0 ${getEstadoColor(chofer.estado)}`}>
+          {getEstadoText(chofer.estado)}
+        </span>
+      );
+    }
+
+    return (
+      <select
+        value={chofer.estado}
+        disabled={changingEstadoId === chofer.id}
+        onChange={(e) => handleChangeEstado(chofer, e.target.value as Chofer['estado'])}
+        aria-label={`Cambiar estado de ${chofer.nombre} ${chofer.apellido}`}
+        className={`px-2.5 py-1 ${compact ? 'text-[11px]' : 'text-xs'} font-semibold rounded-full border cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-60 shrink-0 ${getEstadoColor(chofer.estado)}`}
+      >
+        <option value="ACTIVO">Activo</option>
+        <option value="SUSPENDIDO">Suspendido</option>
+        <option value="DADO_DE_BAJA">Dado de Baja</option>
+        {chofer.estado === 'RECHAZADO' && <option value="RECHAZADO">Rechazado</option>}
+      </select>
+    );
+  };
+
   const handleExportarCsv = () => {
     const lista = [...filteredChoferes].sort((a, b) =>
       String(a.numeroChofer || '').localeCompare(String(b.numeroChofer || ''), 'es', { numeric: true })
@@ -846,7 +897,13 @@ function ChoferesPageContent() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Choferes</h2>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-xl font-bold text-slate-900">Choferes</h2>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              {totalOnline} en línea
+            </span>
+          </div>
           <p className="text-sm text-slate-500">Administrá el alta, documentación y vehículos asignados de tus choferes.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -879,8 +936,8 @@ function ChoferesPageContent() {
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-        <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row gap-4">
-          <div className="relative max-w-md flex-1">
+        <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex flex-col lg:flex-row gap-3">
+          <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
             <input
               type="text"
@@ -890,29 +947,50 @@ function ChoferesPageContent() {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          <select
-            value={filterEstado}
-            onChange={(e) => setFilterEstado(e.target.value as any)}
-            className="input w-full sm:max-w-[220px] bg-white cursor-pointer font-medium text-xs"
-          >
-            <option value="all">Todos los estados</option>
-            <option value="ACTIVO">Activos</option>
-            <option value="SUSPENDIDO">Suspendidos</option>
-            <option value="DADO_DE_BAJA">Dados de Baja</option>
-          </select>
-          <select
-            value={filterLicencia}
-            onChange={(e) => {
-              const val = e.target.value as 'all' | 'vencida' | 'por_vencer';
-              setFilterLicencia(val);
-              if (val === 'all') router.replace('/duenio/choferes');
-            }}
-            className="input w-full sm:max-w-[220px] bg-white cursor-pointer font-medium text-xs"
-          >
-            <option value="all">Todas las licencias</option>
-            <option value="vencida">Licencia vencida</option>
-            <option value="por_vencer">Licencia por vencer</option>
-          </select>
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5">
+            <select
+              value={filterEstado}
+              onChange={(e) => setFilterEstado(e.target.value as any)}
+              className="input w-full sm:w-auto sm:min-w-[165px] bg-white cursor-pointer font-medium text-xs"
+            >
+              <option value="all">Todos los estados</option>
+              <option value="ACTIVO">Activos</option>
+              <option value="SUSPENDIDO">Suspendidos</option>
+              <option value="DADO_DE_BAJA">Dados de Baja</option>
+              <option value="PENDIENTE_APROBACION">Pendientes</option>
+            </select>
+            <select
+              value={filterTipoAuto}
+              onChange={(e) => setFilterTipoAuto(e.target.value as 'all' | 'propio' | 'agencia')}
+              className="input w-full sm:w-auto sm:min-w-[165px] bg-white cursor-pointer font-medium text-xs"
+            >
+              <option value="all">Todos los autos</option>
+              <option value="propio">Auto Propio</option>
+              <option value="agencia">Auto Agencia</option>
+            </select>
+            <select
+              value={filterOnline}
+              onChange={(e) => setFilterOnline(e.target.value as 'all' | 'online' | 'offline')}
+              className="input w-full sm:w-auto sm:min-w-[155px] bg-white cursor-pointer font-medium text-xs"
+            >
+              <option value="all">Conexión: Todos</option>
+              <option value="online">🟢 En línea</option>
+              <option value="offline">⚫ Desconectados</option>
+            </select>
+            <select
+              value={filterLicencia}
+              onChange={(e) => {
+                const val = e.target.value as 'all' | 'vencida' | 'por_vencer';
+                setFilterLicencia(val);
+                if (val === 'all') router.replace('/duenio/choferes');
+              }}
+              className="input w-full sm:w-auto sm:min-w-[175px] bg-white cursor-pointer font-medium text-xs"
+            >
+              <option value="all">Todas las licencias</option>
+              <option value="vencida">Licencia vencida</option>
+              <option value="por_vencer">Licencia por vencer</option>
+            </select>
+          </div>
         </div>
 
         {filterLicencia !== 'all' && (
@@ -951,10 +1029,10 @@ function ChoferesPageContent() {
                   <Truck className="w-10 h-10 text-slate-400" />
                 </div>
                 <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  {searchTerm || filterEstado !== 'all' ? 'No se encontraron choferes' : 'No hay choferes'}
+                  {searchTerm || filterEstado !== 'all' || filterTipoAuto !== 'all' || filterOnline !== 'all' || filterLicencia !== 'all' ? 'No se encontraron choferes' : 'No hay choferes'}
                 </h3>
                 <p className="text-gray-600">
-                  {searchTerm || filterEstado !== 'all' 
+                  {searchTerm || filterEstado !== 'all' || filterTipoAuto !== 'all' || filterOnline !== 'all' || filterLicencia !== 'all'
                     ? 'Intenta ajustar los filtros de búsqueda' 
                     : 'Comienza creando tu primer chofer'}
                 </p>
@@ -967,8 +1045,14 @@ function ChoferesPageContent() {
                     <div key={chofer.id} className="p-4 space-y-3 bg-white hover:bg-slate-50/50 transition-colors">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-11 h-11 rounded-2xl bg-primary-100 text-primary-700 font-bold text-base flex items-center justify-center shrink-0 shadow-xs">
+                          <div className="relative w-11 h-11 rounded-2xl bg-primary-100 text-primary-700 font-bold text-base flex items-center justify-center shrink-0 shadow-xs">
                             {chofer.nombre.charAt(0).toUpperCase()}
+                            <span
+                              title={chofer.isOnline ? 'En línea' : 'Desconectado'}
+                              className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
+                                chofer.isOnline ? 'bg-emerald-500' : 'bg-slate-300'
+                              }`}
+                            />
                           </div>
                           <div className="min-w-0">
                             <h4 className="font-bold text-slate-900 text-base leading-tight truncate flex items-center gap-1.5">
@@ -996,8 +1080,18 @@ function ChoferesPageContent() {
                                 </span>
                               )}
                             </h4>
-                            <p className="text-xs text-slate-500 mt-0.5">
-                              #{chofer.numeroChofer} • DNI: {chofer.dni}
+                            <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                              <span>#{chofer.numeroChofer} • DNI: {chofer.dni}</span>
+                              <span
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                  chofer.isOnline
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-slate-100 text-slate-500'
+                                }`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${chofer.isOnline ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                                {chofer.isOnline ? 'En línea' : 'Desconectado'}
+                              </span>
                             </p>
                             {chofer.vtoLicencia && (() => {
                               const lic = evaluarDocumentacionClient({ vtoLicencia: chofer.vtoLicencia }, null).items.licencia;
@@ -1010,19 +1104,31 @@ function ChoferesPageContent() {
                             })()}
                           </div>
                         </div>
-                        <span className={`inline-flex px-2.5 py-1 text-[11px] font-semibold rounded-full border shrink-0 ${getEstadoColor(chofer.estado)}`}>
-                          {getEstadoText(chofer.estado)}
-                        </span>
+                        {renderEstadoControl(chofer, true)}
                       </div>
 
                       {/* Datos de contacto y auto */}
                       <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                         <div>
                           <span className="text-[10px] text-slate-400 font-medium block">Contacto</span>
-                          <a href={`tel:${chofer.telefono}`} className="font-semibold text-primary-600 flex items-center gap-1 mt-0.5">
-                            <Phone className="w-3 h-3" />
-                            {chofer.telefono}
-                          </a>
+                          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                            <a href={`tel:${chofer.telefono}`} className="font-semibold text-primary-600 flex items-center gap-1">
+                              <Phone className="w-3 h-3" />
+                              {chofer.telefono}
+                            </a>
+                            {getWhatsappUrl(chofer.telefono) && (
+                              <a
+                                href={getWhatsappUrl(chofer.telefono)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] font-bold shadow-xs active:scale-95 transition-all"
+                                title={`Enviar WhatsApp a ${chofer.nombre}`}
+                              >
+                                <MessageCircle className="w-3 h-3" />
+                                WhatsApp
+                              </a>
+                            )}
+                          </div>
                         </div>
                         <div>
                           <span className="text-[10px] text-slate-400 font-medium block">Vehículo Asignado</span>
@@ -1084,20 +1190,13 @@ function ChoferesPageContent() {
                             </button>
                           </div>
                         ) : (
-                          <div className="grid grid-cols-3 gap-2 w-full">
+                          <div className="grid grid-cols-2 gap-2 w-full">
                             <button
                               onClick={() => openEditModal(chofer)}
                               className="flex items-center justify-center gap-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-all active:scale-95"
                             >
                               <Edit className="w-3.5 h-3.5" />
                               Editar
-                            </button>
-                            <button
-                              onClick={() => handleToggleStatus(chofer.id)}
-                              className="flex items-center justify-center gap-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-all active:scale-95"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              Estado
                             </button>
                             <button
                               onClick={() => handleDelete(chofer.id)}
@@ -1131,8 +1230,14 @@ function ChoferesPageContent() {
                     <tr key={chofer.id} className="hover:bg-slate-50/50 transition-colors">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm">
+                          <div className="relative w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm shrink-0">
                             {chofer.nombre.charAt(0).toUpperCase()}
+                            <span
+                              title={chofer.isOnline ? 'En línea' : 'Desconectado'}
+                              className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white ${
+                                chofer.isOnline ? 'bg-emerald-500' : 'bg-slate-300'
+                              }`}
+                            />
                           </div>
                           <div>
                             <div className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
@@ -1160,8 +1265,18 @@ function ChoferesPageContent() {
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs text-slate-500">
-                              #{chofer.numeroChofer} • DNI: {chofer.dni}
+                            <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
+                              <span>#{chofer.numeroChofer} • DNI: {chofer.dni}</span>
+                              <span
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                  chofer.isOnline
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-slate-100 text-slate-500'
+                                }`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${chofer.isOnline ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                                {chofer.isOnline ? 'En línea' : 'Desconectado'}
+                              </span>
                             </div>
                             {chofer.vtoLicencia && (() => {
                               const lic = evaluarDocumentacionClient({ vtoLicencia: chofer.vtoLicencia }, null).items.licencia;
@@ -1177,9 +1292,23 @@ function ChoferesPageContent() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm text-slate-700">
-                          <div className="flex items-center gap-1.5 mb-1">
-                            <Phone className="w-3.5 h-3.5 text-slate-400" />
-                            {chofer.telefono}
+                          <div className="flex items-center gap-2 mb-1">
+                            <a href={`tel:${chofer.telefono}`} className="flex items-center gap-1.5 hover:text-primary-600 transition-colors">
+                              <Phone className="w-3.5 h-3.5 text-slate-400" />
+                              {chofer.telefono}
+                            </a>
+                            {getWhatsappUrl(chofer.telefono) && (
+                              <a
+                                href={getWhatsappUrl(chofer.telefono)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold shadow-xs transition-colors"
+                                title={`Enviar WhatsApp a ${chofer.nombre}`}
+                              >
+                                <MessageCircle className="w-3 h-3" />
+                                WhatsApp
+                              </a>
+                            )}
                           </div>
                           {chofer.email && (
                             <div className="flex items-center gap-1.5 text-xs text-slate-500">
@@ -1227,9 +1356,7 @@ function ChoferesPageContent() {
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`inline-flex px-2.5 py-1 text-xs font-semibold rounded-full border ${getEstadoColor(chofer.estado)}`}>
-                          {getEstadoText(chofer.estado)}
-                        </span>
+                        {renderEstadoControl(chofer, false)}
                       </td>
                         <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                           {chofer.estado === 'PENDIENTE_APROBACION' ? (
@@ -1260,13 +1387,6 @@ function ChoferesPageContent() {
                             </div>
                           ) : (
                             <div className="flex justify-end space-x-2">
-                              <button
-                                onClick={() => handleToggleStatus(chofer.id)}
-                                className="text-blue-600 hover:text-blue-900"
-                                title="Cambiar estado"
-                              >
-                                <Eye className="w-4 h-4" />
-                              </button>
                               <button
                                 onClick={() => openEditModal(chofer)}
                                 className="text-indigo-600 hover:text-indigo-900"
