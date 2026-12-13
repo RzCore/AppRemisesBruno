@@ -2979,6 +2979,29 @@ export const duenioClienteService = {
     }
   },
 
+  actualizarEmpresa: async (
+    empresaId: string,
+    data: {
+      nombre: string;
+      cuit: string;
+      codigoUnico: string;
+      telefono?: string;
+      direccion?: string;
+      observaciones?: string;
+      pin?: string;
+    }
+  ): Promise<ApiResponse<Cliente>> => {
+    try {
+      const response = await api.patch(`/duenios/clientes/${empresaId}/empresa`, data);
+      return handleApiResponse<Cliente>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.response?.data?.error || 'Error al actualizar empresa',
+      };
+    }
+  },
+
   toggleCuentaCorriente: async (
     id: string,
     data: {

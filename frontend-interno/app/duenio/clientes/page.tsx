@@ -28,7 +28,8 @@ import {
   Wallet,
   Check,
   Tag,
-  Settings
+  Settings,
+  Pencil
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
@@ -74,6 +75,78 @@ export default function DuenioClientesPage() {
     adminNombre: '',
     adminApellido: '',
   });
+
+  // Modal Edición de Empresa / Institución
+  const [modalEditarEmpresaOpen, setModalEditarEmpresaOpen] = useState(false);
+  const [empresaParaEditar, setEmpresaParaEditar] = useState<Cliente | null>(null);
+  const [guardandoEdicionEmpresa, setGuardandoEdicionEmpresa] = useState(false);
+  const [editarEmpresaForm, setEditarEmpresaForm] = useState({
+    nombre: '',
+    cuit: '',
+    codigoUnico: '',
+    telefono: '',
+    direccion: '',
+    observaciones: '',
+    pin: '',
+  });
+
+  const esEmpresa = (cliente: Cliente) =>
+    cliente.apellido === '(Empresa)' || cliente.apellido === '(Institución)';
+
+  const abrirModalEditarEmpresa = (cliente: Cliente) => {
+    setEmpresaParaEditar(cliente);
+    setEditarEmpresaForm({
+      nombre: cliente.nombre || '',
+      cuit: cliente.cuit || '',
+      codigoUnico: cliente.dni || '',
+      telefono: cliente.telefono && cliente.telefono !== '00000000' ? cliente.telefono : '',
+      direccion: cliente.direccion || '',
+      observaciones: cliente.observaciones || '',
+      pin: '',
+    });
+    setModalEditarEmpresaOpen(true);
+  };
+
+  const handleGuardarEdicionEmpresa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!empresaParaEditar || guardandoEdicionEmpresa) return;
+    const cleanCuit = editarEmpresaForm.cuit.replace(/\D/g, '');
+    const cleanCodigo = editarEmpresaForm.codigoUnico.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (!editarEmpresaForm.nombre.trim() || !cleanCodigo) {
+      toast.error('Completá el nombre de la empresa y el código único');
+      return;
+    }
+    if (cleanCuit.length !== 11) {
+      toast.error('Ingresá un CUIT válido de 11 dígitos');
+      return;
+    }
+
+    setGuardandoEdicionEmpresa(true);
+    try {
+      const res = await duenioClienteService.actualizarEmpresa(empresaParaEditar.id, {
+        nombre: editarEmpresaForm.nombre.trim(),
+        cuit: cleanCuit,
+        codigoUnico: cleanCodigo,
+        telefono: editarEmpresaForm.telefono.trim(),
+        direccion: editarEmpresaForm.direccion.trim(),
+        observaciones: editarEmpresaForm.observaciones.trim(),
+        pin: editarEmpresaForm.pin.trim() || undefined,
+      });
+      if (res.success) {
+        toast.success(res.message || 'Empresa actualizada correctamente');
+        setModalEditarEmpresaOpen(false);
+        setEmpresaParaEditar(null);
+        invalidate(['clientes:']);
+        cargarClientes(true);
+      } else {
+        toast.error(res.message || 'No se pudo actualizar la empresa');
+      }
+    } catch {
+      toast.error('Error al actualizar la empresa');
+    } finally {
+      setGuardandoEdicionEmpresa(false);
+    }
+  };
 
   // Modal Gestión de Admins y DNIs Autorizados de Empresa
   const [modalGestionEmpresaOpen, setModalGestionEmpresaOpen] = useState(false);
@@ -762,9 +835,21 @@ export default function DuenioClientesPage() {
                           {cliente.nombre?.charAt(0).toUpperCase() || 'C'}
                         </div>
                         <div className="min-w-0">
-                          <h4 className="font-bold text-slate-900 text-base leading-tight truncate">
-                            {cliente.nombre} {cliente.apellido}
-                          </h4>
+                          {esEmpresa(cliente) ? (
+                            <button
+                              type="button"
+                              onClick={() => abrirModalEditarEmpresa(cliente)}
+                              className="font-bold text-slate-900 hover:text-indigo-600 text-base leading-tight truncate flex items-center gap-1.5 text-left"
+                              title="Tocar para editar empresa"
+                            >
+                              <span className="truncate">{cliente.nombre} {cliente.apellido}</span>
+                              <Pencil className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                            </button>
+                          ) : (
+                            <h4 className="font-bold text-slate-900 text-base leading-tight truncate">
+                              {cliente.nombre} {cliente.apellido}
+                            </h4>
+                          )}
                           <p className="text-xs text-slate-500 mt-0.5">
                             DNI: {cliente.dni || 'S/D'} • {cliente.telefono}
                           </p>
@@ -816,14 +901,25 @@ export default function DuenioClientesPage() {
                         <FileText className="w-3.5 h-3.5" />
                         Viajes
                       </button>
-                      {(cliente.apellido === '(Empresa)' || cliente.apellido === '(Institución)') && (
-                        <button
-                          onClick={() => abrirModalGestionEmpresa(cliente)}
-                          className="col-span-3 flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition-all active:scale-95"
-                        >
-                          <Users className="w-3.5 h-3.5" />
-                          Admins y DNIs Autorizados
-                        </button>
+                      {esEmpresa(cliente) && (
+                        <div className="col-span-3 grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => abrirModalEditarEmpresa(cliente)}
+                            className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition-all active:scale-95"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            Editar Empresa
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => abrirModalGestionEmpresa(cliente)}
+                            className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition-all active:scale-95"
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                            Admins / DNIs
+                          </button>
+                        </div>
                       )}
                       {saldo > 0 ? (
                         <button
@@ -876,9 +972,21 @@ export default function DuenioClientesPage() {
                             {cliente.nombre?.charAt(0).toUpperCase() || 'C'}
                           </div>
                           <div>
-                            <span className="font-bold text-slate-900 text-sm block">
-                              {cliente.nombre} {cliente.apellido}
-                            </span>
+                            {esEmpresa(cliente) ? (
+                              <button
+                                type="button"
+                                onClick={() => abrirModalEditarEmpresa(cliente)}
+                                className="font-bold text-slate-900 hover:text-indigo-600 text-sm flex items-center gap-1.5 text-left transition-colors"
+                                title="Seleccionar para editar empresa"
+                              >
+                                <span>{cliente.nombre} {cliente.apellido}</span>
+                                <Pencil className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                              </button>
+                            ) : (
+                              <span className="font-bold text-slate-900 text-sm block">
+                                {cliente.nombre} {cliente.apellido}
+                              </span>
+                            )}
                             {cliente.direccion && (
                               <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5 truncate max-w-[200px]">
                                 <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
@@ -1002,15 +1110,27 @@ export default function DuenioClientesPage() {
                       {/* Acciones */}
                       <td className="py-3.5 px-4 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1.5">
-                          {(cliente.apellido === '(Empresa)' || cliente.apellido === '(Institución)') && (
-                            <button
-                              onClick={() => abrirModalGestionEmpresa(cliente)}
-                              className="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs transition-colors"
-                              title="Asignar administrador y DNIs autorizados a viajar"
-                            >
-                              <Users className="w-3.5 h-3.5 inline mr-1" />
-                              Admins / DNIs
-                            </button>
+                          {esEmpresa(cliente) && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => abrirModalEditarEmpresa(cliente)}
+                                className="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs transition-colors"
+                                title="Editar datos de la empresa"
+                              >
+                                <Pencil className="w-3.5 h-3.5 inline mr-1" />
+                                Editar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => abrirModalGestionEmpresa(cliente)}
+                                className="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs transition-colors"
+                                title="Asignar administrador y DNIs autorizados a viajar"
+                              >
+                                <Users className="w-3.5 h-3.5 inline mr-1" />
+                                Admins / DNIs
+                              </button>
+                            </>
                           )}
                           <button
                             onClick={() => abrirModalViajes(cliente)}
@@ -2315,6 +2435,138 @@ export default function DuenioClientesPage() {
                 </>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Editar Empresa / Institución */}
+      {modalEditarEmpresaOpen && empresaParaEditar && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-visible my-auto">
+            <div className="bg-indigo-600 text-white px-6 py-4 rounded-t-2xl flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-base">🏢 Editar Empresa / Institución</h3>
+                <p className="text-xs text-indigo-100">{empresaParaEditar.nombre}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setModalEditarEmpresaOpen(false);
+                  setEmpresaParaEditar(null);
+                }}
+                className="text-white/80 hover:text-white text-xl leading-none"
+              >
+                ×
+              </button>
+            </div>
+            <form onSubmit={handleGuardarEdicionEmpresa} className="p-5 space-y-3.5 max-h-[82vh] overflow-y-auto">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Nombre de Empresa / Institución *</label>
+                <input
+                  type="text"
+                  required
+                  value={editarEmpresaForm.nombre}
+                  onChange={(e) => setEditarEmpresaForm({ ...editarEmpresaForm, nombre: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">CUIT de la Empresa *</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={13}
+                    value={editarEmpresaForm.cuit}
+                    onChange={(e) =>
+                      setEditarEmpresaForm({
+                        ...editarEmpresaForm,
+                        cuit: e.target.value.replace(/[^\d-]/g, ''),
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Código Único *</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={20}
+                    value={editarEmpresaForm.codigoUnico}
+                    onChange={(e) =>
+                      setEditarEmpresaForm({
+                        ...editarEmpresaForm,
+                        codigoUnico: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''),
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono uppercase"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Teléfono (opcional)</label>
+                  <input
+                    type="tel"
+                    value={editarEmpresaForm.telefono}
+                    onChange={(e) => setEditarEmpresaForm({ ...editarEmpresaForm, telefono: e.target.value })}
+                    placeholder="Ej: 2346..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Nuevo PIN App (opcional)</label>
+                  <input
+                    type="text"
+                    maxLength={6}
+                    value={editarEmpresaForm.pin}
+                    onChange={(e) =>
+                      setEditarEmpresaForm({ ...editarEmpresaForm, pin: e.target.value.replace(/\D/g, '') })
+                    }
+                    placeholder="Dejar vacío para mantener"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Dirección de Sede / Planta</label>
+                <input
+                  type="text"
+                  value={editarEmpresaForm.direccion}
+                  onChange={(e) => setEditarEmpresaForm({ ...editarEmpresaForm, direccion: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Observaciones</label>
+                <textarea
+                  rows={2}
+                  value={editarEmpresaForm.observaciones}
+                  onChange={(e) => setEditarEmpresaForm({ ...editarEmpresaForm, observaciones: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalEditarEmpresaOpen(false);
+                    setEmpresaParaEditar(null);
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={guardandoEdicionEmpresa}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50"
+                >
+                  {guardandoEdicionEmpresa ? 'Guardando...' : 'Guardar Cambios'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

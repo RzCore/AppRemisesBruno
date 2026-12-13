@@ -996,5 +996,114 @@ export const duenioClientesController = {
       console.error('Error al actualizar CUIT:', error);
       return res.status(500).json({ success: false, message: 'Error interno al actualizar CUIT' });
     }
+  },
+
+  async actualizarClienteEmpresa(req: AuthenticatedRequest, res: Response) {
+    try {
+      const userId = req.user?.id;
+      const rol = req.user?.rol;
+      if (!userId || (rol !== 'DUENIO' && rol !== 'ADMIN')) {
+        return res.status(403).json({ success: false, message: 'Acceso denegado. Solo Dueños.' });
+      }
+
+      const { id } = req.params;
+      const existing = await prisma.cliente.findUnique({ where: { id } });
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Empresa no encontrada' });
+      }
+      if (existing.apellido !== '(Empresa)' && existing.apellido !== '(Institución)') {
+        return res.status(400).json({ success: false, message: 'Solo se pueden editar cuentas de tipo Empresa o Institución' });
+      }
+      if (rol === 'DUENIO') {
+        const info = await getDuenioRemiseriasInfo(userId);
+        if (info && existing.remiseriaId && !info.remiseriaIds.includes(existing.remiseriaId)) {
+          return res.status(403).json({ success: false, message: 'No tienes permisos para editar esta empresa' });
+        }
+      }
+
+      const { nombre, cuit, codigoUnico, telefono, direccion, observaciones, pin } = req.body || {};
+      const cleanNombre = String(nombre ?? existing.nombre ?? '').trim();
+      const cleanCuit = limpiarSoloDigitos(cuit ?? existing.cuit);
+      const cleanCodigo = String(codigoUnico ?? existing.dni ?? '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]/g, '');
+
+      if (!cleanNombre || cleanNombre.length < 2) {
+        return res.status(400).json({ success: false, message: 'Ingresá el nombre de la empresa o institución' });
+      }
+      if (cleanCuit.length !== 11) {
+        return res.status(400).json({ success: false, message: 'El CUIT de la empresa debe tener 11 dígitos' });
+      }
+      if (!cleanCodigo || cleanCodigo.length < 3 || cleanCodigo.length > 20) {
+        return res.status(400).json({
+          success: false,
+          message: 'El código único debe tener entre 3 y 20 letras/números'
+        });
+      }
+
+      const [duplicadoCodigo, duplicadoCuit] = await Promise.all([
+        prisma.cliente.findFirst({
+          where: { dni: { equals: cleanCodigo, mode: 'insensitive' }, id: { not: id } },
+          select: { id: true, nombre: true }
+        }),
+        prisma.cliente.findFirst({
+          where: { cuit: cleanCuit, id: { not: id } },
+          select: { id: true, nombre: true }
+        })
+      ]);
+
+      if (duplicadoCodigo) {
+        return res.status(400).json({
+          success: false,
+          message: `Ya existe otra cuenta con el código "${cleanCodigo}"`
+        });
+      }
+      if (duplicadoCuit) {
+        return res.status(400).json({
+          success: false,
+          message: `El CUIT ${cleanCuit} ya pertenece a "${duplicadoCuit.nombre}"`
+        });
+      }
+
+      const updateData: any = {
+        nombre: cleanNombre,
+        cuit: cleanCuit,
+        dni: cleanCodigo,
+      };
+      if (telefono !== undefined) {
+        updateData.telefono = String(telefono || '').replace(/\D/g, '') || '00000000';
+      }
+      if (direccion !== undefined) {
+        updateData.direccion = String(direccion || '').trim() || 'Chivilcoy, Buenos Aires';
+      }
+      if (observaciones !== undefined) {
+        updateData.observaciones = String(observaciones || '').trim() || null;
+      }
+
+      const pinDigits = pin !== undefined ? limpiarSoloDigitos(pin) : '';
+      if (pinDigits && existing.userId) {
+        const bcrypt = await import('bcryptjs');
+        const passwordHash = await bcrypt.hash(pinDigits, 10);
+        await prisma.user.update({
+          where: { id: existing.userId },
+          data: { passwordHash }
+        });
+      }
+
+      const actualizado = await prisma.cliente.update({
+        where: { id },
+        data: updateData
+      });
+
+      return res.json({
+        success: true,
+        data: actualizado,
+        message: `Empresa "${cleanNombre}" actualizada correctamente`
+      });
+    } catch (error) {
+      console.error('Error al actualizar empresa:', error);
+      return res.status(500).json({ success: false, message: 'Error interno al actualizar la empresa' });
+    }
   }
 };

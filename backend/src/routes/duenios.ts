@@ -35,6 +35,7 @@ router.delete('/clientes/:id/empresa-admins/:adminClienteId', authenticateToken,
 router.post('/clientes/:id/empresa-autorizados', authenticateToken, requireRoles('DUENIO', 'ADMIN'), duenioClientesController.agregarAutorizadoEmpresa);
 router.delete('/clientes/:id/empresa-autorizados/:autorizadoId', authenticateToken, requireRoles('DUENIO', 'ADMIN'), duenioClientesController.eliminarAutorizadoEmpresa);
 router.patch('/clientes/:id/cuit', authenticateToken, requireRoles('DUENIO', 'ADMIN'), duenioClientesController.actualizarCuitEmpresa);
+router.patch('/clientes/:id/empresa', authenticateToken, requireRoles('DUENIO', 'ADMIN'), duenioClientesController.actualizarClienteEmpresa);
 router.patch('/clientes/:id/cuenta-corriente', authenticateToken, requireRoles('DUENIO', 'ADMIN'), duenioClientesController.toggleCuentaCorriente);
 router.get('/clientes/:id/viajes', authenticateToken, requireRoles('DUENIO', 'ADMIN'), duenioClientesController.getViajesCliente);
 router.post('/clientes/:id/pago', authenticateToken, requireRoles('DUENIO', 'ADMIN'), duenioClientesController.registrarPago);
