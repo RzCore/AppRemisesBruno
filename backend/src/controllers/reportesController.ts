@@ -415,10 +415,13 @@ export const reportesController = {
             dni: true,
             telefono: true,
             esPropietario: true,
+            comisionPorcentaje: true,
             remiseria: {
               select: {
                 nombreFantasia: true,
-                comisionPorcentaje: true
+                comisionPorcentaje: true,
+                comisionDuenioAuto: true,
+                comisionLargaDistancia: true
               }
             }
           }
@@ -471,12 +474,15 @@ export const reportesController = {
         const facturacionBruta = larga.sum + corta.sum;
 
         // Regla diferenciada por distancia: >= 20 km -> 15% agencia | < 20 km -> 20% agencia
-        const saldoAgenciaLarga = (larga.sum * 15) / 100;
-        const saldoAgenciaCorta = (corta.sum * 20) / 100;
+        const comisionLargaPct = Number(chofer.remiseria?.comisionLargaDistancia ?? 15);
+        const comisionCortaPct = Number(chofer.remiseria?.comisionDuenioAuto ?? 20);
+        const comisionChoferNoPropPct = Number(chofer.comisionPorcentaje ?? chofer.remiseria?.comisionPorcentaje ?? 30);
+        const saldoAgenciaLarga = (larga.sum * comisionLargaPct) / 100;
+        const saldoAgenciaCorta = (corta.sum * comisionCortaPct) / 100;
         const saldoAgencia = saldoAgenciaLarga + saldoAgenciaCorta;
         const comisionChofer = chofer.esPropietario
           ? facturacionBruta - saldoAgencia
-          : (facturacionBruta * 30) / 100;
+          : (facturacionBruta * comisionChoferNoPropPct) / 100;
 
         const comisionAgenciaPct = facturacionBruta > 0
           ? Math.round((saldoAgencia / facturacionBruta) * 1000) / 10

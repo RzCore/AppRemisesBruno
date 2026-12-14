@@ -17,6 +17,31 @@ import { DeudaCancelacionError } from '../services/deudaCancelacionService';
 import { esViajeProgramado, formatearFechaHoraArgentina, limiteViajeVigente } from '../lib/viajesAsignados';
 import { SELECT_TARIFA_EMPRESA, costoEsperaEmpresa, precioEmpresaParaDistancia } from '../lib/tarifaEmpresa';
 import { registrarDireccionConfirmada } from '../services/direccionesConfirmadasService';
+import { UMBRAL_LARGA_DISTANCIA_KM } from '../lib/pricingUtils';
+import { calcularBaseLiquidacionViaje } from './liquidacionController';
+
+function resolverDistanciaConPasajeroAlFinalizar(params: {
+  distanciaExistente: number | null | undefined;
+  distanciaGps: number | undefined;
+  precioOriginal: number;
+  precioFinal?: number;
+}): number | undefined {
+  const { distanciaExistente, distanciaGps, precioOriginal, precioFinal } = params;
+  if (distanciaGps === undefined || !Number.isFinite(distanciaGps) || distanciaGps < 0) {
+    return undefined;
+  }
+  const existente = Number(distanciaExistente || 0);
+  if (existente > 0 && distanciaGps < 0.2) {
+    return existente;
+  }
+  if (existente >= UMBRAL_LARGA_DISTANCIA_KM && distanciaGps < UMBRAL_LARGA_DISTANCIA_KM) {
+    const precioReducido = precioFinal !== undefined && Number.isFinite(precioFinal) && precioFinal < precioOriginal;
+    if (!precioReducido) {
+      return existente;
+    }
+  }
+  return distanciaGps;
+}
 
 // ============================================================================
 // SISTEMA DE TABLAS (COLA FIFO) + DESPACHO POR PROXIMIDAD (A POCAS CUADRAS)
@@ -3132,8 +3157,18 @@ export const choferController = {
       const distSin = distanciaKmSinPasajero !== undefined ? parseFloat(distanciaKmSinPasajero) : undefined;
 
       const updateData: any = { estado };
-      if (distCon !== undefined && !isNaN(distCon)) {
-        updateData.distanciaKmConPasajero = distCon;
+      const precioFinalNum =
+        req.body.precioFinal !== undefined && !isNaN(Number(req.body.precioFinal))
+          ? Math.round(Number(req.body.precioFinal) / 100) * 100
+          : undefined;
+      const distConFinal = resolverDistanciaConPasajeroAlFinalizar({
+        distanciaExistente: viaje.distanciaKmConPasajero,
+        distanciaGps: distCon,
+        precioOriginal: Number(viaje.precio || 0),
+        precioFinal: precioFinalNum,
+      });
+      if (distConFinal !== undefined) {
+        updateData.distanciaKmConPasajero = distConFinal;
       }
       if (distSin !== undefined && !isNaN(distSin)) {
         updateData.distanciaKmSinPasajero = distSin;
@@ -3609,7 +3644,13 @@ export const choferController = {
         impagoReportadoEn: new Date(),
         impagoResolucion: 'PENDIENTE',
       };
-      if (!isNaN(distCon)) updateData.distanciaKmConPasajero = distCon;
+      const distConFinal = resolverDistanciaConPasajeroAlFinalizar({
+        distanciaExistente: viaje.distanciaKmConPasajero,
+        distanciaGps: !isNaN(distCon) ? distCon : undefined,
+        precioOriginal: Number(viaje.precio || 0),
+        precioFinal: precio,
+      });
+      if (distConFinal !== undefined) updateData.distanciaKmConPasajero = distConFinal;
       if (!isNaN(distSin)) updateData.distanciaKmSinPasajero = distSin;
 
       if (viaje.enEspera && viaje.inicioEsperaActual) {
@@ -5738,6 +5779,16 @@ export const choferController = {
             },
           ],
         },
+        include: {
+          cliente: {
+            select: {
+              pagaChoferTipo: true,
+              choferPrecioTramo: true,
+              choferValorKm: true,
+              choferValorHoraEspera: true,
+            },
+          },
+        },
         orderBy: { fecha: 'asc' },
       }),
       prisma.gastoChofer.findMany({
@@ -5763,15 +5814,19 @@ export const choferController = {
 
     const round2 = (n: number) => Math.round(n * 100) / 100;
 
+    const comisionLargaPct = Number(chofer.remiseria?.comisionLargaDistancia ?? 15);
+    const comisionCortaPct = Number(chofer.remiseria?.comisionDuenioAuto ?? 20);
+    const comisionChoferNoPropPct = Number(chofer.comisionPorcentaje ?? chofer.remiseria?.comisionPorcentaje ?? 30);
+
     for (const v of viajes) {
-      const monto = Number(v.precio || 0);
+      const monto = calcularBaseLiquidacionViaje(v);
       const km = Number(v.distanciaKmConPasajero || 0);
-      if (km >= 20) {
+      if (km >= UMBRAL_LARGA_DISTANCIA_KM) {
         totalLargaDistancia += monto;
-        comisionAgencia15 += (monto * 15) / 100;
+        comisionAgencia15 += (monto * comisionLargaPct) / 100;
       } else {
         totalCortaDistancia += monto;
-        comisionAgencia20 += (monto * 20) / 100;
+        comisionAgencia20 += (monto * comisionCortaPct) / 100;
       }
 
       if (v.artEmpresaId || v.metodoPago === 'CUENTA_CORRIENTE') {
@@ -5804,10 +5859,10 @@ export const choferController = {
     );
     const totalGastos = round2(totalCombustible + totalOtrosGastos);
 
-    const comisionChoferPct = chofer.esPropietario ? 0 : 30;
+    const comisionChoferPct = chofer.esPropietario ? 0 : comisionChoferNoPropPct;
     const comisionChofer = chofer.esPropietario
       ? round2(totalBruto - comisionRemiseria)
-      : round2((totalBruto * 30) / 100);
+      : round2((totalBruto * comisionChoferNoPropPct) / 100);
 
     const netoAuto = chofer.esPropietario
       ? round2(totalBruto - comisionRemiseria - totalCombustible - totalOtrosGastos)

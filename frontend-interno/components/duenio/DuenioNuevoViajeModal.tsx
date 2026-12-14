@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Loader2, MapPin, Car, User, Phone, Calculator, Send, Building2, CreditCard, AlertTriangle } from 'lucide-react';
+import { X, Loader2, MapPin, Car, User, Phone, Calculator, Send, Building2, CreditCard, AlertTriangle, UserPlus, Check } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { coordinadorDashboardService } from '@/lib/api';
 
@@ -72,8 +72,17 @@ export default function DuenioNuevoViajeModal({
   const [clienteNombre, setClienteNombre] = useState('');
   const [clienteTelefono, setClienteTelefono] = useState('');
   const [clienteId, setClienteId] = useState<string | null>(null);
+  const [clienteCuentaCorriente, setClienteCuentaCorriente] = useState(false);
   const [clienteSug, setClienteSug] = useState<any[]>([]);
   const [clienteFocus, setClienteFocus] = useState<'nombre' | 'telefono' | null>(null);
+  const [mostrarAltaCliente, setMostrarAltaCliente] = useState(false);
+  const [altaNombre, setAltaNombre] = useState('');
+  const [altaApellido, setAltaApellido] = useState('');
+  const [altaDni, setAltaDni] = useState('');
+  const [altaTelefono, setAltaTelefono] = useState('');
+  const [altaDireccion, setAltaDireccion] = useState('');
+  const [altaCuentaCorriente, setAltaCuentaCorriente] = useState(false);
+  const [creandoCliente, setCreandoCliente] = useState(false);
   const [metodoPago, setMetodoPago] = useState<'EFECTIVO' | 'TRANSFERENCIA' | 'CUENTA_CORRIENTE'>('EFECTIVO');
   const [origen, setOrigen] = useState('');
   const [destino, setDestino] = useState('');
@@ -151,7 +160,15 @@ export default function DuenioNuevoViajeModal({
     setClienteNombre('');
     setClienteTelefono('');
     setClienteId(null);
+    setClienteCuentaCorriente(false);
     setClienteSug([]);
+    setMostrarAltaCliente(false);
+    setAltaNombre('');
+    setAltaApellido('');
+    setAltaDni('');
+    setAltaTelefono('');
+    setAltaDireccion('');
+    setAltaCuentaCorriente(false);
     setMetodoPago('EFECTIVO');
     setOrigen('');
     setDestino('');
@@ -258,6 +275,7 @@ export default function DuenioNuevoViajeModal({
         remiseriaId: activeRemiseriaId,
         origenDetallado: origenCoords ? `${origenCoords.lat},${origenCoords.lon}` : undefined,
         destinoDetallado: destinoCoords ? `${destinoCoords.lat},${destinoCoords.lon}` : undefined,
+        distanciaKm: distanciaKm ?? undefined,
       });
 
       if (res.success) {
@@ -294,6 +312,72 @@ export default function DuenioNuevoViajeModal({
       toast.error('Error de conexión al crear el viaje');
     } finally {
       setEnviando(false);
+    }
+  };
+
+  const abrirAltaClienteRapida = () => {
+    const partes = clienteNombre.trim().split(/\s+/).filter(Boolean);
+    setAltaNombre(partes[0] || '');
+    setAltaApellido(partes.slice(1).join(' ') || '');
+    setAltaTelefono(soloNumeros(clienteTelefono).slice(0, 15));
+    setAltaDni('');
+    setAltaDireccion(origen.trim());
+    setAltaCuentaCorriente(false);
+    setMostrarAltaCliente(true);
+    setClienteFocus(null);
+  };
+
+  const handleCrearClienteRapido = async () => {
+    const nom = altaNombre.trim();
+    const ape = altaApellido.trim();
+    const dniLimpio = soloNumeros(altaDni);
+    const telLimpio = soloNumeros(altaTelefono);
+
+    if (nom.length < 2 || ape.length < 2) {
+      toast.error('Ingresá nombre y apellido del cliente (mínimo 2 letras cada uno)');
+      return;
+    }
+    if (!/^\d{7,8}$/.test(dniLimpio)) {
+      toast.error('El DNI debe tener 7 u 8 dígitos');
+      return;
+    }
+    if (!/^\d{8,15}$/.test(telLimpio)) {
+      toast.error('El teléfono debe tener al menos 8 dígitos');
+      return;
+    }
+
+    setCreandoCliente(true);
+    try {
+      const res = await coordinadorDashboardService.createCliente({
+        nombre: nom,
+        apellido: ape,
+        dni: dniLimpio,
+        telefono: telLimpio,
+        direccion: altaDireccion.trim() || 'Sin especificar',
+        cuentaCorrienteHabilitada: altaCuentaCorriente,
+        remiseriaId: activeRemiseriaId,
+      });
+      if (res.success && res.data) {
+        const nuevo = res.data;
+        setClienteId(nuevo.id);
+        setClienteNombre(`${nuevo.nombre} ${nuevo.apellido}`.trim());
+        setClienteTelefono(soloNumeros(nuevo.telefono || telLimpio).slice(0, 15));
+        const ctaHabilitada = Boolean(nuevo.cuentaCorrienteHabilitada);
+        setClienteCuentaCorriente(ctaHabilitada);
+        if (ctaHabilitada) {
+          setMetodoPago('CUENTA_CORRIENTE');
+        } else if (metodoPago === 'CUENTA_CORRIENTE') {
+          setMetodoPago('EFECTIVO');
+        }
+        setMostrarAltaCliente(false);
+        toast.success('Cliente dado de alta. Ya podés asignar el viaje.');
+      } else {
+        toast.error(res.message || 'No se pudo dar de alta al cliente');
+      }
+    } catch {
+      toast.error('Error de conexión al dar de alta al cliente');
+    } finally {
+      setCreandoCliente(false);
     }
   };
 
@@ -357,9 +441,14 @@ export default function DuenioNuevoViajeModal({
               setClienteNombre(nombre || cl.razonSocial || '');
               setClienteTelefono(soloNumeros(cl.telefono || '').slice(0, 15));
               setClienteId(cl.id);
-              if (cl.cuentaCorrienteHabilitada) {
+              const tieneCta = Boolean(cl.cuentaCorrienteHabilitada);
+              setClienteCuentaCorriente(tieneCta);
+              if (tieneCta) {
                 setMetodoPago('CUENTA_CORRIENTE');
+              } else if (metodoPago === 'CUENTA_CORRIENTE') {
+                setMetodoPago('EFECTIVO');
               }
+              setMostrarAltaCliente(false);
               setClienteSug([]);
               setClienteFocus(null);
             }}
@@ -437,6 +526,8 @@ export default function DuenioNuevoViajeModal({
                   onChange={(e) => {
                     setClienteNombre(e.target.value);
                     setClienteId(null);
+                    setClienteCuentaCorriente(false);
+                    if (metodoPago === 'CUENTA_CORRIENTE') setMetodoPago('EFECTIVO');
                   }}
                   maxLength={80}
                   placeholder="Nombre y apellido"
@@ -460,6 +551,8 @@ export default function DuenioNuevoViajeModal({
                   onChange={(e) => {
                     setClienteTelefono(soloNumeros(e.target.value).slice(0, 15));
                     setClienteId(null);
+                    setClienteCuentaCorriente(false);
+                    if (metodoPago === 'CUENTA_CORRIENTE') setMetodoPago('EFECTIVO');
                     setBloqueoWarning(null);
                   }}
                   placeholder="Opcional (ej. 2346551234)"
@@ -469,6 +562,108 @@ export default function DuenioNuevoViajeModal({
               </div>
             </div>
           </div>
+
+          {/* Estado de cliente registrado / Alta rápida si no está en la lista */}
+          {clienteId ? (
+            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+              <span className="font-semibold flex items-center gap-1.5">
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                Cliente registrado seleccionado
+                {clienteCuentaCorriente ? ' · Cuenta Corriente habilitada' : ''}
+              </span>
+            </div>
+          ) : clienteNombre.trim().length >= 2 && !mostrarAltaCliente ? (
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs">
+              <span className="text-amber-900">
+                ¿<strong>{clienteNombre.trim()}</strong> no está en la lista de clientes?
+              </span>
+              <button
+                type="button"
+                onClick={abrirAltaClienteRapida}
+                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px]"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                Dar de alta cliente
+              </button>
+            </div>
+          ) : null}
+
+          {mostrarAltaCliente && (
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <UserPlus className="w-4 h-4 text-primary-600" />
+                  Alta rápida de cliente
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMostrarAltaCliente(false)}
+                  className="text-xs text-slate-500 hover:text-slate-700"
+                >
+                  Cancelar
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  value={altaNombre}
+                  onChange={(e) => setAltaNombre(e.target.value)}
+                  placeholder="Nombre *"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white"
+                />
+                <input
+                  type="text"
+                  value={altaApellido}
+                  onChange={(e) => setAltaApellido(e.target.value)}
+                  placeholder="Apellido *"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white"
+                />
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  value={altaDni}
+                  onChange={(e) => setAltaDni(soloNumeros(e.target.value).slice(0, 8))}
+                  placeholder="DNI * (7 u 8 dígitos)"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white"
+                />
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  value={altaTelefono}
+                  onChange={(e) => setAltaTelefono(soloNumeros(e.target.value).slice(0, 15))}
+                  placeholder="Teléfono * (mín. 8 dígitos)"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white"
+                />
+              </div>
+              <input
+                type="text"
+                value={altaDireccion}
+                onChange={(e) => setAltaDireccion(e.target.value)}
+                placeholder="Dirección (opcional)"
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white"
+              />
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={altaCuentaCorriente}
+                    onChange={(e) => setAltaCuentaCorriente(e.target.checked)}
+                    className="rounded border-slate-300 text-primary-600"
+                  />
+                  Habilitar Cuenta Corriente
+                </label>
+                <button
+                  type="button"
+                  disabled={creandoCliente}
+                  onClick={handleCrearClienteRapido}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold disabled:opacity-50"
+                >
+                  {creandoCliente ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                  {creandoCliente ? 'Guardando...' : 'Guardar Cliente'}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Origen */}
           <div>
@@ -666,9 +861,18 @@ export default function DuenioNuevoViajeModal({
                 >
                   <option value="EFECTIVO">Efectivo</option>
                   <option value="TRANSFERENCIA">Transferencia</option>
-                  <option value="CUENTA_CORRIENTE">Cuenta Corriente</option>
+                  {clienteId && clienteCuentaCorriente && (
+                    <option value="CUENTA_CORRIENTE">Cuenta Corriente</option>
+                  )}
                 </select>
               </div>
+              {(!clienteId || !clienteCuentaCorriente) && (
+                <p className="text-[11px] text-slate-500 mt-1">
+                  {!clienteId
+                    ? 'Para usar Cuenta Corriente, seleccioná o dá de alta un cliente.'
+                    : 'Este cliente no tiene Cuenta Corriente habilitada.'}
+                </p>
+              )}
             </div>
           </div>
 

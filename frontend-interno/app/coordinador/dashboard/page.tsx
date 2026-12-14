@@ -1591,6 +1591,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
         choferId: tripData.choferId || undefined,
         origenDetallado: coordsOrigenFinal ? `${coordsOrigenFinal.lat},${coordsOrigenFinal.lon}` : undefined,
         destinoDetallado: coordsDestinoFinal ? `${coordsDestinoFinal.lat},${coordsDestinoFinal.lon}` : undefined,
+        distanciaKm: distanciaEstimada ?? undefined,
         observaciones: tripData.observaciones
       };
 

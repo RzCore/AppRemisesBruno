@@ -1333,7 +1333,9 @@ export const coordinatorDashboardController = {
         conMascota,
         conSillaRuedas,
         cantidadPasajeros: rawCantidadPasajeros,
-        forzarBloqueo
+        forzarBloqueo,
+        distanciaKm: rawDistanciaKm,
+        distanciaKmConPasajero: rawDistanciaKmConPasajero
       } = req.body;
 
       if (!coordinadorId) {
@@ -1402,6 +1404,25 @@ export const coordinatorDashboardController = {
         });
         if (cl?.cuentaCorrienteHabilitada) {
           metodoPagoFinal = 'CUENTA_CORRIENTE';
+        }
+      }
+
+      if (metodoPagoFinal === 'CUENTA_CORRIENTE' && !artEmpresaId) {
+        if (!clienteId) {
+          return res.status(400).json({
+            success: false,
+            message: 'Para usar Cuenta Corriente debés seleccionar o dar de alta un cliente registrado con cuenta corriente habilitada.'
+          });
+        }
+        const clCta = await prisma.cliente.findUnique({
+          where: { id: clienteId },
+          select: { id: true, cuentaCorrienteHabilitada: true }
+        });
+        if (!clCta || !clCta.cuentaCorrienteHabilitada) {
+          return res.status(400).json({
+            success: false,
+            message: 'El cliente seleccionado no tiene habilitada la Cuenta Corriente.'
+          });
         }
       }
 
@@ -1484,6 +1505,29 @@ export const coordinatorDashboardController = {
             destinoDetallado,
           });
 
+      const distanciaBody = Number(rawDistanciaKmConPasajero ?? rawDistanciaKm);
+      let distanciaKmConPasajeroFinal =
+        Number.isFinite(distanciaBody) && distanciaBody > 0 ? Math.round(distanciaBody * 100) / 100 : 0;
+
+      if (distanciaKmConPasajeroFinal <= 0 && origenDetallado && destinoDetallado) {
+        const parseCoords = (raw: string) => {
+          const parts = String(raw).split(',').map((s) => Number(s.trim()));
+          return parts.length >= 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])
+            ? { lat: parts[0], lon: parts[1] }
+            : null;
+        };
+        const coordsO = parseCoords(origenDetallado);
+        const coordsD = parseCoords(destinoDetallado);
+        if (coordsO && coordsD) {
+          try {
+            const rutaKm = await calcularDistanciaRutaKm(coordsO.lat, coordsO.lon, coordsD.lat, coordsD.lon);
+            if (Number.isFinite(rutaKm) && rutaKm > 0) {
+              distanciaKmConPasajeroFinal = Math.round(rutaKm * 100) / 100;
+            }
+          } catch {}
+        }
+      }
+
       const viaje = await prisma.viaje.create({
         data: {
           origen,
@@ -1504,6 +1548,7 @@ export const coordinatorDashboardController = {
           metodoPago: metodoPagoFinal,
           origenDetallado,
           destinoDetallado,
+          distanciaKmConPasajero: distanciaKmConPasajeroFinal,
           observaciones,
           choferId: choferIdLimpio,
           vehiculoId: vehiculoIdFinal,
@@ -1599,15 +1644,19 @@ export const coordinatorDashboardController = {
         dni,
         telefono,
         email,
-        direccion
+        direccion,
+        cuentaCorrienteHabilitada,
+        remiseriaId: rawRemiseriaId
       } = req.body;
 
-      if (!nombre || !apellido || !dni || !telefono || !direccion) {
+      if (!nombre || !apellido || !dni || !telefono) {
         return res.status(400).json({
           success: false,
-          message: 'Campos requeridos faltantes (nombre, apellido, dni, telefono, direccion)'
+          message: 'Campos requeridos faltantes (nombre, apellido, dni, telefono)'
         });
       }
+
+      const direccionFinal = String(direccion || '').trim() || 'Sin especificar';
 
       const cleanDni = String(dni).replace(/\D/g, '');
       const cleanTel = String(telefono).replace(/\D/g, '');
@@ -1681,6 +1730,21 @@ export const coordinatorDashboardController = {
         }
       });
 
+      let remiseriaIdCliente: string | null = rawRemiseriaId ? String(rawRemiseriaId).trim() : null;
+      if (!remiseriaIdCliente) {
+        const coord = await getCoordinadorByUserId(coordinadorId);
+        remiseriaIdCliente = coord?.remiseriaId || null;
+      }
+      if (!remiseriaIdCliente && req.user?.rol === 'DUENIO') {
+        const duenio = await prisma.duenio.findUnique({
+          where: { userId: coordinadorId },
+          include: { remiserias: { select: { remiseriaId: true } } }
+        });
+        remiseriaIdCliente = duenio?.remiserias?.[0]?.remiseriaId || null;
+      }
+
+      const puedeHabilitarCtaCte = req.user?.rol === 'DUENIO' || req.user?.rol === 'ADMIN';
+
       // Crear el registro de Cliente
       const cliente = await prisma.cliente.create({
         data: {
@@ -1689,10 +1753,14 @@ export const coordinatorDashboardController = {
           dni: cleanDni,
           telefono: cleanTel,
           email: finalEmail,
-          direccion,
+          direccion: direccionFinal,
           fechaNacimiento: new Date('1990-01-01'), // Fecha por defecto
           activo: true,
-          userId: user.id
+          userId: user.id,
+          ...(remiseriaIdCliente ? { remiseriaId: remiseriaIdCliente } : {}),
+          ...(puedeHabilitarCtaCte && cuentaCorrienteHabilitada !== undefined
+            ? { cuentaCorrienteHabilitada: Boolean(cuentaCorrienteHabilitada) }
+            : {})
         }
       });
 
@@ -2088,7 +2156,9 @@ export const coordinatorDashboardController = {
         conMascota,
         conSillaRuedas,
         cantidadPasajeros: rawCantidadPasajeros,
-        forzarBloqueo
+        forzarBloqueo,
+        distanciaKm: rawDistanciaKm,
+        distanciaKmConPasajero: rawDistanciaKmConPasajero
       } = req.body;
 
       if (!coordinadorId) {
@@ -2228,7 +2298,9 @@ export const coordinatorDashboardController = {
         conMascota,
         conSillaRuedas,
         cantidadPasajeros: rawCantidadPasajeros,
-        forzarBloqueo
+        forzarBloqueo,
+        distanciaKm: rawDistanciaKm,
+        distanciaKmConPasajero: rawDistanciaKmConPasajero
       } = req.body;
 
       if (!coordinadorId) {
@@ -3080,7 +3152,9 @@ export const coordinatorDashboardController = {
         conMascota,
         conSillaRuedas,
         cantidadPasajeros: rawCantidadPasajeros,
-        forzarBloqueo
+        forzarBloqueo,
+        distanciaKm: rawDistanciaKm,
+        distanciaKmConPasajero: rawDistanciaKmConPasajero
       } = req.body;
 
       const rawTelefono = telefono ?? req.body.clienteTelefono;
