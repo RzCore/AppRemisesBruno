@@ -5,7 +5,8 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDuenioData, DUENIO_CACHE_KEYS } from '@/contexts/DuenioDataContext';
-import { artEmpresaService, remiseriaService, choferService, coordinadorDashboardService } from '@/lib/api';
+import { io, Socket } from 'socket.io-client';
+import { artEmpresaService, remiseriaService, choferService, coordinadorDashboardService, getSocketUrl } from '@/lib/api';
 
 const ArtConfigModals = dynamic(() => import('@/components/duenio/ArtConfigModals'), { ssr: false });
 const ArtIncidentModals = dynamic(() => import('@/components/duenio/ArtIncidentModals'), { ssr: false });
@@ -724,6 +725,7 @@ export default function ArtPage() {
       if (cProg?.data?.success && cProg.data.data) setViajesArtPendientes(cProg.data.data);
       if (cRem?.data?.success && cRem.data.data?.[0]) {
         setRemiseriaNombre(cRem.data.data[0].nombreFantasia || 'Remises Bruno');
+        if (cRem.data.data[0].id) setRemiseriaIdSocket(cRem.data.data[0].id);
       }
       if (cChof?.data?.success && cChof.data.data) {
         setChoferesList(cChof.data.data.filter((c: any) => c.estado === 'ACTIVO'));
@@ -771,6 +773,7 @@ export default function ArtPage() {
       if (remRes.success && remRes.data && remRes.data.length > 0) {
         const miRem = remRes.data[0];
         setRemiseriaNombre(miRem.nombreFantasia || 'Remises Bruno');
+        if (miRem.id) setRemiseriaIdSocket(miRem.id);
       }
       if (choferRes.success && choferRes.data) {
         setChoferesList(choferRes.data.filter((c: any) => c.estado === 'ACTIVO'));
@@ -783,6 +786,8 @@ export default function ArtPage() {
     }
   }, [getCached, fetchResource]);
 
+  const [remiseriaIdSocket, setRemiseriaIdSocket] = useState<string>('');
+
   // Proteger ruta
   useEffect(() => {
     if (!user || user.rol !== 'DUENIO') {
@@ -792,6 +797,48 @@ export default function ArtPage() {
     inicializarFechasMes();
     cargarDatos(false);
   }, [user, router, cargarDatos]);
+
+  // Sincronizar en tiempo real cuando un chofer inicia, completa o cancela un viaje ART
+  useEffect(() => {
+    const remId = remiseriaIdSocket || (user as any)?.remiseriaId || (user as any)?.duenio?.remiseriaId;
+    if (!user || user.rol !== 'DUENIO' || !remId) return;
+
+    const socket: Socket = io(getSocketUrl(), {
+      transports: ['websocket', 'polling'],
+      withCredentials: true,
+    });
+
+    socket.on('connect', () => {
+      socket.emit('join_room', { remiseriaId: remId });
+    });
+
+    const refrescarPorEvento = (data: any) => {
+      const viajeId = data?.viajeId || data?.viaje?.id;
+      const nuevoEstado = data?.estado || data?.viaje?.estado;
+      if (viajeId && (nuevoEstado === 'COMPLETADO' || nuevoEstado === 'CANCELADO')) {
+        setViajesArtPendientes((prev) => prev.filter((v) => v.id !== viajeId));
+      } else if (viajeId && nuevoEstado) {
+        setViajesArtPendientes((prev) =>
+          prev.map((v) => (v.id === viajeId ? { ...v, estado: nuevoEstado } : v))
+        );
+      }
+      invalidate([DUENIO_CACHE_KEYS.ART_VIAJES_PROGRAMADOS, 'art:facturacion:']);
+    };
+
+    socket.on('viaje_estado_actualizado', refrescarPorEvento);
+    socket.on('oferta_directa_aceptada', () => {
+      invalidate([DUENIO_CACHE_KEYS.ART_VIAJES_PROGRAMADOS]);
+      cargarDatos(true);
+    });
+    socket.on('oferta_directa_rechazada', () => {
+      invalidate([DUENIO_CACHE_KEYS.ART_VIAJES_PROGRAMADOS]);
+      cargarDatos(true);
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [user, remiseriaIdSocket, invalidate, cargarDatos]);
 
   // Cargar datos de Facturación
   const cargarFacturacion = useCallback(async (force = false) => {
@@ -3840,6 +3887,15 @@ export default function ArtPage() {
           handleSincronizarPortalAhora={handleSincronizarPortalAhora}
           viajeDetalleModal={viajeDetalleModal}
           setViajeDetalleModal={setViajeDetalleModal}
+          onViajeKmActualizado={(viajeActualizado: any) => {
+            setViajesArtPendientes((prev) =>
+              prev.map((v) => (v.id === viajeActualizado.id ? { ...v, ...viajeActualizado } : v))
+            );
+            invalidate([DUENIO_CACHE_KEYS.ART_VIAJES_PROGRAMADOS, 'art:facturacion:']);
+            if (activeTab === 'facturacion') {
+              cargarFacturacion(true);
+            }
+          }}
         />
       )}
     </div>

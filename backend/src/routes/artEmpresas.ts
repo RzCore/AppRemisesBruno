@@ -46,8 +46,9 @@ router.patch('/viajes/:viajeId/coordinacion-paciente', artEmpresaController.actu
 // 5. Período actual de facturación de la ART (semanal, quincenal, mensual)
 router.get('/:id/periodo-actual', artEmpresaController.getPeriodoActualArt);
 
-// 6. Peajes abonados por el chofer
+// 6. Peajes y kilometraje de un viaje ART
 router.patch('/viajes/:viajeId/peajes', artEmpresaController.actualizarPeajesViajeArt);
+router.patch('/viajes/:viajeId/kilometraje', requireRoles('DUENIO', 'ADMIN'), artEmpresaController.actualizarKilometrajeViajeArt);
 
 // 7. Cierres de facturación y control riguroso de cobranzas
 router.get('/cierres/listar', artEmpresaController.getCierresFacturacion);

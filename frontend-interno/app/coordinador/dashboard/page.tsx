@@ -1006,6 +1006,12 @@ ${v.origen || ''} → ${v.destino || ''}`,
         setAlertaNuevoViajeBanner((prev: any) =>
           prev && (!data.viajeId || prev.id === data.viajeId) ? null : prev
         );
+        if (data.viajeId) {
+          setViajesSinAsignar((prev) => prev.filter((v) => v.id !== data.viajeId));
+        }
+      }
+      if (data?.viajeId && (data?.estado === 'COMPLETADO' || data?.estado === 'CANCELADO')) {
+        setViajesEnCurso((prev) => prev.filter((v) => v.id !== data.viajeId));
       }
       notificarCambioEstadoViaje(data);
       fetchData();

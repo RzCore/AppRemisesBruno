@@ -1575,6 +1575,88 @@ export const artEmpresaController = {
     }
   },
 
+  // 6b. Actualizar kilometraje de un viaje ART (antes o después de asignar) y recalcular importes
+  async actualizarKilometrajeViajeArt(req: AuthenticatedRequest, res: Response) {
+    try {
+      const remiseriaId = await resolveRemiseriaId(req);
+      if (!remiseriaId) {
+        return res.status(400).json({ success: false, message: 'Remisería no encontrada' });
+      }
+
+      const { viajeId } = req.params;
+      const rawKm = Number(req.body?.kilometraje);
+      const recalcularImportes = req.body?.recalcularImportes !== false;
+
+      if (!Number.isFinite(rawKm) || rawKm < 0) {
+        return res.status(400).json({ success: false, message: 'Ingresá un kilometraje válido (0 o mayor)' });
+      }
+
+      const kmFinal = Math.round(rawKm * 100) / 100;
+
+      const viaje = await prisma.viaje.findFirst({
+        where: { id: viajeId, remiseriaId, artEmpresaId: { not: null } },
+        include: { artEmpresa: { omit: { portalExternoPasswordEnc: true } } },
+      });
+
+      if (!viaje) {
+        return res.status(404).json({ success: false, message: 'Viaje ART no encontrado' });
+      }
+
+      const updateData: any = {
+        distanciaKmConPasajero: kmFinal,
+      };
+
+      const art = viaje.artEmpresa;
+      if (recalcularImportes && art && kmFinal > 0) {
+        const obs = String(viaje.observaciones || '');
+        const esLocal = obs.includes('[LOCAL');
+        const multiplicadorTramo = obs.includes('2 TRAMOS') ? 2 : 1;
+
+        const nuevoPrecioArt = esLocal
+          ? Number(art.precioTramo || 0) * multiplicadorTramo
+          : Number(art.valorKm || 0) > 0
+            ? Math.round(kmFinal * Number(art.valorKm))
+            : Number(viaje.precioArt || 0);
+
+        const baseChofer =
+          art.pagaChoferTipo === 'PERSONALIZADO'
+            ? esLocal
+              ? Number(art.choferPrecioTramo || nuevoPrecioArt) * multiplicadorTramo
+              : Number(art.choferValorKm || 0) > 0
+                ? Math.round(kmFinal * Number(art.choferValorKm))
+                : Number(viaje.precio || 0)
+            : nuevoPrecioArt;
+
+        if (nuevoPrecioArt > 0) {
+          updateData.precioArt = nuevoPrecioArt;
+        }
+        if (baseChofer > 0) {
+          updateData.precio = baseChofer + (Number(viaje.costoEspera) || 0);
+        }
+      }
+
+      const viajeActualizado = await prisma.viaje.update({
+        where: { id: viaje.id },
+        data: updateData,
+        include: {
+          artEmpresa: { omit: { portalExternoPasswordEnc: true } },
+          chofer: { omit: { fotoUrl: true }, include: { vehiculo: true } },
+          vehiculo: true,
+          cliente: { omit: { fotoUrl: true } },
+        },
+      });
+
+      return res.json({
+        success: true,
+        data: viajeActualizado,
+        message: `Kilometraje actualizado a ${kmFinal} km`,
+      });
+    } catch (error) {
+      console.error('Error al actualizar kilometraje de viaje ART:', error);
+      return res.status(500).json({ success: false, message: 'Error al actualizar kilometraje' });
+    }
+  },
+
   // 7. Listar Cierres de Facturación de ART
   async getCierresFacturacion(req: AuthenticatedRequest, res: Response) {
     try {

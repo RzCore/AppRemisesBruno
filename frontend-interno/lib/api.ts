@@ -2850,6 +2850,21 @@ export const artEmpresaService = {
     }
   },
 
+  actualizarKilometraje: async (
+    viajeId: string,
+    data: { kilometraje: number; recalcularImportes?: boolean }
+  ): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.patch(`/art-empresas/viajes/${viajeId}/kilometraje`, data);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.response?.data?.error || 'Error al actualizar kilometraje',
+      };
+    }
+  },
+
   // 7. Cierres de facturación y control riguroso de cobranzas
   getCierresFacturacion: async (params?: { artEmpresaId?: string; estado?: string }): Promise<ApiResponse<any[]>> => {
     try {

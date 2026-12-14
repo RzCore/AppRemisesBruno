@@ -1,8 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+import { artEmpresaService } from '@/lib/api';
 import { getArtColorClasses } from '@/lib/artColorUtils';
-import { DollarSign, FileText, Car, User, RefreshCw, Phone, MapPin, X } from 'lucide-react';
+import { DollarSign, FileText, Car, User, RefreshCw, Phone, MapPin, X, Edit } from 'lucide-react';
 
 export default function ArtPortalDetailModals(props: Record<string, any>) {
   const {
@@ -17,7 +19,55 @@ export default function ArtPortalDetailModals(props: Record<string, any>) {
     handleSincronizarPortalAhora,
     viajeDetalleModal,
     setViajeDetalleModal,
+    onViajeKmActualizado,
   } = props;
+
+  const [editandoKm, setEditandoKm] = useState(false);
+  const [kmInput, setKmInput] = useState('');
+  const [recalcularAlGuardarKm, setRecalcularAlGuardarKm] = useState(true);
+  const [guardandoKm, setGuardandoKm] = useState(false);
+
+  useEffect(() => {
+    setEditandoKm(false);
+    setKmInput(
+      viajeDetalleModal?.distanciaKmConPasajero !== undefined &&
+        viajeDetalleModal?.distanciaKmConPasajero !== null
+        ? String(viajeDetalleModal.distanciaKmConPasajero)
+        : ''
+    );
+    setRecalcularAlGuardarKm(true);
+  }, [viajeDetalleModal?.id, viajeDetalleModal?.distanciaKmConPasajero]);
+
+  const handleGuardarKm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!viajeDetalleModal?.id || guardandoKm) return;
+    const kmNum = parseFloat(String(kmInput).replace(',', '.'));
+    if (!Number.isFinite(kmNum) || kmNum < 0) {
+      toast.error('Ingresá un kilometraje válido (0 o mayor)');
+      return;
+    }
+    setGuardandoKm(true);
+    try {
+      const res = await artEmpresaService.actualizarKilometraje(viajeDetalleModal.id, {
+        kilometraje: kmNum,
+        recalcularImportes: recalcularAlGuardarKm,
+      });
+      if (res.success && res.data) {
+        toast.success(res.message || 'Kilometraje actualizado');
+        setViajeDetalleModal(res.data);
+        setEditandoKm(false);
+        if (onViajeKmActualizado) {
+          onViajeKmActualizado(res.data);
+        }
+      } else {
+        toast.error(res.message || 'No se pudo actualizar el kilometraje');
+      }
+    } catch {
+      toast.error('Error al guardar el kilometraje');
+    } finally {
+      setGuardandoKm(false);
+    }
+  };
 
   return (
     <>
@@ -321,11 +371,66 @@ export default function ArtPortalDetailModals(props: Record<string, any>) {
                     </span>
                   </div>
                   <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Modalidad / Km</span>
-                    <span className="font-bold text-slate-900 mt-0.5 block">
-                      {esLocal ? 'Local (Fijo)' : desdeBase ? 'Por Km (Base)' : 'Por Km'}
-                      {km > 0 ? ` • ${km} km` : ''}
-                    </span>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase block">Modalidad / Km</span>
+                      {!editandoKm && (
+                        <button
+                          type="button"
+                          onClick={() => setEditandoKm(true)}
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-primary-600 hover:text-primary-800 hover:underline cursor-pointer"
+                          title="Editar kilometraje (zonas rurales, tierra, sin GNC)"
+                        >
+                          <Edit className="w-3 h-3" /> Editar Km
+                        </button>
+                      )}
+                    </div>
+                    {editandoKm ? (
+                      <form onSubmit={handleGuardarKm} className="mt-1.5 space-y-1.5">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            step="0.1"
+                            min="0"
+                            value={kmInput}
+                            onChange={(e) => setKmInput(e.target.value)}
+                            placeholder="Ej: 18.5"
+                            className="w-24 px-2 py-1 text-xs font-bold border border-slate-300 rounded-lg bg-white text-slate-900 focus:ring-2 focus:ring-primary-500 focus:outline-none"
+                            autoFocus
+                          />
+                          <span className="text-xs font-semibold text-slate-500">km</span>
+                        </div>
+                        <label className="flex items-center gap-1.5 text-[10px] text-slate-600 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={recalcularAlGuardarKm}
+                            onChange={(e) => setRecalcularAlGuardarKm(e.target.checked)}
+                            className="rounded border-slate-300"
+                          />
+                          <span>Recalcular importes según tarifa</span>
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="submit"
+                            disabled={guardandoKm}
+                            className="px-2.5 py-1 rounded-lg bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white text-[11px] font-bold"
+                          >
+                            {guardandoKm ? 'Guardando...' : 'Guardar'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditandoKm(false)}
+                            className="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-semibold"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <span className="font-bold text-slate-900 mt-0.5 block">
+                        {esLocal ? 'Local (Fijo)' : desdeBase ? 'Por Km (Base)' : 'Por Km'}
+                        {km > 0 ? ` • ${km} km` : ''}
+                      </span>
+                    )}
                   </div>
                 </div>
 
