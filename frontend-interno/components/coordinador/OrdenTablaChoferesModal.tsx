@@ -19,7 +19,13 @@ interface ChoferTabla {
  * Pensado para el arranque (cuando todos se conectan a la vez, en cualquier orden).
  * Después la tabla sigue con sus reglas: quien termina un viaje o se conecta entra al final.
  */
-export default function OrdenTablaChoferesModal({ className }: { className?: string }) {
+export default function OrdenTablaChoferesModal({
+  className,
+  compact = false,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
   const [abierto, setAbierto] = useState(false);
   const [libres, setLibres] = useState<ChoferTabla[]>([]);
   const [ocupados, setOcupados] = useState<ChoferTabla[]>([]);
@@ -70,13 +76,17 @@ export default function OrdenTablaChoferesModal({ className }: { className?: str
       <button
         type="button"
         onClick={abrir}
+        title="Ordenar tabla de choferes"
+        aria-label="Ordenar tabla de choferes"
         className={
           className ||
-          'w-full bg-orange-600 text-white px-4 py-2.5 rounded-xl flex items-center space-x-3 hover:bg-orange-700 transition-colors shadow-sm font-medium text-sm'
+          (compact
+            ? 'w-11 h-11 bg-orange-600 text-white rounded-xl flex items-center justify-center hover:bg-orange-700 transition-colors shadow-sm'
+            : 'w-full bg-orange-600 text-white px-4 py-2.5 rounded-xl flex items-center space-x-3 hover:bg-orange-700 transition-colors shadow-sm font-medium text-sm')
         }
       >
-        <ListOrdered className="h-4 w-4" />
-        <span>Ordenar tabla de choferes</span>
+        <ListOrdered className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
+        {!compact && <span>Ordenar tabla de choferes</span>}
       </button>
 
       {abierto && (

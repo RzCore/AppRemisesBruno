@@ -147,7 +147,6 @@ export default function CoordinadorDashboard() {
   const filtroFechaRef = useRef('');
   const filtroMovilRef = useRef('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [choferesConectados, setChoferesConectados] = useState<any[]>([]);
   const [todosLosChoferes, setTodosLosChoferes] = useState<any[]>([]);
   const [choferViajesModal, setChoferViajesModal] = useState<any | null>(null);
@@ -2786,17 +2785,6 @@ ${v.origen || ''} → ${v.destino || ''}`,
                 <span className="md:hidden">Mapa</span>
               </Link>
 
-              {/* Toggle Sidebar en Desktop */}
-              <button
-                type="button"
-                onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                title={isSidebarOpen ? "Ocultar panel lateral" : "Mostrar panel de acciones"}
-                className="hidden lg:flex items-center space-x-1.5 px-3 py-1.5 sm:py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 text-xs sm:text-sm font-medium transition-colors"
-              >
-                <PanelRight className="h-4 w-4 text-gray-500" />
-                <span>{isSidebarOpen ? 'Ocultar Lateral' : 'Panel Rápido'}</span>
-              </button>
-
               {/* Botón de Ayuda */}
               <HelpGuideButton role="COORDINADOR" variant="header-light" />
 
@@ -4657,141 +4645,127 @@ ${v.origen || ''} → ${v.destino || ''}`,
           </div>
         </div>
 
-        {/* Panel lateral derecho - Botones de acción */}
-        {isSidebarOpen && (
-          <div className="w-full lg:w-64 xl:w-72 2xl:w-80 bg-white shadow-md border-t lg:border-t-0 lg:border-l shrink-0">
-            <div className="p-4 sm:p-5">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-md font-bold text-gray-900">Acciones Rápidas</h3>
-                <button
-                  type="button"
-                  onClick={() => setIsSidebarOpen(false)}
-                  className="hidden lg:flex text-gray-400 hover:text-gray-600 p-1 rounded hover:bg-gray-100 transition-colors"
-                  title="Ocultar panel lateral"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+        {/* Panel lateral derecho siempre minimizado con iconos visibles */}
+        <aside
+          aria-label="Acciones Rápidas"
+          className="w-full lg:w-16 bg-white shadow-md border-t lg:border-t-0 lg:border-l border-gray-200 shrink-0"
+        >
+          <div className="p-2.5 flex flex-row lg:flex-col items-center justify-center lg:justify-start gap-2.5 flex-wrap">
+            {/* Control rápido de Estado de Atención de la Central */}
+            <button
+              type="button"
+              onClick={() => setIsEstadoCentralModalOpen(true)}
+              title={agenciaAbierta ? 'Central Abierta (clic para pausar)' : 'Central en Pausa (clic para reabrir)'}
+              aria-label={agenciaAbierta ? 'Central Abierta' : 'Central en Pausa'}
+              className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all shadow-sm border cursor-pointer ${
+                agenciaAbierta
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300'
+                  : 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700 animate-pulse'
+              }`}
+            >
+              <Power className="h-5 w-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openStepModal('viaje')}
+              title="Nuevo Viaje (F2)"
+              aria-label="Nuevo Viaje (F2)"
+              className="w-11 h-11 bg-green-600 text-white rounded-xl flex items-center justify-center hover:bg-green-700 transition-colors shadow-md"
+            >
+              <Plus className="h-5 w-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('historial')}
+              title="Historial y Auditoría"
+              aria-label="Historial y Auditoría"
+              className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors shadow-sm ${
+                activeTab === 'historial'
+                  ? 'bg-emerald-700 text-white ring-2 ring-emerald-400'
+                  : 'bg-emerald-600 text-white hover:bg-emerald-700'
+              }`}
+            >
+              <CheckCircle2 className="h-5 w-5" />
+            </button>
+
+            {viajesSinAsignarNormales.length > 0 ? (
+              <button
+                type="button"
+                onClick={abrirModalLoteOptimo}
+                title={`Despacho Óptimo (${viajesSinAsignarNormales.length})`}
+                aria-label={`Despacho Óptimo (${viajesSinAsignarNormales.length})`}
+                className="relative w-11 h-11 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white rounded-xl flex items-center justify-center transition-all shadow"
+              >
+                <Zap className="h-5 w-5 fill-current animate-pulse" />
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-slate-900 text-white text-[10px] font-extrabold flex items-center justify-center">
+                  {viajesSinAsignarNormales.length}
+                </span>
+              </button>
+            ) : (
+              <div
+                className="w-11 h-11 bg-amber-50 text-amber-600 border border-amber-200 rounded-xl flex items-center justify-center"
+                title="Despacho Inteligente Activo"
+                aria-label="Despacho Inteligente Activo"
+              >
+                <Zap className="h-5 w-5" />
               </div>
-              
-              <div className="space-y-3">
-                {/* Control rápido de Estado de Atención de la Central */}
-                <button
-                  type="button"
-                  onClick={() => setIsEstadoCentralModalOpen(true)}
-                  className={`w-full px-4 py-2.5 rounded-xl flex items-center justify-between transition-all shadow-sm font-bold text-xs border cursor-pointer ${
-                    agenciaAbierta
-                      ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-300'
-                      : 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700'
-                  }`}
-                >
-                  <span className="flex items-center space-x-2">
-                    <Power className="h-4 w-4" />
-                    <span>{agenciaAbierta ? 'Central Abierta' : 'Central en Pausa'}</span>
-                  </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/10 font-extrabold">
-                    {agenciaAbierta ? 'Pausar / Clima' : 'Reabrir'}
-                  </span>
-                </button>
+            )}
 
-                <button 
-                  type="button"
-                  onClick={() => openStepModal('viaje')}
-                  className="w-full bg-green-600 text-white px-4 py-3 rounded-xl flex items-center space-x-3 hover:bg-green-700 transition-colors shadow-md font-bold text-sm"
-                >
-                  <Plus className="h-5 w-5" />
-                  <span>Nuevo Viaje (F2)</span>
-                </button>
+            <button
+              type="button"
+              onClick={() => openStepModal('reserva')}
+              title="Nueva Reserva"
+              aria-label="Nueva Reserva"
+              className="w-11 h-11 bg-blue-600 text-white rounded-xl flex items-center justify-center hover:bg-blue-700 transition-colors shadow-sm"
+            >
+              <Calendar className="h-5 w-5" />
+            </button>
 
-                <button 
-                  type="button"
-                  onClick={() => setActiveTab('historial')}
-                  className={`w-full px-4 py-2.5 rounded-xl flex items-center space-x-3 transition-colors shadow-sm font-medium text-sm ${
-                    activeTab === 'historial'
-                      ? 'bg-emerald-700 text-white font-bold ring-2 ring-emerald-400'
-                      : 'bg-emerald-600 text-white hover:bg-emerald-700'
-                  }`}
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>Historial y Auditoría</span>
-                </button>
+            <Link
+              href="/coordinador/choferes"
+              title="Gestionar Choferes"
+              aria-label="Gestionar Choferes"
+              className="w-11 h-11 bg-purple-600 text-white rounded-xl flex items-center justify-center hover:bg-purple-700 transition-colors shadow-sm"
+            >
+              <Users className="h-5 w-5" />
+            </Link>
 
-                {viajesSinAsignarNormales.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={abrirModalLoteOptimo}
-                    className="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white px-4 py-2.5 rounded-xl flex items-center justify-between transition-all shadow font-bold text-sm"
-                  >
-                    <span className="flex items-center space-x-2.5">
-                      <Zap className="h-4 w-4 fill-current animate-pulse" />
-                      <span>Despacho Óptimo ({viajesSinAsignarNormales.length})</span>
-                    </span>
-                    <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full">Auto</span>
-                  </button>
-                ) : (
-                  <div
-                    className="w-full bg-amber-50 text-amber-800 border border-amber-200 px-4 py-2.5 rounded-xl flex items-center justify-between text-xs font-semibold"
-                    title="Se ejecuta automáticamente cada vez que ingresan viajes pendientes de asignación"
-                  >
-                    <span className="flex items-center space-x-2">
-                      <Zap className="h-4 w-4 text-amber-500" />
-                      <span>Despacho Inteligente</span>
-                    </span>
-                    <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">
-                      Activo
-                    </span>
-                  </div>
-                )}
+            <OrdenTablaChoferesModal compact />
 
-                <button 
-                  type="button"
-                  onClick={() => openStepModal('reserva')}
-                  className="w-full bg-blue-600 text-white px-4 py-2.5 rounded-xl flex items-center space-x-3 hover:bg-blue-700 transition-colors shadow-sm font-medium text-sm"
-                >
-                  <Calendar className="h-4 w-4" />
-                  <span>Nueva Reserva</span>
-                </button>
+            <AccesoClienteModal compact />
 
-                <Link 
-                  href="/coordinador/choferes"
-                  className="w-full bg-purple-600 text-white px-4 py-2.5 rounded-xl flex items-center space-x-3 hover:bg-purple-700 transition-colors shadow-sm font-medium text-sm"
-                >
-                  <Users className="h-4 w-4" />
-                  <span>Gestionar Choferes</span>
-                </Link>
+            <CargosPasajerosModal compact />
 
-                <OrdenTablaChoferesModal />
+            <Link
+              href="/coordinador/cierre"
+              title="Cierre de Caja Chofer"
+              aria-label="Cierre de Caja Chofer"
+              className="w-11 h-11 bg-emerald-600 text-white rounded-xl flex items-center justify-center hover:bg-emerald-700 transition-colors shadow-sm"
+            >
+              <DollarSign className="h-5 w-5" />
+            </Link>
 
-                <AccesoClienteModal />
+            <Link
+              href="/coordinador/mapa"
+              title="Ver Mapa en Vivo"
+              aria-label="Ver Mapa en Vivo"
+              className="w-11 h-11 bg-indigo-600 text-white rounded-xl flex items-center justify-center hover:bg-indigo-700 transition-colors shadow-sm"
+            >
+              <MapPin className="h-5 w-5" />
+            </Link>
 
-                <CargosPasajerosModal />
-
-                <Link 
-                  href="/coordinador/cierre"
-                  className="w-full bg-emerald-600 text-white px-4 py-2.5 rounded-xl flex items-center space-x-3 hover:bg-emerald-700 transition-colors shadow-sm font-medium text-sm"
-                >
-                  <DollarSign className="h-4 w-4" />
-                  <span>Cierre de Caja Chofer</span>
-                </Link>
-
-                <Link 
-                  href="/coordinador/mapa"
-                  className="w-full bg-indigo-600 text-white px-4 py-2.5 rounded-xl flex items-center space-x-3 hover:bg-indigo-700 transition-colors shadow-sm font-medium text-sm"
-                >
-                  <MapPin className="h-4 w-4" />
-                  <span>Ver Mapa en Vivo</span>
-                </Link>
-
-                <Link 
-                  href="/coordinador/reportes"
-                  className="w-full bg-gray-800 text-white px-4 py-2.5 rounded-xl flex items-center space-x-3 hover:bg-gray-900 transition-colors shadow-sm font-medium text-sm"
-                >
-                  <TrendingUp className="h-4 w-4" />
-                  <span>Reportes y Métricas</span>
-                </Link>
-              </div>
-            </div>
+            <Link
+              href="/coordinador/reportes"
+              title="Reportes y Métricas"
+              aria-label="Reportes y Métricas"
+              className="w-11 h-11 bg-gray-800 text-white rounded-xl flex items-center justify-center hover:bg-gray-900 transition-colors shadow-sm"
+            >
+              <TrendingUp className="h-5 w-5" />
+            </Link>
           </div>
-        )}
+        </aside>
       </div>
 
       {/* Modal Paso a Paso - Nuevo Viaje / Nueva Reserva */}

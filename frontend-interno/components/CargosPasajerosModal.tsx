@@ -36,7 +36,15 @@ const telefono = (c: Cargo) => c.cliente?.telefono || c.clienteTelefono || '';
 const motivo = (m: string) => (m === 'PASAJERO_AUSENTE' ? 'Pasajero ausente' : 'Canceló con el móvil cerca');
 
 // puedeAnular: solo el dueño de la remisería anula cargos (el coordinador no ve el botón y el backend lo rechaza)
-export default function CargosPasajerosModal({ className, puedeAnular = false }: { className?: string; puedeAnular?: boolean }) {
+export default function CargosPasajerosModal({
+  className,
+  puedeAnular = false,
+  compact = false,
+}: {
+  className?: string;
+  puedeAnular?: boolean;
+  compact?: boolean;
+}) {
   const [abierto, setAbierto] = useState(false);
   const [pestana, setPestana] = useState<'PENDIENTE' | 'COBRADA'>('PENDIENTE');
   const [busqueda, setBusqueda] = useState('');
@@ -97,13 +105,17 @@ export default function CargosPasajerosModal({ className, puedeAnular = false }:
       <button
         type="button"
         onClick={() => setAbierto(true)}
+        title="Cargos pendientes de pasajeros"
+        aria-label="Cargos pendientes de pasajeros"
         className={
           className ||
-          'w-full bg-amber-600 text-white px-4 py-2.5 rounded-xl flex items-center space-x-3 hover:bg-amber-700 transition-colors shadow-sm font-medium text-sm'
+          (compact
+            ? 'w-11 h-11 bg-amber-600 text-white rounded-xl flex items-center justify-center hover:bg-amber-700 transition-colors shadow-sm'
+            : 'w-full bg-amber-600 text-white px-4 py-2.5 rounded-xl flex items-center space-x-3 hover:bg-amber-700 transition-colors shadow-sm font-medium text-sm')
         }
       >
-        <Banknote className="h-4 w-4" />
-        <span>Cargos pendientes de pasajeros</span>
+        <Banknote className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
+        {!compact && <span>Cargos pendientes de pasajeros</span>}
       </button>
 
       {abierto && (

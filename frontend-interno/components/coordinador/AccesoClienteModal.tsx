@@ -20,7 +20,13 @@ interface AccesoCliente {
  * Botón + ventana para que la central ayude a un pasajero que no puede entrar a la app:
  * corregir su correo o resetear su PIN (el pasajero elige uno nuevo al entrar).
  */
-export default function AccesoClienteModal({ className }: { className?: string }) {
+export default function AccesoClienteModal({
+  className,
+  compact = false,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
   const [abierto, setAbierto] = useState(false);
   const [dni, setDni] = useState('');
   const [cliente, setCliente] = useState<AccesoCliente | null>(null);
@@ -78,13 +84,17 @@ export default function AccesoClienteModal({ className }: { className?: string }
       <button
         type="button"
         onClick={() => setAbierto(true)}
+        title="Acceso de pasajeros a la app"
+        aria-label="Acceso de pasajeros a la app"
         className={
           className ||
-          'w-full bg-teal-600 text-white px-4 py-2.5 rounded-xl flex items-center space-x-3 hover:bg-teal-700 transition-colors shadow-sm font-medium text-sm'
+          (compact
+            ? 'w-11 h-11 bg-teal-600 text-white rounded-xl flex items-center justify-center hover:bg-teal-700 transition-colors shadow-sm'
+            : 'w-full bg-teal-600 text-white px-4 py-2.5 rounded-xl flex items-center space-x-3 hover:bg-teal-700 transition-colors shadow-sm font-medium text-sm')
         }
       >
-        <KeyRound className="h-4 w-4" />
-        <span>Acceso de pasajeros a la app</span>
+        <KeyRound className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
+        {!compact && <span>Acceso de pasajeros a la app</span>}
       </button>
 
       {abierto && (
