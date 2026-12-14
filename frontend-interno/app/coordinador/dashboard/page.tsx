@@ -15,7 +15,7 @@ import AccesoClienteModal from '@/components/coordinador/AccesoClienteModal';
 import CargosPasajerosModal from '@/components/CargosPasajerosModal';
 import OrdenTablaChoferesModal from '@/components/coordinador/OrdenTablaChoferesModal';
 import ChoferViajesModal from '@/components/coordinador/ChoferViajesModal';
-import EnviarMensajeChoferesModal from '@/components/coordinador/EnviarMensajeChoferesModal';
+import EnviarMensajeChoferesModal, { type RespuestaChoferItem } from '@/components/coordinador/EnviarMensajeChoferesModal';
 import {
   compararPorNumeroChofer,
   estadoOperativoChofer,
@@ -182,6 +182,8 @@ export default function CoordinadorDashboard() {
   const [cotizacionesLargaDistancia, setCotizacionesLargaDistancia] = useState<CotizacionLargaDistancia[]>([]);
   const [isLargaDistanciaModalOpen, setIsLargaDistanciaModalOpen] = useState(false);
   const [isMensajeChoferesOpen, setIsMensajeChoferesOpen] = useState(false);
+  const [respuestasChoferes, setRespuestasChoferes] = useState<RespuestaChoferItem[]>([]);
+  const [respuestasSinLeer, setRespuestasSinLeer] = useState(0);
 
   // 2. Carga Ultrarrápida Express (< 5s - Atajo F2)
   const [isExpressModalOpen, setIsExpressModalOpen] = useState(false);
@@ -1055,6 +1057,25 @@ ${v.origen || ''} → ${v.destino || ''}`,
 
     socket.on('viaje_programado_art_asignado', () => {
       fetchData();
+    });
+
+    socket.on('respuesta_mensaje_chofer', (data: RespuestaChoferItem) => {
+      if (!data?.respuesta) return;
+      setRespuestasChoferes((prev) => [data, ...prev].slice(0, 20));
+      setRespuestasSinLeer((n) => n + 1);
+      const etiqueta = `${data.numeroChofer ? `Móvil #${data.numeroChofer} · ` : ''}${data.choferNombre}`;
+      toast(
+        () => (
+          <div className="flex items-start gap-2.5">
+            <span className="text-lg shrink-0">💬</span>
+            <div className="min-w-0">
+              <p className="font-bold text-xs text-sky-300">{etiqueta}</p>
+              <p className="text-xs text-white break-words">{data.respuesta}</p>
+            </div>
+          </div>
+        ),
+        { duration: 9000, style: { background: '#0f172a', color: '#fff', border: '1px solid #0284c7' } }
+      );
     });
 
     socket.on('solicitud_atencion_humana', (data: { telefono: string; nombre: string; mensaje?: string; expiraEnMinutos?: number }) => {
@@ -2706,13 +2727,21 @@ ${v.origen || ''} → ${v.destino || ''}`,
               {/* Enviar mensaje a uno, varios o todos los choferes */}
               <button
                 type="button"
-                onClick={() => setIsMensajeChoferesOpen(true)}
-                className="bg-sky-600 text-white px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-lg flex items-center space-x-1.5 hover:bg-sky-700 transition-colors text-xs sm:text-sm font-semibold shadow-sm"
+                onClick={() => {
+                  setIsMensajeChoferesOpen(true);
+                  setRespuestasSinLeer(0);
+                }}
+                className="relative bg-sky-600 text-white px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-lg flex items-center space-x-1.5 hover:bg-sky-700 transition-colors text-xs sm:text-sm font-semibold shadow-sm"
                 title="Enviar mensaje a uno, varios o todos los choferes"
               >
                 <MessageSquare className="h-4 w-4" />
                 <span className="hidden md:inline">Mensaje a Choferes</span>
                 <span className="md:hidden">Msj</span>
+                {respuestasSinLeer > 0 && (
+                  <span className="ml-1 px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-amber-400 text-slate-950">
+                    {respuestasSinLeer}
+                  </span>
+                )}
               </button>
 
               {/* Viajes de prueba: solo origen y destino, despacho automático */}
@@ -7092,6 +7121,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
           ...c,
           isOnline: choferesConectados.some((on: any) => on.id === c.id) || Boolean(c.isOnline),
         }))}
+        respuestasRecientes={respuestasChoferes}
       />
     </div>
   );

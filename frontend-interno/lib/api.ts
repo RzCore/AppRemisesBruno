@@ -589,6 +589,21 @@ export const coordinadorService = {
 
 // Servicios de choferes
 export const choferService = {
+  responderMensajeCentral: async (data: {
+    mensajeId?: string;
+    respuesta: string;
+  }): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post('/choferes/mensaje-central/responder', data);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al responder a la central',
+      };
+    }
+  },
+
   getAll: async (): Promise<ApiResponse<Chofer[]>> => {
     try {
       const response = await api.get('/choferes');

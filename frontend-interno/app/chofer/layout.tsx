@@ -13,6 +13,7 @@ import ChoferIncomingTripModal from '@/components/chofer/ChoferIncomingTripModal
 import { ThemeModuleProvider } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { ChoferProvider, useChofer } from '@/contexts/ChoferContext';
+import { choferService } from '@/lib/api';
 import {
   Clock,
   XCircle,
@@ -23,6 +24,8 @@ import {
   FileText,
   ShieldAlert,
   MessageSquare,
+  Send,
+  Loader2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -40,6 +43,31 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
   } = useChofer();
 
   const [refreshing, setRefreshing] = useState(false);
+  const [respuestaTexto, setRespuestaTexto] = useState('');
+  const [enviandoRespuesta, setEnviandoRespuesta] = useState(false);
+
+  const enviarRespuestaCentral = async (textoCustom?: string) => {
+    const texto = (textoCustom ?? respuestaTexto).trim();
+    if (!texto || !mensajeCentral || enviandoRespuesta) return;
+    setEnviandoRespuesta(true);
+    try {
+      const res = await choferService.responderMensajeCentral({
+        mensajeId: mensajeCentral.id,
+        respuesta: texto,
+      });
+      if (res.success) {
+        toast.success('Respuesta enviada a la central');
+        setRespuestaTexto('');
+        cerrarMensajeCentral();
+      } else {
+        toast.error(res.message || 'No se pudo enviar la respuesta');
+      }
+    } catch {
+      toast.error('Error de conexión al responder');
+    } finally {
+      setEnviandoRespuesta(false);
+    }
+  };
 
   const consultarEstado = useCallback(async () => {
     try {
@@ -277,18 +305,67 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
                 </p>
               </div>
             </div>
-            <div className="p-5">
+            <div className="p-5 space-y-4">
               <p className="text-base text-slate-100 leading-relaxed whitespace-pre-line">
                 {mensajeCentral.mensaje}
               </p>
+
+              {/* Respuestas rápidas */}
+              <div className="flex flex-wrap gap-1.5">
+                {['OK, entendido', 'Estoy en viaje', 'Ya me conecto', 'Voy para base'].map((rapida) => (
+                  <button
+                    key={rapida}
+                    type="button"
+                    disabled={enviandoRespuesta}
+                    onClick={() => enviarRespuestaCentral(rapida)}
+                    className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-sky-900/60 border border-slate-700 hover:border-sky-500/50 text-xs font-semibold text-slate-200 transition-colors disabled:opacity-50"
+                  >
+                    {rapida}
+                  </button>
+                ))}
+              </div>
+
+              {/* Respuesta personalizada */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  enviarRespuestaCentral();
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={respuestaTexto}
+                  onChange={(e) => setRespuestaTexto(e.target.value)}
+                  placeholder="Escribí una respuesta..."
+                  className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                />
+                <button
+                  type="submit"
+                  disabled={enviandoRespuesta || !respuestaTexto.trim()}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-bold text-sm flex items-center gap-1.5 shrink-0 transition-colors"
+                >
+                  {enviandoRespuesta ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4" />
+                  )}
+                  <span>Responder</span>
+                </button>
+              </form>
             </div>
             <div className="px-5 pb-5">
               <button
                 type="button"
-                onClick={cerrarMensajeCentral}
-                className="w-full py-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.99] text-white font-bold text-base transition-all"
+                disabled={enviandoRespuesta}
+                onClick={() => {
+                  setRespuestaTexto('');
+                  cerrarMensajeCentral();
+                }}
+                className="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.99] text-slate-200 font-bold text-sm transition-all border border-slate-700"
               >
-                Entendido
+                Entendido (cerrar sin responder)
               </button>
             </div>
           </div>

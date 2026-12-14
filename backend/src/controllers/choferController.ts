@@ -7205,4 +7205,65 @@ export const choferController = {
       return res.status(500).json({ success: false, message: 'Error interno del servidor' });
     }
   },
+
+  /**
+   * Permite al chofer responder a un mensaje enviado por la central.
+   * Emite la respuesta por WebSocket a la sala de la remisería para que el coordinador la vea al instante.
+   */
+  async responderMensajeCentral(req: any, res: any) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ success: false, message: 'No autenticado' });
+      }
+
+      const rawRespuesta = typeof req.body?.respuesta === 'string' ? req.body.respuesta.trim() : '';
+      if (!rawRespuesta) {
+        return res.status(400).json({ success: false, message: 'Escribí una respuesta para enviar' });
+      }
+      if (rawRespuesta.length > 300) {
+        return res.status(400).json({ success: false, message: 'La respuesta no puede superar los 300 caracteres' });
+      }
+
+      const chofer = await prisma.chofer.findFirst({
+        where: { userId },
+        select: {
+          id: true,
+          nombre: true,
+          apellido: true,
+          numeroChofer: true,
+          remiseriaId: true,
+        },
+      });
+
+      if (!chofer || !chofer.remiseriaId) {
+        return res.status(404).json({ success: false, message: 'Chofer o remisería no encontrada' });
+      }
+
+      const payload = {
+        id: `resp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        mensajeId: typeof req.body?.mensajeId === 'string' ? req.body.mensajeId : null,
+        choferId: chofer.id,
+        numeroChofer: chofer.numeroChofer || '',
+        choferNombre: `${chofer.nombre} ${chofer.apellido}`.trim(),
+        respuesta: rawRespuesta,
+        fecha: new Date().toISOString(),
+      };
+
+      const { getIO } = await import('../lib/socket');
+      const io = getIO();
+      if (io) {
+        io.to(chofer.remiseriaId).emit('respuesta_mensaje_chofer', payload);
+      }
+
+      return res.json({
+        success: true,
+        data: payload,
+        message: 'Respuesta enviada a la central',
+      });
+    } catch (error) {
+      console.error('Error enviando respuesta de chofer a la central:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
 }; 

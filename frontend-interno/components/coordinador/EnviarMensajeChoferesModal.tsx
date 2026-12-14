@@ -14,10 +14,20 @@ interface ChoferItem {
   estado?: string;
 }
 
+export interface RespuestaChoferItem {
+  id: string;
+  choferId: string;
+  numeroChofer?: string;
+  choferNombre: string;
+  respuesta: string;
+  fecha: string;
+}
+
 interface EnviarMensajeChoferesModalProps {
   isOpen: boolean;
   onClose: () => void;
   choferes: ChoferItem[];
+  respuestasRecientes?: RespuestaChoferItem[];
 }
 
 const MENSAJES_RAPIDOS = [
@@ -31,6 +41,7 @@ export default function EnviarMensajeChoferesModal({
   isOpen,
   onClose,
   choferes,
+  respuestasRecientes = [],
 }: EnviarMensajeChoferesModalProps) {
   const [modo, setModo] = useState<'todos' | 'seleccion'>('todos');
   const [seleccionados, setSeleccionados] = useState<string[]>([]);
@@ -142,7 +153,48 @@ export default function EnviarMensajeChoferesModal({
           </button>
         </div>
 
-        <form onSubmit={handleEnviar} className="p-5 space-y-4">
+        <form onSubmit={handleEnviar} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+          {respuestasRecientes.length > 0 && (
+            <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 space-y-2">
+              <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                Respuestas recientes de choferes
+              </p>
+              <div className="max-h-28 overflow-y-auto space-y-1.5">
+                {respuestasRecientes.slice(0, 6).map((r) => (
+                  <div
+                    key={r.id}
+                    className="flex items-start justify-between gap-2 bg-white dark:bg-slate-900 rounded-lg px-2.5 py-1.5 border border-emerald-100 dark:border-emerald-900/50"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-bold text-gray-800 dark:text-slate-100 truncate">
+                        {r.numeroChofer ? `#${r.numeroChofer} · ` : ''}
+                        {r.choferNombre}{' '}
+                        <span className="font-normal text-gray-400">
+                          {new Date(r.fecha).toLocaleTimeString('es-AR', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </p>
+                      <p className="text-xs text-gray-700 dark:text-slate-200 break-words">
+                        {r.respuesta}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModo('seleccion');
+                        setSeleccionados([r.choferId]);
+                      }}
+                      className="text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline shrink-0 pt-0.5"
+                    >
+                      Responder
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {/* Selector Todos vs Elegir choferes */}
           <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-gray-100 dark:bg-slate-800">
             <button

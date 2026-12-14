@@ -58,6 +58,9 @@ router.post('/parada-virtual/anotarse', choferController.anotarseParadaVirtual);
 router.post('/parada-virtual/salir', choferController.salirParadaVirtual);
 router.get('/parada-virtual/estado', choferController.getEstadoParadaVirtual);
 
+// Respuesta del chofer a un mensaje enviado desde la central
+router.post('/mensaje-central/responder', choferController.responderMensajeCentral);
+
 // Rutas de Gastos y Finanzas del Chofer
 router.get('/gastos', choferController.getMisGastos);
 router.post('/gastos', choferController.crearGasto);
