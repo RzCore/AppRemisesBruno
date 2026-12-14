@@ -1738,14 +1738,56 @@ export const coordinadorDashboardService = {
   },
 
   geocode: async (q: string): Promise<ApiResponse<any>> => {
+    const queryString = (q || '').trim();
+    if (queryString.length < 3) return { success: true, data: [] };
     try {
-      const response = await api.get('/coordinator-dashboard/geocode', { params: { q } });
-      return handleApiResponse<any>(response);
-    } catch (error: any) {
-      return {
-        success: false,
-        message: error.response?.data?.message || 'Error al buscar direcciones',
-      };
+      const response = await api.get('/coordinator-dashboard/geocode', {
+        params: { q: queryString },
+        timeout: 6000,
+      });
+      const res = handleApiResponse<any[]>(response);
+      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+        return res;
+      }
+    } catch {
+      // Si el backend no responde o demora, se usa Photon directo desde el navegador
+    }
+
+    try {
+      const hasCity = /chivilcoy|buenos aires|bragado|suipacha|alberti|25 de mayo|veinticinco de mayo|caba|capital federal|palermo|la plata|lujan|luján|mercedes/i.test(
+        queryString
+      );
+      const searchQ = hasCity ? queryString : `${queryString}, Chivilcoy`;
+      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(
+        searchQ
+      )}&lat=-34.8968&lon=-60.0190&limit=5`;
+      const r = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!r.ok) return { success: true, data: [] };
+      const json = await r.json();
+      if (!Array.isArray(json?.features)) return { success: true, data: [] };
+      const data = json.features
+        .filter((f: any) => {
+          const c = (f?.properties?.countrycode || f?.properties?.country || '').toLowerCase();
+          return !c || c === 'ar' || c.includes('argentina');
+        })
+        .map((f: any) => {
+          const p = f.properties || {};
+          const coords = f.geometry?.coordinates || [];
+          const road = p.street || p.name || '';
+          const house_number = p.housenumber || '';
+          const city = p.city || p.town || p.locality || p.county || p.state || '';
+          const state = p.state || 'Buenos Aires';
+          return {
+            lat: coords[1] !== undefined ? String(coords[1]) : '',
+            lon: coords[0] !== undefined ? String(coords[0]) : '',
+            display_name: [road, house_number, city, state].filter(Boolean).join(', '),
+            address: { road, house_number, city, state },
+          };
+        })
+        .filter((item: any) => item.lat && item.lon && item.display_name);
+      return { success: true, data };
+    } catch {
+      return { success: false, message: 'Error al buscar direcciones' };
     }
   },
 

@@ -338,6 +338,11 @@ export default function CoordinadorDashboard() {
     setClientFrequentPlaces([]);
     setFrequentAddresses({ origenes: [], destinos: [] });
     setPasajeroAutorizado('');
+    setIsOrigenSelected(false);
+    setIsDestinoSelected(false);
+    setOrigenSuggestions([]);
+    setDestinoSuggestions([]);
+    setFocusedAddressField(null);
     setIsModalOpen(true);
     coordinadorDashboardService.getClientesCuentaCorriente().then((res) => {
       if (res.success && Array.isArray(res.data)) {
@@ -1288,14 +1293,15 @@ ${v.origen || ''} → ${v.destino || ''}`,
 
   // Efecto para buscar autocompletado de origen
   useEffect(() => {
-    if (isOrigenSelected || !tripData.origen || tripData.origen.length < 3) {
+    if (isOrigenSelected || !tripData.origen || tripData.origen.trim().length < 3) {
       setOrigenSuggestions([]);
       return;
     }
+    let cancelado = false;
     const delayDebounceFn = setTimeout(async () => {
       try {
-        const res = await coordinadorDashboardService.geocode(tripData.origen);
-        if (res.success && res.data) {
+        const res = await coordinadorDashboardService.geocode(tripData.origen.trim());
+        if (!cancelado && res.success && Array.isArray(res.data)) {
           setOrigenSuggestions(res.data);
         }
       } catch (err) {
@@ -1303,19 +1309,23 @@ ${v.origen || ''} → ${v.destino || ''}`,
       }
     }, 300);
 
-    return () => clearTimeout(delayDebounceFn);
+    return () => {
+      cancelado = true;
+      clearTimeout(delayDebounceFn);
+    };
   }, [tripData.origen, isOrigenSelected]);
 
   // Efecto para buscar autocompletado de destino
   useEffect(() => {
-    if (isDestinoSelected || !tripData.destino || tripData.destino.length < 3) {
+    if (isDestinoSelected || !tripData.destino || tripData.destino.trim().length < 3) {
       setDestinoSuggestions([]);
       return;
     }
+    let cancelado = false;
     const delayDebounceFn = setTimeout(async () => {
       try {
-        const res = await coordinadorDashboardService.geocode(tripData.destino);
-        if (res.success && res.data) {
+        const res = await coordinadorDashboardService.geocode(tripData.destino.trim());
+        if (!cancelado && res.success && Array.isArray(res.data)) {
           setDestinoSuggestions(res.data);
         }
       } catch (err) {
@@ -1323,7 +1333,10 @@ ${v.origen || ''} → ${v.destino || ''}`,
       }
     }, 300);
 
-    return () => clearTimeout(delayDebounceFn);
+    return () => {
+      cancelado = true;
+      clearTimeout(delayDebounceFn);
+    };
   }, [tripData.destino, isDestinoSelected]);
 
   // Efecto para buscar autocompletado de dirección particular del cliente
@@ -4907,7 +4920,9 @@ ${v.origen || ''} → ${v.destino || ''}`,
                           setOrigenCoords(null);
                           setDestinoCoords(null);
                           setIsOrigenSelected(false);
+                          setIsDestinoSelected(false);
                           setOrigenSuggestions([]);
+                          setDestinoSuggestions([]);
                           setModalStep(3);
                         }}
                         className="w-full py-3 px-3 rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors shadow-sm"
@@ -5131,7 +5146,9 @@ ${v.origen || ''} → ${v.destino || ''}`,
                         }
                         onChange={(e) => {
                           setTripData({ ...tripData, origen: e.target.value });
+                          setOrigenCoords(null);
                           setIsOrigenSelected(false);
+                          setFocusedAddressField('nv-origen');
                           setHighlightedSuggestionIdx(-1);
                         }}
                         className="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm"
@@ -5279,7 +5296,9 @@ ${v.origen || ''} → ${v.destino || ''}`,
                         }
                         onChange={(e) => {
                           setTripData({ ...tripData, destino: e.target.value });
+                          setDestinoCoords(null);
                           setIsDestinoSelected(false);
+                          setFocusedAddressField('nv-destino');
                           setHighlightedSuggestionIdx(-1);
                         }}
                         className="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm"
@@ -5787,7 +5806,9 @@ ${v.origen || ''} → ${v.destino || ''}`,
                     }
                     onChange={(e) => {
                       setExpressData({ ...expressData, origen: e.target.value });
+                      setExpressOrigenCoords(null);
                       setIsExpressOrigenSelected(false);
+                      setFocusedAddressField('ex-origen');
                       setHighlightedSuggestionIdx(-1);
                     }}
                     placeholder="Ej: Av. San Martín 450"
@@ -5945,7 +5966,9 @@ ${v.origen || ''} → ${v.destino || ''}`,
                     }
                     onChange={(e) => {
                       setExpressData({ ...expressData, destino: e.target.value });
+                      setExpressDestinoCoords(null);
                       setIsExpressDestinoSelected(false);
+                      setFocusedAddressField('ex-destino');
                       setHighlightedSuggestionIdx(-1);
                     }}
                     placeholder="Ej: Hospital Municipal / Terminal"

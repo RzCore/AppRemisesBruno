@@ -2125,10 +2125,10 @@ export const coordinatorDashboardController = {
     }
   },
 
-  // Geocodificación de direcciones usando OpenStreetMap Nominatim (con caché en memoria y deduplicación para hora pico)
+  // Geocodificación de direcciones (direcciones confirmadas + lugares conocidos + OSM + Google)
   async geocode(req: Request, res: Response) {
     try {
-      const { q } = req.query;
+      const q = String(req.query.q || '').trim();
       if (!q) {
         return res.status(400).json({
           success: false,
@@ -2136,7 +2136,16 @@ export const coordinatorDashboardController = {
         });
       }
 
-      const data = await searchNominatimCached(q as string, 5);
+      const [{ buscarDireccionesConfirmadas }, principal] = await Promise.all([
+        import('../services/direccionesConfirmadasService'),
+        searchNominatimCached(q, 5),
+      ]);
+      const confirmadas = await buscarDireccionesConfirmadas(q, 2).catch(() => []);
+      const vistas = new Set(confirmadas.map((c: any) => normalizarTextoBusqueda(c.display_name)));
+      const data = [
+        ...confirmadas,
+        ...(principal || []).filter((r: any) => !vistas.has(normalizarTextoBusqueda(r?.display_name || ''))),
+      ].slice(0, 5);
 
       res.json({
         success: true,
