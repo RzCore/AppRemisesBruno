@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 import SugerenciaTexto from '@/components/SugerenciaDireccion';
 import ListaRecientes, { useDireccionesRecientes, type DireccionReciente } from '@/components/DireccionesRecientes';
-import { obtenerPosicionPrecisa, direccionDesdeCoords, textoDireccion } from '@/lib/ubicacion';
+import { obtenerPosicionPrecisa, direccionDesdeCoords, textoDireccion, tieneAlturaDireccion } from '@/lib/ubicacion';
 import type { DireccionFrecuente } from '@/types';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -377,6 +377,14 @@ export default function NuevaReserva() {
       }
       return false;
     }
+    if (!tieneAlturaDireccion(formData.origen)) {
+      if (!silencioso) toast.error('El origen debe incluir la altura (calle y número)');
+      return false;
+    }
+    if (!tieneAlturaDireccion(formData.destino)) {
+      if (!silencioso) toast.error('El destino debe incluir la altura (calle y número)');
+      return false;
+    }
 
     setIsCalculandoCotizacion(true);
     try {
@@ -463,6 +471,7 @@ export default function NuevaReserva() {
 
   useEffect(() => {
     if (!isOrigenSelected || !origenCoords || !isDestinoSelected || !destinoCoords) return;
+    if (!tieneAlturaDireccion(formData.origen) || !tieneAlturaDireccion(formData.destino)) return;
 
     const timer = setTimeout(() => {
       calcularCotizacionReserva(true);
@@ -627,7 +636,15 @@ export default function NuevaReserva() {
   // ---- Validación por paso ----
   const validarRecorrido = (): boolean => {
     if (!formData.origen.trim()) return void toast.error('Ingresá desde dónde salís'), false;
+    if (!tieneAlturaDireccion(formData.origen)) {
+      toast.error('El origen debe incluir la altura (calle y número)');
+      return false;
+    }
     if (!formData.destino.trim()) return void toast.error('Ingresá a dónde vas'), false;
+    if (!tieneAlturaDireccion(formData.destino)) {
+      toast.error('El destino debe incluir la altura (calle y número)');
+      return false;
+    }
     if (cotizacionReserva?.cotizacionEstado === 'CANCELADA') {
       toast.error('La cotización fue cancelada. Cambiá el recorrido o volvé a cotizar.');
       return false;
@@ -1001,6 +1018,11 @@ export default function NuevaReserva() {
                   <MapPin className="h-4 w-4" />
                   <span>{origenCoords ? 'Ajustar en el mapa' : 'Marcar en el mapa'}</span>
                 </button>
+                {formData.origen.trim().length >= 3 && !tieneAlturaDireccion(formData.origen) && origenSuggestions.length === 0 && (
+                  <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                    Falta la altura del origen (calle y número).
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1055,6 +1077,11 @@ export default function NuevaReserva() {
                   <MapPin className="h-4 w-4" />
                   <span>{destinoCoords ? 'Ajustar en el mapa' : 'Marcar en el mapa'}</span>
                 </button>
+                {formData.destino.trim().length >= 3 && !tieneAlturaDireccion(formData.destino) && destinoSuggestions.length === 0 && (
+                  <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                    Falta la altura del destino (calle y número).
+                  </p>
+                )}
               </div>
 
               {direccionesFrecuentes.length > 0 && (

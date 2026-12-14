@@ -11,6 +11,7 @@ import { TELEFONOS_FIJOS, WHATSAPP_REMISERIA } from '@/lib/constants/telefonos';
 import { toast } from 'react-hot-toast';
 import { ArrowRight, ArrowLeft, Sparkles, Mail, RotateCcw, MessageCircle, Phone, Eye, EyeOff, CheckCircle2, Fingerprint, ScanFace } from 'lucide-react';
 import { esDispositivoApple } from '@/lib/biometria';
+import { tieneAlturaDireccion } from '@/lib/ubicacion';
 import DniBarcodeScanner from '@/components/DniBarcodeScanner';
 import type { DniEscaneado } from '@/lib/dniBarcodeParser';
 
@@ -472,6 +473,10 @@ export default function ClienteLoginPage() {
   const validarDatosRegistro = (): boolean => {
     if (!codigoDni) return void toast.error('Primero escaneá el código de barras que trae tu DNI'), false;
     if (telefono.length < 8) return void toast.error('Ingresá tu celular con código de área (ej: 2346551234)'), false;
+    if (direccion.trim() && !tieneAlturaDireccion(direccion)) {
+      toast.error('Si ingresás tu domicilio, debe incluir la altura (calle y número)');
+      return false;
+    }
     return true;
   };
 

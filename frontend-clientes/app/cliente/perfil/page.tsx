@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import ThemeToggle from '@/components/ThemeToggle';
 import { clienteService, clienteAuthService, coordinadorDashboardService } from '@/lib/api';
+import { tieneAlturaDireccion } from '@/lib/ubicacion';
 import { DireccionFrecuente } from '@/types';
 import {
   User,
@@ -340,6 +341,10 @@ export default function ClientePerfilPage() {
     }
     if (cleanTelefono.length < 8) {
       toast.error('Ingresá un teléfono válido (al menos 8 dígitos numéricos)');
+      return;
+    }
+    if (!tieneAlturaDireccion(cleanDireccion)) {
+      toast.error('La dirección debe incluir la altura (calle y número)');
       return;
     }
 
@@ -683,6 +688,10 @@ export default function ClientePerfilPage() {
     e.preventDefault();
     if (!direccionForm.trim()) {
       toast.error('La dirección es obligatoria');
+      return;
+    }
+    if (!tieneAlturaDireccion(direccionForm)) {
+      toast.error('La dirección debe incluir la altura (calle y número)');
       return;
     }
     if (!aliasForm.trim()) {

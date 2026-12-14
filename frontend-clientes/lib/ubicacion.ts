@@ -176,3 +176,12 @@ export function leerUltimaUbicacion(): UbicacionGuardada | null {
 export function textoDireccion(d: DireccionGps): string {
   return `${d.calle}${d.altura ? ` ${d.altura}` : ''}, ${d.ciudad}`;
 }
+
+/**
+ * Verifica si una dirección incluye una altura (número de puerta) luego del nombre de la calle.
+ * Ej: "Av. Soárez 150, Chivilcoy" o "25 de Mayo 450" -> true; "25 de Mayo, Chivilcoy" -> false.
+ */
+export function tieneAlturaDireccion(direccion: string): boolean {
+  const tramo = String(direccion || '').split(',')[0]?.trim() || '';
+  return /[a-záéíóúñ°º.]\s+\d{1,5}\b/i.test(tramo);
+}
