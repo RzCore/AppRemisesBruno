@@ -1541,19 +1541,28 @@ export default function ClienteApp() {
     };
   };
 
+  const origenTieneUbicacion = () =>
+    tieneAlturaDireccion(
+      origen,
+      !origenGps || origenGps.altura || origenEditadoManualRef.current ? origenCoords : null
+    );
+
+  const paradaTieneUbicacion = (p: { direccion?: string; lat?: number | null; lon?: number | null }) =>
+    tieneAlturaDireccion(p.direccion || '', p.lat != null && p.lon != null ? { lat: p.lat, lon: p.lon } : null);
+
   const validarAlturasParaViaje = (paradasList = paradas): boolean => {
-    if (!tieneAlturaDireccion(origen)) {
+    if (!origenTieneUbicacion()) {
       toast.error('Falta la altura del origen. Agregá el número de puerta para continuar.');
       if (origenGps && !origenGps.altura) setEditandoAltura(true);
       else setEditandoOrigen(true);
       return false;
     }
-    if (!tieneAlturaDireccion(destino)) {
+    if (!tieneAlturaDireccion(destino, destinoCoords)) {
       toast.error('Falta la altura del destino. Indicá calle y número.');
       return false;
     }
     const paradaSinAltura = paradasList.find(
-      (p) => p.direccion && p.direccion.trim().length > 0 && !tieneAlturaDireccion(p.direccion)
+      (p) => p.direccion && p.direccion.trim().length > 0 && !paradaTieneUbicacion(p)
     );
     if (paradaSinAltura) {
       toast.error('Falta la altura en una de las paradas intermedias. Indicá calle y número.');
@@ -1564,8 +1573,8 @@ export default function ClienteApp() {
 
   const recalcularConParadas = async (paradasList: any[]) => {
     if (!origen || !destino) return;
-    if (!tieneAlturaDireccion(origen) || !tieneAlturaDireccion(destino)) return;
-    if (paradasList.some((p) => p.direccion && p.direccion.trim().length > 0 && !tieneAlturaDireccion(p.direccion))) {
+    if (!origenTieneUbicacion() || !tieneAlturaDireccion(destino, destinoCoords)) return;
+    if (paradasList.some((p) => p.direccion && p.direccion.trim().length > 0 && !paradaTieneUbicacion(p))) {
       return;
     }
     setIsCalculando(true);
@@ -1891,8 +1900,8 @@ export default function ClienteApp() {
   useEffect(() => {
     if (estadoViaje !== 'IDLE' || !estadoAgencia.abierta) return;
     if (!isOrigenSelected || !origenCoords || !isDestinoSelected || !destinoCoords) return;
-    if (!tieneAlturaDireccion(origen) || !tieneAlturaDireccion(destino)) return;
-    if (paradas.some((p) => p.direccion.trim().length > 0 && !tieneAlturaDireccion(p.direccion))) return;
+    if (!origenTieneUbicacion() || !tieneAlturaDireccion(destino, destinoCoords)) return;
+    if (paradas.some((p) => p.direccion.trim().length > 0 && !paradaTieneUbicacion(p))) return;
     if (tipoServicio !== 'VIAJE' && !detalleEncargo.trim()) return;
 
     const timer = setTimeout(() => {
@@ -2143,7 +2152,7 @@ export default function ClienteApp() {
   // Agregar parada en curso
   const handleAgregarParadaEnCurso = async () => {
     if (!nuevaParadaDireccion.trim() || !activeViaje) return;
-    if (!tieneAlturaDireccion(nuevaParadaDireccion)) {
+    if (!tieneAlturaDireccion(nuevaParadaDireccion, nuevaParadaCoords)) {
       toast.error('Ingresá la altura de la parada (calle y número).');
       return;
     }
@@ -2407,7 +2416,7 @@ export default function ClienteApp() {
                 </div>
 
                 {/* Aviso si el origen quedó sin altura sin usar GPS */}
-                {!detectandoGps && !origenGps && origen.trim().length >= 3 && !tieneAlturaDireccion(origen) && (
+                {!detectandoGps && !origenGps && origen.trim().length >= 3 && !tieneAlturaDireccion(origen, origenCoords) && (
                   <div className="flex items-center justify-between gap-2 px-1">
                     <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
                       Falta la altura del origen (calle y número).
@@ -2743,7 +2752,7 @@ export default function ClienteApp() {
                     </button>
                   </div>
                 )}
-                {destino.trim().length >= 3 && !tieneAlturaDireccion(destino) && destinoSuggestions.length === 0 && (
+                {destino.trim().length >= 3 && !tieneAlturaDireccion(destino, destinoCoords) && destinoSuggestions.length === 0 && (
                   <p className="pl-7 pt-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
                     Falta la altura del destino (calle y número).
                   </p>
@@ -4733,7 +4742,7 @@ export default function ClienteApp() {
                   <span>Dirección validada en Maps</span>
                 </div>
               )}
-              {nuevaParadaDireccion.trim().length >= 3 && !tieneAlturaDireccion(nuevaParadaDireccion) && nuevaParadaSuggestions.length === 0 && (
+              {nuevaParadaDireccion.trim().length >= 3 && !tieneAlturaDireccion(nuevaParadaDireccion, nuevaParadaCoords) && nuevaParadaSuggestions.length === 0 && (
                 <p className="mt-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
                   Falta la altura (calle y número).
                 </p>

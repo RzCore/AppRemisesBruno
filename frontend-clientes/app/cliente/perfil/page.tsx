@@ -690,7 +690,16 @@ export default function ClientePerfilPage() {
       toast.error('La dirección es obligatoria');
       return;
     }
-    if (!tieneAlturaDireccion(direccionForm)) {
+    const coordsElegidas =
+      coordsDireccionModal && coordsDireccionModal.texto === direccionForm
+        ? { latitud: coordsDireccionModal.lat, longitud: coordsDireccionModal.lon }
+        : null;
+    if (
+      !tieneAlturaDireccion(
+        direccionForm,
+        coordsElegidas ? { lat: coordsElegidas.latitud, lon: coordsElegidas.longitud } : null
+      )
+    ) {
       toast.error('La dirección debe incluir la altura (calle y número)');
       return;
     }
@@ -702,10 +711,6 @@ export default function ClientePerfilPage() {
     setGuardandoDireccion(true);
     try {
       let updatedList: DireccionFrecuente[] = [];
-      const coordsElegidas =
-        coordsDireccionModal && coordsDireccionModal.texto === direccionForm
-          ? { latitud: coordsDireccionModal.lat, longitud: coordsDireccionModal.lon }
-          : null;
 
       if (direccionEditando) {
         // Editar existente: si cambió la dirección, las coordenadas viejas ya no sirven
