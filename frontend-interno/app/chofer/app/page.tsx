@@ -905,7 +905,7 @@ export default function ChoferApp() {
     setObservacionesPeajeChofer(viajeActual.observacionesPeaje || '');
     setMostrarPeajesManual(false);
     setDestinoTransferenciaSeleccionado(null);
-    if (viajeActual.metodoPago === 'CUENTA_CORRIENTE') {
+    if (viajeActual.artEmpresaId || viajeActual.metodoPago === 'CUENTA_CORRIENTE') {
       setMetodoPagoSeleccionado('CUENTA_CORRIENTE');
     } else {
       setMetodoPagoSeleccionado(viajeActual.metodoPago === 'TRANSFERENCIA' ? 'TRANSFERENCIA' : 'EFECTIVO');
@@ -916,7 +916,10 @@ export default function ChoferApp() {
   const confirmarFinalizarViaje = async () => {
     if (!viajeActual || actionLoading) return;
 
-    if (metodoPagoSeleccionado === 'TRANSFERENCIA' && !destinoTransferenciaSeleccionado) {
+    const esViajeArt = Boolean(viajeActual.artEmpresaId);
+    const metodoPagoFinal = esViajeArt ? 'CUENTA_CORRIENTE' : metodoPagoSeleccionado;
+
+    if (!esViajeArt && metodoPagoFinal === 'TRANSFERENCIA' && !destinoTransferenciaSeleccionado) {
       toast.error('Debés seleccionar si la transferencia fue a la Cuenta de la Agencia o a tu Cuenta Propia.');
       return;
     }
@@ -945,9 +948,9 @@ export default function ChoferApp() {
       const res = await choferService.actualizarEstadoViaje(viajeActual.id, 'COMPLETADO', {
         distanciaKmConPasajero: distCon,
         distanciaKmSinPasajero: distSin,
-        metodoPago: metodoPagoSeleccionado,
+        metodoPago: metodoPagoFinal,
         destinoTransferencia:
-          metodoPagoSeleccionado === 'TRANSFERENCIA' && destinoTransferenciaSeleccionado
+          !esViajeArt && metodoPagoFinal === 'TRANSFERENCIA' && destinoTransferenciaSeleccionado
             ? destinoTransferenciaSeleccionado
             : undefined,
         precioFinal: montoFinalACobrar !== null ? montoFinalACobrar : undefined,
@@ -981,7 +984,11 @@ export default function ChoferApp() {
         toast.success(
           siguienteEnc
             ? '🔗 ¡Viaje completado! Se activó tu próximo viaje en cola.'
-            : `¡Viaje completado! Cobro en ${metodoPagoSeleccionado === 'EFECTIVO' ? 'Efectivo 💵' : 'Transferencia 💳'}`
+            : esViajeArt
+            ? '¡Viaje ART completado! Se imputa a la cuenta de la ART 🏢'
+            : metodoPagoFinal === 'CUENTA_CORRIENTE'
+            ? '¡Viaje completado! Imputado a Cuenta Corriente 🏛️'
+            : `¡Viaje completado! Cobro en ${metodoPagoFinal === 'EFECTIVO' ? 'Efectivo 💵' : 'Transferencia 💳'}`
         );
         // Abrir calificación del pasajero
         setViajeParaCalificar(viajeFin);
@@ -2999,7 +3006,20 @@ export default function ChoferApp() {
               </div>
             </div>
 
-            {/* Opciones de Método de Pago */}
+            {/* Opciones de Método de Pago (en viajes ART no se cobra al pasajero ni se elige método) */}
+            {viajeActual.artEmpresaId ? (
+              <div className="p-3.5 rounded-2xl border border-amber-500/40 bg-amber-50 dark:bg-amber-950/30 flex items-center gap-3">
+                <span className="text-xl shrink-0">🏢</span>
+                <div>
+                  <p className="font-bold text-sm text-amber-900 dark:text-amber-200">
+                    Traslado ART — No cobrar al pasajero
+                  </p>
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                    Se liquida directamente con {viajeActual.artEmpresa?.nombre || 'la ART'}.
+                  </p>
+                </div>
+              </div>
+            ) : (
             <div className="space-y-2">
               <label className="text-xs font-bold text-gray-700 dark:text-slate-300 block">
                 Método de Pago:
@@ -3114,6 +3134,7 @@ export default function ChoferApp() {
                 </div>
               )}
             </div>
+            )}
 
             {/* Registro inteligente de Peajes: solo visible en viajes de larga distancia o con peajes */}
             {debeMostrarPeajes && (

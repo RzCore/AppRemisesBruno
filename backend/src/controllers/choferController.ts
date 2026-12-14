@@ -3175,16 +3175,21 @@ export const choferController = {
       if (distSin !== undefined && !isNaN(distSin)) {
         updateData.distanciaKmSinPasajero = distSin;
       }
-      if (metodoPago && ['EFECTIVO', 'TRANSFERENCIA', 'CUENTA_CORRIENTE'].includes(metodoPago)) {
-        updateData.metodoPago = metodoPago;
-      }
-      const metodoPagoEfectivo = updateData.metodoPago || viaje.metodoPago;
-      if (metodoPagoEfectivo === 'TRANSFERENCIA') {
-        if (destinoTransferencia && ['CUENTA_PROPIA', 'CUENTA_AGENCIA'].includes(destinoTransferencia)) {
-          updateData.destinoTransferencia = destinoTransferencia;
-        }
-      } else if (metodoPago && metodoPago !== 'TRANSFERENCIA') {
+      if (viaje.artEmpresaId) {
+        updateData.metodoPago = 'CUENTA_CORRIENTE';
         updateData.destinoTransferencia = null;
+      } else {
+        if (metodoPago && ['EFECTIVO', 'TRANSFERENCIA', 'CUENTA_CORRIENTE'].includes(metodoPago)) {
+          updateData.metodoPago = metodoPago;
+        }
+        const metodoPagoEfectivo = updateData.metodoPago || viaje.metodoPago;
+        if (metodoPagoEfectivo === 'TRANSFERENCIA') {
+          if (destinoTransferencia && ['CUENTA_PROPIA', 'CUENTA_AGENCIA'].includes(destinoTransferencia)) {
+            updateData.destinoTransferencia = destinoTransferencia;
+          }
+        } else if (metodoPago && metodoPago !== 'TRANSFERENCIA') {
+          updateData.destinoTransferencia = null;
+        }
       }
 
       // Peajes abonados durante el viaje reportados al finalizar
