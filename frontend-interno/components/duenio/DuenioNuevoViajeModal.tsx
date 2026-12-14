@@ -241,6 +241,11 @@ export default function DuenioNuevoViajeModal({
       toast.error('Completá origen y destino');
       return;
     }
+    const precioNum = Number(precio);
+    if (!Number.isFinite(precioNum) || precioNum <= 0) {
+      toast.error('Calculá o ingresá un importe mayor a $0 antes de crear el viaje');
+      return;
+    }
 
     let fechaIso = new Date().toISOString();
     if (tipoViaje === 'programado') {

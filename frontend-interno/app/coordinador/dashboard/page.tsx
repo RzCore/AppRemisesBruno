@@ -1541,6 +1541,11 @@ ${v.origen || ''} → ${v.destino || ''}`,
       toast.error('Complete origen y destino');
       return;
     }
+    const precioNum = Number(tripData.precio);
+    if (!Number.isFinite(precioNum) || precioNum <= 0) {
+      toast.error('Calculá o ingresá un importe mayor a $0 antes de crear el viaje');
+      return;
+    }
     setCreandoViaje(true);
     try {
       const isClienteEmpresa =
@@ -1646,6 +1651,11 @@ ${v.origen || ''} → ${v.destino || ''}`,
     e.preventDefault();
     if (!tripData.origen || !tripData.destino) {
       toast.error('Complete origen y destino');
+      return;
+    }
+    const precioNum = Number(tripData.precio);
+    if (!Number.isFinite(precioNum) || precioNum <= 0) {
+      toast.error('Calculá o ingresá un importe mayor a $0 antes de crear el viaje');
       return;
     }
     if (!reservaData.fechaInicio || !reservaData.horaInicio) {

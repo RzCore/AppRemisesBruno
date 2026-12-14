@@ -1498,114 +1498,153 @@ export default function ArtPage() {
         }
       `}</style>
 
-      {/* Header Principal */}
-      <div className="no-print flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-primary-50 border border-primary-100 text-primary-700 flex items-center justify-center shadow-inner">
-            <Briefcase className="w-7 h-7" />
+      {/* Header Principal (compacto en móvil) */}
+      <div className="no-print flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-primary-50 border border-primary-100 text-primary-700 flex items-center justify-center shrink-0">
+            <Briefcase className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold text-slate-900">Módulo ART</h1>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900 truncate">Módulo ART</h1>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
                 Aseguradoras
               </span>
             </div>
-            <p className="text-sm text-slate-500 mt-1">
+            <p className="hidden sm:block text-xs text-slate-500 mt-0.5">
               Administrá tarifas por kilómetro, tramos locales y horas de espera acordadas con cada ART para facturar por separado.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => cargarDatos(true)}
-            className="p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition-colors"
+            className="p-2 sm:p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition-colors shrink-0"
             title="Refrescar datos"
           >
-            <RefreshCw className="w-5 h-5" />
+            <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
           <button
+            type="button"
             onClick={abrirModalNuevoViajeArt}
             disabled={artList.length === 0}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold text-sm shadow-sm shadow-emerald-200 transition-all active:scale-95"
+            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold text-xs sm:text-sm shadow-xs transition-all active:scale-95"
           >
-            <Car className="w-5 h-5" />
-            Nuevo Viaje ART
+            <Car className="w-4 h-4 shrink-0" />
+            <span>Nuevo Viaje ART</span>
           </button>
           <button
+            type="button"
             onClick={handleAbrirModalCrear}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm shadow-sm shadow-primary-200 transition-all active:scale-95"
+            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-semibold text-xs sm:text-sm shadow-xs transition-all active:scale-95"
           >
-            <Plus className="w-5 h-5" />
-            Nueva ART
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>Nueva ART</span>
           </button>
         </div>
       </div>
 
-      {/* Selector de Pestañas (Tabs) */}
-      <div className="no-print flex items-center overflow-x-auto border-b border-slate-200 bg-white px-4 sm:px-6 rounded-2xl shadow-sm">
+      {/* Selector de Pestañas (Botones de fácil acceso en móvil y escritorio) */}
+      <div className="no-print grid grid-cols-2 lg:grid-cols-4 gap-2.5 bg-white p-2.5 sm:p-3 rounded-2xl shadow-sm border border-slate-200">
         <button
+          type="button"
           onClick={() => setActiveTab('tarifas')}
-          className={`flex items-center gap-2 py-4 px-4 font-semibold text-sm border-b-2 transition-all whitespace-nowrap ${
+          className={`flex items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl font-semibold text-xs sm:text-sm border transition-all active:scale-[0.98] text-left ${
             activeTab === 'tarifas'
-              ? 'border-primary-600 text-primary-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'bg-primary-600 border-primary-600 text-white shadow-sm'
+              : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
           }`}
         >
-          <Layers className="w-4 h-4" />
-          Gestión de ARTs y Tarifas
-          <span className="ml-1.5 px-2 py-0.5 rounded-full text-xs bg-slate-100 text-slate-700 font-medium">
+          <span className="flex items-center gap-2 min-w-0">
+            <Layers className="w-4 h-4 shrink-0" />
+            <span className="leading-tight">Gestión de ARTs y Tarifas</span>
+          </span>
+          <span
+            className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+              activeTab === 'tarifas'
+                ? 'bg-white/20 text-white'
+                : 'bg-slate-200/80 text-slate-700'
+            }`}
+          >
             {artList.length}
           </span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('pendientes')}
-          className={`flex items-center gap-2 py-4 px-4 font-semibold text-sm border-b-2 transition-all whitespace-nowrap ${
+          className={`flex items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl font-semibold text-xs sm:text-sm border transition-all active:scale-[0.98] text-left ${
             activeTab === 'pendientes'
-              ? 'border-amber-600 text-amber-700 font-bold'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'bg-amber-600 border-amber-600 text-white shadow-sm font-bold'
+              : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
           }`}
         >
-          <Car className="w-4 h-4 text-amber-600" />
-          Viajes ART por Asignar
+          <span className="flex items-center gap-2 min-w-0">
+            <Car className={`w-4 h-4 shrink-0 ${activeTab === 'pendientes' ? 'text-white' : 'text-amber-600'}`} />
+            <span className="leading-tight">Viajes ART por Asignar</span>
+          </span>
           {viajesArtPendientes.length > 0 && (
-            <span className="ml-1.5 px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-800 font-bold">
-              {viajesArtPendientes.filter((v) => !v.choferId).length} sin chofer / {viajesArtPendientes.length}
+            <span
+              className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                activeTab === 'pendientes'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-amber-100 text-amber-800'
+              }`}
+            >
+              {viajesArtPendientes.filter((v) => !v.choferId).length} / {viajesArtPendientes.length}
             </span>
           )}
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('facturacion')}
-          className={`flex items-center gap-2 py-4 px-4 font-semibold text-sm border-b-2 transition-all ${
+          className={`flex items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl font-semibold text-xs sm:text-sm border transition-all active:scale-[0.98] text-left ${
             activeTab === 'facturacion'
-              ? 'border-primary-600 text-primary-600 font-bold'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'bg-primary-600 border-primary-600 text-white shadow-sm font-bold'
+              : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
           }`}
         >
-          <FileText className="w-4 h-4" />
-          Facturación y Viajes ART
+          <span className="flex items-center gap-2 min-w-0">
+            <FileText className="w-4 h-4 shrink-0" />
+            <span className="leading-tight">Facturación y Viajes ART</span>
+          </span>
           {facturacionData?.resumen?.totalViajes !== undefined && (
-            <span className="ml-1.5 px-2 py-0.5 rounded-full text-xs bg-primary-50 text-primary-700 font-medium">
-              {facturacionData.resumen.totalViajes} viajes
+            <span
+              className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                activeTab === 'facturacion'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-primary-50 text-primary-700'
+              }`}
+            >
+              {facturacionData.resumen.totalViajes}
             </span>
           )}
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('cierres')}
-          className={`flex items-center gap-2 py-4 px-4 font-semibold text-sm border-b-2 transition-all ${
+          className={`flex items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl font-semibold text-xs sm:text-sm border transition-all active:scale-[0.98] text-left ${
             activeTab === 'cierres'
-              ? 'border-indigo-600 text-indigo-700 font-bold'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm font-bold'
+              : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
           }`}
         >
-          <ShieldCheck className="w-4 h-4 text-indigo-600" />
-          Cierres y Cobranzas
+          <span className="flex items-center gap-2 min-w-0">
+            <ShieldCheck className={`w-4 h-4 shrink-0 ${activeTab === 'cierres' ? 'text-white' : 'text-indigo-600'}`} />
+            <span className="leading-tight">Cierres y Cobranzas</span>
+          </span>
           {cierresList.length > 0 && (
-            <span className="ml-1.5 px-2 py-0.5 rounded-full text-xs bg-indigo-100 text-indigo-800 font-bold">
+            <span
+              className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                activeTab === 'cierres'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-indigo-100 text-indigo-800'
+              }`}
+            >
               {cierresList.length}
             </span>
           )}
@@ -2007,66 +2046,72 @@ export default function ArtPage() {
       {/* PESTAÑA 1: GESTIÓN DE TARIFAS ART                              */}
       {/* ============================================================== */}
       {activeTab === 'tarifas' && (
-        <div className="space-y-6">
-          {/* Métricas Generales de ART */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">ARTs Registradas</span>
-                <span className="p-2 rounded-xl bg-blue-50 text-blue-600">
-                  <Building2 className="w-5 h-5" />
-                </span>
+        <div className="space-y-4">
+          {/* Métricas Generales de ART (compactas en móvil y escritorio) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="bg-white px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase tracking-wide truncate">
+                  ARTs Registradas
+                </p>
+                <div className="flex items-baseline gap-1.5 mt-0.5">
+                  <span className="text-lg sm:text-xl font-bold text-slate-900">{artList.length}</span>
+                  <span className="text-[11px] text-slate-500 truncate">({totalArtsActivas} act.)</span>
+                </div>
               </div>
-              <div className="mt-3">
-                <span className="text-2xl font-bold text-slate-900">{artList.length}</span>
-                <span className="text-xs text-slate-500 ml-2">({totalArtsActivas} activas)</span>
-              </div>
+              <span className="p-1.5 sm:p-2 rounded-lg bg-blue-50 text-blue-600 shrink-0">
+                <Building2 className="w-4 h-4" />
+              </span>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Viajes Históricos ART</span>
-                <span className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
-                  <Navigation className="w-5 h-5" />
-                </span>
+            <div className="bg-white px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase tracking-wide truncate">
+                  Viajes Históricos
+                </p>
+                <div className="flex items-baseline gap-1.5 mt-0.5">
+                  <span className="text-lg sm:text-xl font-bold text-slate-900">{totalViajesHistorico}</span>
+                  <span className="text-[11px] text-slate-500 truncate">comp.</span>
+                </div>
               </div>
-              <div className="mt-3">
-                <span className="text-2xl font-bold text-slate-900">{totalViajesHistorico}</span>
-                <span className="text-xs text-slate-500 ml-2">completados</span>
-              </div>
+              <span className="p-1.5 sm:p-2 rounded-lg bg-indigo-50 text-indigo-600 shrink-0">
+                <Navigation className="w-4 h-4" />
+              </span>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Facturación Histórica</span>
-                <span className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
-                  <DollarSign className="w-5 h-5" />
-                </span>
+            <div className="bg-white px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase tracking-wide truncate">
+                  Fact. Histórica
+                </p>
+                <div className="mt-0.5 truncate">
+                  <span className="text-base sm:text-xl font-bold text-emerald-600">
+                    ${totalFacturadoHistorico.toLocaleString('es-AR')}
+                  </span>
+                </div>
               </div>
-              <div className="mt-3">
-                <span className="text-2xl font-bold text-emerald-600">
-                  ${totalFacturadoHistorico.toLocaleString('es-AR')}
-                </span>
-                <span className="text-xs text-slate-500 ml-2">acumulado</span>
-              </div>
+              <span className="p-1.5 sm:p-2 rounded-lg bg-emerald-50 text-emerald-600 shrink-0">
+                <DollarSign className="w-4 h-4" />
+              </span>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Facturación de Este Mes</span>
-                <span className="p-2 rounded-xl bg-amber-50 text-amber-600">
-                  <TrendingUp className="w-5 h-5" />
+            <button
+              type="button"
+              onClick={() => setActiveTab('facturacion')}
+              className="bg-white hover:bg-amber-50/40 px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between gap-2 text-left transition-colors"
+            >
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase tracking-wide truncate">
+                  Este Mes
+                </p>
+                <span className="text-xs sm:text-sm font-bold text-primary-600 flex items-center gap-0.5 mt-1 truncate">
+                  Ver liquidación <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
                 </span>
               </div>
-              <div className="mt-3">
-                <button
-                  onClick={() => setActiveTab('facturacion')}
-                  className="text-sm font-semibold text-primary-600 hover:text-primary-700 flex items-center gap-1"
-                >
-                  Ver liquidación mensual <ArrowUpRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+              <span className="p-1.5 sm:p-2 rounded-lg bg-amber-50 text-amber-600 shrink-0">
+                <TrendingUp className="w-4 h-4" />
+              </span>
+            </button>
           </div>
 
           {/* Tarjetas / Listado de ARTs */}

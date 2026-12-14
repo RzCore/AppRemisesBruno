@@ -1528,11 +1528,30 @@ export const coordinatorDashboardController = {
         }
       }
 
+      let precioViajeFinal = parseFloat(precio) || 0;
+      if (!artEmpresaId && precioViajeFinal <= 0) {
+        const remTarifa = await prisma.remiseria.findUnique({
+          where: { id: remiseriaIdFinal },
+          select: { bajadaBandera: true, valorKm: true, valorKmRuta: true }
+        });
+        const bajada = Number(remTarifa?.bajadaBandera) || 3500;
+        const vKm = Number(remTarifa?.valorKm) || 1200;
+        const vKmRuta = remTarifa?.valorKmRuta ?? Math.round(vKm * 0.75);
+        const distCalc = distanciaKmConPasajeroFinal > 0 ? distanciaKmConPasajeroFinal : 1;
+        const calcFallback = calcularPrecioTarifaNormal({
+          distanciaFacturableKm: distCalc,
+          bajadaBandera: bajada,
+          valorKm: vKm,
+          valorKmRuta: vKmRuta,
+        });
+        precioViajeFinal = Math.max(bajada, calcFallback.precio);
+      }
+
       const viaje = await prisma.viaje.create({
         data: {
           origen,
           destino,
-          precio: parseFloat(precio) || 0,
+          precio: precioViajeFinal,
           ...(precioEmpresa !== null ? { precioEmpresa } : {}),
           fecha: new Date(fecha),
           clienteNombre,

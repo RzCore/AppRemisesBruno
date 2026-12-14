@@ -26,6 +26,7 @@ import {
   Eye,
   AlertTriangle,
   ChevronRight,
+  ChevronDown,
   Coins
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -74,14 +75,18 @@ export default function HistorialLiquidacionesPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterTipo, setFilterTipo] = useState<'all' | 'propietario' | 'comisionista'>('all');
   const [filterRecepcion, setFilterRecepcion] = useState<'all' | 'pendiente' | 'recibido'>('all');
+  const [vistaCierres, setVistaCierres] = useState<'por_chofer' | 'cronologico'>('por_chofer');
+  const [expandedChoferIds, setExpandedChoferIds] = useState<Record<string, boolean>>({});
+  const [selectedLiqIds, setSelectedLiqIds] = useState<Record<string, boolean>>({});
+  const [submittingBatchRecepcion, setSubmittingBatchRecepcion] = useState(false);
   const [generandoPdf, setGenerandoPdf] = useState(false);
 
   // Modal de Confirmación de Recepción de Dinero / Pago de Saldo a Favor
   const [recepcionModalLiq, setRecepcionModalLiq] = useState<any | null>(null);
   const [detalleViajesModalLiq, setDetalleViajesModalLiq] = useState<any | null>(null);
   const [detalleViajesFiltro, setDetalleViajesFiltro] = useState<'TODOS' | 'TR_AG' | 'CC' | 'OTROS'>('TODOS');
-  const [showTransfAgenciaDetalle, setShowTransfAgenciaDetalle] = useState(true);
-  const [showCuentaCorrienteDetalle, setShowCuentaCorrienteDetalle] = useState(true);
+  const [showTransfAgenciaDetalle, setShowTransfAgenciaDetalle] = useState(false);
+  const [showCuentaCorrienteDetalle, setShowCuentaCorrienteDetalle] = useState(false);
   const [metodoEntrega, setMetodoEntrega] = useState<'COORDINADOR' | 'CHOFER_MANO' | 'TRANSFERENCIA'>('COORDINADOR');
   const [notasRecepcion, setNotasRecepcion] = useState('');
   const [submittingRecepcion, setSubmittingRecepcion] = useState(false);
@@ -247,6 +252,126 @@ export default function HistorialLiquidacionesPage() {
       return matchesSearch && matchesTipo && matchesRecepcion;
     });
   }, [liquidaciones, searchTerm, filterTipo, filterRecepcion]);
+
+  // Agrupar cierres por chofer (pendientes primero, luego por fecha descendente)
+  const cierresAgrupadosPorChofer = useMemo(() => {
+    const mapa = new Map<
+      string,
+      {
+        choferId: string;
+        nombreCompleto: string;
+        numeroChofer: string | number | null;
+        esPropietario: boolean;
+        cierres: any[];
+        pendientesCount: number;
+        totalPendienteCobrar: number;
+        totalPendientePagar: number;
+        totalRecaudado: number;
+        totalComisionAgencia: number;
+        ultimaFechaMs: number;
+      }
+    >();
+
+    for (const liq of filteredLiquidaciones) {
+      const chId = liq.choferId || liq.chofer?.id || 'sin-chofer';
+      const nombreCompleto =
+        `${liq.chofer?.nombre || ''} ${liq.chofer?.apellido || ''}`.trim() || 'Chofer';
+      let grupo = mapa.get(chId);
+      if (!grupo) {
+        grupo = {
+          choferId: chId,
+          nombreCompleto,
+          numeroChofer: liq.chofer?.numeroChofer ?? null,
+          esPropietario: Boolean(liq.chofer?.esPropietario),
+          cierres: [],
+          pendientesCount: 0,
+          totalPendienteCobrar: 0,
+          totalPendientePagar: 0,
+          totalRecaudado: 0,
+          totalComisionAgencia: 0,
+          ultimaFechaMs: 0,
+        };
+        mapa.set(chId, grupo);
+      }
+
+      grupo.cierres.push(liq);
+      grupo.totalRecaudado += Number(liq.totalRecaudado || 0);
+      grupo.totalComisionAgencia += Number(liq.comisionAgencia || 0);
+      const fMs = new Date(liq.fecha).getTime();
+      if (fMs > grupo.ultimaFechaMs) grupo.ultimaFechaMs = fMs;
+
+      if (!liq.dineroRecibido) {
+        grupo.pendientesCount += 1;
+        if (Number(liq.saldoAFavorChofer || 0) > 0 && liq.quienPagaSaldoAFavor === 'PENDIENTE_DUENIO') {
+          grupo.totalPendientePagar += Number(liq.saldoAFavorChofer || 0);
+        } else {
+          const montoPend = Number(liq.montoARendirChofer || (Number(liq.saldoNeto || 0) > 0 ? liq.saldoNeto : 0));
+          grupo.totalPendienteCobrar += montoPend;
+        }
+      }
+    }
+
+    const grupos = Array.from(mapa.values());
+    for (const g of grupos) {
+      g.cierres.sort((a, b) => {
+        const aPend = a.dineroRecibido ? 1 : 0;
+        const bPend = b.dineroRecibido ? 1 : 0;
+        if (aPend !== bPend) return aPend - bPend;
+        return new Date(b.fecha).getTime() - new Date(a.fecha).getTime();
+      });
+    }
+
+    return grupos.sort((a, b) => {
+      if (b.pendientesCount !== a.pendientesCount) return b.pendientesCount - a.pendientesCount;
+      return b.ultimaFechaMs - a.ultimaFechaMs;
+    });
+  }, [filteredLiquidaciones]);
+
+  const handleMarcarSeleccionadosRecibidos = async (ids: string[]) => {
+    if (ids.length === 0 || submittingBatchRecepcion) return;
+    setSubmittingBatchRecepcion(true);
+    try {
+      const results = await Promise.all(
+        ids.map((id) =>
+          coordinadorDashboardService.marcarRecepcionLiquidacion(id, {
+            dineroRecibido: true,
+            metodoEntregaDuenio: 'COORDINADOR',
+          })
+        )
+      );
+      const okIds = new Set<string>();
+      results.forEach((r, idx) => {
+        if (r.success) okIds.add(ids[idx]);
+      });
+
+      if (okIds.size > 0) {
+        setLiquidaciones((prev) =>
+          prev.map((item) =>
+            okIds.has(item.id)
+              ? {
+                  ...item,
+                  dineroRecibido: true,
+                  dineroRecibidoEn: new Date().toISOString(),
+                  metodoEntregaDuenio: 'COORDINADOR',
+                }
+              : item
+          )
+        );
+        setSelectedLiqIds((prev) => {
+          const next = { ...prev };
+          okIds.forEach((id) => delete next[id]);
+          return next;
+        });
+        toast.success(`Se marcaron ${okIds.size} ${okIds.size === 1 ? 'cierre' : 'cierres'} como recibidos`);
+      } else {
+        toast.error('No se pudieron actualizar los cierres seleccionados');
+      }
+    } catch {
+      toast.error('Error al actualizar los cierres seleccionados');
+    } finally {
+      setSubmittingBatchRecepcion(false);
+    }
+  };
 
   // Totales Tab 1 (Choferes) — sin combustible en pantalla del dueño
   const totalRecaudadoChoferes = filteredLiquidaciones.reduce((sum, l) => sum + (l.totalRecaudado || 0), 0);
@@ -1576,64 +1701,68 @@ export default function HistorialLiquidacionesPage() {
   if (!user) return null;
 
   return (
-    <div className="space-y-6">
-      {/* Header General */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm print:hidden">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-primary-600 bg-primary-50 px-2 py-0.5 rounded-md">
-              Módulo Financiero
+    <div className="space-y-4">
+      {/* Header General (compacto en móvil) */}
+      <div className="flex items-center justify-between gap-3 bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-sm print:hidden">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 truncate">Liquidaciones y Rendiciones</h2>
+            <span className="hidden xs:inline-flex text-[10px] font-bold uppercase tracking-wider text-primary-600 bg-primary-50 px-2 py-0.5 rounded-full border border-primary-100 shrink-0">
+              Finanzas
             </span>
           </div>
-          <h2 className="text-xl font-bold text-slate-900">Liquidaciones y Rendiciones</h2>
-          <p className="text-sm text-slate-500">
+          <p className="hidden sm:block text-xs text-slate-500 mt-0.5">
             Control de cierres diarios de choferes y liquidaciones a propietarios de vehículos.
           </p>
         </div>
         <button
+          type="button"
           onClick={() => loadData(true)}
           disabled={loading}
-          className="btn btn-outline border-slate-200 hover:bg-slate-50 text-slate-700 flex items-center gap-2 text-xs font-semibold px-4 py-2 rounded-xl active:scale-95 transition-all"
+          className="shrink-0 border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl active:scale-95 transition-all"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          Sincronizar
+          <span className="hidden sm:inline">Sincronizar</span>
         </button>
       </div>
 
-      {/* Selector de Pestañas */}
-      <div className="bg-slate-200/70 p-1.5 rounded-2xl flex flex-wrap sm:flex-nowrap max-w-3xl mx-auto shadow-inner print:hidden gap-1">
+      {/* Selector de Pestañas (Botones táctiles de fácil acceso en móvil) */}
+      <div className="grid grid-cols-3 gap-2 bg-white p-2 sm:p-2.5 rounded-2xl border border-slate-200 shadow-sm print:hidden">
         <button
+          type="button"
           onClick={() => setActiveTab('choferes')}
-          className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
+          className={`py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold border transition-all active:scale-[0.98] flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 ${
             activeTab === 'choferes'
-              ? 'bg-white text-slate-900 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-slate-900 border-slate-900 text-white shadow-xs'
+              : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
           }`}
         >
-          <User className="w-4 h-4" />
-          Rendiciones
+          <User className="w-4 h-4 shrink-0" />
+          <span className="truncate">Rendiciones</span>
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('cierre')}
-          className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
+          className={`py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold border transition-all active:scale-[0.98] flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 ${
             activeTab === 'cierre'
-              ? 'bg-emerald-600 text-white shadow-sm'
-              : 'text-emerald-700 hover:bg-white/60'
+              ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
+              : 'bg-emerald-50/60 border-emerald-200 text-emerald-800 hover:bg-emerald-100/70'
           }`}
         >
-          <Banknote className="w-4 h-4" />
-          Hacer Cierre de Caja
+          <Banknote className="w-4 h-4 shrink-0" />
+          <span className="truncate">Cierre Caja</span>
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('propietarios')}
-          className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
+          className={`py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold border transition-all active:scale-[0.98] flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 ${
             activeTab === 'propietarios'
-              ? 'bg-white text-primary-700 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-primary-600 border-primary-600 text-white shadow-xs'
+              : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
           }`}
         >
-          <Car className="w-4 h-4" />
-          Propietarios
+          <Car className="w-4 h-4 shrink-0" />
+          <span className="truncate">Propietarios</span>
         </button>
       </div>
 
@@ -1695,188 +1824,161 @@ export default function HistorialLiquidacionesPage() {
             </div>
           )}
 
-          {/* Tarjetas Informativas Choferes (incluye Comisiones Pendientes de Cobrar, Transf. Agencia y Cta. Cte.) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
-            <div className="min-w-0 bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider leading-snug block">
+          {/* Tarjetas Informativas Choferes (compactas 2x2 en móvil) */}
+          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="min-w-0 bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200 shadow-xs">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase tracking-wide leading-snug block truncate">
                 Total Recaudado
               </span>
-              <span className="text-lg sm:text-xl font-black text-slate-900 block mt-1 tabular-nums break-words">
+              <span className="text-base sm:text-lg font-black text-slate-900 block mt-0.5 tabular-nums truncate">
                 ${totalRecaudadoChoferes.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
-              <span className="text-[10px] text-slate-400 mt-1 block">Bruto en viajes cerrados</span>
+              <span className="text-[10px] text-slate-400 mt-0.5 block truncate">Bruto viajes cerrados</span>
             </div>
 
-            <div className="min-w-0 bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
-              <span className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider leading-snug block">
-                Comisión Agencia (15%/20%)
+            <div className="min-w-0 bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200 shadow-xs">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-emerald-700 uppercase tracking-wide leading-snug block truncate">
+                Comisión Agencia
               </span>
-              <span className="text-lg sm:text-xl font-black text-emerald-700 block mt-1 tabular-nums break-words">
+              <span className="text-base sm:text-lg font-black text-emerald-700 block mt-0.5 tabular-nums truncate">
                 ${totalAgenciaChoferes.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
-              <span className="text-[10px] text-emerald-600 mt-1 block">20% local • 15% ≥20km</span>
+              <span className="text-[10px] text-emerald-600 mt-0.5 block truncate">20% local • 15% ≥20km</span>
             </div>
 
-            <div className="min-w-0 bg-amber-50/70 p-4 rounded-2xl border-2 border-amber-300 shadow-xs">
-              <span className="text-[11px] font-extrabold text-amber-900 uppercase tracking-wider leading-snug flex items-center gap-1">
+            <div className="min-w-0 bg-amber-50/70 p-3 sm:p-3.5 rounded-xl border-2 border-amber-300 shadow-xs">
+              <span className="text-[10px] sm:text-[11px] font-extrabold text-amber-900 uppercase tracking-wide leading-snug flex items-center gap-1 truncate">
                 <Coins className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                <span>Comisiones Pendientes de Cobrar</span>
+                <span className="truncate">Pend. de Cobrar</span>
               </span>
-              <span className="text-lg sm:text-xl font-black text-amber-800 block mt-1 tabular-nums break-words">
+              <span className="text-base sm:text-lg font-black text-amber-800 block mt-0.5 tabular-nums truncate">
                 ${totalComisionesPendientesCobrar.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
-              <span className="text-[10px] font-bold text-amber-700 mt-1 block">
+              <span className="text-[10px] font-bold text-amber-700 mt-0.5 block truncate">
                 {cantidadCierresPendientesCobrar}{' '}
-                {cantidadCierresPendientesCobrar === 1 ? 'cierre pendiente' : 'cierres pendientes'} (sin filtro)
+                {cantidadCierresPendientesCobrar === 1 ? 'cierre' : 'cierres'} sin filtro
               </span>
             </div>
 
-            <div className="min-w-0 bg-white p-4 rounded-2xl border border-blue-200 shadow-xs bg-blue-50/30">
-              <span className="text-[11px] font-semibold text-blue-700 uppercase tracking-wider leading-snug block">
-                🏦 Transf. Cuenta Agencia
+            <div className="min-w-0 bg-blue-50/30 p-3 sm:p-3.5 rounded-xl border border-blue-200 shadow-xs">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-blue-700 uppercase tracking-wide leading-snug block truncate">
+                🏦 Transf. Agencia
               </span>
-              <span className="text-lg sm:text-xl font-black text-blue-800 block mt-1 tabular-nums break-words">
+              <span className="text-base sm:text-lg font-black text-blue-800 block mt-0.5 tabular-nums truncate">
                 ${totalTransferenciaAgenciaChoferes.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
-              <span className="text-[10px] text-indigo-600 mt-1 block">
-                Propia chofer: ${totalTransferenciaPropiaChoferes.toLocaleString('es-AR')}
+              <span className="text-[10px] text-indigo-600 mt-0.5 block truncate">
+                Propia: ${totalTransferenciaPropiaChoferes.toLocaleString('es-AR')}
               </span>
             </div>
 
-            <div className="min-w-0 bg-white p-4 rounded-2xl border border-purple-200 shadow-xs bg-purple-50/30">
-              <span className="text-[11px] font-semibold text-purple-700 uppercase tracking-wider leading-snug block">
+            <div className="min-w-0 bg-purple-50/30 p-3 sm:p-3.5 rounded-xl border border-purple-200 shadow-xs">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-purple-700 uppercase tracking-wide leading-snug block truncate">
                 🏛️ Cuenta Corriente
               </span>
-              <span className="text-lg sm:text-xl font-black text-purple-800 block mt-1 tabular-nums break-words">
+              <span className="text-base sm:text-lg font-black text-purple-800 block mt-0.5 tabular-nums truncate">
                 ${totalCuentaCorrienteChoferes.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
-              <span className="text-[10px] text-purple-600 mt-1 block">
+              <span className="text-[10px] text-purple-600 mt-0.5 block truncate">
                 {viajesSeparadosDuenio.cuentaCorriente.length}{' '}
-                {viajesSeparadosDuenio.cuentaCorriente.length === 1 ? 'viaje' : 'viajes'} en cta. cte.
+                {viajesSeparadosDuenio.cuentaCorriente.length === 1 ? 'viaje' : 'viajes'} cta. cte.
               </span>
             </div>
 
-            <div className="min-w-0 bg-white p-4 rounded-2xl border border-red-200 bg-red-50/30 shadow-xs">
-              <span className="text-[11px] font-semibold text-red-700 uppercase tracking-wider leading-snug block">
+            <div className="min-w-0 bg-red-50/30 p-3 sm:p-3.5 rounded-xl border border-red-200 shadow-xs">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-red-700 uppercase tracking-wide leading-snug block truncate">
                 Pagar a Choferes
               </span>
-              <span className="text-lg sm:text-xl font-black text-red-700 block mt-1 tabular-nums break-words">
+              <span className="text-base sm:text-lg font-black text-red-700 block mt-0.5 tabular-nums truncate">
                 ${totalSaldoAFavorPendienteDuenio.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
-              <span className="text-[10px] text-slate-500 mt-1 block">
-                Total histórico: ${totalSaldoAFavorChoferes.toLocaleString('es-AR')}
+              <span className="text-[10px] text-slate-500 mt-0.5 block truncate">
+                Histórico: ${totalSaldoAFavorChoferes.toLocaleString('es-AR')}
               </span>
             </div>
 
-            <div className="min-w-0 bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
-              <span className="text-[11px] font-semibold text-indigo-700 uppercase tracking-wider leading-snug block">
+            <div className="col-span-2 lg:col-span-1 min-w-0 bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200 shadow-xs">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-indigo-700 uppercase tracking-wide leading-snug block truncate">
                 Ganancia Autos
               </span>
-              <span className="text-lg sm:text-xl font-black text-indigo-800 block mt-1 tabular-nums break-words">
+              <span className="text-base sm:text-lg font-black text-indigo-800 block mt-0.5 tabular-nums truncate">
                 ${totalGananciaPropietarioChoferes.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
-              <span className="text-[10px] text-indigo-600 mt-1 block">Remanente propietarios</span>
+              <span className="text-[10px] text-indigo-600 mt-0.5 block truncate">Remanente propietarios</span>
             </div>
           </div>
 
-          {/* Resumen por Coordinador: cuánta plata debe entregar cada uno */}
+          {/* Resumen por Coordinador: botones compactos para ver toda la info al entrar */}
           {resumenPorCoordinador.length > 0 && (
             <div className="bg-white rounded-2xl shadow-sm border border-teal-200 overflow-hidden">
-              <div className="px-4 py-3 bg-teal-50/70 border-b border-teal-100 flex flex-wrap items-center justify-between gap-2">
+              <div className="px-4 py-2.5 bg-teal-50/70 border-b border-teal-100 flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-xs sm:text-sm font-extrabold text-teal-900 uppercase tracking-wider">
-                    Rendición por Coordinador — Plata a Entregar al Dueño
+                    Rendición por Coordinador
                   </h3>
                   <p className="text-[11px] text-teal-700">
-                    Desglose del efectivo cobrado por cada coordinador menos lo pagado en caja a choferes. Tocá cualquier coordinador para ver sus cierres.
+                    Tocá un coordinador para ver el desglose completo y sus cierres.
                   </p>
                 </div>
               </div>
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200 text-xs">
-                  <thead className="bg-slate-50">
-                    <tr>
-                      <th className="px-4 py-2.5 text-left font-semibold text-slate-600">Coordinador</th>
-                      <th className="px-3 py-2.5 text-center font-semibold text-slate-600">Cierres</th>
-                      <th className="px-3 py-2.5 text-center font-semibold text-amber-800 bg-amber-50/40">Pendientes de rendir</th>
-                      <th className="px-3 py-2.5 text-right font-semibold text-slate-600">Cobrado Efec.</th>
-                      <th className="px-3 py-2.5 text-right font-semibold text-slate-600">Pagó a Choferes</th>
-                      <th className="px-3 py-2.5 text-right font-semibold text-blue-700 bg-blue-50/40">Transf. Agencia</th>
-                      <th className="px-3 py-2.5 text-right font-semibold text-purple-800 bg-purple-50/40">Cta. Cte.</th>
-                      <th className="px-3 py-2.5 text-right font-semibold text-slate-600">Neto Efec. Total</th>
-                      <th className="px-3 py-2.5 text-right font-semibold text-slate-600">Ya Entregado</th>
-                      <th className="px-4 py-2.5 text-right font-extrabold text-amber-800 bg-amber-50/70">
-                        Debe Entregar al Dueño
-                      </th>
-                      <th className="px-3 py-2.5 text-center font-semibold text-slate-500">Detalle</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
-                    {resumenPorCoordinador.map((c) => (
-                      <tr
-                        key={c.key}
-                        onClick={() => setSelectedCoordModalKey(c.key)}
-                        className="hover:bg-teal-50/50 cursor-pointer transition-colors group"
-                        title={`Ver cierres de ${c.nombre}`}
-                      >
-                        <td className="px-4 py-2.5 font-bold text-slate-900 group-hover:text-teal-900">{c.nombre}</td>
-                        <td className="px-3 py-2.5 text-center text-slate-600">{c.cierres}</td>
-                        <td className="px-3 py-2.5 text-center bg-amber-50/20">
+              <div className="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {resumenPorCoordinador.map((c) => {
+                  const tienePendiente = !c.esDuenio && c.pendienteEntregarEfectivo > 0;
+                  return (
+                    <button
+                      key={c.key}
+                      type="button"
+                      onClick={() => setSelectedCoordModalKey(c.key)}
+                      className={`w-full text-left p-3 rounded-xl border transition-all active:scale-[0.98] flex items-center justify-between gap-3 ${
+                        tienePendiente
+                          ? 'bg-amber-50/50 hover:bg-amber-50 border-amber-300'
+                          : 'bg-slate-50/70 hover:bg-teal-50/60 border-slate-200 hover:border-teal-300'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-extrabold text-sm text-slate-900 truncate">
+                            {c.nombre}
+                          </span>
                           {c.esDuenio ? (
-                            <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 text-slate-700">
                               Directo Dueño
                             </span>
                           ) : c.cierresPendientes > 0 ? (
-                            <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">
-                              {c.cierresPendientes} {c.cierresPendientes === 1 ? 'pendiente' : 'pendientes'} de {c.cierres}
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">
+                              {c.cierresPendientes} {c.cierresPendientes === 1 ? 'pend.' : 'pend.'} / {c.cierres}
                             </span>
                           ) : (
-                            <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
-                              0 pendientes ✓
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
+                              Al día ✓ ({c.cierres})
                             </span>
                           )}
-                        </td>
-                        <td className="px-3 py-2.5 text-right text-slate-800">
-                          ${c.cobradoEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-                        </td>
-                        <td className="px-3 py-2.5 text-right text-rose-600">
-                          {c.pagadoChoferesEfectivo > 0
-                            ? `- $${c.pagadoChoferesEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`
-                            : '$0,00'}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-bold text-blue-800 bg-blue-50/25">
-                          ${c.totalTransfAgencia.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-bold text-purple-800 bg-purple-50/25">
-                          ${c.totalCuentaCorriente.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-bold text-slate-900">
-                          ${c.netoEfectivoTotal.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-                        </td>
-                        <td className="px-3 py-2.5 text-right text-emerald-700 font-semibold">
-                          ${c.yaEntregadoEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-                        </td>
-                        <td
-                          className={`px-4 py-2.5 text-right font-black ${
-                            !c.esDuenio && c.pendienteEntregarEfectivo > 0
-                              ? 'bg-amber-50 text-amber-800'
-                              : 'bg-emerald-50/50 text-emerald-700'
-                          }`}
-                        >
-                          {c.esDuenio
-                            ? 'Directo Dueño'
-                            : `$${c.pendienteEntregarEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`}
-                        </td>
-                        <td className="px-3 py-2.5 text-center">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-bold group-hover:bg-teal-600 group-hover:text-white transition-colors">
-                            Ver cierres
-                            <ChevronRight className="w-3.5 h-3.5" />
+                        </div>
+                        <div className="mt-1 flex items-baseline gap-1.5">
+                          <span className="text-[11px] text-slate-500">
+                            {c.esDuenio ? 'Cierres propios:' : 'Debe entregar:'}
                           </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                          <span
+                            className={`text-sm font-black tabular-nums ${
+                              c.esDuenio
+                                ? 'text-slate-700'
+                                : tienePendiente
+                                ? 'text-amber-800'
+                                : 'text-emerald-700'
+                            }`}
+                          >
+                            {c.esDuenio
+                              ? `${c.cierres} ${c.cierres === 1 ? 'cierre' : 'cierres'}`
+                              : `$${c.pendienteEntregarEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="shrink-0 w-8 h-8 rounded-lg bg-white border border-slate-200 text-teal-700 flex items-center justify-center shadow-2xs">
+                        <ChevronRight className="w-4 h-4" />
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -2082,6 +2184,30 @@ export default function HistorialLiquidacionesPage() {
                 <option value="pendiente">Pendiente de recibir</option>
                 <option value="recibido">Dinero recibido</option>
               </select>
+              <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setVistaCierres('por_chofer')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                    vistaCierres === 'por_chofer'
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Por Chofer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVistaCierres('cronologico')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                    vistaCierres === 'cronologico'
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Cronológico
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={handleDescargarPdfCierres}
@@ -2120,6 +2246,232 @@ export default function HistorialLiquidacionesPage() {
                 <FileText className="w-12 h-12 text-slate-300 mx-auto mb-3" />
                 <h3 className="text-base font-semibold text-slate-800 mb-1">Sin registros</h3>
                 <p className="text-xs text-slate-500">No se encontraron liquidaciones para el filtro actual.</p>
+              </div>
+            ) : vistaCierres === 'por_chofer' ? (
+              <div className="p-3 sm:p-4 space-y-2.5 bg-slate-50/40">
+                {cierresAgrupadosPorChofer.map((grupo) => {
+                  const isExpanded = Boolean(expandedChoferIds[grupo.choferId]);
+                  const pendientesIds = grupo.cierres.filter((c) => !c.dineroRecibido).map((c) => c.id);
+                  const seleccionadosDelGrupo = pendientesIds.filter((id) => selectedLiqIds[id]);
+                  return (
+                    <div
+                      key={grupo.choferId}
+                      className={`rounded-2xl border overflow-hidden bg-white shadow-2xs ${
+                        grupo.pendientesCount > 0 ? 'border-amber-300' : 'border-slate-200'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedChoferIds((prev) => ({
+                            ...prev,
+                            [grupo.choferId]: !prev[grupo.choferId],
+                          }))
+                        }
+                        className={`w-full text-left px-3.5 py-3 flex items-center justify-between gap-3 transition-colors ${
+                          grupo.pendientesCount > 0
+                            ? 'bg-amber-50/50 hover:bg-amber-50'
+                            : 'bg-white hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-extrabold text-sm text-slate-900 truncate">
+                              {grupo.nombreCompleto}
+                            </span>
+                            {grupo.numeroChofer && (
+                              <span className="text-xs font-bold text-slate-500">#{grupo.numeroChofer}</span>
+                            )}
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                grupo.esPropietario
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : 'bg-blue-50 text-blue-700 border border-blue-200'
+                              }`}
+                            >
+                              {grupo.esPropietario ? 'Propietario' : 'Comisionista'}
+                            </span>
+                            {grupo.pendientesCount > 0 ? (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">
+                                {grupo.pendientesCount} {grupo.pendientesCount === 1 ? 'pendiente' : 'pendientes'} / {grupo.cierres.length}
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
+                                Al día ✓ ({grupo.cierres.length})
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600">
+                            <span>
+                              Recaudado: <strong className="text-slate-900">${grupo.totalRecaudado.toLocaleString('es-AR')}</strong>
+                            </span>
+                            <span>
+                              Agencia: <strong className="text-emerald-700">${grupo.totalComisionAgencia.toLocaleString('es-AR')}</strong>
+                            </span>
+                            {grupo.totalPendienteCobrar > 0 && (
+                              <span className="text-amber-800 font-bold">
+                                Pend. cobrar: ${grupo.totalPendienteCobrar.toLocaleString('es-AR')}
+                              </span>
+                            )}
+                            {grupo.totalPendientePagar > 0 && (
+                              <span className="text-red-700 font-bold">
+                                Pend. pagar: ${grupo.totalPendientePagar.toLocaleString('es-AR')}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <span className="shrink-0 w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-600 flex items-center justify-center">
+                          {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                        </span>
+                      </button>
+
+                      {isExpanded && (
+                        <div className="border-t border-slate-200 divide-y divide-slate-100">
+                          {pendientesIds.length > 1 && (
+                            <div className="px-3.5 py-2 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const allSelected = seleccionadosDelGrupo.length === pendientesIds.length;
+                                  setSelectedLiqIds((prev) => {
+                                    const next = { ...prev };
+                                    pendientesIds.forEach((id) => {
+                                      if (allSelected) delete next[id];
+                                      else next[id] = true;
+                                    });
+                                    return next;
+                                  });
+                                }}
+                                className="text-xs font-bold text-slate-700 hover:text-slate-900 flex items-center gap-1.5"
+                              >
+                                {seleccionadosDelGrupo.length === pendientesIds.length ? (
+                                  <CheckSquare className="w-4 h-4 text-primary-600" />
+                                ) : (
+                                  <Square className="w-4 h-4 text-slate-400" />
+                                )}
+                                {seleccionadosDelGrupo.length === pendientesIds.length
+                                  ? 'Deseleccionar pendientes'
+                                  : `Seleccionar los ${pendientesIds.length} pendientes`}
+                              </button>
+                              {seleccionadosDelGrupo.length > 0 && (
+                                <button
+                                  type="button"
+                                  disabled={submittingBatchRecepcion}
+                                  onClick={() => handleMarcarSeleccionadosRecibidos(seleccionadosDelGrupo)}
+                                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold disabled:opacity-50"
+                                >
+                                  {submittingBatchRecepcion
+                                    ? 'Guardando...'
+                                    : `Marcar ${seleccionadosDelGrupo.length} como recibidos`}
+                                </button>
+                              )}
+                            </div>
+                          )}
+
+                          {grupo.cierres.map((liq) => {
+                            const estado = getEstadoFinancieroLiq(liq);
+                            const checked = Boolean(selectedLiqIds[liq.id]);
+                            const creadorNombre =
+                              liq.coordinador?.coordinador?.nombre ||
+                              liq.coordinador?.duenio?.nombre ||
+                              liq.coordinador?.email ||
+                              'N/A';
+                            return (
+                              <div
+                                key={liq.id}
+                                className={`px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${estado.cardClass}`}
+                              >
+                                <div className="flex items-start gap-2.5 min-w-0">
+                                  {!liq.dineroRecibido && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedLiqIds((prev) => ({
+                                          ...prev,
+                                          [liq.id]: !prev[liq.id],
+                                        }))
+                                      }
+                                      className="mt-0.5 text-slate-500 hover:text-primary-600 shrink-0"
+                                      title="Seleccionar cierre"
+                                    >
+                                      {checked ? (
+                                        <CheckSquare className="w-4 h-4 text-primary-600" />
+                                      ) : (
+                                        <Square className="w-4 h-4" />
+                                      )}
+                                    </button>
+                                  )}
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span className="font-bold text-xs text-slate-900">
+                                        {new Date(liq.fecha).toLocaleDateString('es-AR')} •{' '}
+                                        {new Date(liq.fecha).toLocaleTimeString('es-AR', {
+                                          hour: '2-digit',
+                                          minute: '2-digit',
+                                        })}{' '}
+                                        hs
+                                      </span>
+                                      <span
+                                        className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${estado.badgeClass}`}
+                                      >
+                                        {estado.label}
+                                      </span>
+                                    </div>
+                                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600">
+                                      <span>
+                                        Recaudado: <strong>${(liq.totalRecaudado || 0).toLocaleString('es-AR')}</strong>
+                                      </span>
+                                      <span>
+                                        Agencia: <strong className="text-emerald-700">${(liq.comisionAgencia || 0).toLocaleString('es-AR')}</strong>
+                                      </span>
+                                      <span>
+                                        {liq.saldoAFavorChofer > 0 ? (
+                                          <>
+                                            A favor chofer: <strong className="text-red-700">${liq.saldoAFavorChofer.toLocaleString('es-AR')}</strong>
+                                          </>
+                                        ) : (
+                                          <>
+                                            A rendir: <strong>${(liq.montoARendirChofer || 0).toLocaleString('es-AR')}</strong>
+                                          </>
+                                        )}
+                                      </span>
+                                      <span className="text-slate-400">Coord: {creadorNombre}</span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setDetalleViajesFiltro('TODOS');
+                                      setDetalleViajesModalLiq(liq);
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-[11px] font-bold flex items-center gap-1"
+                                  >
+                                    <Eye className="w-3.5 h-3.5" />
+                                    Viajes ({liq.viajes?.length || 0})
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openRecepcionModal(liq)}
+                                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
+                                      liq.dineroRecibido
+                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                                        : 'bg-amber-600 hover:bg-amber-700 text-white'
+                                    }`}
+                                  >
+                                    {liq.dineroRecibido ? 'Recibido ✓' : 'Recepcionar'}
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <>
@@ -2603,46 +2955,46 @@ export default function HistorialLiquidacionesPage() {
             </div>
           </div>
 
-          {/* TARJETAS DE LIQUIDACIÓN FINANCIERA (sin Combustible) */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+          {/* TARJETAS DE LIQUIDACIÓN FINANCIERA (compactas en móvil) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200 shadow-xs">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase tracking-wide block truncate">
                 Total Bruto (100%)
               </span>
-              <span className="text-xl font-black text-slate-900 block mt-1">
+              <span className="text-base sm:text-lg font-black text-slate-900 block mt-0.5 tabular-nums truncate">
                 ${propFinanzas.totalBruto.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">Recaudación flota</span>
+              <span className="text-[10px] text-slate-400 block mt-0.5 truncate">Recaudación flota</span>
             </div>
 
-            <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
-              <span className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider block">
+            <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200 shadow-xs">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-emerald-700 uppercase tracking-wide block truncate">
                 Remisería (15%/20%)
               </span>
-              <span className="text-xl font-black text-emerald-700 block mt-1">
+              <span className="text-base sm:text-lg font-black text-emerald-700 block mt-0.5 tabular-nums truncate">
                 ${propFinanzas.comisionAgencia.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
-              <span className="text-[10px] text-emerald-600 block mt-0.5">Comisión de base</span>
+              <span className="text-[10px] text-emerald-600 block mt-0.5 truncate">Comisión de base</span>
             </div>
 
-            <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
-              <span className="text-[11px] font-semibold text-blue-700 uppercase tracking-wider block">
+            <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200 shadow-xs">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-blue-700 uppercase tracking-wide block truncate">
                 Choferes (30%)
               </span>
-              <span className="text-xl font-black text-blue-700 block mt-1">
+              <span className="text-base sm:text-lg font-black text-blue-700 block mt-0.5 tabular-nums truncate">
                 ${propFinanzas.pagoChofer.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
-              <span className="text-[10px] text-blue-600 block mt-0.5">Recaudación diaria</span>
+              <span className="text-[10px] text-blue-600 block mt-0.5 truncate">Recaudación diaria</span>
             </div>
 
-            <div className="bg-gradient-to-br from-indigo-900 to-slate-900 text-white p-4 rounded-2xl shadow-md border border-indigo-800">
-              <span className="text-[11px] font-bold text-indigo-300 uppercase tracking-wider block">
+            <div className="bg-gradient-to-br from-indigo-900 to-slate-900 text-white p-3 sm:p-3.5 rounded-xl shadow-md border border-indigo-800">
+              <span className="text-[10px] sm:text-[11px] font-bold text-indigo-300 uppercase tracking-wide block truncate">
                 Neto Dueño (50%/55%)
               </span>
-              <span className="text-2xl font-black text-white block mt-1">
+              <span className="text-base sm:text-lg font-black text-white block mt-0.5 tabular-nums truncate">
                 ${propFinanzas.totalNetoPropietario.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
               </span>
-              <span className="text-[10px] text-indigo-200 block mt-0.5">A pagar al propietario</span>
+              <span className="text-[10px] text-indigo-200 block mt-0.5 truncate">A pagar al propietario</span>
             </div>
           </div>
 
@@ -3311,37 +3663,57 @@ export default function HistorialLiquidacionesPage() {
             </div>
 
             <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
-              {/* Resumen financiero del coordinador */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
-                  <span className="text-amber-800 font-semibold block">Debe Entregar al Dueño</span>
-                  <span className="text-base font-black text-amber-900">
+              {/* Resumen financiero completo del coordinador */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+                  <span className="text-amber-800 font-semibold block text-[11px]">Debe Entregar al Dueño</span>
+                  <span className="text-sm sm:text-base font-black text-amber-900">
                     {selectedCoordModalData.summary.esDuenio
                       ? 'Directo Dueño'
                       : `$${selectedCoordModalData.summary.pendienteEntregarEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`}
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
-                  <span className="text-emerald-700 font-semibold block">Ya Entregado</span>
-                  <span className="text-base font-black text-emerald-800">
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <span className="text-emerald-700 font-semibold block text-[11px]">Ya Entregado</span>
+                  <span className="text-sm sm:text-base font-black text-emerald-800">
                     ${selectedCoordModalData.summary.yaEntregadoEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200">
-                  <span className="text-blue-700 font-semibold block">Transf. Agencia</span>
-                  <span className="text-base font-black text-blue-800">
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-slate-600 font-semibold block text-[11px]">Cobrado en Efectivo</span>
+                  <span className="text-sm sm:text-base font-black text-slate-900">
+                    ${selectedCoordModalData.summary.cobradoEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200">
+                  <span className="text-rose-700 font-semibold block text-[11px]">Pagó a Choferes</span>
+                  <span className="text-sm sm:text-base font-black text-rose-800">
+                    {selectedCoordModalData.summary.pagadoChoferesEfectivo > 0
+                      ? `- $${selectedCoordModalData.summary.pagadoChoferesEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`
+                      : '$0,00'}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-slate-600 font-semibold block text-[11px]">Neto Efectivo Total</span>
+                  <span className="text-sm sm:text-base font-black text-slate-900">
+                    ${selectedCoordModalData.summary.netoEfectivoTotal.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-blue-50 border border-blue-200">
+                  <span className="text-blue-700 font-semibold block text-[11px]">Transf. Agencia</span>
+                  <span className="text-sm sm:text-base font-black text-blue-800">
                     ${selectedCoordModalData.summary.totalTransfAgencia.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-purple-50 border border-purple-200">
-                  <span className="text-purple-700 font-semibold block">Cta. Cte.</span>
-                  <span className="text-base font-black text-purple-800">
+                <div className="p-2.5 rounded-xl bg-purple-50 border border-purple-200">
+                  <span className="text-purple-700 font-semibold block text-[11px]">Cta. Cte.</span>
+                  <span className="text-sm sm:text-base font-black text-purple-800">
                     ${selectedCoordModalData.summary.totalCuentaCorriente.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 font-semibold block">Total Cierres</span>
-                  <span className="text-base font-black text-slate-900">
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-slate-600 font-semibold block text-[11px]">Total Cierres</span>
+                  <span className="text-sm sm:text-base font-black text-slate-900">
                     {selectedCoordModalData.closures.length}
                   </span>
                 </div>

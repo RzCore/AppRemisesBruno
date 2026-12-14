@@ -17,7 +17,7 @@ import { DeudaCancelacionError } from '../services/deudaCancelacionService';
 import { esViajeProgramado, formatearFechaHoraArgentina, limiteViajeVigente } from '../lib/viajesAsignados';
 import { SELECT_TARIFA_EMPRESA, costoEsperaEmpresa, precioEmpresaParaDistancia } from '../lib/tarifaEmpresa';
 import { registrarDireccionConfirmada } from '../services/direccionesConfirmadasService';
-import { UMBRAL_LARGA_DISTANCIA_KM } from '../lib/pricingUtils';
+import { UMBRAL_LARGA_DISTANCIA_KM, calcularPrecioTarifaNormal } from '../lib/pricingUtils';
 import { calcularBaseLiquidacionViaje } from './liquidacionController';
 
 function resolverDistanciaConPasajeroAlFinalizar(params: {
@@ -3158,7 +3158,9 @@ export const choferController = {
 
       const updateData: any = { estado };
       const precioFinalNum =
-        req.body.precioFinal !== undefined && !isNaN(Number(req.body.precioFinal))
+        req.body.precioFinal !== undefined &&
+        !isNaN(Number(req.body.precioFinal)) &&
+        Number(req.body.precioFinal) > 0
           ? Math.round(Number(req.body.precioFinal) / 100) * 100
           : undefined;
       const distConFinal = resolverDistanciaConPasajeroAlFinalizar({
@@ -3194,9 +3196,32 @@ export const choferController = {
         }
       }
 
-      // Si el chofer recalcula la tarifa por desvío/km reales recorridos
-      if (req.body.precioFinal !== undefined && !isNaN(Number(req.body.precioFinal))) {
-        updateData.precio = Math.round(Number(req.body.precioFinal) / 100) * 100;
+      // Si el chofer recalcula la tarifa por desvío/km reales recorridos (nunca permitir <= 0)
+      if (precioFinalNum !== undefined && precioFinalNum > 0) {
+        updateData.precio = precioFinalNum;
+      }
+
+      // Resguardo: un viaje normal completado nunca debe quedar con importe $0
+      if (
+        estado === 'COMPLETADO' &&
+        !viaje.artEmpresaId &&
+        Number(updateData.precio ?? viaje.precio ?? 0) <= 0
+      ) {
+        const remTarifa = await prisma.remiseria.findUnique({
+          where: { id: viaje.remiseriaId },
+          select: { bajadaBandera: true, valorKm: true, valorKmRuta: true },
+        });
+        const bajada = Number(remTarifa?.bajadaBandera) || 3500;
+        const vKm = Number(remTarifa?.valorKm) || 1200;
+        const vKmRuta = remTarifa?.valorKmRuta ?? Math.round(vKm * 0.75);
+        const distCalc = Number(updateData.distanciaKmConPasajero ?? viaje.distanciaKmConPasajero ?? 0) || 1;
+        const calcFallback = calcularPrecioTarifaNormal({
+          distanciaFacturableKm: distCalc,
+          bajadaBandera: bajada,
+          valorKm: vKm,
+          valorKmRuta: vKmRuta,
+        });
+        updateData.precio = Math.max(bajada, calcFallback.precio);
       }
 
       // Si el viaje se completa y estaba en espera, finalizar la espera y sumar al precio final redondeado a múltiplos de 100

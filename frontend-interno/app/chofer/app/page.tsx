@@ -897,6 +897,9 @@ export default function ChoferApp() {
     if (esViajeCortadoAntes || esMayorRecorrido) {
       precioSugerido = calculoGpsRedondeado + costoEsperaChoferLive;
     }
+    if (!viajeActual.artEmpresaId && precioSugerido <= 0) {
+      precioSugerido = Math.max(bajadaBandera, calculoGpsRedondeado) + costoEsperaChoferLive;
+    }
     setMontoFinalACobrar(precioSugerido);
     setPeajesInputChofer(viajeActual.montoPeajes ? String(viajeActual.montoPeajes) : '');
     setObservacionesPeajeChofer(viajeActual.observacionesPeaje || '');
