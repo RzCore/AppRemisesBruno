@@ -1810,6 +1810,22 @@ export const coordinadorDashboardService = {
     }
   },
 
+  enviarMensajeChoferes: async (data: {
+    mensaje: string;
+    choferIds?: string[];
+    todos?: boolean;
+  }): Promise<ApiResponse<{ totalDestinatarios?: number }>> => {
+    try {
+      const response = await api.post('/coordinator-dashboard/choferes/mensaje', data);
+      return handleApiResponse<{ totalDestinatarios?: number }>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al enviar mensaje a choferes',
+      };
+    }
+  },
+
   // Reportes
   getReportes: async (periodo: string = 'hoy'): Promise<ApiResponse<any>> => {
     try {

@@ -79,6 +79,8 @@ interface ChoferContextValue {
   setAlertaViajeArtProgramado: React.Dispatch<React.SetStateAction<any | null>>;
   alertaRecordatorioSalidaArt: any | null;
   setAlertaRecordatorioSalidaArt: React.Dispatch<React.SetStateAction<any | null>>;
+  mensajeCentral: { id: string; mensaje: string; remitenteNombre?: string; fecha: string } | null;
+  cerrarMensajeCentral: () => void;
   documentacionResumen: ResumenDocumentacion | null;
   turnoActivo: any;
   kmConPasajero: number;
@@ -210,6 +212,13 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [reservasPropias, setReservasPropias] = useState<ReservaPropiaItem[]>([]);
   const [alertaViajeArtProgramado, setAlertaViajeArtProgramado] = useState<any | null>(null);
   const [alertaRecordatorioSalidaArt, setAlertaRecordatorioSalidaArt] = useState<any | null>(null);
+  const [mensajeCentral, setMensajeCentral] = useState<{
+    id: string;
+    mensaje: string;
+    remitenteNombre?: string;
+    fecha: string;
+  } | null>(null);
+  const cerrarMensajeCentral = useCallback(() => setMensajeCentral(null), []);
   const [documentacionResumen, setDocumentacionResumen] = useState<ResumenDocumentacion | null>(null);
 
   const [turnoActivo, setTurnoActivo] = useState<any>(null);
@@ -1595,6 +1604,26 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     });
 
+    socket.on('mensaje_central_chofer', (data: any) => {
+      const myChoferId = choferIdRef.current || userRef.current?.chofer?.id;
+      const esParaMi =
+        Boolean(data?.todos) ||
+        (Boolean(myChoferId) && Array.isArray(data?.choferIds) && data.choferIds.includes(myChoferId));
+      if (!esParaMi || !data?.mensaje) return;
+
+      reproducirAlarmaSalidaArt();
+      setMensajeCentral({
+        id: String(data.id || Date.now()),
+        mensaje: String(data.mensaje),
+        remitenteNombre: data.remitenteNombre || 'Central',
+        fecha: data.fecha || new Date().toISOString(),
+      });
+      toast(`📢 ${data.remitenteNombre || 'Central'}: ${data.mensaje}`, {
+        duration: 8000,
+        style: { background: '#1e293b', color: '#fff', border: '1px solid #38bdf8' },
+      });
+    });
+
     return () => {
       window.removeEventListener('online', handleNetworkOnline);
       socket.disconnect();
@@ -2295,6 +2324,8 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setAlertaViajeArtProgramado,
         alertaRecordatorioSalidaArt,
         setAlertaRecordatorioSalidaArt,
+        mensajeCentral,
+        cerrarMensajeCentral,
         documentacionResumen,
         turnoActivo,
         kmConPasajero,

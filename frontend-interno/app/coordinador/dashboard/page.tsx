@@ -15,6 +15,7 @@ import AccesoClienteModal from '@/components/coordinador/AccesoClienteModal';
 import CargosPasajerosModal from '@/components/CargosPasajerosModal';
 import OrdenTablaChoferesModal from '@/components/coordinador/OrdenTablaChoferesModal';
 import ChoferViajesModal from '@/components/coordinador/ChoferViajesModal';
+import EnviarMensajeChoferesModal from '@/components/coordinador/EnviarMensajeChoferesModal';
 import {
   compararPorNumeroChofer,
   estadoOperativoChofer,
@@ -180,6 +181,7 @@ export default function CoordinadorDashboard() {
   // Cotizaciones de Larga Distancia (>= 20 km) pendientes de precio
   const [cotizacionesLargaDistancia, setCotizacionesLargaDistancia] = useState<CotizacionLargaDistancia[]>([]);
   const [isLargaDistanciaModalOpen, setIsLargaDistanciaModalOpen] = useState(false);
+  const [isMensajeChoferesOpen, setIsMensajeChoferesOpen] = useState(false);
 
   // 2. Carga Ultrarrápida Express (< 5s - Atajo F2)
   const [isExpressModalOpen, setIsExpressModalOpen] = useState(false);
@@ -2700,6 +2702,18 @@ ${v.origen || ''} → ${v.destino || ''}`,
                   <span>Cotizar ({cotizacionesLargaDistancia.length})</span>
                 </button>
               )}
+
+              {/* Enviar mensaje a uno, varios o todos los choferes */}
+              <button
+                type="button"
+                onClick={() => setIsMensajeChoferesOpen(true)}
+                className="bg-sky-600 text-white px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-lg flex items-center space-x-1.5 hover:bg-sky-700 transition-colors text-xs sm:text-sm font-semibold shadow-sm"
+                title="Enviar mensaje a uno, varios o todos los choferes"
+              >
+                <MessageSquare className="h-4 w-4" />
+                <span className="hidden md:inline">Mensaje a Choferes</span>
+                <span className="md:hidden">Msj</span>
+              </button>
 
               {/* Viajes de prueba: solo origen y destino, despacho automático */}
               <button
@@ -7070,6 +7084,15 @@ ${v.origen || ''} → ${v.destino || ''}`,
           onClose={() => setChoferViajesModal(null)}
         />
       )}
+
+      <EnviarMensajeChoferesModal
+        isOpen={isMensajeChoferesOpen}
+        onClose={() => setIsMensajeChoferesOpen(false)}
+        choferes={(todosLosChoferes.length > 0 ? todosLosChoferes : choferesConectados).map((c: any) => ({
+          ...c,
+          isOnline: choferesConectados.some((on: any) => on.id === c.id) || Boolean(c.isOnline),
+        }))}
+      />
     </div>
   );
 }

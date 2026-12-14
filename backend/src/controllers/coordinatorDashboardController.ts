@@ -4421,4 +4421,110 @@ export const coordinatorDashboardController = {
       return res.status(500).json({ success: false, message: 'Error interno del servidor' });
     }
   },
+
+  /**
+   * Envía un mensaje directo desde la central (coordinador / dueño) a uno, varios o todos los choferes activos.
+   * Emite por WebSocket en tiempo real y dispara notificación push para quienes tengan la app en segundo plano.
+   */
+  async enviarMensajeChoferes(req: Request, res: Response) {
+    try {
+      const scope = await resolveRemiseriaScope(req);
+      if (!scope) {
+        return res.status(403).json({ success: false, message: 'No autorizado' });
+      }
+
+      const rawMensaje = typeof req.body?.mensaje === 'string' ? req.body.mensaje.trim() : '';
+      if (!rawMensaje) {
+        return res.status(400).json({ success: false, message: 'El mensaje no puede estar vacío' });
+      }
+      if (rawMensaje.length > 500) {
+        return res.status(400).json({ success: false, message: 'El mensaje no puede superar los 500 caracteres' });
+      }
+
+      const todos = Boolean(req.body?.todos);
+      const choferIdsInput: string[] = Array.isArray(req.body?.choferIds)
+        ? req.body.choferIds.map((id: unknown) => String(id || '').trim()).filter(Boolean)
+        : [];
+
+      if (!todos && choferIdsInput.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Seleccioná al menos un chofer o elegí enviar a todos',
+        });
+      }
+
+      const destinatarios = await prisma.chofer.findMany({
+        where: {
+          remiseriaId: scope.remiseriaId,
+          estado: 'ACTIVO',
+          ...(todos ? {} : { id: { in: choferIdsInput } }),
+        },
+        select: {
+          id: true,
+          userId: true,
+          nombre: true,
+          apellido: true,
+          numeroChofer: true,
+        },
+      });
+
+      if (destinatarios.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'No se encontraron choferes activos destinatarios',
+        });
+      }
+
+      const usuario = (req as any).user;
+      const remitenteNombre =
+        usuario?.coordinador?.nombre ||
+        usuario?.duenio?.nombre ||
+        (usuario?.rol === 'DUENIO' ? 'Dueño' : 'Coordinador');
+      const remitenteRol = usuario?.rol || 'COORDINADOR';
+
+      const payload = {
+        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        remiseriaId: scope.remiseriaId,
+        mensaje: rawMensaje,
+        remitenteNombre,
+        remitenteRol,
+        todos,
+        choferIds: destinatarios.map((c) => c.id),
+        fecha: new Date().toISOString(),
+      };
+
+      const { getIO } = await import('../lib/socket');
+      const io = getIO();
+      if (io) {
+        io.to(scope.remiseriaId).emit('mensaje_central_chofer', payload);
+      }
+
+      const { pushNotificationService } = await import('../services/pushNotificationService');
+      await Promise.allSettled(
+        destinatarios
+          .filter((c) => Boolean(c.userId))
+          .map((c) =>
+            pushNotificationService.enviarAUsuario(c.userId!, {
+              title: `📢 Mensaje de ${remitenteNombre}`,
+              body: rawMensaje,
+              tag: `mensaje-central-${payload.id}`,
+              url: '/chofer/app',
+              requireInteraction: true,
+              data: { tipo: 'MENSAJE_CENTRAL', ...payload },
+            })
+          )
+      );
+
+      return res.json({
+        success: true,
+        totalDestinatarios: destinatarios.length,
+        message: todos
+          ? `Mensaje enviado a todos los choferes (${destinatarios.length})`
+          : `Mensaje enviado a ${destinatarios.length} chofer(es)`,
+      });
+    } catch (error) {
+      console.error('Error enviando mensaje a choferes:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
 };

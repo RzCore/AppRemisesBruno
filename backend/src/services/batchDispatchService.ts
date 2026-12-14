@@ -174,9 +174,102 @@ function algoritmoHungaro(costMatrix: number[][]): number[] {
   return assignment;
 }
 
+const MAX_RESTANTE_ENCADENADO_KM = 2.0; // Máx 2 km restantes para terminar el viaje actual
+const MAX_DESTINO_A_ORIGEN_KM = 1.5; // Máx 1.5 km entre destino actual y nuevo pasajero
+const UMBRAL_ESPERA_LARGA_MIN = 25; // Si un chofer libre lleva >= 25 min sin viaje, priorizarlo sobre encadenar
+const PESO_COMBUSTIBLE_POR_KM = 3.0; // Penalización por km en vacío para ahorrar combustible
+
+function estaEnPausa(observaciones?: string | null): boolean {
+  if (!observaciones || !observaciones.startsWith('{')) return false;
+  try {
+    return JSON.parse(observaciones).enPausa === true;
+  } catch {
+    return false;
+  }
+}
+
+export interface ParametrosCostoAsignacion {
+  cumpleRequisitos: boolean;
+  esEncadenado: boolean;
+  etaMinutos: number;
+  distanciaVacioKm: number;
+  minutosEsperandoCliente: number;
+  minutosEsperandoTurno: number;
+  recaudadoTurno: number;
+  maxRecaudacionTurno: number;
+  enParadaVirtual: boolean;
+  minutosEnParada: number;
+}
+
+/**
+ * Calcula el costo unificado de asignar un chofer (libre o en viaje próximo a finalizar) a un pedido.
+ * Menor costo = mejor asignación. Balancea ahorro de combustible (km en vacío), tiempo de llegada,
+ * equidad de recaudación en el turno y protección a choferes libres con espera prolongada.
+ */
+export function calcularCostoAsignacion(p: ParametrosCostoAsignacion): number {
+  if (!p.cumpleRequisitos) return 1e9;
+
+  const COSTO_BASE = 100;
+  const costoCombustible = p.distanciaVacioKm * PESO_COMBUSTIBLE_POR_KM;
+  const bonusEsperaTurno = !p.esEncadenado
+    ? Math.min(2.0, (p.minutosEsperandoTurno / UMBRAL_ESPERA_LARGA_MIN) * 2.0)
+    : 0;
+  const bonusEsperaLarga = !p.esEncadenado && p.minutosEsperandoTurno >= UMBRAL_ESPERA_LARGA_MIN ? 25 : 0;
+
+  const ratioRecaudacion =
+    p.maxRecaudacionTurno > 0 ? (p.maxRecaudacionTurno - p.recaudadoTurno) / p.maxRecaudacionTurno : 0.5;
+  const bonusEquidadRecaudacion = ratioRecaudacion * 3.0;
+
+  const bonusParadaVirtual =
+    !p.esEncadenado && p.enParadaVirtual && p.minutosEnParada > 0
+      ? 4.0 + Math.min(8.0, p.minutosEnParada * 0.2)
+      : 0;
+
+  const bonusTotal =
+    p.minutosEsperandoCliente * 0.4 +
+    bonusEsperaTurno +
+    bonusEsperaLarga +
+    bonusEquidadRecaudacion +
+    bonusParadaVirtual;
+
+  return COSTO_BASE + p.etaMinutos + costoCombustible - bonusTotal;
+}
+
+/**
+ * Ajusta la recaudación de cada chofer cuando algunos entraron más tarde que el inicio del turno de la flota:
+ * imputa el ritmo promedio por minuto de la flota durante el tiempo que el chofer aún no estaba conectado,
+ * para que quien llega tarde arranque empatado (sin ventaja injusta sobre quien entró a horario).
+ */
+export function calcularRecaudacionesEquivalentes(
+  stats: Map<string, { recaudadoTurno: number; minutosConectado: number }>
+): { equivalentes: Map<string, number>; maxEquivalente: number } {
+  let maxMinutosConectado = 0;
+  let totalRecaudado = 0;
+  let totalMinutos = 0;
+
+  for (const s of stats.values()) {
+    if (s.minutosConectado > maxMinutosConectado) maxMinutosConectado = s.minutosConectado;
+    totalRecaudado += s.recaudadoTurno;
+    totalMinutos += s.minutosConectado;
+  }
+
+  const promedioPorMinuto = totalMinutos > 0 ? totalRecaudado / totalMinutos : 0;
+  const equivalentes = new Map<string, number>();
+  let maxEquivalente = 0;
+
+  for (const [id, s] of stats.entries()) {
+    const minutosTarde = Math.max(0, maxMinutosConectado - s.minutosConectado);
+    const equiv = s.recaudadoTurno + minutosTarde * promedioPorMinuto;
+    equivalentes.set(id, equiv);
+    if (equiv > maxEquivalente) maxEquivalente = equiv;
+  }
+
+  return { equivalentes, maxEquivalente };
+}
+
 export const batchDispatchService = {
   /**
-   * Calcula la optimización por lotes entre viajes pendientes y choferes libres
+   * Calcula la optimización por lotes entre viajes pendientes, choferes libres y choferes encadenables
    */
   async calcularLoteOptimo(remiseriaId: string): Promise<BatchOptimizationResult> {
     const ahora = new Date();
@@ -249,15 +342,7 @@ export const batchDispatchService = {
     const choferesDisponibles = choferesActivos.filter((c) => {
       if (choferesOcupadosIds.has(c.id)) return false;
       if (!esAlcanzable(c)) return false;
-      if (c.observaciones && c.observaciones.startsWith('{')) {
-        try {
-          const obs = JSON.parse(c.observaciones);
-          if (obs.enPausa === true) return false;
-        } catch {
-          // ignore
-        }
-      }
-      return true;
+      return !estaEnPausa(c.observaciones);
     });
 
     // Si no hay viajes pendientes, retornar vacío
@@ -275,193 +360,77 @@ export const batchDispatchService = {
       };
     }
 
-    // Si NO hay choferes libres, evaluar DESPACHO ENCADENADO (Back-to-Back):
-    // Choferes en viaje EN_CURSO sin otro viaje ACEPTADO/PENDIENTE en cola cuyo destino quede cerca del nuevo pedido
-    if (choferesDisponibles.length === 0) {
-      const choferConViajeEnColaSet = new Set(
-        viajesActivosChoferes
-          .filter((v) => (v.estado === 'ACEPTADO' || v.estado === 'PENDIENTE') && !v.artEmpresaId && v.choferId)
-          .map((v) => v.choferId as string)
-      );
-      const viajeEnCursoPorChofer = new Map<string, { destinoDetallado: string | null }>();
-      for (const v of viajesActivosChoferes) {
-        if (v.estado === 'EN_CURSO' && v.choferId) {
-          viajeEnCursoPorChofer.set(v.choferId, { destinoDetallado: v.destinoDetallado });
-        }
+    // Evaluar también DESPACHO ENCADENADO (Back-to-Back) aunque haya choferes libres:
+    // Choferes en viaje EN_CURSO sin otro viaje ACEPTADO/PENDIENTE en cola cuyo destino quede cerca del nuevo pedido.
+    // Compiten en la misma matriz de costos (combustible + ETA + equidad), salvo que un libre lleve >= 25 min sin viaje.
+    const choferConViajeEnColaSet = new Set(
+      viajesActivosChoferes
+        .filter((v) => (v.estado === 'ACEPTADO' || v.estado === 'PENDIENTE') && !v.artEmpresaId && v.choferId)
+        .map((v) => v.choferId as string)
+    );
+    const viajeEnCursoPorChofer = new Map<string, { destinoDetallado: string | null }>();
+    for (const v of viajesActivosChoferes) {
+      if (v.estado === 'EN_CURSO' && v.choferId) {
+        viajeEnCursoPorChofer.set(v.choferId, { destinoDetallado: v.destinoDetallado });
       }
+    }
 
-      const choferesEncadenables = choferesActivos.filter((c) => {
+    const fallbackLat = -34.8957;
+    const fallbackLng = -60.0189;
+
+    const choferesEncadenables = choferesActivos
+      .filter((c) => {
         if (!viajeEnCursoPorChofer.has(c.id)) return false;
         if (!esAlcanzable(c)) return false;
         if (choferConViajeEnColaSet.has(c.id)) return false;
-        if (c.observaciones && c.observaciones.startsWith('{')) {
-          try {
-            const obs = JSON.parse(c.observaciones);
-            if (obs.enPausa === true) return false;
-          } catch {
-            // ignore
-          }
-        }
-        const destStr = viajeEnCursoPorChofer.get(c.id)?.destinoDetallado;
-        return Boolean(parsearCoordenadas(destStr));
+        if (estaEnPausa(c.observaciones)) return false;
+        const destCoords = parsearCoordenadas(viajeEnCursoPorChofer.get(c.id)?.destinoDetallado);
+        if (!destCoords) return false;
+        const cLat = c.vehiculo?.latitud || fallbackLat;
+        const cLng = c.vehiculo?.longitud || fallbackLng;
+        const distRestanteKm = calcularDistanciaHaversine(cLat, cLng, destCoords.lat, destCoords.lng);
+        return distRestanteKm <= MAX_RESTANTE_ENCADENADO_KM;
+      })
+      .map((c) => {
+        const destCoords = parsearCoordenadas(viajeEnCursoPorChofer.get(c.id)?.destinoDetallado)!;
+        const cLat = c.vehiculo?.latitud || fallbackLat;
+        const cLng = c.vehiculo?.longitud || fallbackLng;
+        return {
+          chofer: c,
+          esEncadenado: true as const,
+          destCoords,
+          distRestanteKm: calcularDistanciaHaversine(cLat, cLng, destCoords.lat, destCoords.lng)
+        };
       });
 
-      if (choferesEncadenables.length === 0) {
-        return {
-          success: true,
-          totalViajesPendientes: viajesPendientes.length,
-          totalChoferesDisponibles: 0,
-          matches: [],
-          tiempoTotalOptimoMinutos: 0,
-          tiempoTotalGreedyMinutos: 0,
-          ahorroTotalMinutos: 0,
-          porcentajeMejora: 0,
-          mensaje: 'No hay choferes disponibles u online en este momento (algunos pueden estar en pausa/almuerzo)'
-        };
-      }
+    type CandidatoDespacho =
+      | { chofer: (typeof choferesActivos)[number]; esEncadenado: false }
+      | (typeof choferesEncadenables)[number];
 
-      const fallbackLatEnc = -34.8957;
-      const fallbackLngEnc = -60.0189;
-      const MAX_RESTANTE_KM = 2.0; // Máx 2 km restantes para terminar el viaje actual
-      const MAX_DESTINO_A_ORIGEN_KM = 1.5; // Máx 1.5 km entre destino actual y nuevo pasajero
+    const candidatos: CandidatoDespacho[] = [
+      ...choferesDisponibles.map((chofer) => ({ chofer, esEncadenado: false as const })),
+      ...choferesEncadenables
+    ];
 
-      const encCostMatrix: number[][] = [];
-      const encEtaMatrix: number[][] = [];
-      const encDistMatrix: number[][] = [];
-
-      for (let i = 0; i < choferesEncadenables.length; i++) {
-        encCostMatrix[i] = [];
-        encEtaMatrix[i] = [];
-        encDistMatrix[i] = [];
-        const chofer = choferesEncadenables[i];
-        const cLat = chofer.vehiculo?.latitud || fallbackLatEnc;
-        const cLng = chofer.vehiculo?.longitud || fallbackLngEnc;
-        const destCoords = parsearCoordenadas(viajeEnCursoPorChofer.get(chofer.id)?.destinoDetallado)!;
-        const distRestanteKm = calcularDistanciaHaversine(cLat, cLng, destCoords.lat, destCoords.lng);
-
-        for (let j = 0; j < viajesPendientes.length; j++) {
-          const viaje = viajesPendientes[j];
-          const origenCoords = parsearCoordenadas(viaje.origenDetallado);
-          const prefSexo = (viaje.preferenciaSexoChofer || 'INDISTINTO').toUpperCase();
-          const sexoChofer = (chofer.sexo || 'MASCULINO').toUpperCase();
-          const parBloqueado = esParBloqueado(
-            bloqueosActivos,
-            chofer.id,
-            viaje.clienteId,
-            viaje.clienteTelefono || viaje.cliente?.telefono
-          );
-          const cumpleRequisitos =
-            !parBloqueado &&
-            (prefSexo === 'INDISTINTO' || prefSexo === sexoChofer) &&
-            (!viaje.conMascota || Boolean(chofer.aceptaMascotas)) &&
-            (!viaje.conSillaRuedas || Boolean(chofer.aceptaSillaRuedas));
-
-          if (!origenCoords || !cumpleRequisitos || distRestanteKm > MAX_RESTANTE_KM) {
-            encCostMatrix[i][j] = 1e9;
-            encEtaMatrix[i][j] = 999;
-            encDistMatrix[i][j] = 999;
-            continue;
-          }
-
-          const distDestinoOrigenKm = calcularDistanciaHaversine(
-            destCoords.lat,
-            destCoords.lng,
-            origenCoords.lat,
-            origenCoords.lng
-          );
-
-          if (distDestinoOrigenKm > MAX_DESTINO_A_ORIGEN_KM) {
-            encCostMatrix[i][j] = 1e9;
-            encEtaMatrix[i][j] = 999;
-            encDistMatrix[i][j] = 999;
-            continue;
-          }
-
-          const distTotalKm = Math.round((distRestanteKm + distDestinoOrigenKm) * 10) / 10;
-          const etaTotalMin = Math.max(2, Math.round(((Math.max(0.5, distTotalKm) * 1.3) / 28) * 60));
-          encCostMatrix[i][j] = etaTotalMin;
-          encEtaMatrix[i][j] = etaTotalMin;
-          encDistMatrix[i][j] = distTotalKm;
-        }
-      }
-
-      const asignacionEnc = algoritmoHungaro(encCostMatrix);
-      const encMatches: BatchMatch[] = [];
-      let totalEtaEnc = 0;
-
-      for (let i = 0; i < choferesEncadenables.length; i++) {
-        const j = asignacionEnc[i];
-        if (j !== undefined && j >= 0 && j < viajesPendientes.length && encCostMatrix[i][j] < 1e8) {
-          const viaje = viajesPendientes[j];
-          const chofer = choferesEncadenables[i];
-          const etaMin = encEtaMatrix[i][j];
-          totalEtaEnc += etaMin;
-          const minutosEspera = Math.max(
-            0,
-            Math.floor((ahora.getTime() - new Date(viaje.createdAt).getTime()) / (1000 * 60))
-          );
-          encMatches.push({
-            viajeId: viaje.id,
-            viaje: {
-              id: viaje.id,
-              origen: viaje.origen,
-              destino: viaje.destino,
-              clienteNombre: viaje.clienteNombre || (viaje.cliente ? `${viaje.cliente.nombre} ${viaje.cliente.apellido}` : 'Cliente'),
-              clienteTelefono: viaje.clienteTelefono || viaje.cliente?.telefono || null,
-              fecha: viaje.fecha,
-              precio: Number(viaje.precio),
-              tiempoEsperaMinutos: minutosEspera,
-              preferenciaSexoChofer: viaje.preferenciaSexoChofer || 'INDISTINTO',
-              conMascota: Boolean(viaje.conMascota),
-              conSillaRuedas: Boolean(viaje.conSillaRuedas)
-            },
-            choferId: chofer.id,
-            chofer: {
-              id: chofer.id,
-              nombre: chofer.nombre,
-              apellido: chofer.apellido,
-              telefono: chofer.telefono,
-              sexo: chofer.sexo || 'MASCULINO',
-              aceptaMascotas: Boolean(chofer.aceptaMascotas),
-              aceptaSillaRuedas: chofer.aceptaSillaRuedas !== false,
-              numeroChofer: chofer.numeroChofer
-            },
-            vehiculoId: chofer.vehiculo?.id || chofer.vehiculoId || null,
-            vehiculo: chofer.vehiculo
-              ? {
-                  id: chofer.vehiculo.id,
-                  patente: chofer.vehiculo.patente,
-                  marca: chofer.vehiculo.marca,
-                  modelo: chofer.vehiculo.modelo
-                }
-              : null,
-            distanciaKm: encDistMatrix[i][j],
-            etaMinutos: etaMin
-          });
-        }
-      }
-
+    if (candidatos.length === 0) {
       return {
         success: true,
         totalViajesPendientes: viajesPendientes.length,
         totalChoferesDisponibles: 0,
-        matches: encMatches,
-        tiempoTotalOptimoMinutos: totalEtaEnc,
-        tiempoTotalGreedyMinutos: totalEtaEnc,
+        matches: [],
+        tiempoTotalOptimoMinutos: 0,
+        tiempoTotalGreedyMinutos: 0,
         ahorroTotalMinutos: 0,
         porcentajeMejora: 0,
-        mensaje:
-          encMatches.length > 0
-            ? `Despacho encadenado calculado: ${encMatches.length} viaje(s) en cola para choferes próximos a finalizar.`
-            : 'No hay choferes disponibles ni próximos a finalizar cerca de los pedidos'
+        mensaje: 'No hay choferes disponibles ni próximos a finalizar cerca de los pedidos'
       };
     }
 
-    // 3.1 Métricas basadas en la CONEXIÓN / TURNO ACTIVO del Chofer (Criterios A y B)
-    // Buscamos el turno abierto de cada chofer disponible
+    // 3.1 Métricas basadas en la CONEXIÓN / TURNO ACTIVO de todos los candidatos (libres y encadenables)
+    const candidatoIds = candidatos.map((c) => c.chofer.id);
     const turnosActivos = await prisma.turnoChofer.findMany({
       where: {
-        choferId: { in: choferesDisponibles.map((c) => c.id) },
+        choferId: { in: candidatoIds },
         activo: true
       },
       orderBy: { fechaInicio: 'desc' }
@@ -484,7 +453,7 @@ export const batchDispatchService = {
         remiseriaId,
         estado: 'COMPLETADO',
         fecha: { gte: minFechaInicio },
-        choferId: { in: choferesDisponibles.map((c) => c.id) }
+        choferId: { in: candidatoIds }
       },
       select: {
         choferId: true,
@@ -502,12 +471,12 @@ export const batchDispatchService = {
       { recaudadoTurno: number; viajesTurno: number; ultimoViajeFin: Date | null; minutosConectado: number }
     >();
 
-    for (const c of choferesDisponibles) {
-      const infoTurno = mapaTurnos.get(c.id);
+    for (const c of candidatos) {
+      const infoTurno = mapaTurnos.get(c.chofer.id);
       const fechaInicio = infoTurno ? infoTurno.fechaInicio : new Date(ahora.getTime() - 60 * 60 * 1000);
       const minutosConectado = Math.max(1, Math.floor((ahora.getTime() - fechaInicio.getTime()) / (1000 * 60)));
 
-      statsChoferTurno.set(c.id, {
+      statsChoferTurno.set(c.chofer.id, {
         recaudadoTurno: 0,
         viajesTurno: 0,
         ultimoViajeFin: null,
@@ -533,31 +502,23 @@ export const batchDispatchService = {
       }
     }
 
-    let maxRecaudacionTurno = 0;
-    for (const s of statsChoferTurno.values()) {
-      if (s.recaudadoTurno > maxRecaudacionTurno) {
-        maxRecaudacionTurno = s.recaudadoTurno;
-      }
-    }
+    const { equivalentes: recaudacionesEquivalentes, maxEquivalente: maxRecaudacionTurno } =
+      calcularRecaudacionesEquivalentes(statsChoferTurno);
 
-    // Coordenadas de referencia por defecto (Remisería Chivilcoy centro)
-    const fallbackLat = -34.8957;
-    const fallbackLng = -60.0189;
-
-    // 4. Construir la Matriz de Costos (ETA en minutos con factor de tráfico y equidad de espera por turno)
-    const numChoferes = choferesDisponibles.length;
+    // 4. Construir la Matriz de Costos unificada (libres + encadenables: combustible, ETA, equidad y espera larga)
+    const numCandidatos = candidatos.length;
     const numViajes = viajesPendientes.length;
 
-    // costMatrix[i][j]: costo de asignar Chofer i a Viaje j
     const costMatrix: number[][] = [];
     const etaMatrix: number[][] = [];
     const distanceMatrix: number[][] = [];
 
-    for (let i = 0; i < numChoferes; i++) {
+    for (let i = 0; i < numCandidatos; i++) {
       costMatrix[i] = [];
       etaMatrix[i] = [];
       distanceMatrix[i] = [];
-      const chofer = choferesDisponibles[i];
+      const cand = candidatos[i];
+      const chofer = cand.chofer;
 
       const choferLat = chofer.vehiculo?.latitud || fallbackLat;
       const choferLng = chofer.vehiculo?.longitud || fallbackLng;
@@ -569,62 +530,25 @@ export const batchDispatchService = {
         minutosConectado: 30
       };
 
-      // Criterio A: Tiempo en turno esperando viaje
-      // Si ya completó un viaje en este turno: minutos desde que terminó el último viaje.
-      // Si todavía NO completó ningún viaje en este turno: minutos que lleva conectado esperando su primer viaje.
-      const minutosEsperandoTurno = statChofer.ultimoViajeFin
+      const minutosEsperandoTurno = cand.esEncadenado
+        ? 0
+        : statChofer.ultimoViajeFin
         ? Math.max(0, Math.floor((ahora.getTime() - new Date(statChofer.ultimoViajeFin).getTime()) / (1000 * 60)))
         : statChofer.minutosConectado;
 
-      // Bonus por tiempo en espera de turno (hasta 1.5 min de descuento en el costo)
-      const bonusEsperaTurno = Math.min(1.5, (minutosEsperandoTurno / 45) * 1.5);
-
-      // Criterio B: Equidad de recaudación de este turno (prioriza a quien recaudó menos en esta conexión)
-      const ratioRecaudacion =
-        maxRecaudacionTurno > 0 ? (maxRecaudacionTurno - statChofer.recaudadoTurno) / maxRecaudacionTurno : 0.5;
-      const bonusEquidadRecaudacion = ratioRecaudacion * 1.5;
-
-      // Criterio C: Turnero / Parada Virtual de Base (prioridad FIFO a choferes en cola de base)
-      let bonusParadaVirtual = 0;
-      if (chofer.enParadaVirtual && chofer.paradaVirtualIngreso) {
-        const minutosEnParada = Math.max(1, Math.floor((ahora.getTime() - new Date(chofer.paradaVirtualIngreso).getTime()) / (1000 * 60)));
-        bonusParadaVirtual = 4.0 + Math.min(8.0, minutosEnParada * 0.2);
-      }
-
-      // Bonus combinado de desempate por conexión (máximo ~3.0 minutos + base)
-      const bonusDesempateChofer = bonusEsperaTurno + bonusEquidadRecaudacion + bonusParadaVirtual;
+      const minutosEnParada =
+        !cand.esEncadenado && chofer.enParadaVirtual && chofer.paradaVirtualIngreso
+          ? Math.max(1, Math.floor((ahora.getTime() - new Date(chofer.paradaVirtualIngreso).getTime()) / (1000 * 60)))
+          : 0;
 
       for (let j = 0; j < numViajes; j++) {
         const viaje = viajesPendientes[j];
-        const viajeCoords = parsearCoordenadas(viaje.origenDetallado) || {
-          lat: fallbackLat,
-          lng: fallbackLng
-        };
+        const origenCoordsRaw = parsearCoordenadas(viaje.origenDetallado);
+        const viajeCoords = origenCoordsRaw || { lat: fallbackLat, lng: fallbackLng };
 
-        // Distancia en km
-        let distanciaKm = calcularDistanciaHaversine(
-          choferLat,
-          choferLng,
-          viajeCoords.lat,
-          viajeCoords.lng
-        );
-
-        if (distanciaKm < 0.2) distanciaKm = 0.5; // Mínimo urbano
-
-        // Estimación ETA en minutos (velocidad promedio 28 km/h en ciudad + factor desvíos 1.3)
-        const etaMinutos = Math.max(2, Math.round(((distanciaKm * 1.3) / 28) * 60));
-
-        // Factor de equidad del cliente: tiempo que lleva esperando el viaje
-        const minutosEsperandoCliente = Math.max(
-          0,
-          Math.floor((ahora.getTime() - new Date(viaje.createdAt).getTime()) / (1000 * 60))
-        );
-
-        // Respetar estrictamente la preferencia de sexo del chofer, mascota y silla de ruedas
         const prefSexo = (viaje.preferenciaSexoChofer || 'INDISTINTO').toUpperCase();
         const sexoChofer = (chofer.sexo || 'MASCULINO').toUpperCase();
-        const cumplePreferenciaSexo =
-          prefSexo === 'INDISTINTO' || prefSexo === sexoChofer;
+        const cumplePreferenciaSexo = prefSexo === 'INDISTINTO' || prefSexo === sexoChofer;
         const cumpleMascota = !viaje.conMascota || Boolean(chofer.aceptaMascotas);
         const cumpleSillaRuedas = !viaje.conSillaRuedas || Boolean(chofer.aceptaSillaRuedas);
         const parBloqueado = esParBloqueado(
@@ -633,17 +557,56 @@ export const batchDispatchService = {
           viaje.clienteId,
           viaje.clienteTelefono || viaje.cliente?.telefono
         );
-        const cumpleRequisitos = !parBloqueado && cumplePreferenciaSexo && cumpleMascota && cumpleSillaRuedas;
+        let cumpleRequisitos = !parBloqueado && cumplePreferenciaSexo && cumpleMascota && cumpleSillaRuedas;
 
-        // Costo = ETA - (bonus espera pasajero) - (bonus desempate chofer: Criterio A fila + Criterio B recaudación + Criterio C parada)
-        // Si no cumple algún requisito, asignar costo prohibitivo (1e9) para que el algoritmo Húngaro nunca lo empareje.
-        // Se suma una base fija (en vez de recortar en 0,01) para que los bonus no "aplanen" el costo:
-        // con el recorte, choferes en parada (bonus hasta 12 min) quedaban todos empatados en 0,01 y se
-        // elegía al primero de la lista aunque estuviera a 3 km y otro a 60 m.
-        const COSTO_BASE = 100;
-        const costo = cumpleRequisitos
-          ? COSTO_BASE + etaMinutos - minutosEsperandoCliente * 0.4 - bonusDesempateChofer
-          : 1e9;
+        let distanciaKm: number;
+        let distanciaVacioKm: number;
+        let etaMinutos: number;
+
+        if (cand.esEncadenado) {
+          if (!origenCoordsRaw) {
+            cumpleRequisitos = false;
+            distanciaKm = 999;
+            distanciaVacioKm = 999;
+            etaMinutos = 999;
+          } else {
+            const distDestinoOrigenKm = calcularDistanciaHaversine(
+              cand.destCoords.lat,
+              cand.destCoords.lng,
+              origenCoordsRaw.lat,
+              origenCoordsRaw.lng
+            );
+            if (distDestinoOrigenKm > MAX_DESTINO_A_ORIGEN_KM) {
+              cumpleRequisitos = false;
+            }
+            distanciaKm = Math.round((cand.distRestanteKm + distDestinoOrigenKm) * 10) / 10;
+            distanciaVacioKm = distDestinoOrigenKm;
+            etaMinutos = Math.max(2, Math.round(((Math.max(0.5, distanciaKm) * 1.3) / 28) * 60));
+          }
+        } else {
+          distanciaKm = calcularDistanciaHaversine(choferLat, choferLng, viajeCoords.lat, viajeCoords.lng);
+          distanciaVacioKm = distanciaKm;
+          const distParaEta = Math.max(0.5, distanciaKm);
+          etaMinutos = Math.max(2, Math.round(((distParaEta * 1.3) / 28) * 60));
+        }
+
+        const minutosEsperandoCliente = Math.max(
+          0,
+          Math.floor((ahora.getTime() - new Date(viaje.createdAt).getTime()) / (1000 * 60))
+        );
+
+        const costo = calcularCostoAsignacion({
+          cumpleRequisitos,
+          esEncadenado: cand.esEncadenado,
+          etaMinutos,
+          distanciaVacioKm,
+          minutosEsperandoCliente,
+          minutosEsperandoTurno,
+          recaudadoTurno: recaudacionesEquivalentes.get(chofer.id) ?? statChofer.recaudadoTurno,
+          maxRecaudacionTurno,
+          enParadaVirtual: Boolean(chofer.enParadaVirtual),
+          minutosEnParada
+        });
 
         costMatrix[i][j] = costo;
         etaMatrix[i][j] = etaMinutos;
@@ -654,7 +617,7 @@ export const batchDispatchService = {
     // 5. Ejecutar Algoritmo Húngaro (Kuhn-Munkres)
     const asignacionOptima = algoritmoHungaro(costMatrix);
 
-    // 6. Simular asignación "Greedy" (primero que llegó, asigna al auto más cercano disponible)
+    // 6. Simular asignación "Greedy" (primero que llegó, asigna al auto libre más cercano)
     const choferesUsadosGreedy = new Set<number>();
     let tiempoTotalGreedy = 0;
 
@@ -662,7 +625,7 @@ export const batchDispatchService = {
       let mejorChoferIdx = -1;
       let menorEta = Infinity;
 
-      for (let i = 0; i < numChoferes; i++) {
+      for (let i = 0; i < numCandidatos; i++) {
         if (!choferesUsadosGreedy.has(i) && costMatrix[i][j] < 1e8 && etaMatrix[i][j] < menorEta) {
           menorEta = etaMatrix[i][j];
           mejorChoferIdx = i;
@@ -678,14 +641,17 @@ export const batchDispatchService = {
     // 7. Armar la lista de Matches óptimos
     const matches: BatchMatch[] = [];
     let tiempoTotalOptimo = 0;
+    let totalEncadenados = 0;
 
-    for (let i = 0; i < numChoferes; i++) {
+    for (let i = 0; i < numCandidatos; i++) {
       const j = asignacionOptima[i];
-      if (j !== undefined && j >= 0 && j < numViajes) {
+      if (j !== undefined && j >= 0 && j < numViajes && costMatrix[i][j] < 1e8) {
         const viaje = viajesPendientes[j];
-        const chofer = choferesDisponibles[i];
+        const cand = candidatos[i];
+        const chofer = cand.chofer;
         const distKm = distanceMatrix[i][j];
         const etaMin = etaMatrix[i][j];
+        if (cand.esEncadenado) totalEncadenados++;
 
         tiempoTotalOptimo += etaMin;
 
@@ -701,7 +667,9 @@ export const batchDispatchService = {
           minutosConectado: 30
         };
 
-        const minutosEsperandoTurno = statChofer.ultimoViajeFin
+        const minutosEsperandoTurno = cand.esEncadenado
+          ? 0
+          : statChofer.ultimoViajeFin
           ? Math.max(0, Math.floor((ahora.getTime() - new Date(statChofer.ultimoViajeFin).getTime()) / (1000 * 60)))
           : statChofer.minutosConectado;
 
@@ -757,7 +725,7 @@ export const batchDispatchService = {
     return {
       success: true,
       totalViajesPendientes: numViajes,
-      totalChoferesDisponibles: numChoferes,
+      totalChoferesDisponibles: choferesDisponibles.length,
       matches,
       tiempoTotalOptimoMinutos: tiempoTotalOptimo,
       tiempoTotalGreedyMinutos: tiempoTotalGreedy,
@@ -765,7 +733,9 @@ export const batchDispatchService = {
       porcentajeMejora,
       mensaje:
         matches.length > 0
-          ? `Lote óptimo calculado: ${matches.length} asignaciones listas.${
+          ? `Lote óptimo calculado: ${matches.length} asignaciones listas${
+              totalEncadenados > 0 ? ` (${totalEncadenados} encadenada(s))` : ''
+            }.${
               ahorroTotal > 0
                 ? ` Ahorro estimado de espera global: ${ahorroTotal} min (${porcentajeMejora}% más rápido).`
                 : ''

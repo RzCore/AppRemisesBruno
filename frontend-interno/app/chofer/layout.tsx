@@ -22,6 +22,7 @@ import {
   Building2,
   FileText,
   ShieldAlert,
+  MessageSquare,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -34,6 +35,8 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
     isActive,
     viajeActual,
     sincronizarEstado,
+    mensajeCentral,
+    cerrarMensajeCentral,
   } = useChofer();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -247,6 +250,50 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
 
       {/* Modal global de viaje entrante (visible desde cualquier pantalla del chofer) */}
       {estadoChofer === 'ACTIVO' && <ChoferIncomingTripModal />}
+
+      {/* Modal global de mensaje directo enviado por la central */}
+      {mensajeCentral && (
+        <div
+          className="fixed inset-0 z-[1200] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mensaje de la Central"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-sky-500/40 shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-sky-500/15 border-b border-sky-500/20 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0">
+                <MessageSquare className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold uppercase tracking-wider text-sky-400">
+                  Mensaje de la Central
+                </p>
+                <p className="text-sm font-semibold text-white truncate">
+                  {mensajeCentral.remitenteNombre || 'Coordinador'} ·{' '}
+                  {new Date(mensajeCentral.fecha).toLocaleTimeString('es-AR', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </p>
+              </div>
+            </div>
+            <div className="p-5">
+              <p className="text-base text-slate-100 leading-relaxed whitespace-pre-line">
+                {mensajeCentral.mensaje}
+              </p>
+            </div>
+            <div className="px-5 pb-5">
+              <button
+                type="button"
+                onClick={cerrarMensajeCentral}
+                className="w-full py-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.99] text-white font-bold text-base transition-all"
+              >
+                Entendido
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* El SOS ya no es un botón visible: es un botón de pánico oculto en el ícono "Perfil"
           de la barra inferior (mantener presionado 3 s). Ver hooks/useSosSilencioso.ts */}

@@ -66,6 +66,9 @@ router.get('/vehiculos/tiempo-real', coordinatorDashboardController.getVehiculos
 // Obtener choferes en tiempo real
 router.get('/choferes/tiempo-real', coordinatorDashboardController.getChoferesTiempoReal);
 
+// Enviar mensaje directo desde la central a uno, varios o todos los choferes
+router.post('/choferes/mensaje', coordinatorDashboardController.enviarMensajeChoferes);
+
 // Obtener estadísticas del dashboard
 router.get('/stats', coordinatorDashboardController.getDashboardStats);
 
