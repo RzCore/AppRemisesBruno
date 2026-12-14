@@ -230,6 +230,7 @@ export default function ClienteApp() {
   // Últimas direcciones del pasajero (se muestran al tocar un campo de dirección)
   const { recientes, recargar: recargarRecientes } = useDireccionesRecientes(Boolean(user));
   const [campoEnfocado, setCampoEnfocado] = useState<'origen' | 'destino' | null>(null);
+  const [paradaActivaIdx, setParadaActivaIdx] = useState<number | null>(null);
   // Guardar la dirección corregida como lugar frecuente (con el punto GPS exacto)
   const [eligiendoAliasLugar, setEligiendoAliasLugar] = useState(false);
   const [guardandoLugar, setGuardandoLugar] = useState(false);
@@ -452,6 +453,14 @@ export default function ClienteApp() {
       return null;
     };
 
+    const idxParadaVacia = destino.trim() ? paradas.findIndex((p) => !p.direccion.trim()) : -1;
+    const targetParadaIdx =
+      !aplicarEnOrigen && paradaActivaIdx !== null && paradas[paradaActivaIdx]
+        ? paradaActivaIdx
+        : !aplicarEnOrigen && idxParadaVacia !== -1
+          ? idxParadaVacia
+          : null;
+
     if (aplicarEnOrigen) {
       origenEditadoManualRef.current = true;
       setIsOrigenSelected(true);
@@ -462,16 +471,44 @@ export default function ClienteApp() {
       setEditandoAltura(false);
       setOrigenSuggestions([]);
       setPresupuesto(null);
+      setParadaActivaIdx(null);
       // Vuelve a la vista compacta "Desde: ..." con el lugar elegido
       setEditandoOrigen(false);
       const coords = coordsGuardadas ?? (await obtenerCoords());
       if (coords) setOrigenCoords(coords);
       toast.success(`Origen fijado: ${dir.alias}`);
+    } else if (targetParadaIdx !== null) {
+      const updated = paradas.map((p, idx) =>
+        idx === targetParadaIdx
+          ? {
+              ...p,
+              direccion: dir.direccion,
+              lat: coordsGuardadas?.lat,
+              lon: coordsGuardadas?.lon,
+              isSelected: true,
+              suggestions: [],
+            }
+          : p
+      );
+      setParadas(updated);
+      setParadaActivaIdx(null);
+      const coords = coordsGuardadas ?? (await obtenerCoords());
+      const conCoords = coords
+        ? updated.map((p, idx) => (idx === targetParadaIdx ? { ...p, lat: coords.lat, lon: coords.lon } : p))
+        : updated;
+      if (coords) setParadas(conCoords);
+      if (origen && destino) {
+        recalcularConParadas(conCoords);
+      } else {
+        setPresupuesto(null);
+      }
+      toast.success(`Parada ${targetParadaIdx + 1} fijada: ${dir.alias}`);
     } else {
       setIsDestinoSelected(true);
       setDestino(dir.direccion);
       setDestinoCoords(coordsGuardadas);
       setPresupuesto(null);
+      setParadaActivaIdx(null);
       const coords = await obtenerCoords();
       if (coords) setDestinoCoords(coords);
       toast.success(`Destino fijado: ${dir.alias}`);
@@ -1613,12 +1650,14 @@ export default function ClienteApp() {
       return;
     }
     setParadas([...paradas, { direccion: '' }]);
+    setParadaActivaIdx(paradas.length);
     setPresupuesto(null);
   };
 
   const handleEliminarParada = (index: number) => {
     const updated = paradas.filter((_, idx) => idx !== index);
     setParadas(updated);
+    setParadaActivaIdx((prev) => (prev === null || prev === index ? null : prev > index ? prev - 1 : prev));
     if (origen && destino && presupuesto) {
       recalcularConParadas(updated);
     } else {
@@ -2558,7 +2597,10 @@ export default function ClienteApp() {
                           setOrigenSuggestions([]);
                           setPresupuesto(null);
                         }}
-                        onFocus={() => setCampoEnfocado('origen')}
+                        onFocus={() => {
+                          setCampoEnfocado('origen');
+                          setParadaActivaIdx(null);
+                        }}
                         onBlur={() => setCampoEnfocado((c) => (c === 'origen' ? null : c))}
                         placeholder={
                           tipoServicio === 'ENVIO'
@@ -2651,6 +2693,7 @@ export default function ClienteApp() {
                       <input
                         type="text"
                         value={parada.direccion}
+                        onFocus={() => setParadaActivaIdx(idx)}
                         onChange={(e) => handleParadaChange(idx, e.target.value)}
                         placeholder={`Parada ${idx + 1} (ej: farmacia, banco)`}
                         className="w-full bg-amber-50/50 dark:bg-slate-800/80 border border-amber-200/60 dark:border-amber-900/40 rounded-xl p-2.5 text-xs focus:ring-1 focus:ring-amber-500 text-gray-900 dark:text-white font-medium"
@@ -2711,7 +2754,10 @@ export default function ClienteApp() {
                     <input 
                       type="text" 
                       value={destino}
-                      onFocus={() => setCampoEnfocado('destino')}
+                      onFocus={() => {
+                        setCampoEnfocado('destino');
+                        setParadaActivaIdx(null);
+                      }}
                       onBlur={() => setCampoEnfocado((c) => (c === 'destino' ? null : c))}
                       onChange={(e) => {
                         setDestino(e.target.value);
