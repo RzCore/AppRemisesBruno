@@ -1802,18 +1802,21 @@ export const calcularPrecio = async (req: Request, res: Response) => {
     const requiereCotizacionCoordinador = esLargaDistancia || esEnvioOMandado;
 
     if (requiereCotizacionCoordinador && remiseria) {
-      const hace2Min = new Date(Date.now() - 2 * 60 * 1000);
+      const hace10Min = new Date(Date.now() - 10 * 60 * 1000);
+      const hace30Min = new Date(Date.now() - 30 * 60 * 1000);
       const existente = await prisma.cotizacionLargaDistancia.findFirst({
         where: {
           remiseriaId: remiseria.id,
           canal: 'APP',
-          estado: 'PENDIENTE_PRECIO',
-          createdAt: { gte: hace2Min },
           clienteId: reqClienteId || null,
           tipoServicio,
           detalleEncargo: detalleEncargoLimpio,
           origen,
           destino,
+          OR: [
+            { estado: 'PENDIENTE_PRECIO', createdAt: { gte: hace10Min } },
+            ...(reqClienteId ? [{ estado: 'COTIZADA', createdAt: { gte: hace30Min } }] : []),
+          ],
         },
         orderBy: { createdAt: 'desc' },
       });
@@ -1860,16 +1863,20 @@ export const calcularPrecio = async (req: Request, res: Response) => {
         } catch {}
       }
 
+      const yaCotizada = cotizacionRecord.estado === 'COTIZADA' && typeof cotizacionRecord.precioAsignado === 'number' && cotizacionRecord.precioAsignado > 0;
+
       return res.json({
         success: true,
         data: {
           origen,
           destino,
-          precioEstimado: null,
+          precioEstimado: yaCotizada ? cotizacionRecord.precioAsignado : null,
           requiereCotizacionCoordinador: true,
           esLargaDistancia,
           tipoServicio,
           cotizacionId: cotizacionRecord.id,
+          estado: cotizacionRecord.estado,
+          notasCoordinador: cotizacionRecord.notasCoordinador ?? null,
           distancia: cotizacion.distanciaKm,
           distanciaViaje: cotizacion.distanciaViajeKm,
           tiempoEstimado: cotizacion.tiempoEstimado,

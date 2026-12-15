@@ -1659,8 +1659,14 @@ export default function ClienteApp() {
       subscribeToPushNotifications().catch(() => {});
     }
 
+    const yaCotizada =
+      requiereCotizacion &&
+      data.estado === 'COTIZADA' &&
+      typeof data.precioEstimado === 'number' &&
+      data.precioEstimado > 0;
+
     return {
-      precio: requiereCotizacion ? null : data.precioEstimado,
+      precio: yaCotizada ? data.precioEstimado : requiereCotizacion ? null : data.precioEstimado,
       distancia: data.distanciaViaje
         ? `${data.distanciaViaje} km`
         : data.distancia
@@ -1686,8 +1692,8 @@ export default function ClienteApp() {
           : null,
       mandadoPagoCompra: tipoServicio === 'MANDADO' ? mandadoPagoCompra : null,
       cotizacionId: data.cotizacionId || null,
-      cotizacionEstado: requiereCotizacion ? 'PENDIENTE_PRECIO' : null,
-      notasCoordinador: null,
+      cotizacionEstado: yaCotizada ? 'COTIZADA' : requiereCotizacion ? 'PENDIENTE_PRECIO' : null,
+      notasCoordinador: data.notasCoordinador ?? null,
     };
   };
 
@@ -1982,6 +1988,9 @@ export default function ClienteApp() {
     metodoPagoParam?: 'EFECTIVO' | 'TRANSFERENCIA' | 'CUENTA_CORRIENTE',
     opciones?: { soloImporte?: boolean }
   ) => {
+    if (opciones?.soloImporte && presupuesto?.requiereCotizacionCoordinador) {
+      return;
+    }
     if (!origen || !destino) {
       toast.error('Ingresá el origen y el destino del viaje');
       return;
