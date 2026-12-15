@@ -152,6 +152,7 @@ export default function NuevaReserva() {
 
   const resolvedRemiseriaId = user?.cliente?.remiseriaId || remiseriaIdActiva || null;
   const resolvedRemiseriaIdRef = useRef<string | null>(resolvedRemiseriaId);
+  const skipNextAutoCalcReservaRef = useRef<boolean>(false);
 
   useEffect(() => {
     resolvedRemiseriaIdRef.current = resolvedRemiseriaId;
@@ -184,6 +185,8 @@ export default function NuevaReserva() {
       const oCoords = parseCoords(cot.origenDetallado);
       const dCoords = parseCoords(cot.destinoDetallado);
 
+      skipNextAutoCalcReservaRef.current = Boolean(oCoords && dCoords);
+
       setFormData((prev) => ({
         ...prev,
         origen: cot.origen || prev.origen,
@@ -193,8 +196,14 @@ export default function NuevaReserva() {
         conBaul: typeof cot.conBaul === 'boolean' ? cot.conBaul : prev.conBaul,
         observaciones: cot.observaciones ?? prev.observaciones,
       }));
-      if (oCoords) setOrigenCoords(oCoords);
-      if (dCoords) setDestinoCoords(dCoords);
+      if (oCoords) {
+        setOrigenCoords(oCoords);
+        setIsOrigenSelected(true);
+      }
+      if (dCoords) {
+        setDestinoCoords(dCoords);
+        setIsDestinoSelected(true);
+      }
 
       setCotizacionReserva({
         precio: cot.estado === 'COTIZADA' ? cot.precioAsignado ?? null : null,
@@ -545,6 +554,10 @@ export default function NuevaReserva() {
   useEffect(() => {
     if (!isOrigenSelected || !origenCoords || !isDestinoSelected || !destinoCoords) return;
     if (!tieneAlturaDireccion(formData.origen, origenCoords) || !tieneAlturaDireccion(formData.destino, destinoCoords)) return;
+    if (skipNextAutoCalcReservaRef.current) {
+      skipNextAutoCalcReservaRef.current = false;
+      return;
+    }
 
     const timer = setTimeout(() => {
       calcularCotizacionReserva(true);

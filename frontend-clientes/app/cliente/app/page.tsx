@@ -572,6 +572,7 @@ export default function ClienteApp() {
   const activeViajesRef = useRef<any[]>([]);
   const socketRef = useRef<Socket | null>(null);
   const presupuestoRef = useRef<any>(null);
+  const skipNextAutoCalcRef = useRef<boolean>(false);
   const notifiedCotizacionIdsRef = useRef<Set<string>>(new Set());
   const notificacionesLlegadaRef = useRef<Set<string>>(new Set());
   const notificacionesLlegandoRef = useRef<Set<string>>(new Set());
@@ -634,6 +635,8 @@ export default function ClienteApp() {
 
       const oCoords = parseCoords(cot.origenDetallado);
       const dCoords = parseCoords(cot.destinoDetallado);
+
+      skipNextAutoCalcRef.current = Boolean(oCoords && dCoords);
 
       if (cot.origen) {
         setOrigen(cot.origen);
@@ -2078,6 +2081,10 @@ export default function ClienteApp() {
     if (!origenTieneUbicacion() || !tieneAlturaDireccion(destino, destinoCoords)) return;
     if (paradas.some((p) => p.direccion.trim().length > 0 && !paradaTieneUbicacion(p))) return;
     if (tipoServicio !== 'VIAJE' && !detalleEncargo.trim()) return;
+    if (skipNextAutoCalcRef.current) {
+      skipNextAutoCalcRef.current = false;
+      return;
+    }
 
     const timer = setTimeout(() => {
       calcularPrecio();
