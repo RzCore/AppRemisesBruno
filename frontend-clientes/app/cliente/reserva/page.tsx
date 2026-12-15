@@ -51,6 +51,7 @@ interface ReservaForm {
   preferenciaSexoChofer: 'INDISTINTO' | 'FEMENINO' | 'MASCULINO';
   conMascota: boolean;
   conSillaRuedas: boolean;
+  conBaul: boolean;
   cantidadPasajeros: number;
 }
 
@@ -110,6 +111,7 @@ export default function NuevaReserva() {
     preferenciaSexoChofer: (user?.cliente?.preferenciaSexoChofer as 'INDISTINTO' | 'FEMENINO' | 'MASCULINO') || 'INDISTINTO',
     conMascota: false,
     conSillaRuedas: false,
+    conBaul: false,
     cantidadPasajeros: 1
   });
 
@@ -782,6 +784,7 @@ export default function NuevaReserva() {
         preferenciaSexoChofer: formData.preferenciaSexoChofer,
         conMascota: formData.conMascota,
         conSillaRuedas: formData.conSillaRuedas,
+        conBaul: formData.conBaul,
         cantidadPasajeros: formData.cantidadPasajeros,
         cotizacionId: cotizacionReserva?.cotizacionId || undefined,
       };
@@ -1455,7 +1458,7 @@ export default function NuevaReserva() {
 
               <div>
                 <span className={etiquetaCls}>¿Necesitás avisar algo?</span>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
                     aria-pressed={formData.conMascota}
@@ -1473,6 +1476,15 @@ export default function NuevaReserva() {
                   >
                     <Accessibility className="w-4 h-4" />
                     <span>Silla de ruedas</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={formData.conBaul}
+                    onClick={() => setFormData((prev) => ({ ...prev, conBaul: !prev.conBaul }))}
+                    className={`${opcionCls(formData.conBaul)} col-span-2 sm:col-span-1 py-3 px-3 text-sm font-bold flex items-center justify-center gap-2`}
+                  >
+                    <Briefcase className="w-4 h-4" />
+                    <span>Con baúl</span>
                   </button>
                 </div>
               </div>
@@ -1552,6 +1564,7 @@ export default function NuevaReserva() {
                           : null,
                         formData.conMascota ? 'Con mascota' : null,
                         formData.conSillaRuedas ? 'Silla de ruedas' : null,
+                        formData.conBaul ? 'Con baúl' : null,
                       ]
                         .filter(Boolean)
                         .join(' · ')}

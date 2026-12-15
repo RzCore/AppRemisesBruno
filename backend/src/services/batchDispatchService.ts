@@ -18,6 +18,7 @@ export interface BatchMatch {
     preferenciaSexoChofer?: string;
     conMascota?: boolean;
     conSillaRuedas?: boolean;
+    conBaul?: boolean;
   };
   choferId: string;
   chofer: {
@@ -28,6 +29,7 @@ export interface BatchMatch {
     sexo?: string;
     aceptaMascotas?: boolean;
     aceptaSillaRuedas?: boolean;
+    aceptaBaul?: boolean;
     numeroChofer?: string;
     recaudadoHoy?: number;
     viajesHoy?: number;
@@ -551,13 +553,14 @@ export const batchDispatchService = {
         const cumplePreferenciaSexo = prefSexo === 'INDISTINTO' || prefSexo === sexoChofer;
         const cumpleMascota = !viaje.conMascota || Boolean(chofer.aceptaMascotas);
         const cumpleSillaRuedas = !viaje.conSillaRuedas || Boolean(chofer.aceptaSillaRuedas);
+        const cumpleBaul = !viaje.conBaul || chofer.aceptaBaul !== false;
         const parBloqueado = esParBloqueado(
           bloqueosActivos,
           chofer.id,
           viaje.clienteId,
           viaje.clienteTelefono || viaje.cliente?.telefono
         );
-        let cumpleRequisitos = !parBloqueado && cumplePreferenciaSexo && cumpleMascota && cumpleSillaRuedas;
+        let cumpleRequisitos = !parBloqueado && cumplePreferenciaSexo && cumpleMascota && cumpleSillaRuedas && cumpleBaul;
 
         let distanciaKm: number;
         let distanciaVacioKm: number;
@@ -686,7 +689,8 @@ export const batchDispatchService = {
             tiempoEsperaMinutos: minutosEspera,
             preferenciaSexoChofer: viaje.preferenciaSexoChofer || 'INDISTINTO',
             conMascota: Boolean(viaje.conMascota),
-            conSillaRuedas: Boolean(viaje.conSillaRuedas)
+            conSillaRuedas: Boolean(viaje.conSillaRuedas),
+            conBaul: Boolean(viaje.conBaul)
           },
           choferId: chofer.id,
           chofer: {
@@ -697,6 +701,7 @@ export const batchDispatchService = {
             sexo: chofer.sexo || 'MASCULINO',
             aceptaMascotas: Boolean(chofer.aceptaMascotas),
             aceptaSillaRuedas: chofer.aceptaSillaRuedas !== false,
+            aceptaBaul: chofer.aceptaBaul !== false,
             numeroChofer: chofer.numeroChofer,
             recaudadoHoy: statChofer.recaudadoTurno,
             viajesHoy: statChofer.viajesTurno,

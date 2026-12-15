@@ -674,7 +674,7 @@ test('R5 getCotizacionLargaDistancia rechaza con 403 cotizaciones anónimas (cli
 // R2: APP CHOFERES
 // ============================================================================
 
-test('R2 updateMiPerfil persiste aceptaMascotas y aceptaSillaRuedas', async () => {
+test('R2 updateMiPerfil persiste aceptaMascotas, aceptaSillaRuedas y aceptaBaul', async () => {
   let updatedData: any = null;
   await withPatches(
     [
@@ -704,15 +704,17 @@ test('R2 updateMiPerfil persiste aceptaMascotas y aceptaSillaRuedas', async () =
       await choferController.updateMiPerfil(
         createMockReq({
           user: { id: 'u-ch-1', rol: 'CHOFER', chofer: { id: 'ch-1' } },
-          body: { aceptaMascotas: true, aceptaSillaRuedas: false },
+          body: { aceptaMascotas: true, aceptaSillaRuedas: false, aceptaBaul: false },
         }),
         res as any
       );
       assert.equal(res.getStatus(), 200);
       assert.equal(updatedData.aceptaMascotas, true);
       assert.equal(updatedData.aceptaSillaRuedas, false);
+      assert.equal(updatedData.aceptaBaul, false);
       assert.equal(res.getPayload()?.data?.aceptaMascotas, true);
       assert.equal(res.getPayload()?.data?.aceptaSillaRuedas, false);
+      assert.equal(res.getPayload()?.data?.aceptaBaul, false);
     }
   );
 });

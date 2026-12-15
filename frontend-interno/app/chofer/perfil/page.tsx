@@ -28,6 +28,7 @@ import {
   LogOut,
   Accessibility,
   PawPrint,
+  Briefcase,
   Info,
   Smartphone,
 } from 'lucide-react';
@@ -46,14 +47,17 @@ export default function ChoferPerfilPage() {
   const [resumen, setResumen] = useState<any>(() => (cacheHit ? perfilResumenCache!.resumen : null));
   const [loading, setLoading] = useState(!cacheHit);
 
-  // Preferencias del servicio: Mascotas y Silla de Ruedas
+  // Preferencias del servicio: Mascotas, Silla de Ruedas y Baúl
   const [aceptaMascotas, setAceptaMascotas] = useState<boolean>(() =>
     Boolean(choferData?.aceptaMascotas ?? user?.chofer?.aceptaMascotas)
   );
   const [aceptaSillaRuedas, setAceptaSillaRuedas] = useState<boolean>(() =>
     Boolean(choferData?.aceptaSillaRuedas ?? user?.chofer?.aceptaSillaRuedas)
   );
-  const [guardandoPreferencia, setGuardandoPreferencia] = useState<'mascotas' | 'silla' | null>(null);
+  const [aceptaBaul, setAceptaBaul] = useState<boolean>(() =>
+    (choferData?.aceptaBaul ?? user?.chofer?.aceptaBaul) !== false
+  );
+  const [guardandoPreferencia, setGuardandoPreferencia] = useState<'mascotas' | 'silla' | 'baul' | null>(null);
 
   // Sección "Sobre la app": versión de la APK instalada
   const [versionApp, setVersionApp] = useState<InfoVersionApp | null>(null);
@@ -77,26 +81,33 @@ export default function ChoferPerfilPage() {
       if (typeof choferData.aceptaSillaRuedas === 'boolean') {
         setAceptaSillaRuedas(choferData.aceptaSillaRuedas);
       }
+      if (typeof choferData.aceptaBaul === 'boolean') {
+        setAceptaBaul(choferData.aceptaBaul);
+      }
     } else if (user?.chofer) {
       setAceptaMascotas(Boolean(user.chofer.aceptaMascotas));
       setAceptaSillaRuedas(Boolean(user.chofer.aceptaSillaRuedas));
+      setAceptaBaul(user.chofer.aceptaBaul !== false);
     }
-  }, [choferData?.aceptaMascotas, choferData?.aceptaSillaRuedas, user?.chofer?.aceptaMascotas, user?.chofer?.aceptaSillaRuedas]);
+  }, [choferData?.aceptaMascotas, choferData?.aceptaSillaRuedas, choferData?.aceptaBaul, user?.chofer?.aceptaMascotas, user?.chofer?.aceptaSillaRuedas, user?.chofer?.aceptaBaul]);
 
-  const handleToggleServicioEspecial = async (tipo: 'mascotas' | 'silla') => {
+  const handleToggleServicioEspecial = async (tipo: 'mascotas' | 'silla' | 'baul') => {
     const nextMascotas = tipo === 'mascotas' ? !aceptaMascotas : aceptaMascotas;
     const nextSilla = tipo === 'silla' ? !aceptaSillaRuedas : aceptaSillaRuedas;
+    const nextBaul = tipo === 'baul' ? !aceptaBaul : aceptaBaul;
 
     setGuardandoPreferencia(tipo);
     try {
       const res = await choferExtraService.updateMiPerfilExtended({
         aceptaMascotas: nextMascotas,
         aceptaSillaRuedas: nextSilla,
+        aceptaBaul: nextBaul,
       });
 
       if (res.success) {
         setAceptaMascotas(nextMascotas);
         setAceptaSillaRuedas(nextSilla);
+        setAceptaBaul(nextBaul);
         if (user && user.chofer) {
           updateUser({
             ...user,
@@ -104,6 +115,7 @@ export default function ChoferPerfilPage() {
               ...user.chofer,
               aceptaMascotas: nextMascotas,
               aceptaSillaRuedas: nextSilla,
+              aceptaBaul: nextBaul,
             },
           });
         }
@@ -113,9 +125,13 @@ export default function ChoferPerfilPage() {
             ? nextMascotas
               ? '🐾 Activaste aceptación de viajes con mascotas'
               : 'Desactivaste aceptación de viajes con mascotas'
-            : nextSilla
-            ? '♿ Activaste aceptación de pasajeros con silla de ruedas'
-            : 'Desactivaste aceptación de silla de ruedas'
+            : tipo === 'silla'
+            ? nextSilla
+              ? '♿ Activaste aceptación de pasajeros con silla de ruedas'
+              : 'Desactivaste aceptación de silla de ruedas'
+            : nextBaul
+            ? '🧳 Activaste viajes con baúl disponible'
+            : 'Desactivaste viajes con baúl'
         );
       } else {
         toast.error(res.message || 'No se pudo actualizar la preferencia');
@@ -480,6 +496,39 @@ export default function ChoferPerfilPage() {
             <span
               className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
                 aceptaSillaRuedas ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* Toggle Baúl */}
+        <div className="flex items-center justify-between gap-3 py-1 border-t border-gray-100 dark:border-slate-800 pt-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+              <Briefcase className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-gray-900 dark:text-white">
+                🧳 Tengo baúl disponible
+              </p>
+              <p className="text-[11px] text-gray-500 dark:text-slate-400">
+                Mi vehículo tiene espacio en el baúl para valijas o bultos
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={aceptaBaul}
+            disabled={guardandoPreferencia === 'baul'}
+            onClick={() => handleToggleServicioEspecial('baul')}
+            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out disabled:opacity-50 ${
+              aceptaBaul ? 'bg-sky-500' : 'bg-gray-300 dark:bg-slate-700'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                aceptaBaul ? 'translate-x-5' : 'translate-x-0'
               }`}
             />
           </button>

@@ -274,6 +274,7 @@ export const pushNotificationService = {
           preferenciaSexoChofer?: string | null;
           conMascota?: boolean;
           conSillaRuedas?: boolean;
+          conBaul?: boolean;
           clienteId?: string | null;
           clienteTelefono?: string | null;
         }
@@ -297,6 +298,7 @@ export const pushNotificationService = {
             ...filtroSexo,
             ...(filtrosObj.conMascota ? { aceptaMascotas: true } : {}),
             ...(filtrosObj.conSillaRuedas ? { aceptaSillaRuedas: true } : {}),
+            ...(filtrosObj.conBaul ? { aceptaBaul: true } : {}),
             ...(excludeChoferId ? { id: { not: excludeChoferId } } : {}),
           },
           select: { id: true },

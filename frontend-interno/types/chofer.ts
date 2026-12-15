@@ -48,6 +48,7 @@ export interface ViajeDisponibleChofer {
   esArt?: boolean;
   conMascota?: boolean;
   conSillaRuedas?: boolean;
+  conBaul?: boolean;
   cantidadPasajeros?: number;
   cantidadVehiculos?: number;
   vehiculoNumero?: number;
@@ -86,6 +87,7 @@ export interface ViajeAsignadoChofer {
   cantidadPasajeros?: number | null;
   conMascota?: boolean;
   conSillaRuedas?: boolean;
+  conBaul?: boolean;
   asignadoPorRol?: string | null;
 }
 
@@ -112,6 +114,7 @@ export interface ViajeActualChofer extends Partial<Viaje> {
   esArt?: boolean;
   conMascota?: boolean;
   conSillaRuedas?: boolean;
+  conBaul?: boolean;
   cantidadPasajeros?: number;
   cantidadVehiculos?: number;
   vehiculoNumero?: number;
@@ -137,6 +140,7 @@ export interface ChoferMiEstadoResponse {
     enParadaVirtual?: boolean;
     aceptaMascotas?: boolean;
     aceptaSillaRuedas?: boolean;
+    aceptaBaul?: boolean;
   };
   documentacion?: ResumenDocumentacion;
   viajeActual: ViajeActualChofer | null;

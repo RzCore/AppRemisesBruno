@@ -2350,7 +2350,7 @@ export default function ChoferApp() {
                       {viajeActual.metodoPago === 'CUENTA_CORRIENTE' ? 'Cuenta Corriente (No cobrar)' : viajeActual.metodoPago === 'TRANSFERENCIA' ? 'Transferencia' : 'Efectivo'}
                       {viajeActual.pagaCon ? ` (Paga c/ $${Number(viajeActual.pagaCon).toLocaleString('es-AR')})` : ''}
                     </p>
-                    {((viajeActual.tipoServicio && viajeActual.tipoServicio !== 'VIAJE') || (viajeActual.cantidadPasajeros && viajeActual.cantidadPasajeros > 1) || viajeActual.conMascota || viajeActual.conSillaRuedas) && (
+                    {((viajeActual.tipoServicio && viajeActual.tipoServicio !== 'VIAJE') || (viajeActual.cantidadPasajeros && viajeActual.cantidadPasajeros > 1) || viajeActual.conMascota || viajeActual.conSillaRuedas || viajeActual.conBaul) && (
                       <div className="flex flex-wrap gap-1 mt-1">
                         {viajeActual.tipoServicio === 'ENVIO' && (
                           <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 border border-orange-300 dark:border-orange-800">
@@ -2378,6 +2378,11 @@ export default function ChoferApp() {
                         {viajeActual.conSillaRuedas && (
                           <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800">
                             ♿ Silla de ruedas
+                          </span>
+                        )}
+                        {viajeActual.conBaul && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-800">
+                            🧳 Con baúl
                           </span>
                         )}
                       </div>

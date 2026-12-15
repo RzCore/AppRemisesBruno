@@ -912,6 +912,7 @@ export const choferService = {
     vtoMatafuego?: string | null;
     aceptaMascotas?: boolean;
     aceptaSillaRuedas?: boolean;
+    aceptaBaul?: boolean;
     transferenciaAlias?: string | null;
     transferenciaCbu?: string | null;
     transferenciaTitular?: string | null;

@@ -2253,6 +2253,8 @@ export const clienteService = {
       autosDisponiblesMascotas?: number;
       choferesSillaRuedasOnline?: number;
       autosDisponiblesSillaRuedas?: number;
+      choferesBaulOnline?: number;
+      autosDisponiblesBaul?: number;
     }>
   > => {
     try {

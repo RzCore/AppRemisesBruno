@@ -1122,6 +1122,7 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       preferenciaSexoChofer,
       conMascota,
       conSillaRuedas,
+      conBaul,
       cantidadPasajeros: rawCantidadPasajeros,
       cotizacionId,
       tipoServicio: rawTipoServicio,
@@ -1442,6 +1443,7 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
 
     const conMascotaFinal = Boolean(conMascota);
     const conSillaRuedasFinal = Boolean(conSillaRuedas);
+    const conBaulFinal = Boolean(conBaul);
     const grupoViajeId = cantidadVehiculos > 1 ? crypto.randomBytes(10).toString('hex') : null;
     const fechaViaje = fechaHora ? new Date(fechaHora) : new Date();
     const paradasSerializadas = paradas ? (typeof paradas === 'string' ? paradas : JSON.stringify(paradas)) : null;
@@ -1526,6 +1528,7 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
             preferenciaSexoChofer: preferenciaSexoFinal,
             conMascota: conMascotaFinal,
             conSillaRuedas: conSillaRuedasFinal,
+            conBaul: conBaulFinal,
             cantidadPasajeros,
             cantidadVehiculos,
             vehiculoNumero,
@@ -1598,6 +1601,7 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
           : null,
         conMascotaFinal ? '🐾 Mascota' : null,
         conSillaRuedasFinal ? '♿ Silla de ruedas' : null,
+        conBaulFinal ? '🧳 Con baúl' : null,
       ].filter(Boolean).join(' • ');
       // Sin recorrido ni precio: el chofer los ve recién al aceptar, así no elige viajes
       const bodyPush = etiquetasEspeciales
@@ -1619,6 +1623,7 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
         preferenciaSexoChofer: preferenciaSexoFinal,
         conMascota: conMascotaFinal,
         conSillaRuedas: conSillaRuedasFinal,
+        conBaul: conBaulFinal,
         clienteId,
         clienteTelefono: cliente?.telefono || null,
       }).catch((e) => console.warn('Push error nuevo viaje:', e));
@@ -1950,6 +1955,7 @@ export const crearReserva = async (req: AuthenticatedRequest, res: Response) => 
       preferenciaSexoChofer,
       conMascota,
       conSillaRuedas,
+      conBaul,
       cantidadPasajeros: rawCantidadPasajeros,
       cotizacionId
     } = req.body;
@@ -2166,6 +2172,7 @@ export const crearReserva = async (req: AuthenticatedRequest, res: Response) => 
         preferenciaSexoChofer: preferenciaSexoReserva,
         conMascota: Boolean(conMascota),
         conSillaRuedas: Boolean(conSillaRuedas),
+        conBaul: Boolean(conBaul),
         cantidadPasajeros,
         cantidadVehiculos,
         precioEstimado: precioEstimadoReserva,
@@ -3341,6 +3348,7 @@ export const getDisponibilidad = async (req: Request, res: Response) => {
             sexo: true,
             aceptaMascotas: true,
             aceptaSillaRuedas: true,
+            aceptaBaul: true,
             observaciones: true,
             vehiculoId: true,
             vehiculo: {
@@ -3418,6 +3426,8 @@ export const getDisponibilidad = async (req: Request, res: Response) => {
     const autosDisponiblesMascotas = choferesLibresList.filter((c) => Boolean(c.aceptaMascotas)).length;
     const choferesSillaRuedasOnline = choferesOnline.filter((c) => c.aceptaSillaRuedas !== false).length;
     const autosDisponiblesSillaRuedas = choferesLibresList.filter((c) => c.aceptaSillaRuedas !== false).length;
+    const choferesBaulOnline = choferesOnline.filter((c) => c.aceptaBaul !== false).length;
+    const autosDisponiblesBaul = choferesLibresList.filter((c) => c.aceptaBaul !== false).length;
 
     const autosEnViaje = viajesActivos.length;
     const hayAutosDisponibles = autosLibresOnline > 0;
@@ -3478,7 +3488,9 @@ export const getDisponibilidad = async (req: Request, res: Response) => {
         choferesMascotasOnline,
         autosDisponiblesMascotas,
         choferesSillaRuedasOnline,
-        autosDisponiblesSillaRuedas
+        autosDisponiblesSillaRuedas,
+        choferesBaulOnline,
+        autosDisponiblesBaul
       }
     };
 
@@ -3577,6 +3589,7 @@ export const actualizarPreferenciaSexoViaje = async (req: AuthenticatedRequest, 
             preferenciaSexoChofer: nuevaPref,
             conMascota: viaje.conMascota,
             conSillaRuedas: viaje.conSillaRuedas,
+            conBaul: viaje.conBaul,
             clienteId: viaje.clienteId,
             clienteTelefono: viaje.clienteTelefono,
           }

@@ -114,6 +114,7 @@ export default function ChoferIncomingTripModal() {
                     alertaViaje.tipoServicio === 'MANDADO' ||
                     alertaViaje.conMascota ||
                     alertaViaje.conSillaRuedas ||
+                    alertaViaje.conBaul ||
                     (alertaViaje.cantidadPasajeros && alertaViaje.cantidadPasajeros > 1)) && (
                     <div className="flex flex-wrap gap-1 mt-1.5">
                       {alertaViaje.tipoServicio === 'ENVIO' && (
@@ -139,6 +140,11 @@ export default function ChoferIncomingTripModal() {
                       {alertaViaje.conSillaRuedas && (
                         <span className="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 text-[10px] font-bold">
                           ♿ Silla de ruedas
+                        </span>
+                      )}
+                      {alertaViaje.conBaul && (
+                        <span className="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 text-[10px] font-bold">
+                          🧳 Con baúl
                         </span>
                       )}
                     </div>

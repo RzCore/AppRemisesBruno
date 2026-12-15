@@ -300,6 +300,7 @@ export default function ClienteApp() {
   const [preferenciaSexoChofer, setPreferenciaSexoChofer] = useState<'INDISTINTO' | 'FEMENINO' | 'MASCULINO'>('INDISTINTO');
   const [conMascota, setConMascota] = useState(false);
   const [conSillaRuedas, setConSillaRuedas] = useState(false);
+  const [conBaul, setConBaul] = useState(false);
   const [cantidadPasajeros, setCantidadPasajeros] = useState<number>(1);
   const cantidadVehiculosNecesarios = Math.min(3, Math.ceil(cantidadPasajeros / 4));
   const [cambiandoPreferenciaSexo, setCambiandoPreferenciaSexo] = useState(false);
@@ -1088,6 +1089,8 @@ export default function ClienteApp() {
     autosDisponiblesMascotas?: number;
     choferesSillaRuedasOnline?: number;
     autosDisponiblesSillaRuedas?: number;
+    choferesBaulOnline?: number;
+    autosDisponiblesBaul?: number;
   } | null>(null);
 
   useEffect(() => {
@@ -2014,6 +2017,7 @@ export default function ClienteApp() {
         preferenciaSexoChofer,
         conMascota: tipoServicioPedido === 'VIAJE' ? conMascota : false,
         conSillaRuedas: tipoServicioPedido === 'VIAJE' ? conSillaRuedas : false,
+        conBaul: tipoServicioPedido === 'VIAJE' ? conBaul : false,
         cantidadPasajeros: tipoServicioPedido === 'VIAJE' ? cantidadPasajeros : 1,
         cotizacionId: presupuesto.cotizacionId || undefined,
         tipoServicio: tipoServicioPedido,
@@ -3488,6 +3492,7 @@ export default function ClienteApp() {
                           : null,
                         (!presupuesto.tipoServicio || presupuesto.tipoServicio === 'VIAJE') && conMascota ? 'Con mascota' : null,
                         (!presupuesto.tipoServicio || presupuesto.tipoServicio === 'VIAJE') && conSillaRuedas ? 'Silla de ruedas' : null,
+                        (!presupuesto.tipoServicio || presupuesto.tipoServicio === 'VIAJE') && conBaul ? 'Con baúl' : null,
                         observaciones.trim() ? 'Con indicaciones' : null,
                       ]
                         .filter(Boolean)
@@ -3664,7 +3669,7 @@ export default function ClienteApp() {
                     <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider block">
                       ¿Necesitás avisar algo especial?
                     </label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       <button
                         type="button"
                         onClick={() => setConMascota((prev) => !prev)}
@@ -3688,6 +3693,18 @@ export default function ClienteApp() {
                       >
                         <span>♿</span>
                         <span>Silla de ruedas</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConBaul((prev) => !prev)}
+                        className={`col-span-2 sm:col-span-1 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                          conBaul
+                            ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-500 text-sky-800 dark:text-sky-200 ring-1 ring-sky-300'
+                            : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        <span>🧳</span>
+                        <span>Con baúl</span>
                       </button>
                     </div>
 
@@ -3722,6 +3739,19 @@ export default function ClienteApp() {
                         return (
                           <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5">
                             Ahora no hay autos preparados para silla de ruedas trabajando. La central coordina tu pedido.
+                          </p>
+                        );
+                      }
+                      return null;
+                    })()}
+
+                    {conBaul && disponibilidad && (() => {
+                      const libres = disponibilidad.autosDisponiblesBaul ?? 0;
+                      const online = disponibilidad.choferesBaulOnline ?? 0;
+                      if (libres === 0 && online === 0) {
+                        return (
+                          <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5">
+                            Ahora no hay autos con baúl disponible trabajando. La central coordina tu pedido.
                           </p>
                         );
                       }
@@ -3877,7 +3907,7 @@ export default function ClienteApp() {
                   : 'Buscando tu remís…'}
               </h3>
               <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">Tu pedido ya llegó a la central</p>
-              {(activeViaje?.tipoServicio === 'ENVIO' || activeViaje?.tipoServicio === 'MANDADO' || activeViaje?.conMascota || activeViaje?.conSillaRuedas) && (
+              {(activeViaje?.tipoServicio === 'ENVIO' || activeViaje?.tipoServicio === 'MANDADO' || activeViaje?.conMascota || activeViaje?.conSillaRuedas || activeViaje?.conBaul) && (
                 <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2">
                   {activeViaje?.tipoServicio === 'ENVIO' && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
@@ -3897,6 +3927,11 @@ export default function ClienteApp() {
                   {activeViaje?.conSillaRuedas && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800">
                       ♿ Con silla de ruedas
+                    </span>
+                  )}
+                  {activeViaje?.conBaul && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-800">
+                      🧳 Con baúl
                     </span>
                   )}
                 </div>

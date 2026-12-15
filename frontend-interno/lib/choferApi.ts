@@ -47,6 +47,7 @@ export const choferExtraService = {
     vtoMatafuego?: string | null;
     aceptaMascotas?: boolean;
     aceptaSillaRuedas?: boolean;
+    aceptaBaul?: boolean;
   }): Promise<ApiResponse<any>> => {
     try {
       const response = await api.patch('/choferes/mi-perfil', data);

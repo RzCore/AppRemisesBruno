@@ -518,6 +518,7 @@ export const choferController = {
         esFranquero,
         aceptaMascotas,
         aceptaSillaRuedas,
+        aceptaBaul,
         comisionPorcentaje,
         fotoUrl
       } = req.body;
@@ -663,6 +664,7 @@ export const choferController = {
             esFranquero: Boolean(esFranquero),
             aceptaMascotas: Boolean(aceptaMascotas),
             aceptaSillaRuedas: aceptaSillaRuedas !== undefined ? Boolean(aceptaSillaRuedas) : true,
+            aceptaBaul: aceptaBaul !== undefined ? Boolean(aceptaBaul) : true,
             comisionPorcentaje: comisionPorcentaje !== undefined ? parseFloat(comisionPorcentaje) : 30.0,
             remiseriaId,
             vehiculoId: vehiculoId || null,
@@ -748,6 +750,7 @@ export const choferController = {
         esFranquero,
         aceptaMascotas,
         aceptaSillaRuedas,
+        aceptaBaul,
         comisionPorcentaje,
         fotoUrl
       } = req.body;
@@ -838,6 +841,7 @@ export const choferController = {
       if (esFranquero !== undefined) updateData.esFranquero = Boolean(esFranquero);
       if (aceptaMascotas !== undefined) updateData.aceptaMascotas = Boolean(aceptaMascotas);
       if (aceptaSillaRuedas !== undefined) updateData.aceptaSillaRuedas = Boolean(aceptaSillaRuedas);
+      if (aceptaBaul !== undefined) updateData.aceptaBaul = Boolean(aceptaBaul);
       if (comisionPorcentaje !== undefined) updateData.comisionPorcentaje = parseFloat(comisionPorcentaje);
       if (fotoUrl !== undefined) updateData.fotoUrl = fotoUrl;
 
@@ -1668,6 +1672,7 @@ export const choferController = {
           esFranquero: true,
           aceptaMascotas: true,
           aceptaSillaRuedas: true,
+          aceptaBaul: true,
           comisionPorcentaje: true,
           isOnline: true,
           enParadaVirtual: true,
@@ -1778,6 +1783,7 @@ export const choferController = {
               sexo: true,
               aceptaMascotas: true,
               aceptaSillaRuedas: true,
+              aceptaBaul: true,
               isOnline: true,
               enParadaVirtual: true,
               paradaVirtualIngreso: true,
@@ -1853,6 +1859,7 @@ export const choferController = {
               cantidadPasajeros: true,
               conMascota: true,
               conSillaRuedas: true,
+              conBaul: true,
               tipoServicio: true,
               detalleEncargo: true,
               destinatarioNombre: true,
@@ -2079,6 +2086,7 @@ export const choferController = {
               tipoServicio: v.tipoServicio || 'VIAJE',
               conMascota: Boolean(v.conMascota),
               conSillaRuedas: Boolean(v.conSillaRuedas),
+              conBaul: Boolean(v.conBaul),
               cantidadPasajeros: v.cantidadPasajeros ?? 1,
               cantidadVehiculos: v.cantidadVehiculos ?? 1,
               vehiculoNumero: v.vehiculoNumero ?? 1,
@@ -2108,6 +2116,7 @@ export const choferController = {
             }
             if (v.conMascota && !c.aceptaMascotas) return false;
             if (v.conSillaRuedas && !c.aceptaSillaRuedas) return false;
+            if (v.conBaul && !c.aceptaBaul) return false;
             return true;
           };
 
@@ -2315,6 +2324,7 @@ export const choferController = {
               tipoServicio: v.tipoServicio || 'VIAJE',
               conMascota: Boolean(v.conMascota),
               conSillaRuedas: Boolean(v.conSillaRuedas),
+              conBaul: Boolean(v.conBaul),
               cantidadPasajeros: v.cantidadPasajeros ?? 1,
               cantidadVehiculos: v.cantidadVehiculos ?? 1,
               vehiculoNumero: v.vehiculoNumero ?? 1,
@@ -2334,7 +2344,8 @@ export const choferController = {
             (prefSexoViaje === 'INDISTINTO' ||
               (chofer.sexo || 'MASCULINO').toUpperCase() === prefSexoViaje) &&
             (!v.conMascota || chofer.aceptaMascotas) &&
-            (!v.conSillaRuedas || chofer.aceptaSillaRuedas)
+            (!v.conSillaRuedas || chofer.aceptaSillaRuedas) &&
+            (!v.conBaul || chofer.aceptaBaul)
           ) {
             const choferOfertadoObj = tablaChoferesLibres.find((c) => c.id === state!.choferOfertadoId);
             viajeEnColaTabla = {
@@ -2610,6 +2621,12 @@ export const choferController = {
         return res.status(403).json({
           success: false,
           message: 'Este viaje indica traslado con silla de ruedas y tu perfil no tiene habilitada esta opción',
+        });
+      }
+      if (viaje.choferId !== chofer.id && viaje.conBaul && !chofer.aceptaBaul) {
+        return res.status(403).json({
+          success: false,
+          message: 'Este viaje solicita vehículo con baúl y tu perfil no tiene habilitada esta opción',
         });
       }
 
@@ -5591,7 +5608,8 @@ export const choferController = {
         vtoSeguro,
         vtoMatafuego,
         aceptaMascotas,
-        aceptaSillaRuedas
+        aceptaSillaRuedas,
+        aceptaBaul
       } = req.body;
 
       let choferId = reqChofer?.id;
@@ -5653,6 +5671,10 @@ export const choferController = {
 
       if (aceptaSillaRuedas !== undefined) {
         dataToUpdate.aceptaSillaRuedas = Boolean(aceptaSillaRuedas);
+      }
+
+      if (aceptaBaul !== undefined) {
+        dataToUpdate.aceptaBaul = Boolean(aceptaBaul);
       }
 
       // Cuenta propia para recibir transferencias (opcional: si viene todo vacío, se borra)
@@ -7109,6 +7131,7 @@ export const choferController = {
             preferenciaSexoChofer: reserva.preferenciaSexoChofer || 'INDISTINTO',
             conMascota: Boolean(reserva.conMascota),
             conSillaRuedas: Boolean(reserva.conSillaRuedas),
+            conBaul: Boolean(reserva.conBaul),
             observaciones: reserva.observaciones || '[Reserva propia chofer]',
             asignadoPorRol: rolReserva,
           },

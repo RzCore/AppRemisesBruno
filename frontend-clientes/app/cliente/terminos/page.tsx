@@ -169,7 +169,7 @@ export default function TerminosPage() {
             <li>Tratá con respeto al chofer, y él a vos. Podés reportar cualquier problema a la central.</li>
             <li>Usá el cinturón de seguridad y respetá las indicaciones de seguridad del chofer.</li>
             <li>
-              Si viajás con mascota o con silla de ruedas, indicalo al pedir el viaje. Los daños o la suciedad
+              Si viajás con mascota, silla de ruedas o necesitás baúl, indicalo al pedir el viaje. Los daños o la suciedad
               extraordinaria que se causen al vehículo podrán ser reclamados al pasajero.
             </li>
             <li>El chofer puede negarse a realizar un viaje si el pasajero pone en riesgo su seguridad o la del vehículo.</li>

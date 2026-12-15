@@ -420,6 +420,11 @@ export default function CoordinadorLargaDistanciaModal({
                         ♿ Silla de ruedas
                       </span>
                     )}
+                    {c.conBaul && (
+                      <span className="px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 font-bold border border-sky-200">
+                        🧳 Con baúl
+                      </span>
+                    )}
                   </div>
 
                   {c.observaciones && (

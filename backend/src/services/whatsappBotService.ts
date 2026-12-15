@@ -55,6 +55,7 @@ interface SesionClienteWhatsApp {
   preferenciaSexoChofer?: 'INDISTINTO' | 'FEMENINO' | 'MASCULINO';
   conMascota?: boolean;
   conSillaRuedas?: boolean;
+  conBaul?: boolean;
   audioDireccionPendiente?: string;
   audioTextoOriginal?: string;
   viajeCancelarId?: string;
@@ -74,6 +75,12 @@ function detectarPreferenciasEnTexto(texto: string, sesion: SesionClienteWhatsAp
   if (/silla\s+de\s+ruedas|silla\s+ruedas|discapacidad\s+motriz/i.test(texto)) {
     if (!sesion.conSillaRuedas) {
       sesion.conSillaRuedas = true;
+      cambio = true;
+    }
+  }
+  if (/\b(baul|ba[uú]l|equipaje|valija|valijas|maleta|maletas|cochecito)\b/i.test(texto)) {
+    if (!sesion.conBaul) {
+      sesion.conBaul = true;
       cambio = true;
     }
   }
@@ -103,6 +110,9 @@ function formatearLineasPreferencias(sesion: SesionClienteWhatsApp): string {
   }
   if (sesion.conSillaRuedas) {
     lineas.push('♿ *Aviso:* Viaja con silla de ruedas');
+  }
+  if (sesion.conBaul) {
+    lineas.push('🧳 *Aviso:* Necesita baúl');
   }
   return lineas.length > 0 ? `${lineas.join('\n')}\n` : '';
 }
@@ -205,6 +215,7 @@ async function solicitarCotizacionLargaDistanciaWhatsApp(params: {
         'INDISTINTO',
       conMascota: Boolean(sesion.conMascota),
       conSillaRuedas: Boolean(sesion.conSillaRuedas),
+      conBaul: Boolean(sesion.conBaul),
       cantidadPasajeros: 1,
       esReserva: Boolean(sesion.esReserva),
       tipoReserva: sesion.tipoReserva || null,
@@ -1513,6 +1524,7 @@ export const whatsappBotService = {
                 preferenciaSexoChofer: 'INDISTINTO',
                 conMascota: viajePend.conMascota,
                 conSillaRuedas: viajePend.conSillaRuedas,
+                conBaul: viajePend.conBaul,
                 clienteId: viajePend.clienteId,
                 clienteTelefono: viajePend.clienteTelefono,
               }
@@ -2036,6 +2048,7 @@ export const whatsappBotService = {
         sesion.preferenciaSexoChofer = (cotCotizada.preferenciaSexoChofer as any) || sesion.preferenciaSexoChofer;
         sesion.conMascota = cotCotizada.conMascota;
         sesion.conSillaRuedas = cotCotizada.conSillaRuedas;
+        sesion.conBaul = cotCotizada.conBaul;
       }
     }
 
@@ -2594,8 +2607,9 @@ export const whatsappBotService = {
             `⚙️ *Preferencias del viaje*\n\n` +
             `• Chofer: *${sesion.preferenciaSexoChofer === 'FEMENINO' ? '♀️ Mujer' : sesion.preferenciaSexoChofer === 'MASCULINO' ? '♂️ Hombre' : 'Indistinto'}*\n` +
             `• Mascota: *${sesion.conMascota ? '🐾 Sí' : 'No'}*\n` +
-            `• Silla de ruedas: *${sesion.conSillaRuedas ? '♿ Sí' : 'No'}*\n\n` +
-            `Tocá una opción para activarla o desactivarla _(o escribí "hombre" / "indistinto" / "volver")_:`;
+            `• Silla de ruedas: *${sesion.conSillaRuedas ? '♿ Sí' : 'No'}*\n` +
+            `• Con baúl: *${sesion.conBaul ? '🧳 Sí' : 'No'}*\n\n` +
+            `Tocá una opción para activarla o desactivarla _(o escribí "baúl" / "hombre" / "indistinto" / "volver")_:`;
 
           return await whatsappService.enviarBotones(
             cleanFrom,
@@ -2649,6 +2663,8 @@ export const whatsappBotService = {
           sesion.conMascota = !sesion.conMascota;
         } else if (actionId === 'BTN_TOGGLE_SILLA' || textoLower.includes('silla')) {
           sesion.conSillaRuedas = !sesion.conSillaRuedas;
+        } else if (textoLower.includes('baul') || textoLower.includes('baúl') || textoLower.includes('valija') || textoLower.includes('equipaje')) {
+          sesion.conBaul = !sesion.conBaul;
         }
         sesion.estado = 'CONFIRMANDO_COTIZACION';
         return await enviarResumenCotizacionWhatsApp(cleanFrom, sesion);
@@ -2805,6 +2821,7 @@ export const whatsappBotService = {
             'INDISTINTO',
           conMascota: Boolean(sesion.conMascota),
           conSillaRuedas: Boolean(sesion.conSillaRuedas),
+          conBaul: Boolean(sesion.conBaul),
           observaciones: `Reserva ${esPeriodica ? 'periódica ' : ''}programada por WhatsApp Bot (${fechaTexto}). Est: $${precio.toLocaleString('es-AR')}`,
           precioEstimado: sesion.precioEstimado ?? null,
           remiseriaId,
@@ -2928,6 +2945,7 @@ export const whatsappBotService = {
         'INDISTINTO';
       const conMascotaFinal = Boolean(sesion.conMascota);
       const conSillaRuedasFinal = Boolean(sesion.conSillaRuedas);
+      const conBaulFinal = Boolean(sesion.conBaul);
 
       const viaje = await prisma.viaje.create({
         data: {
@@ -2939,6 +2957,7 @@ export const whatsappBotService = {
           preferenciaSexoChofer: prefSexoFinal,
           conMascota: conMascotaFinal,
           conSillaRuedas: conSillaRuedasFinal,
+          conBaul: conBaulFinal,
           observaciones: 'Pedido generado automáticamente por WhatsApp Bot',
           clienteId: clienteExistente?.id || null,
           clienteNombre,
@@ -2988,6 +3007,7 @@ export const whatsappBotService = {
         const tagsEspeciales = [
           conMascotaFinal ? '🐾 Mascota' : null,
           conSillaRuedasFinal ? '♿ Silla de ruedas' : null,
+          conBaulFinal ? '🧳 Con baúl' : null,
         ].filter(Boolean).join(' • ');
         pushNotificationService.enviarAChoferesDeRemiseria(
           remiseriaId,
@@ -3005,6 +3025,7 @@ export const whatsappBotService = {
             preferenciaSexoChofer: prefSexoFinal,
             conMascota: conMascotaFinal,
             conSillaRuedas: conSillaRuedasFinal,
+            conBaul: conBaulFinal,
             clienteId: clienteExistente?.id || null,
             clienteTelefono: cleanFrom,
           }
@@ -3940,6 +3961,7 @@ export const whatsappBotService = {
     preferenciaSexoChofer?: string | null;
     conMascota?: boolean;
     conSillaRuedas?: boolean;
+    conBaul?: boolean;
   }) {
     if (!cotizacion.clienteTelefono || !cotizacion.precioAsignado || cotizacion.precioAsignado <= 0) {
       return false;
@@ -3984,6 +4006,7 @@ export const whatsappBotService = {
     }
     sesion.conMascota = Boolean(cotizacion.conMascota);
     sesion.conSillaRuedas = Boolean(cotizacion.conSillaRuedas);
+    sesion.conBaul = Boolean(cotizacion.conBaul);
 
     await enviarResumenCotizacionWhatsApp(cleanFrom, sesion);
     return true;

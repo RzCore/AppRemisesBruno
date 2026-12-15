@@ -34,7 +34,7 @@ const CLIENTE_STEPS: HelpStep[] = [
     details: [
       'En la pantalla principal ("Pedir"), escribí la dirección donde te buscamos o tocá el botón de ubicación GPS para detectarla automáticamente.',
       'Si querés, indicá el destino para ver el precio estimado antes de confirmar.',
-      'Podés marcar preferencias especiales antes de pedir (viaje con mascota, silla de ruedas o preferencia de chofer).'
+      'Podés marcar preferencias especiales antes de pedir (viaje con mascota, silla de ruedas, con baúl o preferencia de chofer).'
     ]
   },
   {

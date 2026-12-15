@@ -831,6 +831,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           (currentUser.chofer.estado !== chofer.estado ||
             currentUser.chofer.aceptaMascotas !== chofer.aceptaMascotas ||
             currentUser.chofer.aceptaSillaRuedas !== chofer.aceptaSillaRuedas ||
+            currentUser.chofer.aceptaBaul !== chofer.aceptaBaul ||
             currentUser.chofer.vehiculoId !== chofer.vehiculoId)
         ) {
           updateUser({
@@ -840,6 +841,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               estado: chofer.estado,
               aceptaMascotas: chofer.aceptaMascotas,
               aceptaSillaRuedas: chofer.aceptaSillaRuedas,
+              aceptaBaul: chofer.aceptaBaul,
               vehiculoId: chofer.vehiculoId,
               vehiculo: chofer.vehiculo || currentUser.chofer.vehiculo,
             },

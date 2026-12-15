@@ -291,6 +291,7 @@ export async function procesarReservasProgramadas() {
               preferenciaSexoChofer: reserva.preferenciaSexoChofer || 'INDISTINTO',
               conMascota: Boolean(reserva.conMascota),
               conSillaRuedas: Boolean(reserva.conSillaRuedas),
+              conBaul: Boolean(reserva.conBaul),
               cantidadPasajeros,
               cantidadVehiculos,
               vehiculoNumero,
@@ -361,7 +362,7 @@ export async function procesarReservasProgramadas() {
                 estado: 'ACTIVO',
                 isOnline: true,
               },
-              select: { id: true, sexo: true, aceptaMascotas: true, aceptaSillaRuedas: true, observaciones: true },
+              select: { id: true, sexo: true, aceptaMascotas: true, aceptaSillaRuedas: true, aceptaBaul: true, observaciones: true },
             }),
             prisma.viaje.findMany({
               where: {
@@ -385,6 +386,7 @@ export async function procesarReservasProgramadas() {
             }
             if (reserva.conMascota && !c.aceptaMascotas) return false;
             if (reserva.conSillaRuedas && !c.aceptaSillaRuedas) return false;
+            if (reserva.conBaul && !c.aceptaBaul) return false;
             if (c.observaciones && c.observaciones.startsWith('{')) {
               try {
                 if (JSON.parse(c.observaciones).enPausa === true) return false;

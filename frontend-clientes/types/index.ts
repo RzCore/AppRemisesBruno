@@ -616,6 +616,7 @@ export interface SolicitudViajeData {
   preferenciaSexoChofer?: 'INDISTINTO' | 'FEMENINO' | 'MASCULINO';
   conMascota?: boolean;
   conSillaRuedas?: boolean;
+  conBaul?: boolean;
   cantidadPasajeros?: number;
   cotizacionId?: string;
   tipoServicio?: TipoServicio;
@@ -697,6 +698,7 @@ export interface ReservaClienteData {
   preferenciaSexoChofer?: 'INDISTINTO' | 'FEMENINO' | 'MASCULINO';
   conMascota?: boolean;
   conSillaRuedas?: boolean;
+  conBaul?: boolean;
   cantidadPasajeros?: number;
   cotizacionId?: string;
 }
@@ -714,6 +716,7 @@ export interface ViajeCliente {
   preferenciaSexoChofer?: 'INDISTINTO' | 'FEMENINO' | 'MASCULINO';
   conMascota?: boolean;
   conSillaRuedas?: boolean;
+  conBaul?: boolean;
   tipoServicio?: TipoServicio;
   detalleEncargo?: string | null;
   destinatarioNombre?: string | null;

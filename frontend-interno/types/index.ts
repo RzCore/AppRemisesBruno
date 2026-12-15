@@ -187,6 +187,7 @@ export interface Chofer {
   esFranquero?: boolean;
   aceptaMascotas?: boolean;
   aceptaSillaRuedas?: boolean;
+  aceptaBaul?: boolean;
   comisionPorcentaje?: number;
   isOnline?: boolean;
   transferenciaAlias?: string | null;
@@ -223,6 +224,7 @@ export interface CreateChoferData {
   esFranquero?: boolean;
   aceptaMascotas?: boolean;
   aceptaSillaRuedas?: boolean;
+  aceptaBaul?: boolean;
   comisionPorcentaje?: number;
 }
 
@@ -245,6 +247,7 @@ export interface UpdateChoferData {
   esFranquero?: boolean;
   aceptaMascotas?: boolean;
   aceptaSillaRuedas?: boolean;
+  aceptaBaul?: boolean;
   comisionPorcentaje?: number;
   isOnline?: boolean;
   rechazosConsecutivos?: number;
@@ -1154,6 +1157,7 @@ export interface CotizacionLargaDistancia {
   preferenciaSexoChofer: string;
   conMascota: boolean;
   conSillaRuedas: boolean;
+  conBaul?: boolean;
   cantidadPasajeros: number;
   observaciones?: string | null;
   esReserva: boolean;

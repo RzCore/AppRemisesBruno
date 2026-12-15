@@ -113,6 +113,7 @@ function ChoferesPageContent() {
     esFranquero: false,
     aceptaMascotas: false,
     aceptaSillaRuedas: true,
+    aceptaBaul: true,
     comisionPorcentaje: 30
   });
 
@@ -315,7 +316,10 @@ function ChoferesPageContent() {
           remiseriaId: '',
           vehiculoId: '',
           esPropietario: false,
-          esFranquero: false
+          esFranquero: false,
+          aceptaMascotas: false,
+          aceptaSillaRuedas: true,
+          aceptaBaul: true
         });
         invalidate(['choferes:', 'vehiculos:', 'remiserias:', 'reportes:choferes:']);
         loadChoferes(true);
@@ -391,6 +395,7 @@ function ChoferesPageContent() {
         esFranquero: Boolean(formData.esFranquero),
         aceptaMascotas: Boolean(formData.aceptaMascotas),
         aceptaSillaRuedas: formData.aceptaSillaRuedas !== false,
+        aceptaBaul: formData.aceptaBaul !== false,
         comisionPorcentaje: formData.comisionPorcentaje
       };
 
@@ -417,7 +422,10 @@ function ChoferesPageContent() {
           remiseriaId: '',
           vehiculoId: '',
           esPropietario: false,
-          esFranquero: false
+          esFranquero: false,
+          aceptaMascotas: false,
+          aceptaSillaRuedas: true,
+          aceptaBaul: true
         });
         invalidate(['choferes:', 'vehiculos:', 'remiserias:', 'reportes:choferes:']);
         loadChoferes(true);
@@ -575,6 +583,7 @@ function ChoferesPageContent() {
       esFranquero: chofer.esFranquero || false,
       aceptaMascotas: Boolean(chofer.aceptaMascotas),
       aceptaSillaRuedas: chofer.aceptaSillaRuedas !== false,
+      aceptaBaul: chofer.aceptaBaul !== false,
       comisionPorcentaje: chofer.comisionPorcentaje !== undefined ? chofer.comisionPorcentaje : 30
     });
     resetNuevoVehiculo(chofer.esPropietario || false);
@@ -1079,6 +1088,11 @@ function ChoferesPageContent() {
                                   ♿ Silla ruedas
                                 </span>
                               )}
+                              {chofer.aceptaBaul !== false && (
+                                <span className="inline-flex px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-sky-50 text-sky-700 border border-sky-200 shrink-0" title="Tiene baúl disponible">
+                                  🧳 Con baúl
+                                </span>
+                              )}
                             </h4>
                             <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
                               <span>#{chofer.numeroChofer} • DNI: {chofer.dni}</span>
@@ -1262,6 +1276,11 @@ function ChoferesPageContent() {
                               {chofer.aceptaSillaRuedas !== false && (
                                 <span className="inline-flex px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200" title="Acepta silla de ruedas">
                                   ♿
+                                </span>
+                              )}
+                              {chofer.aceptaBaul !== false && (
+                                <span className="inline-flex px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-sky-50 text-sky-700 border border-sky-200" title="Tiene baúl disponible">
+                                  🧳
                                 </span>
                               )}
                             </div>
@@ -1595,7 +1614,7 @@ function ChoferesPageContent() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer hover:bg-slate-50 transition-colors">
                         <input
                           type="checkbox"
@@ -1618,6 +1637,18 @@ function ChoferesPageContent() {
                         <div className="text-xs">
                           <span className="font-bold text-slate-800 block">♿ Acepta silla de ruedas</span>
                           <span className="text-[10px] text-slate-500 block">Espacio / baúl apto</span>
+                        </div>
+                      </label>
+                      <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer hover:bg-slate-50 transition-colors">
+                        <input
+                          type="checkbox"
+                          checked={formData.aceptaBaul !== false}
+                          onChange={(e) => setFormData({ ...formData, aceptaBaul: e.target.checked })}
+                          className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                        />
+                        <div className="text-xs">
+                          <span className="font-bold text-slate-800 block">🧳 Tiene baúl</span>
+                          <span className="text-[10px] text-slate-500 block">Baúl disponible para bultos</span>
                         </div>
                       </label>
                     </div>

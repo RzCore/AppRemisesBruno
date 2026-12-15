@@ -597,6 +597,7 @@ export default function CoordinadorDashboard() {
           preferenciaSexoChofer: v.preferenciaSexoChofer || 'INDISTINTO',
           conMascota: Boolean(v.conMascota),
           conSillaRuedas: Boolean(v.conSillaRuedas),
+          conBaul: Boolean(v.conBaul),
           tipoServicio: v.tipoServicio || 'VIAJE',
           detalleEncargo: v.detalleEncargo ?? null,
           destinatarioNombre: v.destinatarioNombre ?? null,
@@ -6463,7 +6464,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
                       </span>
                     </div>
                   )}
-                  {((selectedViajeObj.tipoServicio && selectedViajeObj.tipoServicio !== 'VIAJE') || (selectedViajeObj.cantidadPasajeros && selectedViajeObj.cantidadPasajeros > 1) || selectedViajeObj.conMascota || selectedViajeObj.conSillaRuedas) && (
+                  {((selectedViajeObj.tipoServicio && selectedViajeObj.tipoServicio !== 'VIAJE') || (selectedViajeObj.cantidadPasajeros && selectedViajeObj.cantidadPasajeros > 1) || selectedViajeObj.conMascota || selectedViajeObj.conSillaRuedas || selectedViajeObj.conBaul) && (
                     <div className="pt-1.5 mt-1 border-t border-red-200 flex flex-wrap gap-1.5">
                       {selectedViajeObj.tipoServicio === 'ENVIO' && (
                         <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-orange-100 text-orange-900 border border-orange-300">
@@ -6493,6 +6494,11 @@ ${v.origen || ''} → ${v.destino || ''}`,
                           ♿ Viaja con silla de ruedas
                         </span>
                       )}
+                      {selectedViajeObj.conBaul && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-300">
+                          🧳 Solicita con baúl
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
@@ -6514,6 +6520,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
                       {opcionChofer(c).prefijo}{c.sexo === 'FEMENINO' ? '♀ ' : '♂ '}{c.nombre} {c.apellido} — {c.vehiculo?.patente || 'Auto propio'} ({opcionChofer(c).estadoTexto})
                       {c.aceptaMascotas ? ' [🐾]' : ''}
                       {c.aceptaSillaRuedas === false ? ' [Sin ♿]' : ''}
+                      {c.aceptaBaul === false ? ' [Sin 🧳]' : ''}
                       {c.enParadaVirtual ? ' [En Base]' : ''}
                       {c.proximoViajeArt ? ` [⚠️ ART Salida: ${c.proximoViajeArt.horaSalidaChofer}hs - NO DISPONIBLE]` : ''}
                     </option>
@@ -6532,6 +6539,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
                     choferSeleccionado && selectedViajeObj?.conMascota && !choferSeleccionado.aceptaMascotas;
                   const mismatchSilla =
                     choferSeleccionado && selectedViajeObj?.conSillaRuedas && choferSeleccionado.aceptaSillaRuedas === false;
+                  const mismatchBaul =
+                    choferSeleccionado && selectedViajeObj?.conBaul && choferSeleccionado.aceptaBaul === false;
                   return (
                     <>
                       {mismatchSexo && (
@@ -6563,6 +6572,16 @@ ${v.origen || ''} → ${v.destino || ''}`,
                           </div>
                           <div>
                             Este chofer <strong>no tiene habilitado traslado con silla de ruedas</strong>. Verificá si dispone de espacio antes de asignar.
+                          </div>
+                        </div>
+                      )}
+                      {mismatchBaul && (
+                        <div className="p-3 bg-sky-50 border border-sky-300 rounded-xl text-sky-900 text-xs space-y-1 mt-2">
+                          <div className="font-bold flex items-center gap-1.5 text-sky-950">
+                            <span>🧳</span> ATENCIÓN: PASAJERO SOLICITA CON BAÚL
+                          </div>
+                          <div>
+                            Este chofer <strong>no tiene habilitado baúl disponible</strong>. Verificá si dispone de espacio antes de asignar.
                           </div>
                         </div>
                       )}

@@ -288,6 +288,7 @@ model Chofer {
   esFranquero      Boolean  @default(false)
   aceptaMascotas   Boolean  @default(false)
   aceptaSillaRuedas Boolean @default(true)
+  aceptaBaul       Boolean  @default(true)
   comisionPorcentaje Float  @default(30.0)
   isOnline         Boolean  @default(false)
   fotoUrl          String?
@@ -412,6 +413,7 @@ model Viaje {
   preferenciaSexoChofer String @default("INDISTINTO") // INDISTINTO | FEMENINO | MASCULINO
   conMascota     Boolean @default(false)
   conSillaRuedas Boolean @default(false)
+  conBaul        Boolean @default(false)
   cantidadPasajeros Int @default(1)
   cantidadVehiculos Int @default(1)
   vehiculoNumero    Int @default(1)
@@ -587,6 +589,7 @@ model Reserva {
   preferenciaSexoChofer String @default("INDISTINTO") // INDISTINTO | FEMENINO | MASCULINO
   conMascota     Boolean @default(false)
   conSillaRuedas Boolean @default(false)
+  conBaul        Boolean @default(false)
   cantidadPasajeros Int @default(1)
   cantidadVehiculos Int @default(1)
   observaciones String?
@@ -1098,6 +1101,7 @@ model CotizacionLargaDistancia {
   preferenciaSexoChofer String    @default("INDISTINTO")
   conMascota            Boolean   @default(false)
   conSillaRuedas        Boolean   @default(false)
+  conBaul               Boolean   @default(false)
   cantidadPasajeros     Int       @default(1)
   observaciones         String?
   esReserva             Boolean   @default(false)

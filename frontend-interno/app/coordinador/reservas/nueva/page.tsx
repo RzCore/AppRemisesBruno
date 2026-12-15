@@ -37,6 +37,7 @@ interface ReservaFormData {
   preferenciaSexoChofer: 'INDISTINTO' | 'FEMENINO' | 'MASCULINO';
   conMascota: boolean;
   conSillaRuedas: boolean;
+  conBaul: boolean;
   metodoContacto: 'app' | 'telefono' | 'personal';
 }
 
@@ -58,6 +59,7 @@ export default function NuevaReserva() {
     preferenciaSexoChofer: 'INDISTINTO',
     conMascota: false,
     conSillaRuedas: false,
+    conBaul: false,
     metodoContacto: 'telefono'
   });
 
@@ -111,6 +113,7 @@ export default function NuevaReserva() {
         preferenciaSexoChofer: formData.preferenciaSexoChofer,
         conMascota: formData.conMascota,
         conSillaRuedas: formData.conSillaRuedas,
+        conBaul: formData.conBaul,
         observaciones: formData.observaciones.trim() || undefined,
       });
 
@@ -370,7 +373,7 @@ export default function NuevaReserva() {
                   </select>
                 </div>
 
-                <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                   <label className="flex items-center gap-2.5 p-3 rounded-lg border border-gray-200 bg-gray-50 cursor-pointer hover:bg-gray-100">
                     <input
                       type="checkbox"
@@ -388,6 +391,15 @@ export default function NuevaReserva() {
                       className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
                     />
                     <span className="text-sm font-medium text-gray-800">♿ Pasajero viaja con silla de ruedas</span>
+                  </label>
+                  <label className="flex items-center gap-2.5 p-3 rounded-lg border border-gray-200 bg-gray-50 cursor-pointer hover:bg-gray-100">
+                    <input
+                      type="checkbox"
+                      checked={formData.conBaul}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, conBaul: e.target.checked }))}
+                      className="h-4 w-4 rounded border-gray-300 text-sky-600 focus:ring-sky-500"
+                    />
+                    <span className="text-sm font-medium text-gray-800">🧳 Pasajero solicita con baúl</span>
                   </label>
                 </div>
               </div>
