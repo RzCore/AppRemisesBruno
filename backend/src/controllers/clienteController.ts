@@ -1406,7 +1406,7 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       return res.status(400).json({
         success: false,
         code: 'REQUIERE_COTIZACION_COORDINADOR',
-        error: 'Los viajes de 20 km o más requieren cotización previa del coordinador.',
+        error: 'Los viajes de larga distancia requieren cotización previa del coordinador.',
       });
     }
 
@@ -2134,7 +2134,7 @@ export const crearReserva = async (req: AuthenticatedRequest, res: Response) => 
         return res.status(400).json({
           success: false,
           code: 'REQUIERE_COTIZACION_COORDINADOR',
-          error: 'Los viajes de 20 km o más requieren cotización previa del coordinador.',
+          error: 'Los viajes de larga distancia requieren cotización previa del coordinador.',
         });
       } else {
         precioEstimadoReserva = cotizacion.precio;

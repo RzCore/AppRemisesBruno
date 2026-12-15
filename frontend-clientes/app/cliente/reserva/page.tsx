@@ -801,7 +801,7 @@ export default function NuevaReserva() {
         ) {
           toast.error(
             res.message ||
-              'Este viaje de 20 km o más requiere cotización previa del coordinador.',
+              'Este viaje de larga distancia requiere cotización previa del coordinador.',
             { duration: 6000 }
           );
           setCotizacionReserva(null);
@@ -1219,7 +1219,7 @@ export default function NuevaReserva() {
                             <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
                               <p className="font-bold">La central está calculando el precio…</p>
                               <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                                Como el viaje es de 20 km o más, la central confirma el precio. Te avisamos acá apenas esté, para que puedas confirmar la reserva.
+                                Por tratarse de un viaje de larga distancia, la central confirma el precio. Te avisamos acá apenas esté, para que puedas confirmar la reserva.
                               </p>
                             </div>
                           </div>
@@ -1692,7 +1692,7 @@ export default function NuevaReserva() {
                             <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
                               <p className="font-bold">La central está calculando el precio…</p>
                               <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                                Como el viaje es de 20 km o más, la central confirma el precio. Te avisamos acá apenas esté, para que puedas confirmar la reserva.
+                                Por tratarse de un viaje de larga distancia, la central confirma el precio. Te avisamos acá apenas esté, para que puedas confirmar la reserva.
                               </p>
                             </div>
                           </div>

@@ -3291,7 +3291,7 @@ export default function ClienteApp() {
                     <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
                       {presupuesto.tipoServicio === 'ENVIO' || presupuesto.tipoServicio === 'MANDADO'
                         ? 'El coordinador revisa los detalles del encargo y te confirma el valor del traslado acá mismo en instantes.'
-                        : 'Como el viaje es de 20 km o más, la central confirma el precio. Te avisamos acá apenas esté, para que puedas pedir tu auto.'}
+                        : 'Por tratarse de un viaje de larga distancia, la central confirma el precio. Te avisamos acá apenas esté, para que puedas pedir tu auto.'}
                     </p>
                   </div>
                 </div>

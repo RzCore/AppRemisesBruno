@@ -1885,7 +1885,7 @@ export const clienteService = {
           code,
           message:
             backendMsg ||
-            'Este viaje de 20 km o más requiere cotización previa del coordinador.',
+            'Este viaje de larga distancia requiere cotización previa del coordinador.',
         };
       }
       return {
