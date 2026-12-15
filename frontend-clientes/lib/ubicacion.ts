@@ -177,15 +177,9 @@ export function textoDireccion(d: DireccionGps): string {
   return `${d.calle}${d.altura ? ` ${d.altura}` : ''}, ${d.ciudad}`;
 }
 
-const LUGARES_SIN_ALTURA_REGEX =
-  /\b(unlu|universidad|facultad|hospital|clinica|sanatorio|terminal|parque\s+industrial|la\s+posta|parador|plaza|escuela|colegio|jardin|instituto|club|estadio|polideportivo|cancha|cementerio|estacion|municipalidad|comisaria|bomberos|iglesia|parroquia|catedral|capilla|supermercado|changomas|chango\s+mas|carrefour|la\s+anonima|shopping|cine|teatro|museo|banco|correo|anses|pami|afip|arca|aeroclub|aerodromo|hipodromo|rotonda|peaje|remiseria|agencia|farmacia|ruta|km|kilometro|acceso)\b/i;
-
 /**
- * Verifica si una dirección es suficientemente precisa:
- * - Tiene coordenadas ya elegidas (sugerencia, mapa o lugar guardado), o
- * - Incluye calle y altura (en cualquiera de sus tramos separados por coma), o
- * - Es una intersección ("Av. Soárez y Pellegrini" / "Mitre esq. Belgrano"), o
- * - Nombra un lugar/institución/referencia conocida sin altura (ej. "UNLu", "Hospital", "Terminal").
+ * Verifica si una dirección fue ingresada (texto no vacío o coordenadas válidas).
+ * No exige altura ni formato calle+número para permitir localidades, zonas rurales o referencias.
  */
 export function tieneAlturaDireccion(
   direccion: string,
@@ -194,19 +188,5 @@ export function tieneAlturaDireccion(
   if (coords && Number.isFinite(coords.lat) && Number.isFinite(coords.lon)) {
     return true;
   }
-  const texto = String(direccion || '').trim();
-  if (!texto) return false;
-
-  const partes = texto.split(',').map((p) => p.trim()).filter(Boolean);
-  if (partes.some((p) => /[a-záéíóúñ°º.]\s+\d{1,5}\b/i.test(p))) {
-    return true;
-  }
-
-  const primerTramo = partes[0] || '';
-  if (/[a-záéíóúñ0-9.]+\s+(?:y|esq\.?|esquina)\s+[a-záéíóúñ0-9.]+/i.test(primerTramo)) {
-    return true;
-  }
-
-  const normalizado = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  return LUGARES_SIN_ALTURA_REGEX.test(normalizado);
+  return String(direccion || '').trim().length > 0;
 }
