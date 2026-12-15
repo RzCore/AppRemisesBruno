@@ -160,6 +160,74 @@ export default function NuevaReserva() {
     }
   }, [resolvedRemiseriaId]);
 
+  const restaurarCotizacionReserva = async (cotizacionId: string) => {
+    if (!cotizacionId) return;
+    try {
+      const res = await clienteService.getCotizacionLargaDistancia(cotizacionId);
+      if (!res.success || !res.data) return;
+      const cot = res.data;
+      if (cot.estado === 'ACEPTADA' || cot.estado === 'CANCELADA') {
+        if (cot.estado === 'CANCELADA') {
+          toast.error('Esta cotización fue cancelada por la central.');
+        }
+        return;
+      }
+
+      const parseCoords = (raw?: string | null) => {
+        if (!raw || !raw.includes(',')) return null;
+        const [latStr, lonStr] = raw.split(',');
+        const lat = Number(latStr);
+        const lon = Number(lonStr);
+        return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+      };
+
+      const oCoords = parseCoords(cot.origenDetallado);
+      const dCoords = parseCoords(cot.destinoDetallado);
+
+      setFormData((prev) => ({
+        ...prev,
+        origen: cot.origen || prev.origen,
+        destino: cot.destino || prev.destino,
+        conMascota: typeof cot.conMascota === 'boolean' ? cot.conMascota : prev.conMascota,
+        conSillaRuedas: typeof cot.conSillaRuedas === 'boolean' ? cot.conSillaRuedas : prev.conSillaRuedas,
+        conBaul: typeof cot.conBaul === 'boolean' ? cot.conBaul : prev.conBaul,
+        observaciones: cot.observaciones ?? prev.observaciones,
+      }));
+      if (oCoords) setOrigenCoords(oCoords);
+      if (dCoords) setDestinoCoords(dCoords);
+
+      setCotizacionReserva({
+        precio: cot.estado === 'COTIZADA' ? cot.precioAsignado ?? null : null,
+        distanciaKm: cot.distanciaKm ?? null,
+        tiempoEstimado: cot.tiempoEstimado ?? null,
+        requiereCotizacionCoordinador: true,
+        cotizacionId: cot.id,
+        cotizacionEstado: cot.estado,
+        notasCoordinador: cot.notasCoordinador ?? null,
+      });
+    } catch {
+      // Ignorar errores al restaurar cotización de reserva
+    }
+  };
+
+  useEffect(() => {
+    if (!user?.cliente?.id || typeof window === 'undefined') return;
+    const cotIdParam = new URLSearchParams(window.location.search).get('cotizacionId');
+    if (cotIdParam) {
+      restaurarCotizacionReserva(cotIdParam);
+    }
+    const onAbrirCotizacion = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ cotizacionId?: string }>).detail;
+      if (detail?.cotizacionId) {
+        restaurarCotizacionReserva(detail.cotizacionId);
+      }
+    };
+    window.addEventListener('cliente-abrir-cotizacion', onAbrirCotizacion);
+    return () => {
+      window.removeEventListener('cliente-abrir-cotizacion', onAbrirCotizacion);
+    };
+  }, [user?.cliente?.id]);
+
   const aplicarCotizacionRespondida = (data: {
     cotizacionId?: string;
     id?: string;
@@ -168,6 +236,9 @@ export default function NuevaReserva() {
     notasCoordinador?: string | null;
   }) => {
     const targetId = data?.cotizacionId || data?.id;
+    if (typeof window !== 'undefined' && targetId) {
+      window.dispatchEvent(new Event('cliente-cotizaciones-refresh'));
+    }
     const current = cotizacionReservaRef.current;
     if (!targetId || !current?.cotizacionId || current.cotizacionId !== targetId) {
       return;

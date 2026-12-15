@@ -611,40 +611,165 @@ export default function ClienteApp() {
     activeViajeRef.current = activeViaje;
   }, [activeViaje]);
 
+  const restaurarCotizacionDesdeId = async (cotizacionId: string) => {
+    if (!cotizacionId) return;
+    try {
+      const res = await clienteService.getCotizacionLargaDistancia(cotizacionId);
+      if (!res.success || !res.data) return;
+      const cot = res.data;
+      if (cot.estado === 'ACEPTADA' || cot.estado === 'CANCELADA') {
+        if (cot.estado === 'CANCELADA') {
+          toast.error('Esta cotización fue cancelada por la central.');
+        }
+        return;
+      }
+
+      const parseCoords = (raw?: string | null) => {
+        if (!raw || !raw.includes(',')) return null;
+        const [latStr, lonStr] = raw.split(',');
+        const lat = Number(latStr);
+        const lon = Number(lonStr);
+        return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+      };
+
+      const oCoords = parseCoords(cot.origenDetallado);
+      const dCoords = parseCoords(cot.destinoDetallado);
+
+      if (cot.origen) {
+        setOrigen(cot.origen);
+        setEditandoOrigen(false);
+        setOrigenSuggestions([]);
+      }
+      if (oCoords) {
+        setOrigenCoords(oCoords);
+        setIsOrigenSelected(true);
+      }
+      if (cot.destino) {
+        setDestino(cot.destino);
+        setDestinoSuggestions([]);
+      }
+      if (dCoords) {
+        setDestinoCoords(dCoords);
+        setIsDestinoSelected(true);
+      }
+      if (cot.tipoServicio) {
+        setTipoServicio(cot.tipoServicio);
+      }
+      if (typeof cot.conMascota === 'boolean') setConMascota(cot.conMascota);
+      if (typeof cot.conSillaRuedas === 'boolean') setConSillaRuedas(cot.conSillaRuedas);
+      if (typeof cot.conBaul === 'boolean') setConBaul(cot.conBaul);
+      if (cot.observaciones) setObservaciones(cot.observaciones);
+      if (cot.detalleEncargo) setDetalleEncargo(cot.detalleEncargo);
+      if (cot.destinatarioNombre) setDestinatarioNombre(cot.destinatarioNombre);
+      if (cot.destinatarioTelefono) setDestinatarioTelefono(cot.destinatarioTelefono);
+      if (cot.mandadoPagoCompra) setMandadoPagoCompra(cot.mandadoPagoCompra as any);
+
+      setPresupuesto({
+        precio: cot.estado === 'COTIZADA' ? cot.precioAsignado ?? null : null,
+        distancia: cot.distanciaKm ? `${cot.distanciaKm} km` : 'Calculada',
+        tiempo: cot.tiempoEstimado ? `${cot.tiempoEstimado} min` : 'Calculado',
+        esTarifaDiferenciada: false,
+        esOrigenRemoto: false,
+        kmAproximacion: 0,
+        tienePeajes: false,
+        requiereCotizacionCoordinador: true,
+        esLargaDistancia: true,
+        tipoServicio: (cot.tipoServicio || 'VIAJE') as TipoServicio,
+        detalleEncargo: cot.detalleEncargo ?? null,
+        destinatarioNombre: cot.destinatarioNombre ?? null,
+        destinatarioTelefono: cot.destinatarioTelefono ?? null,
+        montoCompraEstimado: cot.montoCompraEstimado ?? null,
+        mandadoPagoCompra: cot.mandadoPagoCompra ?? null,
+        cotizacionId: cot.id,
+        cotizacionEstado: cot.estado,
+        notasCoordinador: cot.notasCoordinador ?? null,
+      });
+      setEstadoViaje('IDLE');
+    } catch {
+      // Ignorar errores al restaurar cotización
+    }
+  };
+
+  useEffect(() => {
+    if (!user?.cliente?.id) return;
+    if (typeof window === 'undefined') return;
+
+    const params = new URLSearchParams(window.location.search);
+    const cotIdParam = params.get('cotizacionId');
+    if (cotIdParam) {
+      restaurarCotizacionDesdeId(cotIdParam);
+    }
+
+    const onAbrirCotizacion = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ cotizacionId?: string }>).detail;
+      if (detail?.cotizacionId) {
+        restaurarCotizacionDesdeId(detail.cotizacionId);
+      }
+    };
+    window.addEventListener('cliente-abrir-cotizacion', onAbrirCotizacion);
+    return () => {
+      window.removeEventListener('cliente-abrir-cotizacion', onAbrirCotizacion);
+    };
+  }, [user?.cliente?.id]);
+
   const aplicarCotizacionRespondida = (data: {
     cotizacionId?: string;
     id?: string;
+    clienteId?: string | null;
     estado?: string;
     precioAsignado?: number | null;
     notasCoordinador?: string | null;
     mandadoPagoCompra?: string | null;
+    tipoServicio?: string | null;
   }) => {
     const targetId = data?.cotizacionId || data?.id;
+    if (!targetId) return;
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('cliente-cotizaciones-refresh'));
+    }
+
     const currentPresupuesto = presupuestoRef.current;
-    if (!targetId || !currentPresupuesto?.cotizacionId || currentPresupuesto.cotizacionId !== targetId) {
+    const esCotizacionActual = Boolean(
+      currentPresupuesto?.cotizacionId && currentPresupuesto.cotizacionId === targetId
+    );
+    const esParaEsteClienteSinPresupuesto = Boolean(
+      !currentPresupuesto &&
+        data.clienteId &&
+        user?.cliente?.id &&
+        data.clienteId === user.cliente.id &&
+        estadoViaje === 'IDLE'
+    );
+
+    if (!esCotizacionActual && !esParaEsteClienteSinPresupuesto) {
       return;
     }
 
     if (data.estado === 'COTIZADA' && typeof data.precioAsignado === 'number' && data.precioAsignado > 0) {
-      setPresupuesto((prev: any) =>
-        prev && prev.cotizacionId === targetId
-          ? {
-              ...prev,
-              precio: data.precioAsignado,
-              cotizacionEstado: 'COTIZADA',
-              notasCoordinador: data.notasCoordinador ?? prev.notasCoordinador ?? null,
-              mandadoPagoCompra: data.mandadoPagoCompra ?? prev.mandadoPagoCompra ?? null,
-            }
-          : prev
-      );
+      if (esCotizacionActual) {
+        setPresupuesto((prev: any) =>
+          prev && prev.cotizacionId === targetId
+            ? {
+                ...prev,
+                precio: data.precioAsignado,
+                cotizacionEstado: 'COTIZADA',
+                notasCoordinador: data.notasCoordinador ?? prev.notasCoordinador ?? null,
+                mandadoPagoCompra: data.mandadoPagoCompra ?? prev.mandadoPagoCompra ?? null,
+              }
+            : prev
+        );
+      } else {
+        restaurarCotizacionDesdeId(targetId);
+      }
 
       if (!notifiedCotizacionIdsRef.current.has(targetId)) {
         notifiedCotizacionIdsRef.current.add(targetId);
         reproducirAlertaLlegando();
+        const tipoSrv = currentPresupuesto?.tipoServicio || data.tipoServicio;
         const etiqueta =
-          currentPresupuesto?.tipoServicio === 'ENVIO'
+          tipoSrv === 'ENVIO'
             ? 'envío'
-            : currentPresupuesto?.tipoServicio === 'MANDADO'
+            : tipoSrv === 'MANDADO'
             ? 'mandado'
             : 'viaje';
         toast.success(
@@ -653,15 +778,17 @@ export default function ClienteApp() {
         );
       }
     } else if (data.estado === 'CANCELADA') {
-      setPresupuesto((prev: any) =>
-        prev && prev.cotizacionId === targetId
-          ? {
-              ...prev,
-              cotizacionEstado: 'CANCELADA',
-              notasCoordinador: data.notasCoordinador ?? prev.notasCoordinador ?? null,
-            }
-          : prev
-      );
+      if (esCotizacionActual) {
+        setPresupuesto((prev: any) =>
+          prev && prev.cotizacionId === targetId
+            ? {
+                ...prev,
+                cotizacionEstado: 'CANCELADA',
+                notasCoordinador: data.notasCoordinador ?? prev.notasCoordinador ?? null,
+              }
+            : prev
+        );
+      }
 
       const cancelKey = `${targetId}-cancel`;
       if (!notifiedCotizacionIdsRef.current.has(cancelKey)) {
@@ -1638,6 +1765,9 @@ export default function ClienteApp() {
 
       if (res.success && res.data) {
         setPresupuesto(construirPresupuestoDesdeCalculo(res.data));
+        if (typeof window !== 'undefined' && res.data?.cotizacionId) {
+          window.dispatchEvent(new Event('cliente-cotizaciones-refresh'));
+        }
       }
     } catch {
       // ignore
@@ -1915,6 +2045,9 @@ export default function ClienteApp() {
           setIsDestinoSelected(true);
         }
         setPresupuesto(construirPresupuestoDesdeCalculo(res.data));
+        if (typeof window !== 'undefined' && res.data?.cotizacionId) {
+          window.dispatchEvent(new Event('cliente-cotizaciones-refresh'));
+        }
       } else {
         if (!soloImporte) setPresupuesto(null);
         toast.error(

@@ -4349,7 +4349,9 @@ export const coordinatorDashboardController = {
             .enviarACliente(updated.clienteId, {
               title: pushTitle,
               body: `${updated.origen} ➔ ${updated.destino}: $${precioRedondeado.toLocaleString('es-AR')}. Confirmalo en la app.`,
-              url: '/cliente/app',
+              url: updated.esReserva
+                ? `/cliente/reserva?cotizacionId=${updated.id}`
+                : `/cliente/app?cotizacionId=${updated.id}`,
               tag: `cotizacion-${updated.id}`,
               data: {
                 cotizacionId: updated.id,

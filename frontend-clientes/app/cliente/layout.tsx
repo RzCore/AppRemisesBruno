@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import HelpGuideButton from '@/components/HelpGuideButton';
+import ClienteNotificacionesBell from '@/components/ClienteNotificacionesBell';
 import LogoBruno from '@/components/LogoBruno';
 import { ThemeModuleProvider } from '@/contexts/ThemeContext';
 import { triggerEmergencyPhoneFallback } from '@/components/EmergencyPhoneFallback';
@@ -116,6 +117,8 @@ export default function ClienteLayout({
               <PhoneCall className="w-4 h-4" />
               <span>Central</span>
             </button>
+            {/* Campanita de notificaciones y cotizaciones */}
+            <ClienteNotificacionesBell />
             {/* Botón de Ayuda */}
             <HelpGuideButton />
           </div>

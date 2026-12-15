@@ -27,6 +27,7 @@ import {
   bloquearChofer,
   desbloquearChofer,
   getCotizacionLargaDistancia,
+  getMisCotizacionesLargaDistancia,
   getDeudasPendientesCliente,
   getDatosPagoViaje,
   verificarAutorizacionEmpresa
@@ -89,6 +90,7 @@ router.post('/choferes-bloqueados', authenticateToken, requireRoles('CLIENTE'), 
 router.delete('/choferes-bloqueados/:choferId', authenticateToken, requireRoles('CLIENTE'), desbloquearChofer);
 
 // R5: Consultar cotización de larga distancia (>= 20 km)
+router.get('/cotizaciones-larga-distancia', authenticateToken, requireRoles('CLIENTE'), getMisCotizacionesLargaDistancia);
 router.get('/cotizaciones-larga-distancia/:id', authenticateToken, requireRoles('CLIENTE'), getCotizacionLargaDistancia);
 
 // Administración de Empresas / Instituciones (solo admins asignados por el dueño)

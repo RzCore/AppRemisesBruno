@@ -3796,9 +3796,25 @@ export const getCotizacionLargaDistancia = async (req: AuthenticatedRequest, res
         precioAsignado: true,
         notasCoordinador: true,
         distanciaKm: true,
+        tiempoEstimado: true,
         origen: true,
         destino: true,
+        origenDetallado: true,
+        destinoDetallado: true,
+        paradas: true,
+        metodoPago: true,
+        preferenciaSexoChofer: true,
+        conMascota: true,
+        conSillaRuedas: true,
+        conBaul: true,
+        cantidadPasajeros: true,
+        observaciones: true,
+        esReserva: true,
+        tipoReserva: true,
+        createdAt: true,
         cotizadaEn: true,
+        viajeId: true,
+        reservaId: true,
         tipoServicio: true,
         detalleEncargo: true,
         destinatarioNombre: true,
@@ -3824,9 +3840,25 @@ export const getCotizacionLargaDistancia = async (req: AuthenticatedRequest, res
         precioAsignado: cotizacion.precioAsignado,
         notasCoordinador: cotizacion.notasCoordinador,
         distanciaKm: cotizacion.distanciaKm,
+        tiempoEstimado: cotizacion.tiempoEstimado,
         origen: cotizacion.origen,
         destino: cotizacion.destino,
+        origenDetallado: cotizacion.origenDetallado,
+        destinoDetallado: cotizacion.destinoDetallado,
+        paradas: cotizacion.paradas,
+        metodoPago: cotizacion.metodoPago,
+        preferenciaSexoChofer: cotizacion.preferenciaSexoChofer,
+        conMascota: cotizacion.conMascota,
+        conSillaRuedas: cotizacion.conSillaRuedas,
+        conBaul: cotizacion.conBaul,
+        cantidadPasajeros: cotizacion.cantidadPasajeros,
+        observaciones: cotizacion.observaciones,
+        esReserva: cotizacion.esReserva,
+        tipoReserva: cotizacion.tipoReserva,
+        createdAt: cotizacion.createdAt,
         cotizadaEn: cotizacion.cotizadaEn,
+        viajeId: cotizacion.viajeId,
+        reservaId: cotizacion.reservaId,
         tipoServicio: cotizacion.tipoServicio,
         detalleEncargo: cotizacion.detalleEncargo,
         destinatarioNombre: cotizacion.destinatarioNombre,
@@ -3838,6 +3870,65 @@ export const getCotizacionLargaDistancia = async (req: AuthenticatedRequest, res
   } catch (error) {
     console.error('Error obteniendo cotización larga distancia:', error);
     return res.status(500).json({ success: false, error: 'Error al consultar cotización' });
+  }
+};
+
+export const getMisCotizacionesLargaDistancia = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const clienteId = req.user?.cliente?.id;
+    if (!clienteId) {
+      return res.status(401).json({ success: false, error: 'Cliente no autenticado' });
+    }
+
+    const desde = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const cotizaciones = await prisma.cotizacionLargaDistancia.findMany({
+      where: {
+        clienteId,
+        createdAt: { gte: desde },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 15,
+      select: {
+        id: true,
+        estado: true,
+        precioAsignado: true,
+        notasCoordinador: true,
+        distanciaKm: true,
+        tiempoEstimado: true,
+        origen: true,
+        destino: true,
+        origenDetallado: true,
+        destinoDetallado: true,
+        paradas: true,
+        metodoPago: true,
+        preferenciaSexoChofer: true,
+        conMascota: true,
+        conSillaRuedas: true,
+        conBaul: true,
+        cantidadPasajeros: true,
+        observaciones: true,
+        esReserva: true,
+        tipoReserva: true,
+        createdAt: true,
+        cotizadaEn: true,
+        viajeId: true,
+        reservaId: true,
+        tipoServicio: true,
+        detalleEncargo: true,
+        destinatarioNombre: true,
+        destinatarioTelefono: true,
+        montoCompraEstimado: true,
+        mandadoPagoCompra: true,
+      },
+    });
+
+    return res.json({
+      success: true,
+      data: cotizaciones,
+    });
+  } catch (error) {
+    console.error('Error listando cotizaciones larga distancia del cliente:', error);
+    return res.status(500).json({ success: false, error: 'Error al listar cotizaciones' });
   }
 };
 

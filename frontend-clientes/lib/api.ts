@@ -157,7 +157,7 @@ api.interceptors.response.use(
       (reqUrl.includes('/disponibilidad') ||
         reqUrl.includes('/mi-estado') ||
         reqUrl.includes('/cliente/viajes') ||
-        reqUrl.includes('/cotizaciones-larga-distancia/') ||
+        reqUrl.includes('/cotizaciones-larga-distancia') ||
         reqUrl.includes('/tracking/'));
 
     if (
@@ -2013,6 +2013,19 @@ export const clienteService = {
       return {
         success: false,
         message: error.response?.data?.message || error.response?.data?.error || 'Error al consultar cotización',
+      };
+    }
+  },
+
+  // Listar cotizaciones recientes del cliente (últimas 24hs) para la campanita y recuperación
+  getMisCotizacionesLargaDistancia: async (): Promise<ApiResponse<CotizacionLargaDistanciaCliente[]>> => {
+    try {
+      const response = await api.get('/cliente/cotizaciones-larga-distancia');
+      return handleApiResponse<CotizacionLargaDistanciaCliente[]>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.response?.data?.error || 'Error al cargar cotizaciones',
       };
     }
   },
