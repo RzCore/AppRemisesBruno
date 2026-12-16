@@ -332,8 +332,220 @@ function textoDelResultado(item: any): string {
   return [item?.name, a.road, a.pedestrian, a.street, a.amenity, a.shop, item?.display_name].filter(Boolean).join(' ');
 }
 
+function parsearInterseccion(queryString: string): { calle1: string; calle2: string; citySuffix: string } | null {
+  const trimmed = (queryString || '').trim();
+  if (!trimmed) return null;
+
+  // Separar sufijo de localidad si existe (ej: "10 y 21, Chivilcoy")
+  const commaIdx = trimmed.indexOf(',');
+  const mainPart = (commaIdx >= 0 ? trimmed.slice(0, commaIdx) : trimmed).trim();
+  const citySuffix = commaIdx >= 0 ? trimmed.slice(commaIdx + 1).trim() : '';
+
+  const match = mainPart.match(/^(.+?)\s+(?:y|e|esq\.?|esquina)\s+(.+)$|^(.+?)\s*[\/&]\s*(.+)$/i);
+  if (!match) return null;
+
+  const calle1 = (match[1] ?? match[3] ?? '').trim();
+  const calle2 = (match[2] ?? match[4] ?? '').trim();
+  if (!calle1 || !calle2) return null;
+
+  return { calle1, calle2, citySuffix };
+}
+
+function expandirNombreCalleChivilcoy(raw: string): string[] {
+  const clean = (raw || '').trim();
+  if (!clean) return [];
+  if (/^\d{1,3}$/.test(clean)) {
+    return [`Calle ${clean}`, `Avenida ${clean}`];
+  }
+  const cMatch = clean.match(/^c\.?\s*(\d{1,3})$/i);
+  if (cMatch) {
+    return [`Calle ${cMatch[1]}`, `Avenida ${cMatch[1]}`];
+  }
+  const calleMatch = clean.match(/^calle\s+(\d{1,3})$/i);
+  if (calleMatch) {
+    return [`Calle ${calleMatch[1]}`, `Avenida ${calleMatch[1]}`];
+  }
+  const avMatch = clean.match(/^av(?:enida)?\.?\s+(\d{1,3})$/i);
+  if (avMatch) {
+    return [`Avenida ${avMatch[1]}`, `Calle ${avMatch[1]}`];
+  }
+  return [clean];
+}
+
+function extraerLineStringsGeoJson(item: any): Array<Array<[number, number]>> {
+  const gj = item?.geojson;
+  if (!gj || !Array.isArray(gj.coordinates)) return [];
+  if (gj.type === 'LineString') {
+    const pts = gj.coordinates.filter((c: any) => Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number');
+    return pts.length >= 2 ? [pts] : [];
+  }
+  if (gj.type === 'MultiLineString') {
+    return gj.coordinates
+      .map((line: any) =>
+        Array.isArray(line)
+          ? line.filter((c: any) => Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number')
+          : []
+      )
+      .filter((pts: any[]) => pts.length >= 2);
+  }
+  return [];
+}
+
+function interseccionSegmentos2D(
+  a1: [number, number],
+  a2: [number, number],
+  b1: [number, number],
+  b2: [number, number]
+): [number, number] | null {
+  const dx1 = a2[0] - a1[0];
+  const dy1 = a2[1] - a1[1];
+  const dx2 = b2[0] - b1[0];
+  const dy2 = b2[1] - b1[1];
+  const denom = dx1 * dy2 - dy1 * dx2;
+  if (Math.abs(denom) < 1e-12) return null;
+
+  const t = ((b1[0] - a1[0]) * dy2 - (b1[1] - a1[1]) * dx2) / denom;
+  const u = ((b1[0] - a1[0]) * dy1 - (b1[1] - a1[1]) * dx1) / denom;
+  if (t >= -0.02 && t <= 1.02 && u >= -0.02 && u <= 1.02) {
+    return [a1[0] + t * dx1, a1[1] + t * dy1];
+  }
+  return null;
+}
+
+function nombreCalleDesdeItemOsm(item: any, fallback: string): string {
+  const addr = item?.address || {};
+  return addr.road || addr.pedestrian || addr.street || addr.residential || item?.name || fallback;
+}
+
+function encontrarPuntoInterseccionCalles(
+  items1: any[],
+  items2: any[],
+  fallback1: string,
+  fallback2: string
+): { lat: number; lon: number; nombre1: string; nombre2: string; city: string } | null {
+  let mejorCercano: { distKm: number; lat: number; lon: number; item1: any; item2: any } | null = null;
+
+  for (const it1 of items1) {
+    const lines1 = extraerLineStringsGeoJson(it1);
+    if (lines1.length === 0) continue;
+    for (const it2 of items2) {
+      const lines2 = extraerLineStringsGeoJson(it2);
+      if (lines2.length === 0) continue;
+
+      for (const l1 of lines1) {
+        for (const l2 of lines2) {
+          for (let i = 0; i < l1.length - 1; i++) {
+            for (let j = 0; j < l2.length - 1; j++) {
+              const cruce = interseccionSegmentos2D(l1[i], l1[i + 1], l2[j], l2[j + 1]);
+              if (cruce) {
+                const city =
+                  it1?.address?.city || it1?.address?.town || it1?.address?.village || it2?.address?.city || 'Chivilcoy';
+                return {
+                  lat: cruce[1],
+                  lon: cruce[0],
+                  nombre1: nombreCalleDesdeItemOsm(it1, fallback1),
+                  nombre2: nombreCalleDesdeItemOsm(it2, fallback2),
+                  city,
+                };
+              }
+            }
+          }
+
+          // Respaldo por proximidad de vértices (< 60 m) para rotondas o esquinas en T
+          for (const p1 of l1) {
+            for (const p2 of l2) {
+              const d = haversineDistanceKm(p1[1], p1[0], p2[1], p2[0]);
+              if (d <= 0.06 && (!mejorCercano || d < mejorCercano.distKm)) {
+                mejorCercano = {
+                  distKm: d,
+                  lat: (p1[1] + p2[1]) / 2,
+                  lon: (p1[0] + p2[0]) / 2,
+                  item1: it1,
+                  item2: it2,
+                };
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (mejorCercano) {
+    const city =
+      mejorCercano.item1?.address?.city ||
+      mejorCercano.item1?.address?.town ||
+      mejorCercano.item2?.address?.city ||
+      'Chivilcoy';
+    return {
+      lat: mejorCercano.lat,
+      lon: mejorCercano.lon,
+      nombre1: nombreCalleDesdeItemOsm(mejorCercano.item1, fallback1),
+      nombre2: nombreCalleDesdeItemOsm(mejorCercano.item2, fallback2),
+      city,
+    };
+  }
+
+  return null;
+}
+
+async function buscarCallesParaInterseccion(
+  candidatos: string[],
+  cityPart: string,
+  viewboxParam: string,
+  filtrarLocal: (lista: any[]) => any[]
+): Promise<any[]> {
+  for (const cand of candidatos) {
+    const qStr = `${cand}, ${cityPart}`;
+    const res = filtrarLocal(await fetchNominatimList(qStr, 8, viewboxParam, true));
+    const conLinea = res.filter((it) => extraerLineStringsGeoJson(it).length > 0);
+    if (conLinea.length > 0) return conLinea;
+  }
+  return [];
+}
+
+async function buscarInterseccionOsm(
+  inter: { calle1: string; calle2: string; citySuffix: string },
+  viewboxParam: string,
+  filtrarLocal: (lista: any[]) => any[]
+): Promise<any[]> {
+  const cands1 = expandirNombreCalleChivilcoy(inter.calle1);
+  const cands2 = expandirNombreCalleChivilcoy(inter.calle2);
+  if (cands1.length === 0 || cands2.length === 0) return [];
+
+  const cityPart = inter.citySuffix || 'Chivilcoy';
+  const [items1, items2] = await Promise.all([
+    buscarCallesParaInterseccion(cands1, cityPart, viewboxParam, filtrarLocal),
+    buscarCallesParaInterseccion(cands2, cityPart, viewboxParam, filtrarLocal),
+  ]);
+
+  if (items1.length === 0 || items2.length === 0) return [];
+
+  const punto = encontrarPuntoInterseccionCalles(items1, items2, cands1[0], cands2[0]);
+  if (!punto) return [];
+
+  const roadLabel = `${punto.nombre1} y ${punto.nombre2}`;
+  return [
+    {
+      lat: String(punto.lat),
+      lon: String(punto.lon),
+      display_name: `${roadLabel}, ${punto.city}`,
+      address: {
+        road: roadLabel,
+        city: punto.city,
+        state: 'Buenos Aires',
+      },
+      isIntersection: true,
+      provider: 'osm-intersection',
+    },
+  ];
+}
+
 /** ¿El resultado de OSM es exactamente lo que se buscó? */
 export function esResultadoOsmExacto(item: any, consulta: string): boolean {
+  if (parsearInterseccion(consulta)) {
+    return Boolean(item?.isIntersection);
+  }
   const m = consulta.trim().match(/^(.*?)\s+(\d{1,5})(?:\s*,.*)?$/);
   const claves = palabrasClave(m ? m[1] : consulta);
   if (claves.length === 0) return false;
@@ -367,10 +579,20 @@ function prolijarResultadoOsm(item: any, typedHouseNumber?: string): any {
 }
 
 function analizarConsulta(queryString: string) {
-  // Extraer altura / número de calle si el usuario lo ingresó (ej: "Sarmiento 340", "Junin 15")
-  const houseNumMatch = queryString.match(/^(.*?)\s+(\d{1,5})(?:\s*,.*)?$/);
-  const streetOnly = houseNumMatch ? houseNumMatch[1].trim() : '';
-  const typedHouseNumber = houseNumMatch ? houseNumMatch[2] : undefined;
+  const interseccion = parsearInterseccion(queryString);
+  const sinComa = queryString.split(',')[0].trim();
+  const esCalleNumeradaSinAltura = /^(?:calle|c\.?|av\.?|avenida|ruta|rn|rp)\s+\d{1,4}$/i.test(sinComa);
+
+  // Extraer altura / número de calle si el usuario lo ingresó (ej: "Sarmiento 340", "Calle 21 350", "Junin 15")
+  // Nunca interpretar el segundo término de una intersección ("10 y 21") ni el número de una calle numerada ("Calle 21") como altura.
+  const houseNumMatch =
+    !interseccion && !esCalleNumeradaSinAltura
+      ? queryString.match(/^(.*?)\s+(?:al\s+)?(\d{1,5})(?:\s*,.*)?$/i)
+      : null;
+  const candidateStreet = houseNumMatch ? houseNumMatch[1].trim() : '';
+  const isStreetPrefixOnly = /^(?:calle|c\.?|av\.?|avenida|ruta|rn|rp)$/i.test(candidateStreet);
+  const streetOnly = houseNumMatch && !isStreetPrefixOnly ? candidateStreet : '';
+  const typedHouseNumber = houseNumMatch && !isStreetPrefixOnly ? houseNumMatch[2] : undefined;
 
   // Calles céntricas de Chivilcoy homónimas a ciudades (ej: "Junín 15", "25 de Mayo 300", "Alberti 120")
   // NO deben interpretarse como viaje interurbano cuando incluyen altura sin coma/provincia.
@@ -378,6 +600,7 @@ function analizarConsulta(queryString: string) {
     /,/g.test(queryString) ||
     /chivilcoy|buenos\s+aires|caba|capital\s+federal|federal|ezeiza|retiro|aeroparque/i.test(queryString) ||
     (!typedHouseNumber &&
+      !interseccion &&
       /bragado|alberti|suipacha|moquehu[aá]|gorostiaga|chacabuco|25\s+de\s+mayo|9\s+de\s+julio|jun[ií]n|luj[aá]n|mercedes|la\s+plata|saladillo|lobos|navarro|roque\s+p[eé]rez|san\s+andres\s+de\s+giles/i.test(
         queryString
       ));
@@ -389,6 +612,7 @@ function analizarConsulta(queryString: string) {
   const esSoloLocalidadRegional =
     !queryString.includes(',') &&
     !typedHouseNumber &&
+    !interseccion &&
     /^(bragado|alberti|suipacha|moquehu[aá]|gorostiaga|chacabuco|25\s+de\s+mayo|9\s+de\s+julio|jun[ií]n|luj[aá]n|mercedes|saladillo|lobos|navarro|roque\s+p[eé]rez|la\s+plata|ezeiza)$/i.test(
       queryString
     );
@@ -399,7 +623,16 @@ function analizarConsulta(queryString: string) {
     ? queryString
     : `${queryString}, Chivilcoy`;
 
-  return { streetOnly, typedHouseNumber, hasCityConstraint, mencionaChivilcoy, viewboxParam, esSoloLocalidadRegional, primaryQuery };
+  return {
+    interseccion,
+    streetOnly,
+    typedHouseNumber,
+    hasCityConstraint,
+    mencionaChivilcoy,
+    viewboxParam,
+    esSoloLocalidadRegional,
+    primaryQuery,
+  };
 }
 
 /**
@@ -499,6 +732,15 @@ export async function buscarDireccionesOsm(
   // En Chivilcoy (o sin otra ciudad escrita) solo valen resultados cercanos: evita homónimos a 150 km
   const local = (lista: any[]) => (q.hasCityConstraint && !q.mencionaChivilcoy ? lista : lista.filter(cercaDeChivilcoy));
   const hayExacto = (lista: any[]) => knownMatches.length > 0 || lista.some((i) => esResultadoOsmExacto(i, queryString));
+
+  // Intersecciones / esquinas (ej: "10 y 21", "Sarmiento y Calle 21", "Calle 10 esq 21"):
+  // calcular el cruce real entre las trazas de ambas calles en OSM.
+  if (q.interseccion && !opciones.soloPhoton) {
+    const interMatches = await buscarInterseccionOsm(q.interseccion, q.viewboxParam, local);
+    if (interMatches.length > 0) {
+      return { data: interMatches.slice(0, limit), exacta: true };
+    }
+  }
   const filtrarAlturaErronea = (lista: any[]) => {
     if (!q.typedHouseNumber) return lista;
     const filtrados = lista.filter((i) => {

@@ -93,11 +93,18 @@ function formatCleanAddress(sug: any, userInput?: string): { mainText: string; s
   }
 
   // 2. Extraer número de puerta: primero de Nominatim, si no del texto que escribió el usuario
+  // (no extraer número si se trata de una intersección o de una calle numerada sin altura como "Calle 21")
   let number = addr.house_number || '';
-  if (!number && userInput) {
-    const numMatch = userInput.match(/\b\d{1,5}\b/);
+  const userTrim = (userInput || '').trim();
+  const isIntersection =
+    Boolean(sug.isIntersection) ||
+    /\s+(?:y|e|esq\.?|esquina)\s+|\s*[\/&]\s*/i.test(street) ||
+    /\s+(?:y|e|esq\.?|esquina)\s+|\s*[\/&]\s*/i.test(userTrim);
+  const isNumberedStreetOnly = /^(?:calle|c\.?|av\.?|avenida|ruta|rn|rp)\s+\d{1,4}(?:\s*,.*)?$/i.test(userTrim);
+  if (!number && userTrim && !isIntersection && !isNumberedStreetOnly) {
+    const numMatch = userTrim.match(/\s+(?:al\s+)?(\d{1,5})(?:\s*,.*)?$/i);
     if (numMatch) {
-      number = numMatch[0];
+      number = numMatch[1];
     }
   }
 
@@ -3492,7 +3499,10 @@ ${v.origen || ''} → ${v.destino || ''}`,
                             </td>
                           </tr>
                         ) : (
-                          paginatedSinAsignar.map((viaje) => (
+                          paginatedSinAsignar.map((viaje) => {
+                            const pedidoMs = new Date(viaje.createdAt || viaje.rawFecha || Date.now()).getTime();
+                            const duracionLive = formatearDuracionMs(ahoraMs - pedidoMs);
+                            return (
                             <tr key={viaje.id} className="hover:bg-red-50/30 transition-colors">
                               <td className="px-3 sm:px-4 py-3">
                                 <div className="font-medium text-gray-900 text-xs sm:text-sm truncate flex items-center gap-1.5" title={viaje.cliente}>
@@ -3609,7 +3619,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                 )}
                               </td>
                             </tr>
-                          ))
+                            );
+                          })
                         )}
                       </tbody>
                     </table>
@@ -5283,7 +5294,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
                           setHighlightedSuggestionIdx(-1);
                         }}
                         className="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm"
-                        placeholder="Dirección de recogida..."
+                        placeholder="Ej: Sarmiento 340, 10 y 21, Calle 21..."
                       />
                       {focusedAddressField === 'nv-origen' && origenSuggestions.length > 0 && !isOrigenSelected && (
                         <div className="absolute z-30 left-0 right-0 bg-white mt-1 border border-gray-200 rounded-lg shadow-xl max-h-44 overflow-y-auto divide-y divide-gray-100">
@@ -5433,7 +5444,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
                           setHighlightedSuggestionIdx(-1);
                         }}
                         className="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm"
-                        placeholder="Dirección de destino..."
+                        placeholder="Ej: Rivadavia 250, 10 y 21, Sarmiento y 21..."
                       />
                       {focusedAddressField === 'nv-destino' && destinoSuggestions.length > 0 && !isDestinoSelected && (
                         <div className="absolute z-30 left-0 right-0 bg-white mt-1 border border-gray-200 rounded-lg shadow-xl max-h-44 overflow-y-auto divide-y divide-gray-100">
