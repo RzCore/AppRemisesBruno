@@ -50,7 +50,7 @@ import {
   Flame,
   Link2,
 } from 'lucide-react';
-import { choferService, coordinadorDashboardService } from '@/lib/api';
+import { choferService, coordinadorDashboardService, artEmpresaService } from '@/lib/api';
 import { choferExtraService } from '@/lib/choferApi';
 import { subscribeToPushNotifications } from '@/lib/pushNotifications';
 import { isNativeApp } from '@/lib/nativePush';
@@ -1437,6 +1437,42 @@ export default function ChoferApp() {
 
   const debeMostrarPeajes = esViajeLargaDistancia || mostrarPeajesManual || (parseFloat(peajesInputChofer) > 0);
 
+  const [esperaArtMinInput, setEsperaArtMinInput] = useState<string>('');
+  const [guardandoEsperaArt, setGuardandoEsperaArt] = useState<boolean>(false);
+
+  const handleGuardarEsperaArt = async () => {
+    if (!viajeActual?.id || guardandoEsperaArt) return;
+    const minNum = parseFloat(String(esperaArtMinInput).replace(',', '.'));
+    if (!Number.isFinite(minNum) || minNum < 0) {
+      toast.error('Ingresá minutos válidos (0 o mayor)');
+      return;
+    }
+    setGuardandoEsperaArt(true);
+    try {
+      const res = await artEmpresaService.actualizarEspera(viajeActual.id, minNum);
+      if (res.success && res.data) {
+        setViajeActual((prev: any) =>
+          prev
+            ? {
+                ...prev,
+                tiempoEsperaSegundos: res.data.tiempoEsperaSegundos,
+                costoEspera: res.data.costoEspera,
+                precio: res.data.precio,
+              }
+            : prev
+        );
+        setEsperaArtMinInput('');
+        toast.success(res.message || 'Espera ART guardada');
+      } else {
+        toast.error(res.message || 'No se pudo guardar la espera');
+      }
+    } catch {
+      toast.error('Error al guardar la espera ART');
+    } finally {
+      setGuardandoEsperaArt(false);
+    }
+  };
+
   const renderEsperaControl = (variant: 'card' | 'modal' = 'card') => {
     if (!viajeActual || !['EN_CAMINO', 'EN_CURSO'].includes(viajeActual.estado)) {
       return null;
@@ -1472,23 +1508,47 @@ export default function ChoferApp() {
     }
 
     return (
-      <button
-        type="button"
-        onClick={toggleEspera}
-        disabled={actionLoading}
-        className={`w-full ${isModal ? 'py-2.5 px-3 text-xs' : 'py-3.5 px-4 text-sm'} rounded-2xl font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer border ${
-          viajeActual.enEspera
-            ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-200'
-            : 'bg-slate-800/80 hover:bg-slate-800 border-white/10 text-slate-200'
-        }`}
-      >
-        <Clock className={`w-4 h-4 shrink-0 ${viajeActual.enEspera ? 'text-amber-300 animate-spin' : 'text-amber-400'}`} />
-        <span>
-          {viajeActual.enEspera
-            ? `ESPERA ACTIVA (${minutosEsperaChofer}:${segundosRestantesChofer < 10 ? '0' : ''}${segundosRestantesChofer}) — TOCAR PARA PAUSAR`
-            : 'ACTIVAR ESPERA'}
-        </span>
-      </button>
+      <div className="space-y-1.5">
+        <button
+          type="button"
+          onClick={toggleEspera}
+          disabled={actionLoading}
+          className={`w-full ${isModal ? 'py-2.5 px-3 text-xs' : 'py-3.5 px-4 text-sm'} rounded-2xl font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer border ${
+            viajeActual.enEspera
+              ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-200'
+              : 'bg-slate-800/80 hover:bg-slate-800 border-white/10 text-slate-200'
+          }`}
+        >
+          <Clock className={`w-4 h-4 shrink-0 ${viajeActual.enEspera ? 'text-amber-300 animate-spin' : 'text-amber-400'}`} />
+          <span>
+            {viajeActual.enEspera
+              ? `ESPERA ACTIVA (${minutosEsperaChofer}:${segundosRestantesChofer < 10 ? '0' : ''}${segundosRestantesChofer}) — TOCAR PARA PAUSAR`
+              : 'ACTIVAR ESPERA'}
+          </span>
+        </button>
+        {viajeActual.artEmpresaId && !viajeActual.enEspera && (
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900/70 border border-white/10">
+            <span className="text-[11px] text-slate-300 font-medium shrink-0">Espera ART (min):</span>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={esperaArtMinInput}
+              onChange={(e) => setEsperaArtMinInput(e.target.value)}
+              placeholder={String(Math.round((Number(viajeActual.tiempoEsperaSegundos) || 0) / 60))}
+              className="w-16 px-2 py-1 rounded-lg bg-slate-800 border border-white/15 text-xs font-bold text-white focus:outline-none focus:ring-1 focus:ring-amber-400"
+            />
+            <button
+              type="button"
+              onClick={handleGuardarEsperaArt}
+              disabled={guardandoEsperaArt || !esperaArtMinInput.trim()}
+              className="ml-auto px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-slate-950 text-[11px] font-bold transition-colors"
+            >
+              {guardandoEsperaArt ? '...' : 'Cargar'}
+            </button>
+          </div>
+        )}
+      </div>
     );
   };
 

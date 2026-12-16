@@ -509,7 +509,10 @@ model Viaje {
   numeroSiniestro String?
 
   // Precio acordado con la ART (Privado del Dueño para facturación corporativa)
-  precioArt     Decimal?    @db.Decimal(10, 2)
+  precioArt          Decimal?  @db.Decimal(10, 2)
+  voucherArtUrl      String?
+  voucherArtNombre   String?
+  voucherArtSubidoEn DateTime?
 
   // Precio pactado por el dueño con un cliente empresa en cuenta corriente (tarifa personalizada).
   // Es lo que se carga a la cuenta corriente; viaje.precio queda como lo que gana el chofer.

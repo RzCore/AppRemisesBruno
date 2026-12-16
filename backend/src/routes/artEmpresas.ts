@@ -5,8 +5,17 @@ import { body } from 'express-validator';
 
 const router = Router();
 
-// Todas las rutas requieren token y rol interno (Dueño, Coordinador o Admin)
+// Todas las rutas requieren token
 router.use(authenticateToken);
+
+// Tiempo de espera manual en viaje ART (puede cargarlo el chofer asignado o el dueño/coordinador)
+router.patch(
+  '/viajes/:viajeId/espera',
+  requireRoles('DUENIO', 'COORDINADOR', 'ADMIN', 'CHOFER'),
+  artEmpresaController.actualizarEsperaViajeArt
+);
+
+// El resto de las rutas de ART requieren rol interno de gestión
 router.use(requireRoles('DUENIO', 'COORDINADOR', 'ADMIN'));
 
 // Validaciones
@@ -46,9 +55,12 @@ router.patch('/viajes/:viajeId/coordinacion-paciente', artEmpresaController.actu
 // 5. Período actual de facturación de la ART (semanal, quincenal, mensual)
 router.get('/:id/periodo-actual', artEmpresaController.getPeriodoActualArt);
 
-// 6. Peajes y kilometraje de un viaje ART
+// 6. Peajes, kilometraje, cancelación en origen y vouchers de un viaje ART
 router.patch('/viajes/:viajeId/peajes', artEmpresaController.actualizarPeajesViajeArt);
 router.patch('/viajes/:viajeId/kilometraje', requireRoles('DUENIO', 'ADMIN'), artEmpresaController.actualizarKilometrajeViajeArt);
+router.post('/viajes/:viajeId/cancelar-en-origen', artEmpresaController.cancelarEnOrigenViajeArt);
+router.patch('/viajes/:viajeId/voucher', requireRoles('DUENIO', 'ADMIN'), artEmpresaController.subirVoucherViajeArt);
+router.get('/vouchers/descargar', requireRoles('DUENIO', 'ADMIN'), artEmpresaController.descargarVouchersPeriodo);
 
 // 7. Cierres de facturación y control riguroso de cobranzas
 router.get('/cierres/listar', artEmpresaController.getCierresFacturacion);

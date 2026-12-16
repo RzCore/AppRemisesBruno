@@ -2853,8 +2853,8 @@ export const artEmpresaService = {
 
   actualizarKilometraje: async (
     viajeId: string,
-    data: { kilometraje: number; recalcularImportes?: boolean }
-  ): Promise<ApiResponse<any>> => {
+    data: { kilometraje: number; recalcularImportes?: boolean; aplicarATodosIguales?: boolean }
+  ): Promise<ApiResponse<any> & { actualizadosMasivos?: number }> => {
     try {
       const response = await api.patch(`/art-empresas/viajes/${viajeId}/kilometraje`, data);
       return handleApiResponse<any>(response);
@@ -2863,6 +2863,68 @@ export const artEmpresaService = {
         success: false,
         message: error.response?.data?.message || error.response?.data?.error || 'Error al actualizar kilometraje',
       };
+    }
+  },
+
+  cancelarEnOrigen: async (
+    viajeId: string,
+    data: { modalidadKm: 'MITAD_VIAJE' | 'BASE_A_ORIGEN' | 'MANUAL'; kilometraje?: number; motivo?: string }
+  ): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post(`/art-empresas/viajes/${viajeId}/cancelar-en-origen`, data);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.response?.data?.error || 'Error al registrar cancelación en origen',
+      };
+    }
+  },
+
+  actualizarEspera: async (viajeId: string, minutosEspera: number): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.patch(`/art-empresas/viajes/${viajeId}/espera`, { minutosEspera });
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.response?.data?.error || 'Error al actualizar tiempo de espera',
+      };
+    }
+  },
+
+  subirVoucher: async (viajeId: string, voucherBase64: string | null): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.patch(`/art-empresas/viajes/${viajeId}/voucher`, { voucherBase64 });
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.response?.data?.error || 'Error al guardar voucher',
+      };
+    }
+  },
+
+  descargarVouchersZip: async (params: { artEmpresaId?: string; desde?: string; hasta?: string }) => {
+    try {
+      const query = new URLSearchParams();
+      if (params.artEmpresaId && params.artEmpresaId !== 'all') query.append('artEmpresaId', params.artEmpresaId);
+      if (params.desde) query.append('desde', params.desde);
+      if (params.hasta) query.append('hasta', params.hasta);
+      const response = await api.get(`/art-empresas/vouchers/descargar?${query.toString()}`, {
+        responseType: 'blob',
+      });
+      return { success: true, blob: response.data as Blob };
+    } catch (error: any) {
+      let message = 'No hay vouchers para descargar en el período seleccionado';
+      if (error?.response?.data instanceof Blob) {
+        try {
+          const text = await error.response.data.text();
+          const parsed = JSON.parse(text);
+          if (parsed?.message) message = parsed.message;
+        } catch {}
+      }
+      return { success: false, message };
     }
   },
 

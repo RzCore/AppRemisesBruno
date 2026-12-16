@@ -1509,6 +1509,39 @@ export default function ArtPage() {
     toast.success('Archivo CSV descargado con éxito');
   };
 
+  // Descargar todos los vouchers del período en un ZIP
+  const [descargandoVouchers, setDescargandoVouchers] = useState(false);
+  const handleDescargarVouchersZip = async () => {
+    if (descargandoVouchers) return;
+    setDescargandoVouchers(true);
+    try {
+      const res = await artEmpresaService.descargarVouchersZip({
+        artEmpresaId: selectedArtFilter,
+        desde: fechaDesde,
+        hasta: fechaHasta,
+      });
+      if (res.success && res.blob) {
+        const url = URL.createObjectURL(res.blob);
+        const link = document.createElement('a');
+        link.href = url;
+        const artNom =
+          selectedArtFilter !== 'all'
+            ? (artList.find((a) => a.id === selectedArtFilter)?.nombre || 'ART').replace(/\s+/g, '_')
+            : 'TODAS_LAS_ART';
+        link.download = `Vouchers_${artNom}_${fechaDesde || 'inicio'}_al_${fechaHasta || 'hoy'}.zip`;
+        link.click();
+        URL.revokeObjectURL(url);
+        toast.success('Vouchers descargados en ZIP');
+      } else {
+        toast.error(res.message || 'No hay vouchers en este período');
+      }
+    } catch {
+      toast.error('Error al descargar vouchers');
+    } finally {
+      setDescargandoVouchers(false);
+    }
+  };
+
   // Imprimir resumen de facturación
   const handleImprimir = () => {
     window.print();
@@ -2638,6 +2671,16 @@ export default function ArtPage() {
                 >
                   <Download className="w-4 h-4 text-slate-500" />
                   Descargar Excel (CSV)
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDescargarVouchersZip}
+                  disabled={descargandoVouchers}
+                  className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold text-xs transition-colors disabled:opacity-50"
+                  title="Descargar todas las fotos de vouchers del período en un archivo ZIP"
+                >
+                  <Download className="w-4 h-4 text-amber-600" />
+                  {descargandoVouchers ? 'Armando ZIP...' : 'Descargar Vouchers (.zip)'}
                 </button>
                 <button
                   onClick={handleImprimir}
@@ -3887,11 +3930,14 @@ export default function ArtPage() {
           handleSincronizarPortalAhora={handleSincronizarPortalAhora}
           viajeDetalleModal={viajeDetalleModal}
           setViajeDetalleModal={setViajeDetalleModal}
-          onViajeKmActualizado={(viajeActualizado: any) => {
+          onViajeKmActualizado={(viajeActualizado: any, huboActualizacionMasiva?: boolean) => {
             setViajesArtPendientes((prev) =>
               prev.map((v) => (v.id === viajeActualizado.id ? { ...v, ...viajeActualizado } : v))
             );
             invalidate([DUENIO_CACHE_KEYS.ART_VIAJES_PROGRAMADOS, 'art:facturacion:']);
+            if (huboActualizacionMasiva) {
+              cargarDatos(true);
+            }
             if (activeTab === 'facturacion') {
               cargarFacturacion(true);
             }

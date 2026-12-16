@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { artEmpresaService } from '@/lib/api';
 import { getArtColorClasses } from '@/lib/artColorUtils';
-import { DollarSign, FileText, Car, User, RefreshCw, Phone, MapPin, X, Edit } from 'lucide-react';
+import { DollarSign, FileText, Car, User, RefreshCw, Phone, MapPin, X, Edit, Clock, Camera, Download, Trash2, AlertTriangle } from 'lucide-react';
 
 export default function ArtPortalDetailModals(props: Record<string, any>) {
   const {
@@ -25,7 +25,23 @@ export default function ArtPortalDetailModals(props: Record<string, any>) {
   const [editandoKm, setEditandoKm] = useState(false);
   const [kmInput, setKmInput] = useState('');
   const [recalcularAlGuardarKm, setRecalcularAlGuardarKm] = useState(true);
+  const [aplicarATodosIguales, setAplicarATodosIguales] = useState(true);
   const [guardandoKm, setGuardandoKm] = useState(false);
+
+  // Espera manual por el dueño
+  const [editandoEspera, setEditandoEspera] = useState(false);
+  const [esperaMinInput, setEsperaMinInput] = useState('');
+  const [guardandoEspera, setGuardandoEspera] = useState(false);
+
+  // Cancelación en origen (cobrar otro km: mitad, base->origen o manual)
+  const [cancelandoEnOrigen, setCancelandoEnOrigen] = useState(false);
+  const [modalidadCancelOrigen, setModalidadCancelOrigen] = useState<'MITAD_VIAJE' | 'BASE_A_ORIGEN' | 'MANUAL'>('MITAD_VIAJE');
+  const [kmCancelOrigenInput, setKmCancelOrigenInput] = useState('');
+  const [motivoCancelOrigen, setMotivoCancelOrigen] = useState('Traslado cancelado al llegar el móvil al origen');
+  const [guardandoCancelOrigen, setGuardandoCancelOrigen] = useState(false);
+
+  // Foto del voucher firmado
+  const [subiendoVoucher, setSubiendoVoucher] = useState(false);
 
   useEffect(() => {
     setEditandoKm(false);
@@ -36,7 +52,144 @@ export default function ArtPortalDetailModals(props: Record<string, any>) {
         : ''
     );
     setRecalcularAlGuardarKm(true);
-  }, [viajeDetalleModal?.id, viajeDetalleModal?.distanciaKmConPasajero]);
+    setAplicarATodosIguales(true);
+    setEditandoEspera(false);
+    setEsperaMinInput(String(Math.round((Number(viajeDetalleModal?.tiempoEsperaSegundos) || 0) / 60)));
+    setCancelandoEnOrigen(false);
+    setModalidadCancelOrigen('MITAD_VIAJE');
+    const mitad = Math.round(((Number(viajeDetalleModal?.distanciaKmConPasajero) || 0) / 2) * 100) / 100;
+    setKmCancelOrigenInput(mitad > 0 ? String(mitad) : '');
+    setMotivoCancelOrigen('Traslado cancelado al llegar el móvil al origen');
+  }, [viajeDetalleModal?.id, viajeDetalleModal?.distanciaKmConPasajero, viajeDetalleModal?.tiempoEsperaSegundos]);
+
+  const handleGuardarEspera = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!viajeDetalleModal?.id || guardandoEspera) return;
+    const minNum = parseFloat(String(esperaMinInput).replace(',', '.'));
+    if (!Number.isFinite(minNum) || minNum < 0) {
+      toast.error('Ingresá una cantidad de minutos válida (0 o mayor)');
+      return;
+    }
+    setGuardandoEspera(true);
+    try {
+      const res = await artEmpresaService.actualizarEspera(viajeDetalleModal.id, minNum);
+      if (res.success && res.data) {
+        toast.success(res.message || 'Espera actualizada');
+        setViajeDetalleModal(res.data);
+        setEditandoEspera(false);
+        if (onViajeKmActualizado) onViajeKmActualizado(res.data, false);
+      } else {
+        toast.error(res.message || 'No se pudo actualizar la espera');
+      }
+    } catch {
+      toast.error('Error al actualizar la espera');
+    } finally {
+      setGuardandoEspera(false);
+    }
+  };
+
+  const handleConfirmarCancelEnOrigen = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!viajeDetalleModal?.id || guardandoCancelOrigen) return;
+    const kmNum = parseFloat(String(kmCancelOrigenInput).replace(',', '.'));
+    if (modalidadCancelOrigen !== 'MITAD_VIAJE' && (!Number.isFinite(kmNum) || kmNum < 0)) {
+      toast.error('Ingresá un kilometraje válido');
+      return;
+    }
+    setGuardandoCancelOrigen(true);
+    try {
+      const res = await artEmpresaService.cancelarEnOrigen(viajeDetalleModal.id, {
+        modalidadKm: modalidadCancelOrigen,
+        kilometraje: Number.isFinite(kmNum) ? kmNum : undefined,
+        motivo: motivoCancelOrigen.trim(),
+      });
+      if (res.success && res.data) {
+        toast.success(res.message || 'Cancelación en origen registrada');
+        setViajeDetalleModal(res.data);
+        setCancelandoEnOrigen(false);
+        if (onViajeKmActualizado) onViajeKmActualizado(res.data, true);
+      } else {
+        toast.error(res.message || 'No se pudo registrar la cancelación');
+      }
+    } catch {
+      toast.error('Error al registrar cancelación en origen');
+    } finally {
+      setGuardandoCancelOrigen(false);
+    }
+  };
+
+  const comprimirImagenVoucher = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Imagen inválida'));
+        img.onload = () => {
+          const maxDim = 1400;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return reject(new Error('Sin contexto canvas'));
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+
+  const handleSubirVoucherArchivo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !viajeDetalleModal?.id) return;
+    setSubiendoVoucher(true);
+    try {
+      const dataUrl = await comprimirImagenVoucher(file);
+      const res = await artEmpresaService.subirVoucher(viajeDetalleModal.id, dataUrl);
+      if (res.success && res.data) {
+        toast.success(res.message || 'Voucher guardado');
+        setViajeDetalleModal(res.data);
+        if (onViajeKmActualizado) onViajeKmActualizado(res.data, true);
+      } else {
+        toast.error(res.message || 'Error al subir voucher');
+      }
+    } catch {
+      toast.error('Error al procesar la imagen del voucher');
+    } finally {
+      setSubiendoVoucher(false);
+    }
+  };
+
+  const handleEliminarVoucher = async () => {
+    if (!viajeDetalleModal?.id || subiendoVoucher) return;
+    setSubiendoVoucher(true);
+    try {
+      const res = await artEmpresaService.subirVoucher(viajeDetalleModal.id, null);
+      if (res.success && res.data) {
+        toast.success('Voucher eliminado');
+        setViajeDetalleModal(res.data);
+        if (onViajeKmActualizado) onViajeKmActualizado(res.data, true);
+      } else {
+        toast.error(res.message || 'No se pudo eliminar el voucher');
+      }
+    } catch {
+      toast.error('Error al eliminar voucher');
+    } finally {
+      setSubiendoVoucher(false);
+    }
+  };
 
   const handleGuardarKm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,13 +204,14 @@ export default function ArtPortalDetailModals(props: Record<string, any>) {
       const res = await artEmpresaService.actualizarKilometraje(viajeDetalleModal.id, {
         kilometraje: kmNum,
         recalcularImportes: recalcularAlGuardarKm,
+        aplicarATodosIguales,
       });
       if (res.success && res.data) {
         toast.success(res.message || 'Kilometraje actualizado');
         setViajeDetalleModal(res.data);
         setEditandoKm(false);
         if (onViajeKmActualizado) {
-          onViajeKmActualizado(res.data);
+          onViajeKmActualizado(res.data, Boolean(res.actualizadosMasivos && res.actualizadosMasivos > 0));
         }
       } else {
         toast.error(res.message || 'No se pudo actualizar el kilometraje');
@@ -408,6 +562,15 @@ export default function ArtPortalDetailModals(props: Record<string, any>) {
                           />
                           <span>Recalcular importes según tarifa</span>
                         </label>
+                        <label className="flex items-start gap-1.5 text-[10px] text-slate-600 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={aplicarATodosIguales}
+                            onChange={(e) => setAplicarATodosIguales(e.target.checked)}
+                            className="rounded border-slate-300 mt-0.5 shrink-0"
+                          />
+                          <span>Aplicar también a viajes iguales sin cerrar (mismo pasajero, origen y destino)</span>
+                        </label>
                         <div className="flex items-center gap-1.5">
                           <button
                             type="submit"
@@ -457,13 +620,51 @@ export default function ArtPortalDetailModals(props: Record<string, any>) {
                       )}
                     </div>
                     <div className="p-3 rounded-xl bg-white border border-slate-200/70">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase block">Paga al Chofer</span>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Paga al Chofer</span>
+                        {!v.cierreFacturacionArtId && !editandoEspera && (
+                          <button
+                            type="button"
+                            onClick={() => setEditandoEspera(true)}
+                            className="inline-flex items-center gap-0.5 text-[10px] font-bold text-primary-600 hover:underline"
+                          >
+                            <Clock className="w-3 h-3" /> {esperaMin > 0 ? 'Editar espera' : '+ Espera'}
+                          </button>
+                        )}
+                      </div>
                       <span className="text-lg font-black text-slate-900 block mt-0.5">
                         {totalPagaChofer > 0 ? `$${totalPagaChofer.toLocaleString('es-AR')}` : 'A calcular'}
                       </span>
-                      {esperaMin > 0 && (
+                      {editandoEspera ? (
+                        <form onSubmit={handleGuardarEspera} className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={esperaMinInput}
+                            onChange={(e) => setEsperaMinInput(e.target.value)}
+                            className="w-16 px-2 py-1 text-xs font-bold border border-slate-300 rounded-lg bg-white text-slate-900"
+                            autoFocus
+                          />
+                          <span className="text-[11px] text-slate-500">min</span>
+                          <button
+                            type="submit"
+                            disabled={guardandoEspera}
+                            className="px-2 py-1 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-[10px] font-bold disabled:opacity-50"
+                          >
+                            {guardandoEspera ? '...' : 'OK'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditandoEspera(false)}
+                            className="px-1.5 py-1 rounded-lg bg-slate-200 text-slate-700 text-[10px] font-semibold"
+                          >
+                            ✕
+                          </button>
+                        </form>
+                      ) : esperaMin > 0 ? (
                         <span className="text-[10px] text-slate-500">Espera registrada: {esperaMin} min</span>
-                      )}
+                      ) : null}
                     </div>
                     <div className="p-3 rounded-xl bg-white border border-slate-200/70">
                       <span className="text-[10px] font-bold text-slate-400 uppercase block">Ganancia Agencia</span>
@@ -538,6 +739,170 @@ export default function ArtPortalDetailModals(props: Record<string, any>) {
                     <p className="text-xs text-slate-700 whitespace-pre-wrap break-words leading-relaxed">
                       {obsStr}
                     </p>
+                  </div>
+                )}
+
+                {/* Cancelación en origen con cobro de kilometraje */}
+                {!v.cierreFacturacionArtId && v.estado !== 'CANCELADO' && (
+                  <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 text-amber-600" />
+                        ¿El móvil llegó al origen y se canceló el traslado?
+                      </span>
+                      {!cancelandoEnOrigen && (
+                        <button
+                          type="button"
+                          onClick={() => setCancelandoEnOrigen(true)}
+                          className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold shrink-0"
+                        >
+                          Cancelar en origen
+                        </button>
+                      )}
+                    </div>
+
+                    {cancelandoEnOrigen && (
+                      <form onSubmit={handleConfirmarCancelEnOrigen} className="space-y-2.5 pt-2 border-t border-amber-200/80">
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {[
+                            { id: 'MITAD_VIAJE', label: 'Mitad del viaje' },
+                            { id: 'BASE_A_ORIGEN', label: 'Base a origen' },
+                            { id: 'MANUAL', label: 'Km manual' },
+                          ].map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                const mod = opt.id as 'MITAD_VIAJE' | 'BASE_A_ORIGEN' | 'MANUAL';
+                                setModalidadCancelOrigen(mod);
+                                if (mod === 'MITAD_VIAJE') {
+                                  const mitad = Math.round((km / 2) * 100) / 100;
+                                  setKmCancelOrigenInput(mitad > 0 ? String(mitad) : '');
+                                } else if (mod === 'BASE_A_ORIGEN') {
+                                  setKmCancelOrigenInput('');
+                                }
+                              }}
+                              className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-colors ${
+                                modalidadCancelOrigen === opt.id
+                                  ? 'bg-amber-600 text-white border-amber-600'
+                                  : 'bg-white text-amber-900 border-amber-200 hover:bg-amber-100'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <label className="text-xs font-semibold text-amber-900 shrink-0">Km a cobrar:</label>
+                          <input
+                            type="number"
+                            step="0.1"
+                            min="0"
+                            value={kmCancelOrigenInput}
+                            onChange={(e) => setKmCancelOrigenInput(e.target.value)}
+                            placeholder="Ej: 12.5"
+                            className="w-28 px-2.5 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white text-slate-900"
+                            required={modalidadCancelOrigen !== 'MITAD_VIAJE'}
+                          />
+                          <span className="text-xs text-amber-800">km</span>
+                        </div>
+
+                        <input
+                          type="text"
+                          value={motivoCancelOrigen}
+                          onChange={(e) => setMotivoCancelOrigen(e.target.value)}
+                          placeholder="Motivo de la cancelación en origen..."
+                          className="w-full px-2.5 py-1.5 text-xs border border-amber-300 rounded-lg bg-white text-slate-900"
+                        />
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="submit"
+                            disabled={guardandoCancelOrigen}
+                            className="px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold disabled:opacity-50"
+                          >
+                            {guardandoCancelOrigen ? 'Guardando...' : 'Confirmar cancelación cobrable'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCancelandoEnOrigen(false)}
+                            className="px-3 py-1.5 rounded-lg bg-white border border-amber-200 text-amber-900 text-xs font-semibold"
+                          >
+                            Volver
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                )}
+
+                {/* Voucher firmado (disponible cuando el viaje está finalizado o anulado/cancelado) */}
+                {(v.estado === 'COMPLETADO' || v.estado === 'CANCELADO') && (
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div>
+                        <span className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                          <Camera className="w-4 h-4 text-primary-600" />
+                          Voucher Firmado
+                        </span>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          Se guarda automáticamente como: <strong>fecha - número de siniestro</strong>
+                        </p>
+                      </div>
+                      <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold transition-colors">
+                        <Camera className="w-3.5 h-3.5" />
+                        {subiendoVoucher ? 'Subiendo...' : v.voucherArtUrl ? 'Cambiar foto' : 'Cargar foto del voucher'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleSubirVoucherArchivo}
+                          disabled={subiendoVoucher}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+
+                    {v.voucherArtUrl ? (
+                      <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white border border-slate-200">
+                        <img
+                          src={v.voucherArtUrl}
+                          alt={v.voucherArtNombre || 'Voucher ART'}
+                          className="w-16 h-16 object-cover rounded-lg border border-slate-200 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold text-slate-900 truncate">
+                            {v.voucherArtNombre || 'Voucher cargado'}
+                          </p>
+                          {v.voucherArtSubidoEn && (
+                            <p className="text-[10px] text-slate-400">
+                              Subido el {new Date(v.voucherArtSubidoEn).toLocaleDateString('es-AR')}
+                            </p>
+                          )}
+                          <div className="flex items-center gap-2 mt-1.5">
+                            <a
+                              href={v.voucherArtUrl}
+                              download={v.voucherArtNombre || 'voucher-art.jpg'}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-primary-600 hover:underline"
+                            >
+                              <Download className="w-3 h-3" /> Descargar
+                            </a>
+                            <button
+                              type="button"
+                              onClick={handleEliminarVoucher}
+                              disabled={subiendoVoucher}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:underline"
+                            >
+                              <Trash2 className="w-3 h-3" /> Quitar
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-400 italic">
+                        Todavía no se cargó la foto del voucher firmado para este viaje.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

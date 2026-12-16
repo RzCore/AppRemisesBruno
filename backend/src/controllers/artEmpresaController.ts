@@ -512,10 +512,20 @@ export const artEmpresaController = {
       }
 
       if (estado && estado !== 'TODOS') {
-        whereClause.estado = estado as string;
+        if (estado === 'COMPLETADO') {
+          whereClause.OR = [
+            { estado: 'COMPLETADO' },
+            { estado: 'CANCELADO', debeAbonarMinimo: true },
+          ];
+        } else {
+          whereClause.estado = estado as string;
+        }
       } else if (!estado) {
-        // Por defecto en facturación, viajes COMPLETADOS
-        whereClause.estado = 'COMPLETADO';
+        // Por defecto en facturación, viajes COMPLETADOS y cancelados en origen cobrables
+        whereClause.OR = [
+          { estado: 'COMPLETADO' },
+          { estado: 'CANCELADO', debeAbonarMinimo: true },
+        ];
       }
 
       if (desde || hasta) {
@@ -1586,6 +1596,7 @@ export const artEmpresaController = {
       const { viajeId } = req.params;
       const rawKm = Number(req.body?.kilometraje);
       const recalcularImportes = req.body?.recalcularImportes !== false;
+      const aplicarATodosIguales = Boolean(req.body?.aplicarATodosIguales);
 
       if (!Number.isFinite(rawKm) || rawKm < 0) {
         return res.status(400).json({ success: false, message: 'Ingresá un kilometraje válido (0 o mayor)' });
@@ -1602,42 +1613,299 @@ export const artEmpresaController = {
         return res.status(404).json({ success: false, message: 'Viaje ART no encontrado' });
       }
 
-      const updateData: any = {
-        distanciaKmConPasajero: kmFinal,
+      const armarUpdateKm = (target: {
+        observaciones: string | null;
+        precioArt: any;
+        precio: any;
+        costoEspera: any;
+      }) => {
+        const data: any = {
+          distanciaKmConPasajero: kmFinal,
+        };
+        const art = viaje.artEmpresa;
+        if (recalcularImportes && art && kmFinal > 0) {
+          const obs = String(target.observaciones || '');
+          const esLocal = obs.includes('[LOCAL');
+          const multiplicadorTramo = obs.includes('2 TRAMOS') ? 2 : 1;
+
+          const nuevoPrecioArt = esLocal
+            ? Number(art.precioTramo || 0) * multiplicadorTramo
+            : Number(art.valorKm || 0) > 0
+              ? Math.round(kmFinal * Number(art.valorKm))
+              : Number(target.precioArt || 0);
+
+          const baseChofer =
+            art.pagaChoferTipo === 'PERSONALIZADO'
+              ? esLocal
+                ? Number(art.choferPrecioTramo || nuevoPrecioArt) * multiplicadorTramo
+                : Number(art.choferValorKm || 0) > 0
+                  ? Math.round(kmFinal * Number(art.choferValorKm))
+                  : Number(target.precio || 0)
+              : nuevoPrecioArt;
+
+          if (nuevoPrecioArt > 0) {
+            data.precioArt = nuevoPrecioArt;
+          }
+          if (baseChofer > 0) {
+            data.precio = baseChofer + (Number(target.costoEspera) || 0);
+          }
+        }
+        return data;
       };
-
-      const art = viaje.artEmpresa;
-      if (recalcularImportes && art && kmFinal > 0) {
-        const obs = String(viaje.observaciones || '');
-        const esLocal = obs.includes('[LOCAL');
-        const multiplicadorTramo = obs.includes('2 TRAMOS') ? 2 : 1;
-
-        const nuevoPrecioArt = esLocal
-          ? Number(art.precioTramo || 0) * multiplicadorTramo
-          : Number(art.valorKm || 0) > 0
-            ? Math.round(kmFinal * Number(art.valorKm))
-            : Number(viaje.precioArt || 0);
-
-        const baseChofer =
-          art.pagaChoferTipo === 'PERSONALIZADO'
-            ? esLocal
-              ? Number(art.choferPrecioTramo || nuevoPrecioArt) * multiplicadorTramo
-              : Number(art.choferValorKm || 0) > 0
-                ? Math.round(kmFinal * Number(art.choferValorKm))
-                : Number(viaje.precio || 0)
-            : nuevoPrecioArt;
-
-        if (nuevoPrecioArt > 0) {
-          updateData.precioArt = nuevoPrecioArt;
-        }
-        if (baseChofer > 0) {
-          updateData.precio = baseChofer + (Number(viaje.costoEspera) || 0);
-        }
-      }
 
       const viajeActualizado = await prisma.viaje.update({
         where: { id: viaje.id },
-        data: updateData,
+        data: armarUpdateKm(viaje),
+        include: {
+          artEmpresa: { omit: { portalExternoPasswordEnc: true } },
+          chofer: { omit: { fotoUrl: true }, include: { vehiculo: true } },
+          vehiculo: true,
+          cliente: { omit: { fotoUrl: true } },
+        },
+      });
+
+      let actualizadosMasivos = 0;
+      const nombrePasajero = String(viaje.clienteNombre || '').trim();
+      const origenNorm = String(viaje.origen || '').trim();
+      const destinoNorm = String(viaje.destino || '').trim();
+
+      if (aplicarATodosIguales && origenNorm && destinoNorm && (nombrePasajero || viaje.clienteId)) {
+        const whereHermanos: any = {
+          id: { not: viaje.id },
+          remiseriaId,
+          artEmpresaId: viaje.artEmpresaId,
+          cierreFacturacionArtId: null,
+          estado: { not: 'CANCELADO' },
+          origen: { equals: origenNorm, mode: 'insensitive' },
+          destino: { equals: destinoNorm, mode: 'insensitive' },
+        };
+
+        if (nombrePasajero) {
+          whereHermanos.clienteNombre = { equals: nombrePasajero, mode: 'insensitive' };
+        } else if (viaje.clienteId) {
+          whereHermanos.clienteId = viaje.clienteId;
+        }
+
+        const hermanos = await prisma.viaje.findMany({
+          where: whereHermanos,
+          select: {
+            id: true,
+            observaciones: true,
+            precioArt: true,
+            precio: true,
+            costoEspera: true,
+          },
+        });
+
+        if (hermanos.length > 0) {
+          await prisma.$transaction(
+            hermanos.map((h) =>
+              prisma.viaje.update({
+                where: { id: h.id },
+                data: armarUpdateKm(h),
+              })
+            )
+          );
+          actualizadosMasivos = hermanos.length;
+        }
+      }
+
+      return res.json({
+        success: true,
+        data: viajeActualizado,
+        actualizadosMasivos,
+        message:
+          actualizadosMasivos > 0
+            ? `Kilometraje actualizado a ${kmFinal} km (y aplicado a ${actualizadosMasivos} viaje(s) igual(es) sin cerrar)`
+            : `Kilometraje actualizado a ${kmFinal} km`,
+      });
+    } catch (error) {
+      console.error('Error al actualizar kilometraje de viaje ART:', error);
+      return res.status(500).json({ success: false, message: 'Error al actualizar kilometraje' });
+    }
+  },
+
+  // 6b. Cancelar viaje ART al llegar al origen cobrando otro kilometraje (mitad, base->origen o manual)
+  async cancelarEnOrigenViajeArt(req: AuthenticatedRequest, res: Response) {
+    try {
+      const remiseriaId = await resolveRemiseriaId(req);
+      if (!remiseriaId) {
+        return res.status(400).json({ success: false, message: 'Remisería no encontrada' });
+      }
+
+      const { viajeId } = req.params;
+      const { modalidadKm, kilometraje, motivo } = req.body || {};
+
+      const viaje = await prisma.viaje.findFirst({
+        where: { id: viajeId, remiseriaId, artEmpresaId: { not: null } },
+        include: { artEmpresa: { omit: { portalExternoPasswordEnc: true } } },
+      });
+
+      if (!viaje) {
+        return res.status(404).json({ success: false, message: 'Viaje ART no encontrado' });
+      }
+
+      if (viaje.cierreFacturacionArtId) {
+        return res.status(400).json({
+          success: false,
+          message: 'El viaje ya pertenece a un cierre de facturación y no puede modificarse',
+        });
+      }
+
+      let kmFinal = Number(kilometraje);
+      if (modalidadKm === 'MITAD_VIAJE' && (!Number.isFinite(kmFinal) || kmFinal <= 0)) {
+        kmFinal = Math.round(((Number(viaje.distanciaKmConPasajero) || 0) / 2) * 100) / 100;
+      }
+
+      if (!Number.isFinite(kmFinal) || kmFinal < 0) {
+        return res.status(400).json({ success: false, message: 'Ingresá un kilometraje válido (0 o mayor)' });
+      }
+      kmFinal = Math.round(kmFinal * 100) / 100;
+
+      const art = viaje.artEmpresa;
+      let nuevoPrecioArt = Number(viaje.precioArt || 0);
+      let baseChofer = Number(viaje.precio || 0) - (Number(viaje.costoEspera) || 0);
+
+      if (art) {
+        if (kmFinal > 0 && Number(art.valorKm || 0) > 0) {
+          nuevoPrecioArt = Math.round(kmFinal * Number(art.valorKm));
+        } else if (Number(art.precioTramo || 0) > 0) {
+          nuevoPrecioArt = Number(art.precioTramo);
+        }
+
+        if (art.pagaChoferTipo === 'PERSONALIZADO') {
+          if (kmFinal > 0 && Number(art.choferValorKm || 0) > 0) {
+            baseChofer = Math.round(kmFinal * Number(art.choferValorKm));
+          } else if (Number(art.choferPrecioTramo || 0) > 0) {
+            baseChofer = Number(art.choferPrecioTramo);
+          } else {
+            baseChofer = nuevoPrecioArt;
+          }
+        } else {
+          baseChofer = nuevoPrecioArt;
+        }
+      }
+
+      const etiquetaModalidad =
+        modalidadKm === 'MITAD_VIAJE'
+          ? 'Mitad del viaje'
+          : modalidadKm === 'BASE_A_ORIGEN'
+            ? 'Base a origen'
+            : 'Km personalizado';
+      const motivoTexto = String(motivo || '').trim() || 'Traslado cancelado al llegar el móvil al origen';
+
+      const viajeActualizado = await prisma.viaje.update({
+        where: { id: viaje.id },
+        data: {
+          estado: 'CANCELADO',
+          canceladoPor: 'ART',
+          canceladoEn: new Date(),
+          debeAbonarMinimo: true,
+          distanciaKmConPasajero: kmFinal,
+          costoCancelacion: nuevoPrecioArt,
+          precioArt: nuevoPrecioArt,
+          precio: baseChofer + (Number(viaje.costoEspera) || 0),
+          motivoCancelacion: `[CANCELADO EN ORIGEN · ${etiquetaModalidad} · ${kmFinal} km] ${motivoTexto}`,
+        },
+        include: {
+          artEmpresa: { omit: { portalExternoPasswordEnc: true } },
+          chofer: { omit: { fotoUrl: true }, include: { vehiculo: true } },
+          vehiculo: true,
+          cliente: { omit: { fotoUrl: true } },
+        },
+      });
+
+      try {
+        const { getIO } = await import('../lib/socket');
+        const io = getIO();
+        if (io && viaje.choferId) {
+          io.to(viaje.remiseriaId).emit('viaje_desasignado_art', {
+            viajeId: viaje.id,
+            choferId: viaje.choferId,
+            motivo: `Cancelado en origen (${etiquetaModalidad}: ${kmFinal} km)`,
+          });
+        }
+      } catch {}
+
+      return res.json({
+        success: true,
+        data: viajeActualizado,
+        message: `Cancelado en origen registrado (${kmFinal} km · $${nuevoPrecioArt.toLocaleString('es-AR')})`,
+      });
+    } catch (error) {
+      console.error('Error al cancelar en origen viaje ART:', error);
+      return res.status(500).json({ success: false, message: 'Error al registrar cancelación en origen' });
+    }
+  },
+
+  // 6c. Cargar / editar tiempo de espera en viaje ART (chofer asignado o dueño/coordinador)
+  async actualizarEsperaViajeArt(req: AuthenticatedRequest, res: Response) {
+    try {
+      const { viajeId } = req.params;
+      const minutosNum = Number(req.body?.minutosEspera);
+
+      if (!Number.isFinite(minutosNum) || minutosNum < 0) {
+        return res.status(400).json({ success: false, message: 'Ingresá una cantidad de minutos válida (0 o mayor)' });
+      }
+
+      const viaje = await prisma.viaje.findFirst({
+        where: { id: viajeId, artEmpresaId: { not: null } },
+        include: {
+          artEmpresa: { omit: { portalExternoPasswordEnc: true } },
+          remiseria: { select: { valorHoraEspera: true } },
+        },
+      });
+
+      if (!viaje) {
+        return res.status(404).json({ success: false, message: 'Viaje ART no encontrado' });
+      }
+
+      if (req.user?.rol === 'CHOFER') {
+        if (!req.user.chofer?.id || viaje.choferId !== req.user.chofer.id) {
+          return res.status(403).json({ success: false, message: 'Solo podés cargar espera en tus propios viajes' });
+        }
+      } else {
+        const remiseriaId = await resolveRemiseriaId(req);
+        if (!remiseriaId || viaje.remiseriaId !== remiseriaId) {
+          return res.status(403).json({ success: false, message: 'Sin permisos sobre este viaje' });
+        }
+      }
+
+      if (viaje.cierreFacturacionArtId) {
+        return res.status(400).json({
+          success: false,
+          message: 'El viaje ya forma parte de un cierre de facturación y no puede modificarse',
+        });
+      }
+
+      const nuevosSegundos = Math.round(minutosNum * 60);
+      const art = viaje.artEmpresa;
+      const valorHoraArt =
+        Number(art?.valorHoraEspera || 0) > 0
+          ? Number(art!.valorHoraEspera)
+          : Number(viaje.remiseria?.valorHoraEspera || 12000);
+      const valorHoraChofer =
+        art?.pagaChoferTipo === 'PERSONALIZADO' && Number(art?.choferValorHoraEspera || 0) > 0
+          ? Number(art.choferValorHoraEspera)
+          : valorHoraArt;
+
+      const costoEsperaArtAnterior = Math.round((((viaje.tiempoEsperaSegundos || 0) / 3600) * valorHoraArt) / 100) * 100;
+      const costoEsperaChoferNuevo = Math.round(((nuevosSegundos / 3600) * valorHoraChofer) / 100) * 100;
+      const costoEsperaArtNuevo = Math.round(((nuevosSegundos / 3600) * valorHoraArt) / 100) * 100;
+
+      const precioBaseChofer = Math.max(0, Number(viaje.precio || 0) - (Number(viaje.costoEspera) || 0));
+      const precioBaseArt = Math.max(0, Number(viaje.precioArt || 0) - costoEsperaArtAnterior);
+
+      const viajeActualizado = await prisma.viaje.update({
+        where: { id: viaje.id },
+        data: {
+          tiempoEsperaSegundos: nuevosSegundos,
+          costoEspera: costoEsperaChoferNuevo,
+          precio: precioBaseChofer + costoEsperaChoferNuevo,
+          ...(viaje.precioArt !== null && viaje.precioArt !== undefined
+            ? { precioArt: precioBaseArt + costoEsperaArtNuevo }
+            : {}),
+        },
         include: {
           artEmpresa: { omit: { portalExternoPasswordEnc: true } },
           chofer: { omit: { fotoUrl: true }, include: { vehiculo: true } },
@@ -1649,11 +1917,202 @@ export const artEmpresaController = {
       return res.json({
         success: true,
         data: viajeActualizado,
-        message: `Kilometraje actualizado a ${kmFinal} km`,
+        message: `Espera actualizada a ${Math.round(minutosNum)} min ($${costoEsperaChoferNuevo.toLocaleString('es-AR')})`,
       });
     } catch (error) {
-      console.error('Error al actualizar kilometraje de viaje ART:', error);
-      return res.status(500).json({ success: false, message: 'Error al actualizar kilometraje' });
+      console.error('Error al actualizar tiempo de espera en viaje ART:', error);
+      return res.status(500).json({ success: false, message: 'Error al actualizar el tiempo de espera' });
+    }
+  },
+
+  // 6d. Subir / eliminar foto del voucher firmado (viaje ART finalizado o anulado/cancelado)
+  async subirVoucherViajeArt(req: AuthenticatedRequest, res: Response) {
+    try {
+      const remiseriaId = await resolveRemiseriaId(req);
+      if (!remiseriaId) {
+        return res.status(400).json({ success: false, message: 'Remisería no encontrada' });
+      }
+
+      const { viajeId } = req.params;
+      const { voucherBase64 } = req.body || {};
+
+      const viaje = await prisma.viaje.findFirst({
+        where: { id: viajeId, remiseriaId, artEmpresaId: { not: null } },
+      });
+
+      if (!viaje) {
+        return res.status(404).json({ success: false, message: 'Viaje ART no encontrado' });
+      }
+
+      if (viaje.estado !== 'COMPLETADO' && viaje.estado !== 'CANCELADO') {
+        return res.status(400).json({
+          success: false,
+          message: 'El voucher solo puede cargarse cuando el viaje está finalizado o anulado/cancelado',
+        });
+      }
+
+      if (!voucherBase64) {
+        const actualizado = await prisma.viaje.update({
+          where: { id: viaje.id },
+          data: {
+            voucherArtUrl: null,
+            voucherArtNombre: null,
+            voucherArtSubidoEn: null,
+          },
+          include: {
+            artEmpresa: { omit: { portalExternoPasswordEnc: true } },
+            chofer: { omit: { fotoUrl: true }, include: { vehiculo: true } },
+            vehiculo: true,
+            cliente: { omit: { fotoUrl: true } },
+          },
+        });
+        return res.json({ success: true, data: actualizado, message: 'Voucher eliminado' });
+      }
+
+      if (typeof voucherBase64 !== 'string' || !voucherBase64.startsWith('data:image/')) {
+        return res.status(400).json({ success: false, message: 'Formato de imagen inválido' });
+      }
+
+      const ext = voucherBase64.startsWith('data:image/png')
+        ? 'png'
+        : voucherBase64.startsWith('data:image/webp')
+          ? 'webp'
+          : 'jpg';
+
+      const fechaStr = new Date(viaje.fecha).toLocaleDateString('en-CA', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+      });
+      const siniestroLimpio = (viaje.numeroSiniestro || `SIN-SINIESTRO-${viaje.id.slice(-4)}`)
+        .trim()
+        .replace(/[\\/:*?"<>|]/g, '-');
+      const nombreArchivo = `${fechaStr} - ${siniestroLimpio}.${ext}`;
+
+      const actualizado = await prisma.viaje.update({
+        where: { id: viaje.id },
+        data: {
+          voucherArtUrl: voucherBase64,
+          voucherArtNombre: nombreArchivo,
+          voucherArtSubidoEn: new Date(),
+        },
+        include: {
+          artEmpresa: { omit: { portalExternoPasswordEnc: true } },
+          chofer: { omit: { fotoUrl: true }, include: { vehiculo: true } },
+          vehiculo: true,
+          cliente: { omit: { fotoUrl: true } },
+        },
+      });
+
+      return res.json({
+        success: true,
+        data: actualizado,
+        message: `Voucher guardado como "${nombreArchivo}"`,
+      });
+    } catch (error) {
+      console.error('Error al subir voucher ART:', error);
+      return res.status(500).json({ success: false, message: 'Error al guardar la foto del voucher' });
+    }
+  },
+
+  // 6e. Descargar en un ZIP todos los vouchers ART de un mes / período
+  async descargarVouchersPeriodo(req: AuthenticatedRequest, res: Response) {
+    try {
+      const remiseriaId = await resolveRemiseriaId(req);
+      if (!remiseriaId) {
+        return res.status(400).json({ success: false, message: 'Remisería no encontrada' });
+      }
+
+      const { artEmpresaId, desde, hasta } = req.query;
+      const whereClause: any = {
+        remiseriaId,
+        artEmpresaId: { not: null },
+        voucherArtUrl: { not: null },
+      };
+
+      if (artEmpresaId && artEmpresaId !== 'all') {
+        whereClause.artEmpresaId = artEmpresaId as string;
+      }
+
+      if (desde || hasta) {
+        whereClause.fecha = {};
+        if (desde && typeof desde === 'string') {
+          const d = new Date(desde);
+          d.setHours(0, 0, 0, 0);
+          whereClause.fecha.gte = d;
+        }
+        if (hasta && typeof hasta === 'string') {
+          const h = new Date(hasta);
+          h.setHours(23, 59, 59, 999);
+          whereClause.fecha.lte = h;
+        }
+      }
+
+      const viajesConVoucher = await prisma.viaje.findMany({
+        where: whereClause,
+        select: {
+          id: true,
+          fecha: true,
+          numeroSiniestro: true,
+          voucherArtUrl: true,
+          voucherArtNombre: true,
+        },
+        orderBy: { fecha: 'asc' },
+      });
+
+      if (viajesConVoucher.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'No hay vouchers cargados en el período seleccionado',
+        });
+      }
+
+      const { buildZipBuffer } = await import('../lib/zipBuilder');
+      const nombresUsados = new Map<string, number>();
+      const entries: Array<{ name: string; data: Buffer }> = [];
+
+      for (const v of viajesConVoucher) {
+        if (!v.voucherArtUrl) continue;
+        const match = v.voucherArtUrl.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+        if (!match) continue;
+        const ext = match[1] === 'png' ? 'png' : match[1] === 'webp' ? 'webp' : 'jpg';
+        const dataBuf = Buffer.from(match[2], 'base64');
+
+        const fechaStr = new Date(v.fecha).toLocaleDateString('en-CA', {
+          timeZone: 'America/Argentina/Buenos_Aires',
+        });
+        const siniestroLimpio = (v.numeroSiniestro || `SIN-SINIESTRO-${v.id.slice(-4)}`)
+          .trim()
+          .replace(/[\\/:*?"<>|]/g, '-');
+        const baseName = v.voucherArtNombre || `${fechaStr} - ${siniestroLimpio}.${ext}`;
+
+        const count = nombresUsados.get(baseName) || 0;
+        nombresUsados.set(baseName, count + 1);
+        const finalName =
+          count === 0
+            ? baseName
+            : baseName.replace(/(\.[^.]+)$/, ` (${count + 1})$1`);
+
+        entries.push({ name: finalName, data: dataBuf });
+      }
+
+      if (entries.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'No se encontraron imágenes válidas de vouchers en el período',
+        });
+      }
+
+      const zipBuf = buildZipBuffer(entries);
+      const labelDesde = typeof desde === 'string' && desde ? desde.slice(0, 10) : 'inicio';
+      const labelHasta = typeof hasta === 'string' && hasta ? hasta.slice(0, 10) : 'hoy';
+      const zipName = `vouchers-art-${labelDesde}-a-${labelHasta}.zip`;
+
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="${zipName}"`);
+      res.setHeader('Content-Length', zipBuf.length);
+      return res.send(zipBuf);
+    } catch (error) {
+      console.error('Error al descargar vouchers ART:', error);
+      return res.status(500).json({ success: false, message: 'Error al generar el ZIP de vouchers' });
     }
   },
 
@@ -1740,7 +2199,10 @@ export const artEmpresaController = {
         where: {
           remiseriaId,
           artEmpresaId,
-          estado: 'COMPLETADO',
+          OR: [
+            { estado: 'COMPLETADO' },
+            { estado: 'CANCELADO', debeAbonarMinimo: true },
+          ],
           fecha: { gte: dDesde, lte: dHasta }
         },
         include: { artEmpresa: true }
