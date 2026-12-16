@@ -621,6 +621,47 @@ export default function ChoferHistorialPage() {
     return result;
   }, [turnos, viajesFiltrados, filterType, fechaExacta, fechaDesde, fechaHasta, searchTerm, hayMasViajes, fechaViajeMasAntiguo]);
 
+  // Asociar cierres de caja (liquidaciones) a cada turno finalizado
+  const cierresPorTurno = useMemo(() => {
+    const map: Record<string, any[]> = {};
+    const liqsUsadas = new Set<string>();
+
+    // 1. Coincidencia exacta por viajes incluidos en la liquidación
+    turnosAgrupados.forEach((group) => {
+      if (group.activo || group.isCustomGroup) return;
+      const tripIds = new Set(group.viajes.map((v) => v.id));
+      const matched = liquidaciones.filter((liq) => {
+        const porViajeId = group.viajes.some((v) => v.liquidacionId === liq.id);
+        const porLiqViajes = Array.isArray(liq.viajes) && liq.viajes.some((vl: any) => tripIds.has(vl.id));
+        return porViajeId || porLiqViajes;
+      });
+      if (matched.length > 0) {
+        map[group.id] = matched;
+        matched.forEach((l) => liqsUsadas.add(l.id));
+      }
+    });
+
+    // 2. Respaldo por ventana de fechas para turnos sin viajes coincidentes cargados
+    turnosAgrupados.forEach((group) => {
+      if (group.activo || group.isCustomGroup || map[group.id]?.length) return;
+      const startMs = group.fechaInicio.getTime() - 15 * 60 * 1000;
+      const endMs =
+        (group.fechaFin ? group.fechaFin.getTime() : group.fechaInicio.getTime() + 16 * 3600 * 1000) +
+        2 * 60 * 60 * 1000;
+      const matched = liquidaciones.filter((liq) => {
+        if (liqsUsadas.has(liq.id)) return false;
+        const liqMs = new Date(liq.fecha).getTime();
+        return liqMs >= startMs && liqMs <= endMs;
+      });
+      if (matched.length > 0) {
+        map[group.id] = matched;
+        matched.forEach((l) => liqsUsadas.add(l.id));
+      }
+    });
+
+    return map;
+  }, [turnosAgrupados, liquidaciones]);
+
   // Métricas totales del período filtrado
   const metricasPeriodo = useMemo(() => {
     const totalRecaudado = viajesFiltrados.reduce((sum, v) => sum + precioCobrado(v), 0);
@@ -1218,6 +1259,8 @@ export default function ChoferHistorialPage() {
             <div className="space-y-3">
               {turnosAgrupados.map((group) => {
                 const isExpanded = Boolean(expandedTurnos[group.id]);
+                const cierresTurno = cierresPorTurno[group.id] || [];
+                const esProp = user?.chofer?.esPropietario;
 
                 return (
                   <div
@@ -1247,10 +1290,18 @@ export default function ChoferHistorialPage() {
                               Otros
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300">
-                              <Clock className="w-3 h-3 text-gray-400" />
-                              Turno Finalizado
-                            </span>
+                            <>
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300">
+                                <Clock className="w-3 h-3 text-gray-400" />
+                                Turno Finalizado
+                              </span>
+                              {cierresTurno.length > 0 && (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                                  <DollarSign className="w-3 h-3" />
+                                  Cierre registrado
+                                </span>
+                              )}
+                            </>
                           )}
 
                           <span className="text-xs font-bold text-gray-900 dark:text-white capitalize">
@@ -1295,9 +1346,107 @@ export default function ChoferHistorialPage() {
                       </div>
                     </div>
 
-                    {/* Contenido Desplegable: Listado de Viajes del Turno */}
+                    {/* Contenido Desplegable: Cierre de Caja (si finalizó) + Listado de Viajes */}
                     {isExpanded && (
                       <div className="border-t border-gray-100 dark:border-slate-800/80 p-3 sm:p-4 bg-slate-50/50 dark:bg-slate-950/40 space-y-2.5">
+                        {!group.activo && !group.isCustomGroup && (
+                          cierresTurno.length > 0 ? (
+                            <div className="space-y-2">
+                              {cierresTurno.map((liq) => {
+                                const coordNombre =
+                                  liq.coordinador?.coordinador?.nombre ||
+                                  liq.coordinador?.duenio?.nombre ||
+                                  liq.coordinador?.email ||
+                                  'Coordinador de Agencia';
+                                const totalRec = Number(liq.totalRecaudado || 0);
+                                const comAg = Number(liq.comisionAgencia || 0);
+                                const comb = Number(liq.combustible || 0);
+                                const ganProp = Number(liq.gananciaPropietario || 0);
+                                const comChof = Number(liq.comisionChofer || 0);
+
+                                return (
+                                  <div
+                                    key={liq.id}
+                                    className="bg-white dark:bg-slate-900 rounded-xl border border-emerald-200 dark:border-emerald-800/60 p-3 space-y-2 shadow-2xs"
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <div className="flex items-center gap-2">
+                                        <div className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+                                          <DollarSign className="w-4 h-4" />
+                                        </div>
+                                        <div>
+                                          <p className="text-xs font-bold text-gray-900 dark:text-white">
+                                            Cierre de Caja del Turno
+                                          </p>
+                                          <p className="text-[11px] text-gray-400 dark:text-slate-400">
+                                            {new Date(liq.fecha).toLocaleDateString('es-AR')} -{' '}
+                                            {new Date(liq.fecha).toLocaleTimeString('es-AR', {
+                                              hour: '2-digit',
+                                              minute: '2-digit',
+                                            })}{' '}
+                                            hs · Entregado a <strong className="text-gray-700 dark:text-slate-200">{coordNombre}</strong>
+                                          </p>
+                                        </div>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setActiveTab('cierres');
+                                          setExpandedLiq(liq.id);
+                                        }}
+                                        className="text-[11px] font-bold text-primary-600 dark:text-primary-400 hover:underline shrink-0"
+                                      >
+                                        Ver detalle
+                                      </button>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-gray-100 dark:border-slate-800 text-[11px]">
+                                      <div>
+                                        <span className="text-gray-400 dark:text-slate-400 block">Recaudado</span>
+                                        <span className="font-bold text-gray-900 dark:text-white">
+                                          ${totalRec.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                                        </span>
+                                      </div>
+                                      <div>
+                                        <span className="text-gray-400 dark:text-slate-400 block">Comisión Agencia</span>
+                                        <span className="font-bold text-red-600 dark:text-red-400">
+                                          -${comAg.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                                        </span>
+                                      </div>
+                                      {!esProp && (
+                                        <div>
+                                          <span className="text-gray-400 dark:text-slate-400 block">Combustible / Auto</span>
+                                          <span className="font-bold text-orange-600 dark:text-orange-400">
+                                            -${comb.toLocaleString('es-AR', { minimumFractionDigits: 2 })} / ${ganProp.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                                          </span>
+                                        </div>
+                                      )}
+                                      <div>
+                                        <span className="text-gray-400 dark:text-slate-400 block">
+                                          {esProp ? 'Sobrante Dueño' : 'Mi Ganancia'}
+                                        </span>
+                                        <span className="font-black text-emerald-600 dark:text-emerald-400">
+                                          ${comChof.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    {liq.observaciones && (
+                                      <p className="text-[11px] italic text-gray-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 rounded-lg">
+                                        &quot;{liq.observaciones}&quot;
+                                      </p>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : !loadingCierres ? (
+                            <div className="bg-white dark:bg-slate-900 rounded-xl border border-dashed border-gray-200 dark:border-slate-700 px-3 py-2 text-[11px] text-gray-500 dark:text-slate-400">
+                              Este turno finalizado aún no tiene un cierre de caja registrado.
+                            </div>
+                          ) : null
+                        )}
+
                         {group.viajes.length === 0 ? (
                           <div className="text-center py-3 text-xs text-gray-400 dark:text-slate-500 italic">
                             No se realizaron viajes durante este turno.
