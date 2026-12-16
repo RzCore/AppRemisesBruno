@@ -1882,7 +1882,11 @@ export default function ArtPage() {
                     const selectedCh = choferSeleccionadoPorViaje[v.id] ?? v.choferId ?? '';
                     const artColors = getArtColorClasses(v.artEmpresa?.nombre, v.artEmpresaId);
                     return (
-                      <div key={v.id} className="p-4 space-y-3 bg-white">
+                      <div
+                        key={v.id}
+                        onClick={() => setViajeDetalleModal(v)}
+                        className="p-4 space-y-3 bg-white hover:bg-slate-50/70 cursor-pointer transition-colors"
+                      >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border font-bold text-[10px] ${artColors.badge}`}>
@@ -1933,7 +1937,10 @@ export default function ArtPage() {
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="grid grid-cols-1 sm:grid-cols-2 gap-2 cursor-default"
+                        >
                           <div className="flex items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
                             <span className="text-xs font-semibold text-slate-600">Hora Salida:</span>
                             <input
@@ -2003,7 +2010,12 @@ export default function ArtPage() {
                       {listaFiltrada.map((v) => {
                         const selectedCh = choferSeleccionadoPorViaje[v.id] ?? v.choferId ?? '';
                         return (
-                          <tr key={v.id} className="hover:bg-slate-50/60">
+                          <tr
+                            key={v.id}
+                            onClick={() => setViajeDetalleModal(v)}
+                            className="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                            title="Clic para ver detalle del viaje"
+                          >
                             <td className="px-4 py-3 whitespace-nowrap">
                               <div className="font-bold text-slate-900">
                                 {new Date(v.fecha).toLocaleDateString('es-AR')}
@@ -2011,7 +2023,7 @@ export default function ArtPage() {
                               <div className="text-[11px] font-bold text-indigo-700">
                                 Turno: {v.horaTurno || new Date(v.fecha).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} hs
                               </div>
-                              <div className="mt-1 flex items-center gap-1">
+                              <div onClick={(e) => e.stopPropagation()} className="mt-1 flex items-center gap-1 cursor-default">
                                 <span className="text-[10px] text-slate-500">Salida:</span>
                                 <input
                                   type="time"
@@ -2086,7 +2098,10 @@ export default function ArtPage() {
                                 ))}
                               </select>
                             </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-right">
+                            <td
+                              onClick={(e) => e.stopPropagation()}
+                              className="px-4 py-3 whitespace-nowrap text-right cursor-default"
+                            >
                               <div className="inline-flex items-center gap-1.5">
                                 <button
                                   type="button"
@@ -2955,7 +2970,11 @@ export default function ArtPage() {
                     const ganancia = Number(viaje.gananciaNeta ?? Math.max(0, facturaArt - pagaChofer));
 
                     return (
-                      <div key={viaje.id} className="p-4 space-y-3 bg-white hover:bg-slate-50/50 transition-colors">
+                      <div
+                        key={viaje.id}
+                        onClick={() => setViajeDetalleModal(viaje)}
+                        className="p-4 space-y-3 bg-white hover:bg-slate-50/70 cursor-pointer transition-colors"
+                      >
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -3022,7 +3041,10 @@ export default function ArtPage() {
                         </div>
 
                         {/* Estado de Coordinación y Auxilio en Móvil */}
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex flex-wrap items-center gap-1.5 text-xs cursor-default"
+                        >
                           <button
                             type="button"
                             onClick={() => handleAbrirCoordinacion(viaje)}
@@ -3079,7 +3101,10 @@ export default function ArtPage() {
                             <span className="text-[10px] text-amber-700 block">Peajes</span>
                             <button
                               type="button"
-                              onClick={() => handleAbrirPeajes(viaje)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleAbrirPeajes(viaje);
+                              }}
                               className="font-bold text-amber-800 hover:underline"
                             >
                               ${peajes.toLocaleString('es-AR')}
@@ -3164,7 +3189,12 @@ export default function ArtPage() {
                       const ganancia = Number(viaje.gananciaNeta ?? Math.max(0, facturaArt - pagaChofer));
 
                       return (
-                        <tr key={viaje.id} className="hover:bg-slate-50/80 transition-colors">
+                        <tr
+                          key={viaje.id}
+                          onClick={() => setViajeDetalleModal(viaje)}
+                          className="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                          title="Clic para ver detalle del viaje"
+                        >
                           {/* Fecha / Hora */}
                           <td className="py-3 px-4 whitespace-nowrap">
                             <span className="font-semibold text-slate-900 block">
@@ -3173,13 +3203,6 @@ export default function ArtPage() {
                             <span className="text-[11px] text-slate-500 block">
                               {fecha.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} hs
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => setViajeDetalleModal(viaje)}
-                              className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-primary-600 hover:text-primary-700 hover:underline"
-                            >
-                              <Eye className="w-3 h-3" /> Ver detalle
-                            </button>
                           </td>
 
                           {/* ART / Siniestro */}
@@ -3315,7 +3338,10 @@ export default function ArtPage() {
                           </td>
 
                           {/* Peajes */}
-                          <td className="py-3 px-3 text-right whitespace-nowrap">
+                          <td
+                            onClick={(e) => e.stopPropagation()}
+                            className="py-3 px-3 text-right whitespace-nowrap cursor-default"
+                          >
                             <button
                               type="button"
                               onClick={() => handleAbrirPeajes(viaje)}
@@ -3349,7 +3375,10 @@ export default function ArtPage() {
                           </td>
 
                           {/* Acciones */}
-                          <td className="py-3 px-4 text-center no-print whitespace-nowrap">
+                          <td
+                            onClick={(e) => e.stopPropagation()}
+                            className="py-3 px-4 text-center no-print whitespace-nowrap cursor-default"
+                          >
                             <div className="flex items-center justify-center gap-1.5">
                               {viaje.estado !== 'COMPLETADO' && viaje.estado !== 'CANCELADO' && (
                                 <button

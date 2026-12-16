@@ -850,17 +850,31 @@ export default function ArtPortalDetailModals(props: Record<string, any>) {
                           Se guarda automáticamente como: <strong>fecha - número de siniestro</strong>
                         </p>
                       </div>
-                      <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold transition-colors">
-                        <Camera className="w-3.5 h-3.5" />
-                        {subiendoVoucher ? 'Subiendo...' : v.voucherArtUrl ? 'Cambiar foto' : 'Cargar foto del voucher'}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handleSubirVoucherArchivo}
-                          disabled={subiendoVoucher}
-                          className="hidden"
-                        />
-                      </label>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold transition-colors">
+                          <Camera className="w-3.5 h-3.5" />
+                          {subiendoVoucher ? 'Subiendo...' : 'Sacar foto'}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            onChange={handleSubirVoucherArchivo}
+                            disabled={subiendoVoucher}
+                            className="hidden"
+                          />
+                        </label>
+                        <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold transition-colors">
+                          <FileText className="w-3.5 h-3.5" />
+                          {subiendoVoucher ? 'Subiendo...' : v.voucherArtUrl ? 'Subir otra' : 'Subir foto'}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleSubirVoucherArchivo}
+                            disabled={subiendoVoucher}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
                     </div>
 
                     {v.voucherArtUrl ? (
