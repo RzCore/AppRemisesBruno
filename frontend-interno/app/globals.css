@@ -374,10 +374,13 @@
 }
 
 .dark .duenio-module main .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
-.dark .duenio-module main .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
-.dark .duenio-module main .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
-.dark .duenio-module main .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
+.dark .duenio-module main .divide-gray-100 > :not([hidden]) ~ :not([hidden]) {
   border-color: #1e293b;
+}
+
+.dark .duenio-module main .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+.dark .duenio-module main .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #334155;
 }
 
 /* Badges y contenedores tintados suaves (incluyendo variantes con opacidad /40, /50, /60, /70, /80) */

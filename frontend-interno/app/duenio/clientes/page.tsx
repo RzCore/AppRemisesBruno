@@ -822,7 +822,7 @@ export default function DuenioClientesPage() {
         ) : (
           <>
             {/* VISTA MÓVIL (CARDS TÁCTILES) */}
-            <div className="block md:hidden divide-y divide-slate-100">
+            <div className="block md:hidden divide-y divide-slate-200">
               {clientesFiltrados.map((cliente) => {
                 const saldo = cliente.saldoPendiente || cliente.saldoCuentaCorriente || 0;
                 const tieneCC = cliente.cuentaCorrienteHabilitada;
@@ -958,7 +958,7 @@ export default function DuenioClientesPage() {
                   <th className="py-3.5 px-4 text-center">Acciones</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200">
                 {clientesFiltrados.map((cliente) => {
                   const saldo = cliente.saldoPendiente || cliente.saldoCuentaCorriente || 0;
                   const tieneCC = cliente.cuentaCorrienteHabilitada;
