@@ -4,7 +4,7 @@ import { calcularRutaAsfaltada } from './routingUtils';
 export const DEFAULT_BASE_LAT = -34.8957; // Chivilcoy centro
 export const DEFAULT_BASE_LON = -60.0189;
 export const RADIO_URBANO_BASE_KM = 12; // Radio urbano de la base (coincide con isEnChivilcoy)
-export const UMBRAL_KM_RUTA = 15; // A partir de 15 km aplica tarifa Km en Ruta (sin bajada de bandera)
+export const UMBRAL_KM_RUTA = 20; // A partir de 20 km aplica tarifa Km en Ruta (sin bajada de bandera)
 export const UMBRAL_LARGA_DISTANCIA_KM = 20; // A partir de 20 km requiere cotización manual del coordinador (R5) y comisión 15%
 export const DEFAULT_VALOR_KM_RUTA = 900;
 export const DEFAULT_ANILLO2_RADIO_KM = 2.5;
@@ -102,8 +102,8 @@ export function calcularMinimoPorAnillo(params: {
 
 /**
  * Calcula el precio de un viaje normal aplicando:
- * - < 15 km (urbano): bajadaBandera + (km - 1) * valorKm
- * - >= 15 km (ruta / larga distancia, si NO es tarifa personalizada): km * valorKmRuta (sin bajada de bandera)
+ * - < 20 km (urbano): bajadaBandera + (km - 1) * valorKm
+ * - >= 20 km (ruta / larga distancia, si NO es tarifa personalizada): km * valorKmRuta (sin bajada de bandera)
  * Redondeado siempre a múltiplos de $100.
  */
 export function calcularPrecioTarifaNormal(params: {

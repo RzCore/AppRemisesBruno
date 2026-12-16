@@ -1314,7 +1314,7 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       const remTarifa = await prisma.remiseria.findFirst({ where: { estado: true }, select: { bajadaBandera: true, valorKm: true } });
       precioEmpresa = precioEmpresaParaDistancia(clienteCobroEmpresa, cotizacion.distanciaKm, {
         bajadaBanderaDefault: remTarifa?.bajadaBandera || 3500,
-        valorKmDefault: remTarifa?.valorKm || 1200,
+        valorKmDefault: remTarifa?.valorKm || 1300,
         cantidadParadas: Array.isArray(paradas) ? paradas.length : 0,
       });
     }
@@ -1744,7 +1744,7 @@ export const calcularPrecio = async (req: Request, res: Response) => {
     // Buscar remisería activa (Remises Bruno)
     const remiseria = await prisma.remiseria.findFirst({ where: { estado: true } }) || await prisma.remiseria.findFirst();
     let bajadaBandera = remiseria?.bajadaBandera || 3500;
-    let valorKm = remiseria?.valorKm || 1200;
+    let valorKm = remiseria?.valorKm || 1300;
 
     // Resolver clienteId si está autenticado
     let reqClienteId = clienteId || (req as any).user?.cliente?.id;
@@ -2541,7 +2541,7 @@ export const agregarParadaEnCurso = async (req: AuthenticatedRequest, res: Respo
     }
 
     const remiseria = await prisma.remiseria.findFirst({ where: { estado: true } }) || await prisma.remiseria.findFirst();
-    const valorKm = remiseria?.valorKm || 1200;
+    const valorKm = remiseria?.valorKm || 1300;
     const precioBaseAnterior = Number(viaje.precio) - (Number(viaje.costoEspera) || 0);
 
     const cotizacion = await calcularPrecioViaje(
@@ -3007,7 +3007,7 @@ export async function calcularPrecioViaje(
     : (remiseria?.bajadaBandera || 3500);
   const valorKm = (customTarifas?.valorKm && customTarifas.valorKm > 0)
     ? customTarifas.valorKm
-    : (remiseria?.valorKm || 1200);
+    : (remiseria?.valorKm || 1300);
   const valorKmRuta = remiseria?.valorKmRuta && remiseria.valorKmRuta > 0
     ? remiseria.valorKmRuta
     : Math.round(valorKm * 0.75);

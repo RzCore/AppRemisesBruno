@@ -51,7 +51,7 @@ export async function calcularPrecioEmpresaViaje(params: {
     ]);
     return precioEmpresaParaDistancia(cliente, cotizacion.distanciaKm, {
       bajadaBanderaDefault: remiseria?.bajadaBandera || 3500,
-      valorKmDefault: remiseria?.valorKm || 1200,
+      valorKmDefault: remiseria?.valorKm || 1300,
       cantidadParadas: params.cantidadParadas,
     });
   } catch (err) {

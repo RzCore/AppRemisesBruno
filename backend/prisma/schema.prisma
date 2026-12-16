@@ -79,7 +79,7 @@ model Remiseria {
   comisionPorcentaje Float @default(30.0)
   comisionDuenioAuto Float @default(20.0)
   comisionLargaDistancia Float @default(15.0)
-  valorKm       Float    @default(1200)
+  valorKm       Float    @default(1300)
   valorKmRuta   Float    @default(900)
   bajadaBandera Float    @default(3500)
   anillo2RadioKm Float   @default(2.5)

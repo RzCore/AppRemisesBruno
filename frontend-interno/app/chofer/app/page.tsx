@@ -869,13 +869,13 @@ export default function ChoferApp() {
     // Calcular recálculo por distancia real recorrida por GPS (tanto si se cortó antes como si hubo desvío)
     const distGps = tripDistanceRef.current.con;
     const distEstimada = Number(viajeActual.distanciaKm || viajeActual.distancia || viajeActual.distanciaKmConPasajero || 0);
-    const valorKm = viajeActual?.remiseria?.valorKm || 1200;
+    const valorKm = viajeActual?.remiseria?.valorKm || 1300;
     const valorKmRuta = viajeActual?.remiseria?.valorKmRuta || Math.round(valorKm * 0.75);
     const bajadaBandera = viajeActual?.remiseria?.bajadaBandera || 3500;
     const precioBase = Number(viajeActual.precio || 0) - (Number(viajeActual.costoEspera) || 0);
 
     const calculoGpsPuro =
-      distGps >= 15
+      distGps >= 20
         ? distGps * valorKmRuta
         : distGps > 1
         ? bajadaBandera + (distGps - 1) * valorKm
@@ -1370,11 +1370,11 @@ export default function ChoferApp() {
   const distEstimadaChofer = Number(
     viajeActual?.distanciaKm || viajeActual?.distancia || viajeActual?.distanciaKmConPasajero || 0
   );
-  const valorKmChofer = viajeActual?.remiseria?.valorKm || 1200;
+  const valorKmChofer = viajeActual?.remiseria?.valorKm || 1300;
   const valorKmRutaChofer = viajeActual?.remiseria?.valorKmRuta || Math.round(valorKmChofer * 0.75);
   const bajadaBanderaChofer = viajeActual?.remiseria?.bajadaBandera || 3500;
   const precioGpsPuro =
-    distGpsRealChofer >= 15
+    distGpsRealChofer >= 20
       ? distGpsRealChofer * valorKmRutaChofer
       : distGpsRealChofer > 1
       ? bajadaBanderaChofer + (distGpsRealChofer - 1) * valorKmChofer
@@ -1413,8 +1413,8 @@ export default function ChoferApp() {
       return true;
     }
 
-    // Si tenemos distancia real/estimada claramente urbana (< 15 km), es viaje local
-    if (maxDist > 0 && maxDist < 15) {
+    // Si tenemos distancia real/estimada claramente urbana (< 20 km), es viaje local
+    if (maxDist > 0 && maxDist < 20) {
       return false;
     }
 

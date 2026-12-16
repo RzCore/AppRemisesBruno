@@ -3,7 +3,7 @@ import { whatsappService } from './whatsappService';
 import { pushNotificationService } from './pushNotificationService';
 import { transcriptionService } from './transcriptionService';
 import { checkAgenciaEstado } from './agencyScheduleService';
-import { calcularAjusteOrigenRemoto, UMBRAL_LARGA_DISTANCIA_KM } from '../lib/pricingUtils';
+import { calcularAjusteOrigenRemoto, calcularPrecioTarifaNormal, UMBRAL_LARGA_DISTANCIA_KM } from '../lib/pricingUtils';
 import crypto from 'crypto';
 import { limiteViajeVigente } from '../lib/viajesAsignados';
 
@@ -1366,7 +1366,8 @@ export const whatsappBotService = {
     }
     const remiseriaId = remiseria?.id || '';
     const bajadaBandera = remiseria?.bajadaBandera || 3500;
-    const valorKm = remiseria?.valorKm || 800;
+    const valorKm = remiseria?.valorKm || 1300;
+    const valorKmRuta = remiseria?.valorKmRuta ?? Math.round(valorKm * 0.75);
 
     // ==============================================================================
     // VALIDACIÓN DE SEGURIDAD PARA PRIMER CONTACTO (SOLICITUD DE DNI Y VINCULACIÓN)
@@ -2408,9 +2409,12 @@ export const whatsappBotService = {
         }
 
         // Cálculo de precio según tarifario vigente de la remisería
-        const kmAdicionales = Math.max(0, distFacturable - 1);
-        const precioGpsPuro = bajadaBandera + kmAdicionales * valorKm;
-        const precioEstimado = Math.round(precioGpsPuro / 100) * 100;
+        const { precio: precioEstimado } = calcularPrecioTarifaNormal({
+          distanciaFacturableKm: distFacturable,
+          bajadaBandera,
+          valorKm,
+          valorKmRuta,
+        });
 
         sesion.distanciaKm = distFacturable;
         sesion.precioEstimado = precioEstimado;
@@ -2498,9 +2502,12 @@ export const whatsappBotService = {
             });
           }
 
-          const kmAdicionales = Math.max(0, distFacturable2 - 1);
-          const precioGpsPuro = bajadaBandera + kmAdicionales * valorKm;
-          const precioEstimado = Math.round(precioGpsPuro / 100) * 100;
+          const { precio: precioEstimado } = calcularPrecioTarifaNormal({
+            distanciaFacturableKm: distFacturable2,
+            bajadaBandera,
+            valorKm,
+            valorKmRuta,
+          });
 
           sesion.distanciaKm = distFacturable2;
           sesion.precioEstimado = precioEstimado;
@@ -2566,9 +2573,12 @@ export const whatsappBotService = {
             });
           }
 
-          const kmAdicionales = Math.max(0, distFacturable3 - 1);
-          const precioGpsPuro = bajadaBandera + kmAdicionales * valorKm;
-          const precioEstimado = Math.round(precioGpsPuro / 100) * 100;
+          const { precio: precioEstimado } = calcularPrecioTarifaNormal({
+            distanciaFacturableKm: distFacturable3,
+            bajadaBandera,
+            valorKm,
+            valorKmRuta,
+          });
 
           sesion.distanciaKm = distFacturable3;
           sesion.precioEstimado = precioEstimado;

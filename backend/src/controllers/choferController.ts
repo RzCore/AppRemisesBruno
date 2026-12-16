@@ -3366,7 +3366,7 @@ export const choferController = {
           select: { bajadaBandera: true, valorKm: true, valorKmRuta: true },
         });
         const bajada = Number(remTarifa?.bajadaBandera) || 3500;
-        const vKm = Number(remTarifa?.valorKm) || 1200;
+        const vKm = Number(remTarifa?.valorKm) || 1300;
         const vKmRuta = remTarifa?.valorKmRuta ?? Math.round(vKm * 0.75);
         const distCalc = Number(updateData.distanciaKmConPasajero ?? viaje.distanciaKmConPasajero ?? 0) || 1;
         const calcFallback = calcularPrecioTarifaNormal({
@@ -3547,7 +3547,7 @@ export const choferController = {
             if (clienteTarifa && req.body.precioFinal !== undefined && kmReales > 0) {
               base = precioEmpresaParaDistancia(clienteTarifa, kmReales, {
                 bajadaBanderaDefault: remTarifa?.bajadaBandera || 3500,
-                valorKmDefault: remTarifa?.valorKm || 1200,
+                valorKmDefault: remTarifa?.valorKm || 1300,
               });
             }
             const espera = clienteTarifa
@@ -4165,7 +4165,7 @@ export const choferController = {
 
       const { calcularPrecioViaje } = await import('./clienteController');
       const remiseria = viaje.remiseria || (await prisma.remiseria.findFirst());
-      const valorKm = remiseria?.valorKm || 1200;
+      const valorKm = remiseria?.valorKm || 1300;
       const precioBaseAnterior = Number(viaje.precio) - (Number(viaje.costoEspera) || 0);
 
       const cotizacion = await calcularPrecioViaje(

@@ -48,7 +48,7 @@ export default function ConfiguracionPage() {
 
   // Watch tariff values for live trip cost simulator
   const watchedBajada = watch('bajadaBandera', 3500);
-  const watchedKm = watch('valorKm', 1200);
+  const watchedKm = watch('valorKm', 1300);
   const watchedKmRuta = watch('valorKmRuta', 900);
   const watchedAnillo2Pct = watch('anillo2RecargoPorcentaje', 30);
   const watchedAnillo3Pct = watch('anillo3RecargoPorcentaje', 85);
@@ -65,7 +65,7 @@ export default function ConfiguracionPage() {
       direccion: miRemiseria.direccion || '',
       telefono: miRemiseria.telefono || '',
       bajadaBandera: miRemiseria.bajadaBandera || 3500,
-      valorKm: miRemiseria.valorKm || 1200,
+      valorKm: miRemiseria.valorKm || 1300,
       valorKmRuta: miRemiseria.valorKmRuta || 900,
       anillo2RadioKm: miRemiseria.anillo2RadioKm ?? 2.5,
       anillo2RecargoPorcentaje: miRemiseria.anillo2RecargoPorcentaje ?? 30,
@@ -373,10 +373,10 @@ export default function ConfiguracionPage() {
                       min: { value: 0, message: 'Debe ser mayor o igual a 0' } 
                     })}
                     className="input pl-8 text-sm font-semibold"
-                    placeholder="1200"
+                    placeholder="1300"
                   />
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">Viajes menores a 15 km</p>
+                <p className="text-[11px] text-slate-400 mt-1">Viajes menores a 20 km</p>
               </div>
 
               <div>
@@ -387,7 +387,7 @@ export default function ConfiguracionPage() {
                   <button
                     type="button"
                     onClick={() =>
-                      setValue('valorKmRuta', Math.round((Number(watchedKm) || 1200) * 0.75), {
+                      setValue('valorKmRuta', Math.round((Number(watchedKm) || 1300) * 0.75), {
                         shouldDirty: true,
                       })
                     }
@@ -411,7 +411,7 @@ export default function ConfiguracionPage() {
                   />
                 </div>
                 <p className="text-[11px] text-slate-400 mt-1">
-                  ≥ 15 km sin bajada ({Number(watchedKmRuta || 900) * 54 > 0 ? `ej. 54 km: $${(Math.round((Number(watchedKmRuta || 900) * 54) / 100) * 100).toLocaleString('es-AR')}` : 'larga distancia'})
+                  ≥ 20 km sin bajada ({Number(watchedKmRuta || 900) * 54 > 0 ? `ej. 54 km: $${(Math.round((Number(watchedKmRuta || 900) * 54) / 100) * 100).toLocaleString('es-AR')}` : 'larga distancia'})
                 </p>
               </div>
 

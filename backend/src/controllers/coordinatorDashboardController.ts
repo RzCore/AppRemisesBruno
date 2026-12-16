@@ -1810,7 +1810,7 @@ export const coordinatorDashboardController = {
           select: { bajadaBandera: true, valorKm: true, valorKmRuta: true }
         });
         const bajada = Number(remTarifa?.bajadaBandera) || 3500;
-        const vKm = Number(remTarifa?.valorKm) || 1200;
+        const vKm = Number(remTarifa?.valorKm) || 1300;
         const vKmRuta = remTarifa?.valorKmRuta ?? Math.round(vKm * 0.75);
         const distCalc = distanciaKmConPasajeroFinal > 0 ? distanciaKmConPasajeroFinal : 1;
         const calcFallback = calcularPrecioTarifaNormal({
@@ -2129,7 +2129,7 @@ export const coordinatorDashboardController = {
 
       const rawValorKm = remiseriaActual?.valorKm;
       const rawBajadaBandera = remiseriaActual?.bajadaBandera;
-      let valorKm = rawValorKm && rawValorKm > 0 ? rawValorKm : 1200;
+      let valorKm = rawValorKm && rawValorKm > 0 ? rawValorKm : 1300;
       let bajadaBandera = rawBajadaBandera && rawBajadaBandera > 0 ? rawBajadaBandera : 3500;
       let artEmpresaAplicada: any = null;
 
@@ -2306,8 +2306,8 @@ export const coordinatorDashboardController = {
         }
       } else {
         // Fórmula estándar de remisería:
-        // - < 15 km (o tarifa personalizada de cliente): bajada de bandera + (km - 1) * valorKm
-        // - >= 15 km (tarifa normal): km * valorKmRuta (sin bajada de bandera)
+        // - < 20 km (o tarifa personalizada de cliente): bajada de bandera + (km - 1) * valorKm
+        // - >= 20 km (tarifa normal): km * valorKmRuta (sin bajada de bandera)
         const esTarifaPersonalizadaCliente = Boolean(
           clienteTarifaAplicada && clienteTarifaAplicada.tipoTarifa === 'PERSONALIZADA'
         );
@@ -3578,7 +3578,7 @@ export const coordinatorDashboardController = {
           // Lo que gana el chofer (tarifa especial del chofer o lista normal), nunca lo pactado con la empresa
           const tarifaChofer = tarifasChofer(clienteCC);
           const bBandera = tarifaChofer?.bajadaBandera || scope.remiseria.bajadaBandera || 3500;
-          const vKm = tarifaChofer?.valorKm || scope.remiseria.valorKm || 1200;
+          const vKm = tarifaChofer?.valorKm || scope.remiseria.valorKm || 1300;
           const kmEst = parseFloat(req.body.distanciaKm) || 1.0;
           let pEst = bBandera;
           if (kmEst > 1) {
@@ -4028,7 +4028,7 @@ export const coordinatorDashboardController = {
           tarifaEspecialActiva: rem.tarifaEspecialActiva || 'NORMAL',
           porcentajeRecargoTarifa: rem.porcentajeRecargoTarifa || 0,
           bajadaBandera: rem.bajadaBandera || 3500,
-          valorKm: rem.valorKm || 1200,
+          valorKm: rem.valorKm || 1300,
           valorHoraEspera: rem.valorHoraEspera || 12000
         }
       });
