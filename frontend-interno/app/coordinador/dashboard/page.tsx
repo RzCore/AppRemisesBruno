@@ -648,6 +648,7 @@ export default function CoordinadorDashboard() {
           enCursoEn: v.enCursoEn || null,
           finalizadoEn: v.finalizadoEn || null,
           canceladoEn: v.canceladoEn || null,
+          historialOfertas: v.historialOfertas || null,
           rawViaje: v
         };
       };
@@ -4599,8 +4600,46 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                   </td>
                                 </tr>
                               ) : (
-                                paginatedAuditoriaViajes.map((v: any) => (
-                                  <tr key={v.id} className="hover:bg-rose-50/30 transition-colors">
+                                paginatedAuditoriaViajes.map((v: any) => {
+                                  let ofertasPrevias: any[] = [];
+                                  try {
+                                    if (v.historialOfertas) {
+                                      const parsed = typeof v.historialOfertas === 'string' ? JSON.parse(v.historialOfertas) : v.historialOfertas;
+                                      if (Array.isArray(parsed)) ofertasPrevias = parsed;
+                                    }
+                                  } catch {}
+                                  const noAceptadas = ofertasPrevias.filter((o) => o.resultado === 'RECHAZADO' || o.resultado === 'EXPIRADO').length;
+
+                                  return (
+                                  <tr
+                                    key={v.id}
+                                    onClick={() => {
+                                      setSelectedHistorialViaje({
+                                        id: v.id,
+                                        cliente: v.clienteNombre || (v.cliente ? `${v.cliente.nombre} ${v.cliente.apellido}` : 'S/N'),
+                                        telefono: v.clienteTelefono || v.cliente?.telefono || 'S/N',
+                                        origen: v.origen,
+                                        destino: v.destino,
+                                        precio: v.precio,
+                                        chofer: v.chofer ? `${v.chofer.nombre} ${v.chofer.apellido}` : 'Sin móvil',
+                                        vehiculo: v.vehiculo ? `${v.vehiculo.patente} (${v.vehiculo.marca} ${v.vehiculo.modelo})` : 'Sin asignar',
+                                        estado: v.estado,
+                                        estadoRaw: v.estado,
+                                        fecha: new Date(v.fecha).toLocaleDateString(),
+                                        hora: new Date(v.fecha).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                                        motivoCancelacion: v.motivoCancelacion,
+                                        canceladoPor: v.canceladoPor,
+                                        costoCancelacion: v.costoCancelacion,
+                                        metodoPago: v.metodoPago,
+                                        historialOfertas: v.historialOfertas,
+                                        rawFecha: v.fecha,
+                                        rawViaje: v,
+                                      });
+                                      setIsDetailModalOpen(true);
+                                    }}
+                                    className="hover:bg-rose-50/30 cursor-pointer transition-colors"
+                                    title="Clic para ver auditoría completa de ofertas y tiempos"
+                                  >
                                     <td className="px-3 py-2 whitespace-nowrap font-mono text-gray-600">
                                       {new Date(v.fecha).toLocaleDateString()} {new Date(v.fecha).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                     </td>
@@ -4609,7 +4648,12 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                       <div className="text-[10px] text-gray-400 font-mono">{v.clienteTelefono || v.cliente?.telefono}</div>
                                     </td>
                                     <td className="px-3 py-2 text-gray-700">
-                                      {v.chofer ? `${v.chofer.nombre} ${v.chofer.apellido}` : <span className="text-gray-400 italic">Sin móvil</span>}
+                                      <div>{v.chofer ? `${v.chofer.nombre} ${v.chofer.apellido}` : <span className="text-gray-400 italic">Sin móvil</span>}</div>
+                                      {noAceptadas > 0 && (
+                                        <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                                          {noAceptadas} {noAceptadas === 1 ? 'chofer no aceptó' : 'choferes no aceptaron'}
+                                        </span>
+                                      )}
                                     </td>
                                     <td className="px-3 py-2 whitespace-nowrap">
                                       <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
@@ -4631,7 +4675,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                       )}
                                     </td>
                                   </tr>
-                                ))
+                                  );
+                                })
                               )}
                             </tbody>
                           </table>
@@ -7034,6 +7079,88 @@ ${v.origen || ''} → ${v.destino || ''}`,
                           </span>
                         </div>
                       ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Historial de Ofertas enviadas a Choferes (Auditoría de Despacho) */}
+              {(() => {
+                let ofertas: any[] = [];
+                try {
+                  const rawOfertas = selectedHistorialViaje.rawViaje?.historialOfertas || selectedHistorialViaje.historialOfertas;
+                  if (rawOfertas) {
+                    const parsed = typeof rawOfertas === 'string' ? JSON.parse(rawOfertas) : rawOfertas;
+                    if (Array.isArray(parsed)) ofertas = parsed;
+                  }
+                } catch {}
+
+                if (ofertas.length === 0) return null;
+
+                return (
+                  <div className="p-3.5 bg-amber-50/60 rounded-xl border border-amber-200 space-y-2">
+                    <span className="text-amber-900 font-bold uppercase text-[10px] flex items-center gap-1.5">
+                      <Zap className="h-3.5 w-3.5 text-amber-600" />
+                      Ofertas de Despacho a Choferes ({ofertas.length})
+                    </span>
+                    <div className="space-y-1.5">
+                      {ofertas.map((of: any, idx: number) => {
+                        const horaOf = of.ofrecidoEn
+                          ? new Date(of.ofrecidoEn).toLocaleTimeString('es-AR', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              second: '2-digit',
+                            })
+                          : '';
+                        const horaResp = of.respondidoEn
+                          ? new Date(of.respondidoEn).toLocaleTimeString('es-AR', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              second: '2-digit',
+                            })
+                          : '';
+                        const badgeClass =
+                          of.resultado === 'ACEPTADO'
+                            ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                            : of.resultado === 'RECHAZADO'
+                              ? 'bg-rose-100 text-rose-800 border-rose-200'
+                              : of.resultado === 'EXPIRADO'
+                                ? 'bg-amber-100 text-amber-900 border-amber-300'
+                                : 'bg-blue-100 text-blue-800 border-blue-200';
+                        const badgeLabel =
+                          of.resultado === 'ACEPTADO'
+                            ? '✓ Aceptado'
+                            : of.resultado === 'RECHAZADO'
+                              ? '✕ Lo rechazó'
+                              : of.resultado === 'EXPIRADO'
+                                ? '⏱ No llegó a aceptar (20s)'
+                                : '⏳ Esperando respuesta';
+
+                        return (
+                          <div
+                            key={`${of.choferId}-${idx}`}
+                            className="flex items-center justify-between gap-2 bg-white px-2.5 py-2 rounded-lg border border-amber-200/70"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-bold text-gray-900 text-xs truncate">
+                                {of.choferNombre || 'Chofer'}
+                                {of.numeroChofer ? ` (#${of.numeroChofer})` : ''}
+                              </p>
+                              <p className="text-[10px] text-gray-500">
+                                Enviado: {horaOf}
+                                {horaResp ? ` · Respuesta: ${horaResp}` : ''}
+                                {of.motivoOferta ? ` · ${of.motivoOferta}` : ''}
+                              </p>
+                              {of.motivo && (
+                                <p className="text-[10px] text-rose-700 italic mt-0.5">&quot;{of.motivo}&quot;</p>
+                              )}
+                            </div>
+                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border shrink-0 ${badgeClass}`}>
+                              {badgeLabel}
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 );

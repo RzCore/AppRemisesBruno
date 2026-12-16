@@ -439,6 +439,7 @@ model Viaje {
   enCaminoEn           DateTime?
   enCursoEn            DateTime?
   finalizadoEn         DateTime?
+  historialOfertas     String?
   motivoReasignacion   String?
   choferAnteriorId     String?
   recargoTipo          String?

@@ -56,7 +56,7 @@ interface OfertaViajeState {
   rechazadosIds: Set<string>;
 }
 
-const OFERTA_TIMEOUT_MS = 15000; // 15 segundos para choferes con la app abierta en pantalla
+const OFERTA_TIMEOUT_MS = 20000; // 20 segundos para choferes con la app abierta en pantalla
 const OFERTA_TIMEOUT_SIN_APP_MS = 8000; // 8 segundos para choferes online en BD sin sesión activa abierta
 const HEARTBEAT_ACTIVO_MS = 20000; // 20 segundos máximo sin latido para detectar sesión activa en navegador
 const RADIO_CERCANIA_METROS = 600; // ~5 a 6 cuadras del pedido
@@ -70,6 +70,104 @@ export const ESPERA_GRACIA_SEGUNDOS = 180; // 3 minutos de cortesía luego de ll
 
 export const ofertasViajesMap = new Map<string, OfertaViajeState>();
 export const choferHeartbeatMap = new Map<string, number>();
+
+type EventoOfertaInput =
+  | {
+      tipo: 'OFRECIDO';
+      choferId: string;
+      choferNombre: string;
+      numeroChofer?: string | null;
+      motivoOferta: string;
+      puestoTabla: number;
+    }
+  | {
+      tipo: 'ACEPTADO' | 'EXPIRADO' | 'RECHAZADO';
+      choferId: string;
+      choferNombre?: string;
+      numeroChofer?: string | null;
+      motivo?: string | null;
+    };
+
+async function registrarEventoOfertaViaje(viajeId: string, evento: EventoOfertaInput) {
+  try {
+    const actual = await prisma.viaje.findUnique({
+      where: { id: viajeId },
+      select: { historialOfertas: true },
+    });
+    if (!actual) return;
+
+    let lista: any[] = [];
+    if (actual.historialOfertas) {
+      try {
+        const parsed = JSON.parse(actual.historialOfertas);
+        if (Array.isArray(parsed)) lista = parsed;
+      } catch {}
+    }
+
+    const ahoraIso = new Date().toISOString();
+
+    if (evento.tipo === 'OFRECIDO') {
+      const ultima = lista[lista.length - 1];
+      if (ultima && ultima.choferId === evento.choferId && ultima.resultado === 'PENDIENTE') {
+        return;
+      }
+      lista.push({
+        choferId: evento.choferId,
+        choferNombre: evento.choferNombre,
+        numeroChofer: evento.numeroChofer || null,
+        motivoOferta: evento.motivoOferta,
+        puestoTabla: evento.puestoTabla,
+        ofrecidoEn: ahoraIso,
+        resultado: 'PENDIENTE',
+      });
+    } else {
+      let idx = -1;
+      for (let i = lista.length - 1; i >= 0; i--) {
+        if (lista[i]?.choferId === evento.choferId && lista[i]?.resultado === 'PENDIENTE') {
+          idx = i;
+          break;
+        }
+      }
+      if (idx >= 0) {
+        lista[idx] = {
+          ...lista[idx],
+          resultado: evento.tipo,
+          respondidoEn: ahoraIso,
+          ...(evento.motivo ? { motivo: evento.motivo } : {}),
+        };
+      } else {
+        let choferNombre = evento.choferNombre;
+        let numeroChofer = evento.numeroChofer ?? null;
+        if (!choferNombre) {
+          const ch = await prisma.chofer.findUnique({
+            where: { id: evento.choferId },
+            select: { nombre: true, apellido: true, numeroChofer: true },
+          });
+          if (ch) {
+            choferNombre = `${ch.nombre} ${ch.apellido}`.trim();
+            numeroChofer = ch.numeroChofer || null;
+          }
+        }
+        lista.push({
+          choferId: evento.choferId,
+          choferNombre: choferNombre || 'Chofer',
+          numeroChofer,
+          ofrecidoEn: ahoraIso,
+          respondidoEn: ahoraIso,
+          resultado: evento.tipo,
+          ...(evento.motivo ? { motivo: evento.motivo } : {}),
+        });
+      }
+    }
+
+    await prisma.viaje.update({
+      where: { id: viajeId },
+      data: { historialOfertas: JSON.stringify(lista) },
+    });
+  } catch (err) {
+    console.warn('Aviso al registrar evento de oferta en viaje:', err);
+  }
+}
 export const viajeEnCaminoAtMap = new Map<string, number>();
 
 function resolverEnCaminoAtMs(viaje: {
@@ -2138,8 +2236,13 @@ export const choferController = {
 
           // Si la oferta actual venció por tiempo, pasar al siguiente chofer
           if (state.choferOfertadoId && ahoraMs >= state.expiraEn) {
-            state.rechazadosIds.add(state.choferOfertadoId);
+            const choferExpiradoId = state.choferOfertadoId;
+            state.rechazadosIds.add(choferExpiradoId);
             state.choferOfertadoId = '';
+            void registrarEventoOfertaViaje(v.id, {
+              tipo: 'EXPIRADO',
+              choferId: choferExpiradoId,
+            });
           }
 
           // Si este chofer ya tiene otra oferta activa de mayor prioridad/antigüedad en este ciclo,
@@ -2234,6 +2337,14 @@ export const choferController = {
                 state.etaTotalEncadenadoMin = null;
                 state.expiraEn = ahoraMs + timeoutMs;
                 choferesConOfertaActiva.add(ganador.id);
+                void registrarEventoOfertaViaje(v.id, {
+                  tipo: 'OFRECIDO',
+                  choferId: ganador.id,
+                  choferNombre: `${ganador.nombre} ${ganador.apellido}`.trim(),
+                  numeroChofer: (ganador as any).numeroChofer || null,
+                  motivoOferta: motivo,
+                  puestoTabla: state.puestoTabla,
+                });
               }
             }
           } else {
@@ -2307,6 +2418,14 @@ export const choferController = {
                 state.etaTotalEncadenadoMin = etaTotalMin;
                 state.expiraEn = ahoraMs + timeoutMs;
                 choferesConOfertaActiva.add(mejor.cand.id);
+                void registrarEventoOfertaViaje(v.id, {
+                  tipo: 'OFRECIDO',
+                  choferId: mejor.cand.id,
+                  choferNombre: `${mejor.cand.nombre} ${mejor.cand.apellido}`.trim(),
+                  numeroChofer: (mejor.cand as any).numeroChofer || null,
+                  motivoOferta: 'ENCADENADO',
+                  puestoTabla: 0,
+                });
               }
             }
           }
@@ -2702,6 +2821,13 @@ export const choferController = {
         });
       }
 
+      void registrarEventoOfertaViaje(viajeId, {
+        tipo: 'ACEPTADO',
+        choferId: chofer.id,
+        choferNombre: `${chofer.nombre} ${chofer.apellido}`.trim(),
+        numeroChofer: (chofer as any).numeroChofer || null,
+      });
+
       const viajeActualizado = await prisma.viaje.findUnique({
         where: { id: viajeId },
         include: {
@@ -3027,6 +3153,11 @@ export const choferController = {
           state.choferOfertadoId = '';
           state.expiraEn = 0;
         }
+        void registrarEventoOfertaViaje(viajeId, {
+          tipo: 'RECHAZADO',
+          choferId,
+          motivo: typeof req.body?.motivo === 'string' && req.body.motivo.trim() ? req.body.motivo.trim() : null,
+        });
       }
 
       // Control de rechazos consecutivos: al 2do rechazo seguido, sanción al último puesto de la Tabla
