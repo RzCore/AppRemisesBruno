@@ -12,6 +12,109 @@ const ANTICIPACION_MINUTOS = 15;
 const TOLERANCIA_POSTERIOR_MINUTOS = 10;
 // Offset fijo de Argentina (UTC-3, sin horario de verano)
 const ARG_OFFSET_MS = 3 * 60 * 60 * 1000;
+// Coordenadas por defecto de la base (Chivilcoy)
+const BASE_LAT_DEFAULT = -34.8957;
+const BASE_LNG_DEFAULT = -60.0167;
+
+const DISTANCIAS_LOCALIDADES_DESDE_BASE_KM: Array<{ nombre: string; km: number }> = [
+  { nombre: 'mercedes', km: 60 },
+  { nombre: 'suipacha', km: 38 },
+  { nombre: 'alberti', km: 32 },
+  { nombre: 'bragado', km: 50 },
+  { nombre: 'lujan', km: 95 },
+  { nombre: 'luján', km: 95 },
+  { nombre: '25 de mayo', km: 70 },
+  { nombre: 'junin', km: 110 },
+  { nombre: 'junín', km: 110 },
+  { nombre: 'capital federal', km: 165 },
+  { nombre: 'caba', km: 165 },
+  { nombre: 'la plata', km: 210 },
+];
+
+function parseCoordsDetallado(raw?: string | null): { lat: number; lon: number } | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    const lat = Number(parsed?.lat ?? parsed?.latitud);
+    const lon = Number(parsed?.lon ?? parsed?.lng ?? parsed?.longitud);
+    if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) > 0.1) {
+      return { lat, lon };
+    }
+  } catch {}
+  const match = String(raw).match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+  if (match) {
+    const lat = Number(match[1]);
+    const lon = Number(match[2]);
+    if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
+  }
+  return null;
+}
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function calcularAnticipacionReserva(params: {
+  origen?: string | null;
+  horaInicio?: string | null;
+  remiseriaLat?: number | null;
+  remiseriaLng?: number | null;
+  origenDetallado?: string | null;
+}): {
+  anticipacionMinutos: number;
+  distanciaBaseKm: number;
+  horaDisparoAutomatico: string | null;
+  disparoDiaAnterior: boolean;
+} {
+  let distBaseKm = 0;
+  const baseLat = Number(params.remiseriaLat) || BASE_LAT_DEFAULT;
+  const baseLng = Number(params.remiseriaLng) || BASE_LNG_DEFAULT;
+
+  const coords = parseCoordsDetallado(params.origenDetallado) || parseCoordsDetallado(params.origen);
+  if (coords) {
+    distBaseKm = Math.round(haversineKm(baseLat, baseLng, coords.lat, coords.lon));
+  } else if (params.origen) {
+    const origLower = params.origen.toLowerCase();
+    if (!origLower.includes('chivilcoy')) {
+      const hit = DISTANCIAS_LOCALIDADES_DESDE_BASE_KM.find((l) => origLower.includes(l.nombre));
+      if (hit) distBaseKm = hit.km;
+    }
+  }
+
+  let anticipacionMinutos = ANTICIPACION_MINUTOS;
+  if (distBaseKm > 8) {
+    const minutosTrasladoBase = Math.round(((distBaseKm * 1.15) / 65) * 60);
+    anticipacionMinutos = Math.min(180, ANTICIPACION_MINUTOS + minutosTrasladoBase);
+  }
+
+  let horaDisparoAutomatico: string | null = null;
+  let disparoDiaAnterior = false;
+  if (params.horaInicio && /^\d{1,2}:\d{2}$/.test(params.horaInicio.trim())) {
+    const [hStr, mStr] = params.horaInicio.trim().split(':');
+    const totalMins = parseInt(hStr, 10) * 60 + parseInt(mStr, 10) - anticipacionMinutos;
+    if (totalMins < 0) disparoDiaAnterior = true;
+    const modMins = ((totalMins % 1440) + 1440) % 1440;
+    const hh = String(Math.floor(modMins / 60)).padStart(2, '0');
+    const mm = String(modMins % 60).padStart(2, '0');
+    horaDisparoAutomatico = `${hh}:${mm}`;
+  }
+
+  return {
+    anticipacionMinutos,
+    distanciaBaseKm: distBaseKm,
+    horaDisparoAutomatico,
+    disparoDiaAnterior,
+  };
+}
 
 // Registro en memoria para evitar evaluaciones duplicadas en el mismo ciclo/día: `${reservaId}:${YYYY-MM-DD}`
 const reservasDisparadas = new Set<string>();
@@ -119,10 +222,33 @@ export async function procesarReservasProgramadas() {
           email: true,
         },
       },
+      remiseria: {
+        select: {
+          latitud: true,
+          longitud: true,
+        },
+      },
     },
   });
 
   if (!reservasActivas || reservasActivas.length === 0) return;
+
+  const cotizacionesAceptadas = await prisma.cotizacionLargaDistancia.findMany({
+    where: {
+      reservaId: { in: reservasActivas.map((r) => r.id) },
+      estado: 'ACEPTADA',
+    },
+    select: {
+      reservaId: true,
+      origenDetallado: true,
+    },
+  });
+  const origenDetalladoPorReserva = new Map<string, string>();
+  for (const c of cotizacionesAceptadas) {
+    if (c.reservaId && c.origenDetallado) {
+      origenDetalladoPorReserva.set(c.reservaId, c.origenDetallado);
+    }
+  }
 
   let io: any = null;
   try {
@@ -178,8 +304,16 @@ export async function procesarReservasProgramadas() {
       );
       const diffMinutos = (ocurrenciaMs - ahoraMs) / 60000;
 
-      // Disparar cuando falten <= ANTICIPACION_MINUTOS y no haya pasado más de TOLERANCIA_POSTERIOR_MINUTOS
-      if (diffMinutos > ANTICIPACION_MINUTOS || diffMinutos < -TOLERANCIA_POSTERIOR_MINUTOS) {
+      const { anticipacionMinutos } = calcularAnticipacionReserva({
+        origen: reserva.origen,
+        horaInicio: reserva.horaInicio,
+        remiseriaLat: reserva.remiseria?.latitud,
+        remiseriaLng: reserva.remiseria?.longitud,
+        origenDetallado: origenDetalladoPorReserva.get(reserva.id) || null,
+      });
+
+      // Disparar cuando falten <= anticipacionMinutos y no haya pasado más de TOLERANCIA_POSTERIOR_MINUTOS
+      if (diffMinutos > anticipacionMinutos || diffMinutos < -TOLERANCIA_POSTERIOR_MINUTOS) {
         continue;
       }
 

@@ -1265,38 +1265,70 @@ export const coordinatorDashboardController = {
       }
 
       // Reservados muestra únicamente reservas de clientes particulares (excluye viajes/reservas de ART)
-      const reservas = await prisma.reserva.findMany({
-        where: {
-          remiseriaId: scope.remiseriaId,
-          estado: 'ACTIVA',
-          artEmpresaId: null
-        },
-        include: {
-          chofer: {
-            select: {
-              id: true,
-              nombre: true,
-              apellido: true,
-              telefono: true
+      const [reservas, remiseriaBase] = await Promise.all([
+        prisma.reserva.findMany({
+          where: {
+            remiseriaId: scope.remiseriaId,
+            estado: 'ACTIVA',
+            artEmpresaId: null
+          },
+          include: {
+            chofer: {
+              select: {
+                id: true,
+                nombre: true,
+                apellido: true,
+                telefono: true
+              }
+            },
+            vehiculo: {
+              select: {
+                id: true,
+                patente: true,
+                marca: true,
+                modelo: true
+              }
             }
           },
-          vehiculo: {
-            select: {
-              id: true,
-              patente: true,
-              marca: true,
-              modelo: true
-            }
+          orderBy: {
+            fechaInicio: 'asc'
           }
-        },
-        orderBy: {
-          fechaInicio: 'asc'
-        }
-      });
+        }),
+        prisma.remiseria.findUnique({
+          where: { id: scope.remiseriaId },
+          select: { latitud: true, longitud: true }
+        })
+      ]);
+
+      const cotizaciones = reservas.length
+        ? await prisma.cotizacionLargaDistancia.findMany({
+            where: {
+              reservaId: { in: reservas.map((r) => r.id) },
+              estado: 'ACEPTADA'
+            },
+            select: { reservaId: true, origenDetallado: true }
+          })
+        : [];
+      const origenDetMap = new Map<string, string>();
+      for (const c of cotizaciones) {
+        if (c.reservaId && c.origenDetallado) origenDetMap.set(c.reservaId, c.origenDetallado);
+      }
+
+      const { calcularAnticipacionReserva } = await import('../services/reservaSchedulerService');
+      const reservasConDisparo = reservas.map((r) => ({
+        ...r,
+        ...calcularAnticipacionReserva({
+          origen: r.origen,
+          horaInicio: r.horaInicio,
+          remiseriaLat: remiseriaBase?.latitud,
+          remiseriaLng: remiseriaBase?.longitud,
+          origenDetallado: origenDetMap.get(r.id) || null
+        })
+      }));
 
       res.json({
         success: true,
-        data: reservas
+        data: reservasConDisparo
       });
     } catch (error) {
       console.error('Error getting reservas:', error);

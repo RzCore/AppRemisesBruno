@@ -707,7 +707,11 @@ export default function CoordinadorDashboard() {
             choferId: r.chofer?.id || '',
             vehiculoId: r.chofer?.vehiculo?.id || '',
             tipoRaw: r.tipo || 'UNICA',
-            tipo: isArt ? 'ART Programado' : (r.tipo === 'PERIODICA' ? 'Periódica' : 'Única')
+            tipo: isArt ? 'ART Programado' : (r.tipo === 'PERIODICA' ? 'Periódica' : 'Única'),
+            anticipacionMinutos: r.anticipacionMinutos ?? 15,
+            distanciaBaseKm: r.distanciaBaseKm ?? 0,
+            horaDisparoAutomatico: r.horaDisparoAutomatico ?? null,
+            disparoDiaAnterior: Boolean(r.disparoDiaAnterior),
           };
         }));
       }
@@ -3819,7 +3823,22 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                     )}
                                   </div>
                                 ) : (
-                                  <span className="text-gray-600">{reserva.hora}</span>
+                                  <div className="flex flex-col gap-1">
+                                    <span className="text-gray-800 font-semibold">{reserva.hora}</span>
+                                    {reserva.horaDisparoAutomatico && (
+                                      <span
+                                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border w-fit ${
+                                          (reserva.anticipacionMinutos || 15) > 15
+                                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                            : 'bg-slate-50 text-slate-600 border-slate-200'
+                                        }`}
+                                        title={`El sistema disparará el viaje automáticamente a las ${reserva.horaDisparoAutomatico} hs (${reserva.anticipacionMinutos || 15} min antes)`}
+                                      >
+                                        ⚡ Auto: {reserva.horaDisparoAutomatico} hs
+                                        {reserva.disparoDiaAnterior ? ' (día ant.)' : ''}
+                                      </span>
+                                    )}
+                                  </div>
                                 )}
                               </td>
                               <td className="px-3 sm:px-4 py-3">
