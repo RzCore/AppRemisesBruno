@@ -104,15 +104,9 @@ export default function DuenioNuevoViajeModal({
   const [enviando, setEnviando] = useState(false);
   const [bloqueoWarning, setBloqueoWarning] = useState<string | null>(null);
   const precioEditadoManualRef = useRef(false);
+  const wasOpenRef = useRef(false);
 
   const activeRemiseriaId = selectedRemiseriaId || remiseriaId || remiserias[0]?.id || undefined;
-
-  useEffect(() => {
-    if (open) {
-      setSelectedRemiseriaId(remiseriaId || remiserias[0]?.id || '');
-      setBloqueoWarning(null);
-    }
-  }, [open, remiseriaId, remiserias]);
 
   const [origenSug, setOrigenSug, buscandoOrigen] = useGeocodeSuggestions(origen, open && !origenSel);
   const [destinoSug, setDestinoSug, buscandoDestino] = useGeocodeSuggestions(destino, open && !destinoSel);
@@ -162,6 +156,7 @@ export default function DuenioNuevoViajeModal({
     setClienteId(null);
     setClienteCuentaCorriente(false);
     setClienteSug([]);
+    setClienteFocus(null);
     setMostrarAltaCliente(false);
     setAltaNombre('');
     setAltaApellido('');
@@ -176,6 +171,9 @@ export default function DuenioNuevoViajeModal({
     setDestinoCoords(null);
     setOrigenSel(false);
     setDestinoSel(false);
+    setFocus(null);
+    setOrigenSug([]);
+    setDestinoSug([]);
     setPrecio('');
     setPrecioEmpresaEstimado(null);
     setDistanciaKm(null);
@@ -186,6 +184,27 @@ export default function DuenioNuevoViajeModal({
     setObservaciones('');
     setBloqueoWarning(null);
     precioEditadoManualRef.current = false;
+  };
+
+  useEffect(() => {
+    if (open) {
+      setSelectedRemiseriaId(remiseriaId || remiserias[0]?.id || '');
+      if (!wasOpenRef.current) {
+        setFecha(new Date().toISOString().split('T')[0]);
+        setHora(new Date().toTimeString().slice(0, 5));
+        setBloqueoWarning(null);
+      }
+      wasOpenRef.current = true;
+    } else if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      resetForm();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, remiseriaId, remiserias]);
+
+  const handleClose = () => {
+    resetForm();
+    onClose();
   };
 
   const calcularPrecio = async (silencioso = false) => {
@@ -488,7 +507,7 @@ export default function DuenioNuevoViajeModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="p-2 rounded-xl hover:bg-slate-100 text-slate-500"
             title="Cerrar"
           >
@@ -954,7 +973,7 @@ export default function DuenioNuevoViajeModal({
           <div className="flex gap-2 pt-2 border-t border-slate-100">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold"
             >
               Cancelar
