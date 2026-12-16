@@ -1105,5 +1105,193 @@ export const duenioClientesController = {
       console.error('Error al actualizar empresa:', error);
       return res.status(500).json({ success: false, message: 'Error interno al actualizar la empresa' });
     }
+  },
+
+  // Radiografía 360° de un cliente para el dueño
+  async getRadiografiaCliente(req: AuthenticatedRequest, res: Response) {
+    try {
+      const { id } = req.params;
+
+      const [cliente, viajes, pagos] = await Promise.all([
+        prisma.cliente.findUnique({
+          where: { id },
+          select: {
+            id: true,
+            nombre: true,
+            apellido: true,
+            dni: true,
+            cuit: true,
+            telefono: true,
+            email: true,
+            direccion: true,
+            observaciones: true,
+            activo: true,
+            preferenciaSexoChofer: true,
+            cuentaCorrienteHabilitada: true,
+            limiteCuentaCorriente: true,
+            saldoCuentaCorriente: true,
+            createdAt: true,
+            _count: {
+              select: {
+                adminsDeEmpresa: { where: { activo: true } },
+                autorizadosEmpresa: { where: { activo: true } }
+              }
+            }
+          }
+        }),
+        prisma.viaje.findMany({
+          where: { clienteId: id },
+          orderBy: { fecha: 'desc' },
+          select: {
+            id: true,
+            fecha: true,
+            origen: true,
+            destino: true,
+            estado: true,
+            precio: true,
+            metodoPago: true,
+            distanciaKmConPasajero: true,
+            canceladoPor: true,
+            motivoCancelacion: true,
+            choferId: true,
+            chofer: {
+              select: { id: true, nombre: true, apellido: true, numeroChofer: true }
+            },
+            vehiculo: {
+              select: { patente: true, modelo: true }
+            }
+          }
+        }),
+        prisma.pagoCuentaCorriente.findMany({
+          where: { clienteId: id },
+          orderBy: { fecha: 'desc' },
+          take: 5
+        })
+      ]);
+
+      if (!cliente) {
+        return res.status(404).json({ success: false, message: 'Cliente no encontrado' });
+      }
+
+      const ahora = Date.now();
+      const hace30Dias = ahora - 30 * 24 * 60 * 60 * 1000;
+      const hace90Dias = ahora - 90 * 24 * 60 * 60 * 1000;
+
+      let completados = 0;
+      let cancelados = 0;
+      let canceladosPorCliente = 0;
+      let impagos = 0;
+      let totalFacturado = 0;
+      let kmTotales = 0;
+      let viajesUltimos30Dias = 0;
+      let viajesUltimos90Dias = 0;
+      let facturadoUltimos90Dias = 0;
+
+      const metodosPago: Record<string, number> = {
+        EFECTIVO: 0,
+        TRANSFERENCIA: 0,
+        CUENTA_CORRIENTE: 0
+      };
+      const origenesMap = new Map<string, number>();
+      const destinosMap = new Map<string, number>();
+      const choferesMap = new Map<string, { nombre: string; numeroChofer: string | null; cantidad: number }>();
+
+      for (const v of viajes) {
+        const fechaMs = new Date(v.fecha).getTime();
+        const precioNum = Number(v.precio || 0);
+
+        if (v.estado === 'COMPLETADO') {
+          completados += 1;
+          totalFacturado += precioNum;
+          kmTotales += Number(v.distanciaKmConPasajero || 0);
+
+          if (fechaMs >= hace30Dias) viajesUltimos30Dias += 1;
+          if (fechaMs >= hace90Dias) {
+            viajesUltimos90Dias += 1;
+            facturadoUltimos90Dias += precioNum;
+          }
+
+          if (v.metodoPago && metodosPago[v.metodoPago] !== undefined) {
+            metodosPago[v.metodoPago] += 1;
+          }
+
+          if (v.origen) {
+            origenesMap.set(v.origen, (origenesMap.get(v.origen) || 0) + 1);
+          }
+          if (v.destino) {
+            destinosMap.set(v.destino, (destinosMap.get(v.destino) || 0) + 1);
+          }
+          if (v.chofer) {
+            const key = v.chofer.id;
+            const actual = choferesMap.get(key);
+            if (actual) {
+              actual.cantidad += 1;
+            } else {
+              choferesMap.set(key, {
+                nombre: `${v.chofer.nombre} ${v.chofer.apellido || ''}`.trim(),
+                numeroChofer: v.chofer.numeroChofer || null,
+                cantidad: 1
+              });
+            }
+          }
+        } else if (v.estado === 'CANCELADO') {
+          cancelados += 1;
+          if (v.canceladoPor === 'CLIENTE') {
+            canceladosPorCliente += 1;
+          }
+        } else if (v.estado === 'IMPAGO') {
+          impagos += 1;
+        }
+      }
+
+      const baseCumplimiento = completados + canceladosPorCliente + impagos;
+      const tasaCumplimiento =
+        baseCumplimiento > 0 ? Math.round((completados / baseCumplimiento) * 100) : 100;
+
+      const topEntries = (m: Map<string, number>) =>
+        Array.from(m.entries())
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 3)
+          .map(([direccion, cantidad]) => ({ direccion, cantidad }));
+
+      const choferesFrecuentes = Array.from(choferesMap.values())
+        .sort((a, b) => b.cantidad - a.cantidad)
+        .slice(0, 3);
+
+      return res.json({
+        success: true,
+        data: {
+          cliente,
+          resumen: {
+            totalViajes: viajes.length,
+            completados,
+            cancelados,
+            canceladosPorCliente,
+            impagos,
+            tasaCumplimiento,
+            totalFacturado,
+            ticketPromedio: completados > 0 ? totalFacturado / completados : 0,
+            kmTotales,
+            viajesUltimos30Dias,
+            viajesUltimos90Dias,
+            facturadoUltimos90Dias,
+            primerViajeFecha: viajes.length > 0 ? viajes[viajes.length - 1].fecha : null,
+            ultimoViajeFecha: viajes.length > 0 ? viajes[0].fecha : null,
+            metodosPago,
+            origenesFrecuentes: topEntries(origenesMap),
+            destinosFrecuentes: topEntries(destinosMap),
+            choferesFrecuentes
+          },
+          ultimosViajes: viajes.slice(0, 15).map((v) => ({
+            ...v,
+            precio: Number(v.precio || 0)
+          })),
+          pagosRecientes: pagos
+        }
+      });
+    } catch (error) {
+      console.error('Error al obtener radiografía del cliente:', error);
+      return res.status(500).json({ success: false, message: 'Error interno al obtener la radiografía del cliente' });
+    }
   }
 };

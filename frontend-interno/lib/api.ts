@@ -3129,6 +3129,18 @@ export const duenioClienteService = {
     }
   },
 
+  getRadiografiaCliente: async (id: string): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.get(`/duenios/clientes/${id}/radiografia`);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.response?.data?.error || 'Error al obtener radiografía del cliente',
+      };
+    }
+  },
+
   registrarPago: async (
     id: string,
     data: { monto: number; metodoPago?: string; observaciones?: string }

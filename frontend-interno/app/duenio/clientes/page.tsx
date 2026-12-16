@@ -29,7 +29,12 @@ import {
   Check,
   Tag,
   Settings,
-  Pencil
+  Pencil,
+  Activity,
+  TrendingUp,
+  Calendar,
+  Award,
+  X
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
@@ -382,6 +387,11 @@ export default function DuenioClientesPage() {
   // Modal Historial de Viajes y Conciliación de Cuenta Corriente
   const [modalViajesOpen, setModalViajesOpen] = useState(false);
   const [clienteSeleccionado, setClienteSeleccionado] = useState<Cliente | null>(null);
+
+  // Modal Radiografía 360° del Cliente
+  const [modalRadiografiaOpen, setModalRadiografiaOpen] = useState(false);
+  const [loadingRadiografia, setLoadingRadiografia] = useState(false);
+  const [radiografiaData, setRadiografiaData] = useState<any | null>(null);
   const [viajesCliente, setViajesCliente] = useState<Viaje[]>([]);
   const [pagosCliente, setPagosCliente] = useState<PagoCuentaCorriente[]>([]);
   const [tabHistorial, setTabHistorial] = useState<'viajes' | 'pagos'>('viajes');
@@ -484,6 +494,25 @@ export default function DuenioClientesPage() {
       }
     } catch (error) {
       toast.error('Error al actualizar cuenta corriente');
+    }
+  };
+
+  const abrirModalRadiografia = async (cliente: Cliente) => {
+    setClienteSeleccionado(cliente);
+    setModalRadiografiaOpen(true);
+    setRadiografiaData(null);
+    setLoadingRadiografia(true);
+    try {
+      const res = await duenioClienteService.getRadiografiaCliente(cliente.id);
+      if (res.success && res.data) {
+        setRadiografiaData(res.data);
+      } else {
+        toast.error(res.message || 'No se pudo cargar la radiografía del cliente');
+      }
+    } catch {
+      toast.error('Error al cargar la radiografía del cliente');
+    } finally {
+      setLoadingRadiografia(false);
     }
   };
 
@@ -901,6 +930,14 @@ export default function DuenioClientesPage() {
                         <FileText className="w-3.5 h-3.5" />
                         Viajes
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => abrirModalRadiografia(cliente)}
+                        className="col-span-3 flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-primary-50 hover:bg-primary-100 text-primary-700 border border-primary-200 text-xs font-bold transition-all active:scale-95"
+                      >
+                        <Activity className="w-3.5 h-3.5" />
+                        Ver Radiografía del Cliente
+                      </button>
                       {esEmpresa(cliente) && (
                         <div className="col-span-3 grid grid-cols-2 gap-2">
                           <button
@@ -1132,6 +1169,15 @@ export default function DuenioClientesPage() {
                               </button>
                             </>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => abrirModalRadiografia(cliente)}
+                            className="px-2.5 py-1.5 rounded-xl bg-primary-50 hover:bg-primary-100 text-primary-700 font-semibold text-xs transition-colors"
+                            title="Ver radiografía completa del cliente"
+                          >
+                            <Activity className="w-3.5 h-3.5 inline mr-1" />
+                            Radiografía
+                          </button>
                           <button
                             onClick={() => abrirModalViajes(cliente)}
                             className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-colors"
@@ -2567,6 +2613,343 @@ export default function DuenioClientesPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* ============================================================== */}
+      {/* MODAL RADIOGRAFÍA 360° DEL CLIENTE                             */}
+      {/* ============================================================== */}
+      {modalRadiografiaOpen && clienteSeleccionado && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-slate-100 dark:border-slate-800 animate-scale-up">
+            {/* Header */}
+            <div className="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4 bg-slate-50/70 dark:bg-slate-800/40">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-12 h-12 rounded-2xl bg-primary-100 text-primary-700 font-bold text-lg flex items-center justify-center shrink-0">
+                  {clienteSeleccionado.nombre?.charAt(0).toUpperCase() || 'C'}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-lg font-bold text-slate-900 truncate">
+                      Radiografía: {clienteSeleccionado.nombre} {clienteSeleccionado.apellido}
+                    </h3>
+                    {esEmpresa(clienteSeleccionado) && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        Empresa
+                      </span>
+                    )}
+                    {clienteSeleccionado.cuentaCorrienteHabilitada && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-primary-50 text-primary-700 border border-primary-200">
+                        Cta. Cte.
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
+                    <span>DNI/CUIT: {clienteSeleccionado.cuit || clienteSeleccionado.dni}</span>
+                    <span>Tel: {clienteSeleccionado.telefono}</span>
+                    {radiografiaData?.cliente?.createdAt && (
+                      <span>
+                        Cliente desde {new Date(radiografiaData.cliente.createdAt).toLocaleDateString('es-AR')}
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalRadiografiaOpen(false)}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors shrink-0"
+                aria-label="Cerrar"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+              {loadingRadiografia ? (
+                <div className="py-16 flex flex-col items-center justify-center text-slate-400 gap-2">
+                  <RefreshCw className="w-7 h-7 animate-spin text-primary-500" />
+                  <p className="text-xs font-medium">Analizando historial del cliente...</p>
+                </div>
+              ) : !radiografiaData ? (
+                <div className="py-12 text-center text-sm text-slate-500">
+                  No se pudieron cargar los datos de la radiografía.
+                </div>
+              ) : (() => {
+                const r = radiografiaData.resumen;
+                const ultimosViajes = (radiografiaData.ultimosViajes || []) as any[];
+                const totalMetodos =
+                  (r.metodosPago?.EFECTIVO || 0) +
+                  (r.metodosPago?.TRANSFERENCIA || 0) +
+                  (r.metodosPago?.CUENTA_CORRIENTE || 0);
+
+                return (
+                  <>
+                    {/* KPIs principales */}
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div className="p-3.5 rounded-2xl border border-slate-200 bg-white">
+                        <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+                          <span>Facturado Total</span>
+                          <DollarSign className="w-4 h-4 text-emerald-500" />
+                        </div>
+                        <p className="text-lg font-extrabold text-slate-900">
+                          ${Number(r.totalFacturado || 0).toLocaleString('es-AR')}
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          Ticket prom: ${Math.round(Number(r.ticketPromedio || 0)).toLocaleString('es-AR')}
+                        </p>
+                      </div>
+
+                      <div className="p-3.5 rounded-2xl border border-slate-200 bg-white">
+                        <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+                          <span>Viajes Completados</span>
+                          <CheckCircle2 className="w-4 h-4 text-primary-600" />
+                        </div>
+                        <p className="text-lg font-extrabold text-slate-900">
+                          {r.completados} <span className="text-xs font-normal text-slate-400">/ {r.totalViajes}</span>
+                        </p>
+                        <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">
+                          {r.tasaCumplimiento}% cumplimiento
+                        </p>
+                      </div>
+
+                      <div className="p-3.5 rounded-2xl border border-slate-200 bg-white">
+                        <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+                          <span>Cancelaciones / Impagos</span>
+                          <AlertCircle className={`w-4 h-4 ${r.impagos > 0 || r.canceladosPorCliente > 2 ? 'text-red-500' : 'text-amber-500'}`} />
+                        </div>
+                        <p className="text-lg font-extrabold text-slate-900">
+                          {r.canceladosPorCliente} <span className="text-xs font-normal text-slate-400">por cliente</span>
+                        </p>
+                        <p className={`text-[11px] font-semibold mt-0.5 ${r.impagos > 0 ? 'text-red-600' : 'text-slate-500'}`}>
+                          {r.impagos} {r.impagos === 1 ? 'viaje impago' : 'viajes impagos'} · {r.cancelados} canc. totales
+                        </p>
+                      </div>
+
+                      <div className="p-3.5 rounded-2xl border border-slate-200 bg-white">
+                        <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+                          <span>Actividad (30 / 90 días)</span>
+                          <TrendingUp className="w-4 h-4 text-primary-600" />
+                        </div>
+                        <p className="text-lg font-extrabold text-slate-900">
+                          {r.viajesUltimos30Dias} <span className="text-xs font-normal text-slate-400">/ {r.viajesUltimos90Dias} viajes</span>
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {Number(r.kmTotales || 0).toFixed(1)} km totales
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Hábitos, Métodos de pago, Lugares frecuentes y Choferes */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* Métodos de pago + Fechas */}
+                      <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                          <Wallet className="w-3.5 h-3.5 text-primary-600" />
+                          Métodos de Pago y Actividad
+                        </h4>
+                        {totalMetodos === 0 ? (
+                          <p className="text-xs text-slate-400 italic">Sin viajes completados aún.</p>
+                        ) : (
+                          <div className="space-y-2 text-xs">
+                            {[
+                              { label: 'Efectivo', count: r.metodosPago?.EFECTIVO || 0, color: 'bg-emerald-500' },
+                              { label: 'Transferencia', count: r.metodosPago?.TRANSFERENCIA || 0, color: 'bg-blue-500' },
+                              { label: 'Cuenta Corriente', count: r.metodosPago?.CUENTA_CORRIENTE || 0, color: 'bg-purple-500' },
+                            ].map((m) => {
+                              const pct = totalMetodos > 0 ? Math.round((m.count / totalMetodos) * 100) : 0;
+                              return (
+                                <div key={m.label} className="space-y-1">
+                                  <div className="flex justify-between">
+                                    <span className="text-slate-700 font-medium">{m.label}</span>
+                                    <span className="text-slate-500 font-semibold">{m.count} ({pct}%)</span>
+                                  </div>
+                                  <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                                    <div className={`h-full rounded-full ${m.color}`} style={{ width: `${pct}%` }} />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                        <div className="pt-2 border-t border-slate-200 grid grid-cols-2 gap-2 text-[11px] text-slate-500">
+                          <div>
+                            <span className="block text-slate-400">Primer viaje</span>
+                            <span className="font-semibold text-slate-700">
+                              {r.primerViajeFecha ? new Date(r.primerViajeFecha).toLocaleDateString('es-AR') : '-'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-slate-400">Último viaje</span>
+                            <span className="font-semibold text-slate-700">
+                              {r.ultimoViajeFecha ? new Date(r.ultimoViajeFecha).toLocaleDateString('es-AR') : '-'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Lugares frecuentes y Choferes */}
+                      <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-primary-600" />
+                          Recorridos y Choferes Frecuentes
+                        </h4>
+                        <div className="space-y-2.5 text-xs">
+                          <div>
+                            <p className="text-[11px] font-semibold text-slate-500 mb-1">Orígenes habituales</p>
+                            {r.origenesFrecuentes?.length ? (
+                              <div className="space-y-1">
+                                {r.origenesFrecuentes.map((o: any, idx: number) => (
+                                  <div key={idx} className="flex justify-between gap-2 text-slate-700">
+                                    <span className="truncate">{o.direccion}</span>
+                                    <span className="font-bold text-slate-500 shrink-0">{o.cantidad}x</span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-slate-400 italic">Sin datos</p>
+                            )}
+                          </div>
+                          <div>
+                            <p className="text-[11px] font-semibold text-slate-500 mb-1">Destinos habituales</p>
+                            {r.destinosFrecuentes?.length ? (
+                              <div className="space-y-1">
+                                {r.destinosFrecuentes.map((d: any, idx: number) => (
+                                  <div key={idx} className="flex justify-between gap-2 text-slate-700">
+                                    <span className="truncate">{d.direccion}</span>
+                                    <span className="font-bold text-slate-500 shrink-0">{d.cantidad}x</span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-slate-400 italic">Sin datos</p>
+                            )}
+                          </div>
+                          {r.choferesFrecuentes?.length > 0 && (
+                            <div className="pt-2 border-t border-slate-200">
+                              <p className="text-[11px] font-semibold text-slate-500 mb-1">Choferes que más lo llevaron</p>
+                              <div className="flex flex-wrap gap-1.5">
+                                {r.choferesFrecuentes.map((c: any, idx: number) => (
+                                  <span key={idx} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-medium text-slate-700">
+                                    <Car className="w-3 h-3 text-primary-600" />
+                                    {c.nombre} ({c.cantidad})
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Observaciones */}
+                    {radiografiaData.cliente?.observaciones && (
+                      <div className="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/70 text-xs text-amber-900">
+                        <span className="font-bold block mb-0.5">Observaciones internas:</span>
+                        {radiografiaData.cliente.observaciones}
+                      </div>
+                    )}
+
+                    {/* Últimos viajes */}
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-primary-600" />
+                        Últimos viajes ({ultimosViajes.length})
+                      </h4>
+                      {ultimosViajes.length === 0 ? (
+                        <p className="text-xs text-slate-400 italic py-4 text-center border border-dashed border-slate-200 rounded-2xl">
+                          Este cliente todavía no realizó viajes.
+                        </p>
+                      ) : (
+                        <div className="divide-y divide-slate-200 border border-slate-200 rounded-2xl overflow-hidden">
+                          {ultimosViajes.map((v) => (
+                            <div key={v.id} className="p-3 flex items-center justify-between gap-3 bg-white text-xs">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                                  <span
+                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                      v.estado === 'COMPLETADO'
+                                        ? 'bg-emerald-50 text-emerald-700'
+                                        : v.estado === 'CANCELADO'
+                                        ? 'bg-red-50 text-red-700'
+                                        : v.estado === 'IMPAGO'
+                                        ? 'bg-amber-50 text-amber-800'
+                                        : 'bg-slate-100 text-slate-700'
+                                    }`}
+                                  >
+                                    {v.estado}
+                                  </span>
+                                  <span className="text-[11px] text-slate-400">
+                                    {new Date(v.fecha).toLocaleDateString('es-AR')} ·{' '}
+                                    {new Date(v.fecha).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}
+                                  </span>
+                                  {v.metodoPago && (
+                                    <span className="text-[10px] font-medium text-slate-500">
+                                      · {v.metodoPago === 'CUENTA_CORRIENTE' ? 'Cta. Cte.' : v.metodoPago === 'TRANSFERENCIA' ? 'Transferencia' : 'Efectivo'}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="font-medium text-slate-800 truncate">
+                                  {v.origen} ➔ {v.destino}
+                                </p>
+                                {v.estado === 'CANCELADO' && v.motivoCancelacion && (
+                                  <p className="text-[11px] text-red-600 truncate mt-0.5">
+                                    Motivo ({v.canceladoPor || 'N/A'}): {v.motivoCancelacion}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="text-right shrink-0">
+                                <span className="font-bold text-slate-900">
+                                  ${Number(v.precio || 0).toLocaleString('es-AR')}
+                                </span>
+                                {v.chofer && (
+                                  <p className="text-[10px] text-slate-400">
+                                    {v.chofer.nombre} {v.chofer.apellido || ''}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleEnviarWhatsApp(clienteSeleccionado)}
+                  className="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  WhatsApp
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalRadiografiaOpen(false);
+                    abrirModalViajes(clienteSeleccionado);
+                  }}
+                  className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Ver Cta. Cte. / Viajes
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalRadiografiaOpen(false)}
+                className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold"
+              >
+                Cerrar
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -38,6 +38,7 @@ router.patch('/clientes/:id/cuit', authenticateToken, requireRoles('DUENIO', 'AD
 router.patch('/clientes/:id/empresa', authenticateToken, requireRoles('DUENIO', 'ADMIN'), duenioClientesController.actualizarClienteEmpresa);
 router.patch('/clientes/:id/cuenta-corriente', authenticateToken, requireRoles('DUENIO', 'ADMIN'), duenioClientesController.toggleCuentaCorriente);
 router.get('/clientes/:id/viajes', authenticateToken, requireRoles('DUENIO', 'ADMIN'), duenioClientesController.getViajesCliente);
+router.get('/clientes/:id/radiografia', authenticateToken, requireRoles('DUENIO', 'ADMIN'), duenioClientesController.getRadiografiaCliente);
 router.post('/clientes/:id/pago', authenticateToken, requireRoles('DUENIO', 'ADMIN'), duenioClientesController.registrarPago);
 
 // Viajes impagos reportados por los choferes (el dueño los resuelve)
