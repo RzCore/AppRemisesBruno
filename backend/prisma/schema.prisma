@@ -435,6 +435,10 @@ model Viaje {
   costoCancelacion     Float?
   debeAbonarMinimo     Boolean @default(false)
   canceladoEn          DateTime?
+  aceptadoEn           DateTime?
+  enCaminoEn           DateTime?
+  enCursoEn            DateTime?
+  finalizadoEn         DateTime?
   motivoReasignacion   String?
   choferAnteriorId     String?
   recargoTipo          String?

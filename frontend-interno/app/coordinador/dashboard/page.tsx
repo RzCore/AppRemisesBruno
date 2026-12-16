@@ -231,6 +231,25 @@ export default function CoordinadorDashboard() {
   const [historialFiltroFecha, setHistorialFiltroFecha] = useState<'hoy' | 'semana' | 'mes' | 'todos'>('hoy');
   const [selectedHistorialViaje, setSelectedHistorialViaje] = useState<any>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [ahoraMs, setAhoraMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (activeTab !== 'en-curso' && !isDetailModalOpen) return;
+    setAhoraMs(Date.now());
+    const id = setInterval(() => setAhoraMs(Date.now()), 15_000);
+    return () => clearInterval(id);
+  }, [activeTab, isDetailModalOpen]);
+
+  const formatearDuracionMs = (ms: number) => {
+    const safeMs = Math.max(0, ms);
+    const totalSeg = Math.floor(safeMs / 1000);
+    if (totalSeg < 60) return `${totalSeg}s`;
+    const totalMin = Math.floor(totalSeg / 60);
+    const horas = Math.floor(totalMin / 60);
+    const mins = totalMin % 60;
+    if (horas > 0) return `${horas}h ${String(mins).padStart(2, '0')}m`;
+    return `${mins}m`;
+  };
   const [auditoriaData, setAuditoriaData] = useState<any>(null);
   const [auditoriaAppChoferes, setAuditoriaAppChoferes] = useState<any[]>([]);
   const [loadingAuditoria, setLoadingAuditoria] = useState(false);
@@ -623,6 +642,12 @@ export default function CoordinadorDashboard() {
           numeroSiniestro: v.numeroSiniestro,
           codigoPin: v.codigoPin,
           rawFecha: v.fecha,
+          createdAt: v.createdAt || v.fecha,
+          aceptadoEn: v.aceptadoEn || null,
+          enCaminoEn: v.enCaminoEn || null,
+          enCursoEn: v.enCursoEn || null,
+          finalizadoEn: v.finalizadoEn || null,
+          canceladoEn: v.canceladoEn || null,
           rawViaje: v
         };
       };
@@ -3241,8 +3266,19 @@ ${v.origen || ''} → ${v.destino || ''}`,
                             </td>
                           </tr>
                         ) : (
-                          paginatedEnCurso.map((viaje) => (
-                            <tr key={viaje.id} className="hover:bg-gray-50 transition-colors">
+                          paginatedEnCurso.map((viaje) => {
+                            const pedidoMs = new Date(viaje.createdAt || viaje.rawFecha || Date.now()).getTime();
+                            const duracionLive = formatearDuracionMs(ahoraMs - pedidoMs);
+                            return (
+                            <tr
+                              key={viaje.id}
+                              onClick={() => {
+                                setSelectedHistorialViaje(viaje);
+                                setIsDetailModalOpen(true);
+                              }}
+                              className="hover:bg-gray-50 cursor-pointer transition-colors"
+                              title="Clic para ver detalle y tiempos del viaje"
+                            >
                               <td className="px-3 sm:px-4 py-3">
                                 <div className="font-medium text-gray-900 text-xs sm:text-sm truncate flex items-center gap-1.5" title={viaje.cliente}>
                                   <span>{viaje.cliente}</span>
@@ -3290,6 +3326,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                       href={`https://wa.me/${viaje.telefono.replace(/\D/g, '')}`}
                                       target="_blank"
                                       rel="noopener noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
                                       className="text-emerald-600 hover:text-emerald-800 text-[10px] font-bold"
                                       title="Enviar WhatsApp"
                                     >
@@ -3306,6 +3343,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                       href={buildGoogleMapsUrl(viaje.origen, (viaje as any).origenDetallado, 'search')}
                                       target="_blank"
                                       rel="noopener noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
                                       className="text-blue-700 hover:underline font-medium"
                                       title="Abrir ubicación compartida en Google Maps"
                                     >
@@ -3338,9 +3376,16 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                 </span>
                               </td>
                               <td className="px-3 sm:px-4 py-3 text-xs font-mono text-gray-600 whitespace-nowrap">
-                                {viaje.tiempo}
+                                <div>{viaje.tiempo}</div>
+                                <div className="mt-0.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">
+                                  <Clock className="h-2.5 w-2.5" />
+                                  {duracionLive}
+                                </div>
                               </td>
-                              <td className="px-3 sm:px-4 py-3 text-right">
+                              <td
+                                onClick={(e) => e.stopPropagation()}
+                                className="px-3 sm:px-4 py-3 text-right cursor-default"
+                              >
                                 <div className="flex flex-wrap gap-1.5 justify-end items-center">
                                   {/* Ver en Mapa */}
                                   <Link
@@ -3387,7 +3432,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                 </div>
                               </td>
                             </tr>
-                          ))
+                            );
+                          })
                         )}
                       </tbody>
                     </table>
@@ -3493,6 +3539,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                       href={buildGoogleMapsUrl(viaje.origen, (viaje as any).origenDetallado, 'search')}
                                       target="_blank"
                                       rel="noopener noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
                                       className="text-blue-700 hover:underline font-medium"
                                       title="Abrir ubicación compartida en Google Maps"
                                     >
@@ -3521,9 +3568,16 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                 </span>
                               </td>
                               <td className="px-3 sm:px-4 py-3 text-xs font-mono text-gray-600 whitespace-nowrap">
-                                {viaje.tiempo}
+                                <div>{viaje.tiempo}</div>
+                                <div className="mt-0.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">
+                                  <Clock className="h-2.5 w-2.5" />
+                                  {duracionLive}
+                                </div>
                               </td>
-                              <td className="px-3 sm:px-4 py-3 text-right">
+                              <td
+                                onClick={(e) => e.stopPropagation()}
+                                className="px-3 sm:px-4 py-3 text-right cursor-default"
+                              >
                                 {viaje.choferId ? (
                                   <div className="flex flex-col items-end gap-1">
                                     <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 animate-pulse">
@@ -3643,6 +3697,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                       href={buildGoogleMapsUrl(viaje.origen, (viaje as any).origenDetallado, 'search')}
                                       target="_blank"
                                       rel="noopener noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
                                       className="text-blue-700 hover:underline font-medium"
                                       title="Abrir ubicación compartida en Google Maps"
                                     >
@@ -4210,9 +4265,14 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                 return (
                                   <tr
                                     key={viaje.id}
-                                    className={`transition-colors hover:bg-gray-50/80 ${
+                                    onClick={() => {
+                                      setSelectedHistorialViaje(viaje);
+                                      setIsDetailModalOpen(true);
+                                    }}
+                                    className={`transition-colors hover:bg-gray-50/80 cursor-pointer ${
                                       isCancelado ? 'bg-rose-50/20' : ''
                                     }`}
+                                    title="Clic para ver detalle y tiempos del viaje"
                                   >
                                     <td className="px-3 sm:px-4 py-3 whitespace-nowrap">
                                       <div className="font-semibold text-gray-900 text-xs">{viaje.fecha}</div>
@@ -6853,6 +6913,131 @@ ${v.origen || ''} → ${v.destino || ''}`,
                   )}
                 </div>
               )}
+
+              {/* Línea de Tiempo y Duraciones por Etapa */}
+              {(() => {
+                const raw = selectedHistorialViaje.rawViaje || selectedHistorialViaje;
+                const pedidoStr = raw.createdAt || selectedHistorialViaje.createdAt || raw.fecha || selectedHistorialViaje.rawFecha;
+                const aceptadoStr = raw.aceptadoEn || selectedHistorialViaje.aceptadoEn;
+                const enCaminoStr = raw.enCaminoEn || selectedHistorialViaje.enCaminoEn;
+                const enCursoStr = raw.enCursoEn || selectedHistorialViaje.enCursoEn;
+                const finStr = raw.finalizadoEn || selectedHistorialViaje.finalizadoEn || raw.canceladoEn || selectedHistorialViaje.canceladoEn;
+
+                const pedidoT = pedidoStr ? new Date(pedidoStr).getTime() : null;
+                const aceptadoT = aceptadoStr ? new Date(aceptadoStr).getTime() : null;
+                const enCaminoT = enCaminoStr ? new Date(enCaminoStr).getTime() : null;
+                const enCursoT = enCursoStr ? new Date(enCursoStr).getTime() : null;
+                const finT = finStr ? new Date(finStr).getTime() : null;
+
+                const fmtHora = (t: number | null) =>
+                  t
+                    ? new Date(t).toLocaleTimeString('es-AR', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                      })
+                    : null;
+
+                const esActivo = ['PENDIENTE', 'ACEPTADO', 'EN_CAMINO', 'EN_CURSO'].includes(
+                  selectedHistorialViaje.estadoRaw || raw.estado
+                );
+                const finEfectivo = finT ?? (esActivo ? ahoraMs : null);
+                const duracionTotal = pedidoT && finEfectivo ? formatearDuracionMs(finEfectivo - pedidoT) : null;
+
+                const etapas = [
+                  {
+                    titulo: '1. Pedido por el cliente',
+                    hora: fmtHora(pedidoT),
+                    duracion: null as string | null,
+                    activo: Boolean(pedidoT),
+                  },
+                  {
+                    titulo: '2. Aceptado por el chofer',
+                    hora: fmtHora(aceptadoT),
+                    duracion:
+                      pedidoT && aceptadoT
+                        ? `Demoró ${formatearDuracionMs(aceptadoT - pedidoT)} en aceptar`
+                        : !aceptadoT && esActivo
+                          ? `Esperando (${pedidoT ? formatearDuracionMs(ahoraMs - pedidoT) : ''})`
+                          : null,
+                    activo: Boolean(aceptadoT),
+                  },
+                  {
+                    titulo: '3. Chofer en camino al origen',
+                    hora: fmtHora(enCaminoT),
+                    duracion:
+                      aceptadoT && enCaminoT
+                        ? `${formatearDuracionMs(enCaminoT - aceptadoT)} desde aceptación`
+                        : null,
+                    activo: Boolean(enCaminoT),
+                  },
+                  {
+                    titulo: '4. Iniciado con pasajero (En viaje)',
+                    hora: fmtHora(enCursoT),
+                    duracion:
+                      enCursoT && (enCaminoT || aceptadoT || pedidoT)
+                        ? `${formatearDuracionMs(enCursoT - (enCaminoT || aceptadoT || pedidoT)!)} hasta abordar`
+                        : !enCursoT && (enCaminoT || aceptadoT) && esActivo
+                          ? `Yendo / esperando (${formatearDuracionMs(ahoraMs - (enCaminoT || aceptadoT)! )})`
+                          : null,
+                    activo: Boolean(enCursoT),
+                  },
+                  {
+                    titulo: selectedHistorialViaje.estadoRaw === 'CANCELADO' ? '5. Anulado / Cancelado' : '5. Finalizado',
+                    hora: fmtHora(finT),
+                    duracion:
+                      finT && enCursoT
+                        ? `Traslado con pasajero: ${formatearDuracionMs(finT - enCursoT)}`
+                        : !finT && enCursoT && esActivo
+                          ? `Viajando (${formatearDuracionMs(ahoraMs - enCursoT)})`
+                          : null,
+                    activo: Boolean(finT),
+                  },
+                ];
+
+                return (
+                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-700 font-bold uppercase text-[10px] flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5 text-blue-600" />
+                        Tiempos y Duración del Viaje
+                      </span>
+                      {duracionTotal && (
+                        <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold text-[11px]">
+                          {esActivo ? `Transcurrido: ${duracionTotal}` : `Total: ${duracionTotal}`}
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-1.5">
+                      {etapas.map((et) => (
+                        <div
+                          key={et.titulo}
+                          className="flex items-center justify-between gap-2 py-1 border-b border-slate-200/70 last:border-b-0"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className={`w-2 h-2 rounded-full shrink-0 ${
+                                et.activo ? 'bg-emerald-500' : 'bg-slate-300'
+                              }`}
+                            />
+                            <div className="min-w-0">
+                              <p className={`font-semibold text-xs ${et.activo ? 'text-slate-900' : 'text-slate-400'}`}>
+                                {et.titulo}
+                              </p>
+                              {et.duracion && (
+                                <p className="text-[10px] font-medium text-blue-700">{et.duracion}</p>
+                              )}
+                            </div>
+                          </div>
+                          <span className="font-mono text-[11px] font-semibold text-slate-600 shrink-0">
+                            {et.hora || '—'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Registro de Auditoría del Chat entre Cliente y Chofer */}
               {(() => {

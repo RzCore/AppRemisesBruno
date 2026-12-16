@@ -2689,6 +2689,7 @@ export const choferController = {
           choferId: chofer.id,
           vehiculoId: chofer.vehiculoId || viaje.vehiculoId || null,
           estado: 'ACEPTADO',
+          ...(viaje.aceptadoEn ? {} : { aceptadoEn: new Date() }),
           // Programado: queda pendiente el aviso de "ya es hora" (lo manda ofertasDirectasService)
           ...(viaje.ofertaDirectaEn ? { ofertaRecordatorioEn: esProgramado ? null : new Date() } : {}),
         },
@@ -3247,6 +3248,14 @@ export const choferController = {
       }
 
       // Si el viaje se completa y estaba en espera, finalizar la espera y sumar al precio final redondeado a múltiplos de 100
+      if (estado === 'EN_CAMINO' && !viaje.enCaminoEn) {
+        updateData.enCaminoEn = new Date();
+      } else if (estado === 'EN_CURSO' && !viaje.enCursoEn) {
+        updateData.enCursoEn = new Date();
+      } else if ((estado === 'COMPLETADO' || estado === 'IMPAGO') && !viaje.finalizadoEn) {
+        updateData.finalizadoEn = new Date();
+      }
+
       if (estado === 'COMPLETADO' && viaje.enEspera && viaje.inicioEsperaActual) {
         const remiseriaObj = await prisma.remiseria.findUnique({ where: { id: viaje.remiseriaId } });
         const valorHora = remiseriaObj?.valorHoraEspera || 12000;
@@ -6392,6 +6401,8 @@ export const choferController = {
           destinoDetallado: destinoDetallado || null,
           fecha: new Date(),
           estado: 'EN_CURSO',
+          aceptadoEn: new Date(),
+          enCursoEn: new Date(),
           precio: precioBase,
           metodoPago: 'EFECTIVO',
           esViajeCalle: true,
@@ -6898,6 +6909,8 @@ export const choferController = {
           distanciaKmConPasajero: distanciaKm,
           fecha: new Date(),
           estado: estadoInicial,
+          aceptadoEn: new Date(),
+          ...(estadoInicial === 'EN_CURSO' ? { enCursoEn: new Date() } : {}),
           precio: precioFinal,
           metodoPago: metodoPagoFinal,
           esViajeCalle: !destinoStr,
@@ -7126,6 +7139,7 @@ export const choferController = {
             destino: reserva.destino,
             fecha: new Date(),
             estado: 'ACEPTADO',
+            aceptadoEn: new Date(),
             prioridad: 'ALTA',
             precio: precioViaje,
             preferenciaSexoChofer: reserva.preferenciaSexoChofer || 'INDISTINTO',

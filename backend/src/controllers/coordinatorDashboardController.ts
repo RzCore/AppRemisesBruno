@@ -1577,6 +1577,7 @@ export const coordinatorDashboardController = {
           numeroSiniestro: numeroSiniestro ? String(numeroSiniestro).trim() : null,
           remiseriaId: remiseriaIdFinal,
           estado: estadoInicial,
+          ...(estadoInicial === 'ACEPTADO' ? { aceptadoEn: new Date() } : {}),
           asignadoPorRol: choferIdLimpio ? rolCreador : null,
           // Asignado por la central a un chofer: queda en cola esperando que acepte o rechace
           ...(choferIdLimpio && !artEmpresaId ? { ofertaDirectaEn: new Date() } : {})
