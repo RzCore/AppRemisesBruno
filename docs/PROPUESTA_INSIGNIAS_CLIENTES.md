@@ -141,3 +141,27 @@ En una remisería, regalar descuentos agresivos puede afectar el margen de la ag
 2. **Alcance inicial (solo operativo vs descuentos económicos):** *A definir luego de la reunión con el dueño.* (Recomendación: presentar Fase 1 + Fase 2 como base sin costo en caja, y dejar Fase 3 como opción futura).
 3. **Absorción de eventuales descuentos:** *A definir luego de la reunión con el dueño.*
 4. **Quiénes acceden al sistema:** **Definido — Solo clientes verificados por DNI al registrarse.** (Sirve además como incentivo directo para que los pasajeros verifiquen su cuenta).
+
+---
+
+## 9. Campaña Complementaria: Promo de Lanzamiento "Ganate un TV"
+
+Para impulsar la descarga y el uso real de la nueva app (y al mismo tiempo alimentar la base de clientes verificados para el sistema de insignias), se plantea una campaña de **2 meses** con un premio físico aspiracional.
+
+### Mecánica propuesta
+- **Mensaje principal claro y transparente:** *"Registrate en la nueva app de Remises Bruno, hacé 5 viajes y participá por un TV"* (evitar esconder el requisito en letra chica para no generar malestar).
+- **Duración:** 2 meses (60 días) — tiempo suficiente para que los choferes la recomienden arriba del auto, circule el boca a boca y se forme el hábito de pedir por la app.
+- **Requisito mínimo para participar:** Tener **cuenta verificada por DNI** y haber completado al menos **5 viajes pedidos desde la app** durante la vigencia de la promo.
+- **Incentivo continuo (para no frenar al que ya cumplió):** Al llegar a 5 viajes el cliente entra al sorteo, y **cada viaje extra completado suma 1 chance más** (o 1 chance cada 5 viajes). Así los usuarios frecuentes siguen pidiendo por la app durante todo el bimestre.
+
+### Reglas operativas y transparencia
+- Solo cuentan viajes en estado **`COMPLETADO`** pedidos desde la app (quedan excluidos viajes cancelados o `IMPAGO`).
+- Una cuenta por persona (**validación por DNI** para evitar cuentas duplicadas).
+- **Seguimiento en la app (opcional):** Mostrar un progreso simple al cliente (*"Promo TV: llevás 3 de 5 viajes para participar"*).
+- **Difusión en flota:** QR en el respaldo de los autos apuntando directo al registro.
+- **Sorteo transparente:** Bases simples publicadas (fechas, requisito de 5 viajes y DNI verificado) y sorteo en vivo por redes sociales mostrando nombre y últimos 3 dígitos del DNI del ganador.
+
+### Por qué le conviene al Dueño
+1. **No regala margen por adelantado:** Los 5 viajes mínimos de cada participante amortizan con creces el costo del TV.
+2. **Construye hábito y base verificada:** Al terminar los 2 meses, la remisería queda con clientes acostumbrados a pedir por la app (bajando la carga telefónica de la base) y validados por DNI.
+3. **Puente directo al sistema de Insignias:** Quien completó 5 viajes en la promo ya alcanza automáticamente el nivel **Plata** en el programa de fidelidad, enganchándolo para seguir viajando después del sorteo.

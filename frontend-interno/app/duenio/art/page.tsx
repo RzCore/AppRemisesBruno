@@ -82,20 +82,20 @@ export default function ArtPage() {
   const [choferSeleccionadoPorViaje, setChoferSeleccionadoPorViaje] = useState<Record<string, string>>({});
   const [horaSalidaPorViaje, setHoraSalidaPorViaje] = useState<Record<string, string>>({});
   const [asignandoViajeId, setAsignandoViajeId] = useState<string | null>(null);
-  const [filtroArtPendiente, setFiltroArtPendiente] = useState<string>('all');
-  const [filtroEstadoPendiente, setFiltroEstadoPendiente] = useState<'todos' | 'sin_chofer' | 'asignados'>('todos');
-  const [filtroFechaPendiente, setFiltroFechaPendiente] = useState<string>('');
-  const [remiseriaNombre, setRemiseriaNombre] = useState<string>(() => {
-    const c = getCached<any>(DUENIO_CACHE_KEYS.REMISERIAS_LITE, 120_000);
-    return c?.data?.success && c.data.data?.[0]?.nombreFantasia ? c.data.data[0].nombreFantasia : 'Remises Bruno';
-  });
-
   const toLocalDateKey = (d: Date) => {
     const year = d.getFullYear();
     const month = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
   };
+
+  const [filtroArtPendiente, setFiltroArtPendiente] = useState<string>('all');
+  const [filtroEstadoPendiente, setFiltroEstadoPendiente] = useState<'todos' | 'sin_chofer' | 'asignados'>('todos');
+  const [filtroFechaPendiente, setFiltroFechaPendiente] = useState<string>(() => toLocalDateKey(new Date()));
+  const [remiseriaNombre, setRemiseriaNombre] = useState<string>(() => {
+    const c = getCached<any>(DUENIO_CACHE_KEYS.REMISERIAS_LITE, 120_000);
+    return c?.data?.success && c.data.data?.[0]?.nombreFantasia ? c.data.data[0].nombreFantasia : 'Remises Bruno';
+  });
 
   // Modal Crear / Editar ART
   const [isModalOpen, setIsModalOpen] = useState(false);
