@@ -280,27 +280,27 @@ export const registerCliente = async (req: Request, res: Response) => {
       });
     }
 
-    // Verificar si el usuario ya existe
-    const existingUser = await prisma.user.findUnique({
-      where: { email }
-    });
-
-    if (existingUser) {
-      return res.status(400).json({
-        success: false,
-        error: 'El email ya está registrado'
-      });
-    }
-
     // Verificar si el DNI ya existe
     const existingCliente = await prisma.cliente.findUnique({
       where: { dni: cleanDni }
     });
 
-    if (existingCliente) {
+    if (existingCliente && existingCliente.dniVerificado) {
       return res.status(400).json({
         success: false,
         error: 'El DNI ya está registrado'
+      });
+    }
+
+    // Verificar si el email ya pertenece a otro usuario distinto al pre-registrado
+    const existingUser = await prisma.user.findUnique({
+      where: { email }
+    });
+
+    if (existingUser && (!existingCliente || existingUser.id !== existingCliente.userId)) {
+      return res.status(400).json({
+        success: false,
+        error: 'El email ya está registrado'
       });
     }
 
@@ -320,8 +320,36 @@ export const registerCliente = async (req: Request, res: Response) => {
       });
     }
 
-    // Crear usuario y cliente en una transacción
+    // Crear o reclamar/verificar usuario y cliente en una transacción
     const result = await prisma.$transaction(async (tx: any) => {
+      if (existingCliente && !existingCliente.dniVerificado) {
+        const user = await tx.user.update({
+          where: { id: existingCliente.userId },
+          data: {
+            email,
+            passwordHash,
+            activo: true
+          }
+        });
+
+        const cliente = await tx.cliente.update({
+          where: { id: existingCliente.id },
+          data: {
+            nombre: cleanNombre,
+            apellido: cleanApellido,
+            telefono: cleanTel,
+            email,
+            direccion,
+            fechaNacimiento: new Date(fechaNacimiento),
+            fotoUrl: fotoUrl || existingCliente.fotoUrl || null,
+            dniVerificado: true,
+            activo: true
+          }
+        });
+
+        return { user, cliente };
+      }
+
       const user = await tx.user.create({
         data: {
           email,
@@ -344,6 +372,7 @@ export const registerCliente = async (req: Request, res: Response) => {
           nombre: cleanNombre,
           apellido: cleanApellido,
           dni: cleanDni,
+          dniVerificado: true,
           telefono: cleanTel,
           email,
           direccion,

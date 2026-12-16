@@ -1120,6 +1120,7 @@ export const duenioClientesController = {
             nombre: true,
             apellido: true,
             dni: true,
+            dniVerificado: true,
             cuit: true,
             telefono: true,
             email: true,

@@ -2643,6 +2643,17 @@ export default function DuenioClientesPage() {
                         Cta. Cte.
                       </span>
                     )}
+                    {!esEmpresa(clienteSeleccionado) && (
+                      (radiografiaData?.cliente?.dniVerificado ?? (clienteSeleccionado as any).dniVerificado) ? (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          DNI verificado en App
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                          Sin verificar en App
+                        </span>
+                      )
+                    )}
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
                     <span>DNI/CUIT: {clienteSeleccionado.cuit || clienteSeleccionado.dni}</span>
