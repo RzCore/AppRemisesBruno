@@ -67,8 +67,9 @@ export function contactarCentralPorViaje(v: ViajeCliente, asunto: string) {
 /** Horas que el pasajero tiene para pedir ayuda por un viaje (olvidos, cobro, chofer). */
 export const HORAS_AYUDA_VIAJE = 48;
 
-/** La ayuda está disponible 48 h desde el viaje (o desde que se canceló). Después ya no se ofrece. */
-export function ayudaViajeVigente(v: Pick<ViajeCliente, 'fecha' | 'canceladoEn'>, ahora = Date.now()) {
+/** La ayuda está disponible 48 h desde el viaje (excepto viajes cancelados). Después ya no se ofrece. */
+export function ayudaViajeVigente(v: Pick<ViajeCliente, 'estado' | 'fecha' | 'canceladoEn'>, ahora = Date.now()) {
+  if (v.estado === 'CANCELADO') return false;
   const base = Math.max(new Date(v.fecha).getTime() || 0, v.canceladoEn ? new Date(v.canceladoEn).getTime() || 0 : 0);
   return base > 0 && ahora - base < HORAS_AYUDA_VIAJE * 60 * 60 * 1000;
 }
@@ -93,7 +94,7 @@ export default function DetalleViajeModal({
   const chofer = viaje.chofer ? `${viaje.chofer.nombre} ${viaje.chofer.apellido || ''}`.trim() : null;
   const auto = viaje.vehiculo || viaje.chofer?.vehiculo;
   const cancelado = viaje.estado === 'CANCELADO';
-  const terminado = viaje.estado === 'COMPLETADO' || cancelado || (viaje.estado as string) === 'IMPAGO';
+  const terminado = viaje.estado === 'COMPLETADO' || (viaje.estado as string) === 'IMPAGO';
   const mostrarAyuda = terminado && ayudaViajeVigente(viaje);
 
   const filas: Array<[string, string]> = [

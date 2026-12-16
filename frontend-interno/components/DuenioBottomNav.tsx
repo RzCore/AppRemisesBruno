@@ -224,7 +224,10 @@ export default function DuenioBottomNav() {
       )}
 
       {/* Persistent Bottom Bar */}
-      <nav className="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] lg:hidden transition-colors">
+      <nav
+        className="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-gray-200 dark:border-slate-800 shadow-lg lg:hidden transition-colors"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
         <div className="grid grid-cols-5 items-center h-16 max-w-lg mx-auto px-1">
           {mainTabs.map((tab) => {
             const Icon = tab.icon;
@@ -232,18 +235,16 @@ export default function DuenioBottomNav() {
               <Link
                 key={tab.name}
                 href={tab.href}
-                className={`flex flex-col items-center justify-center py-1 transition-all ${
+                aria-current={tab.isActive ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center h-full transition-colors ${
                   tab.isActive
-                    ? 'text-primary-600 dark:text-primary-400 font-bold scale-105'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                    ? 'text-primary-600 dark:text-primary-400 font-bold'
+                    : 'text-gray-500 dark:text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 font-medium'
                 }`}
               >
-                <div className={`p-1 rounded-xl transition-colors ${
-                  tab.isActive ? 'bg-primary-50 dark:bg-primary-950/60' : ''
-                }`}>
-                  <Icon className="w-5 h-5" />
-                </div>
-                <span className="text-[11px] tracking-tight">{tab.name}</span>
+                {tab.isActive && <span className="absolute top-0 h-0.5 w-10 rounded-full bg-primary-600 dark:bg-primary-400" />}
+                <Icon className="w-5 h-5" strokeWidth={tab.isActive ? 2.4 : 2} />
+                <span className="text-[11px] mt-1 tracking-tight">{tab.name}</span>
               </Link>
             );
           })}
@@ -251,18 +252,15 @@ export default function DuenioBottomNav() {
           {/* 5th Tab: Más */}
           <button
             onClick={() => setSheetOpen(true)}
-            className={`flex flex-col items-center justify-center py-1 transition-all ${
+            className={`relative flex flex-col items-center justify-center h-full transition-colors ${
               sheetOpen || isMoreActive
-                ? 'text-primary-600 dark:text-primary-400 font-bold scale-105'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                ? 'text-primary-600 dark:text-primary-400 font-bold'
+                : 'text-gray-500 dark:text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 font-medium'
             }`}
           >
-            <div className={`p-1 rounded-xl transition-colors ${
-              sheetOpen || isMoreActive ? 'bg-primary-50 dark:bg-primary-950/60' : ''
-            }`}>
-              <Menu className="w-5 h-5" />
-            </div>
-            <span className="text-[11px] tracking-tight">Más</span>
+            {(sheetOpen || isMoreActive) && <span className="absolute top-0 h-0.5 w-10 rounded-full bg-primary-600 dark:bg-primary-400" />}
+            <Menu className="w-5 h-5" strokeWidth={sheetOpen || isMoreActive ? 2.4 : 2} />
+            <span className="text-[11px] mt-1 tracking-tight">Más</span>
           </button>
         </div>
       </nav>

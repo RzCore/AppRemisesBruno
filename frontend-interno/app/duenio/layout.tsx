@@ -138,7 +138,7 @@ export default function DuenioLayout({
     <ProtectedRoute allowedRoles={DUENIO_ROLES}>
       <ThemeModuleProvider>
         <DuenioDataProvider>
-        <div className="duenio-module h-screen h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex overflow-hidden transition-colors duration-200">
+        <div className="duenio-module h-screen h-[100dvh] bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-slate-100 flex overflow-hidden transition-colors duration-200">
         {/* Mobile sidebar overlay */}
         {sidebarOpen && (
           <div 
@@ -218,7 +218,7 @@ export default function DuenioLayout({
         {/* Main Content Area */}
         <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
           {/* Topbar - Compact on mobile like a native app header */}
-          <header className="h-14 sm:h-16 lg:h-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shrink-0 z-30 flex items-center justify-between px-4 sm:px-6 lg:px-8 transition-colors">
+          <header className="h-14 sm:h-16 lg:h-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-gray-100 dark:border-slate-800 shrink-0 z-30 flex items-center justify-between px-4 sm:px-6 lg:px-8 shadow-sm transition-colors">
             <div className="flex items-center gap-2 min-w-0">
               {/* Mobile Brand / App Identity */}
               <div className="flex items-center gap-2 lg:hidden">
@@ -264,7 +264,7 @@ export default function DuenioLayout({
           </header>
 
           {/* Page Content with bottom padding for mobile bar */}
-          <main ref={mainRef} className="flex-1 overflow-y-auto overflow-x-hidden bg-slate-50/50 dark:bg-slate-950 pb-24 lg:pb-8 transition-colors">
+          <main ref={mainRef} className="flex-1 overflow-y-auto overflow-x-hidden bg-gray-50 dark:bg-slate-950 pb-24 lg:pb-8 transition-colors">
             <div className={`${sidebarCollapsed ? 'max-w-full' : 'max-w-7xl'} mx-auto p-3 sm:p-6 lg:p-8 min-w-0 w-full transition-all duration-300`}>
               {children}
             </div>
