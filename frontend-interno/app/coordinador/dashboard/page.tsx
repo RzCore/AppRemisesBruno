@@ -3071,7 +3071,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
         </div>
       )}
 
-      <div className="flex-1 flex flex-col lg:flex-row min-w-0 w-full">
+      <div className="flex-1 flex flex-col lg:flex-row-reverse min-w-0 w-full">
         {/* Panel principal - Tablas */}
         <div className="flex-1 flex flex-col min-w-0">
           {/* Estadísticas rápidas */}
@@ -4676,27 +4676,12 @@ ${v.origen || ''} → ${v.destino || ''}`,
           </div>
         </div>
 
-        {/* Panel lateral derecho siempre minimizado con iconos visibles */}
+        {/* Panel lateral izquierdo siempre minimizado con iconos visibles */}
         <aside
           aria-label="Acciones Rápidas"
-          className="w-full lg:w-16 bg-white shadow-md border-t lg:border-t-0 lg:border-l border-gray-200 shrink-0"
+          className="w-full lg:w-16 bg-white shadow-md border-t lg:border-t-0 lg:border-r border-gray-200 shrink-0"
         >
           <div className="p-2.5 flex flex-row lg:flex-col items-center justify-center lg:justify-start gap-2.5 flex-wrap">
-            {/* Control rápido de Estado de Atención de la Central */}
-            <button
-              type="button"
-              onClick={() => setIsEstadoCentralModalOpen(true)}
-              title={agenciaAbierta ? 'Central Abierta (clic para pausar)' : 'Central en Pausa (clic para reabrir)'}
-              aria-label={agenciaAbierta ? 'Central Abierta' : 'Central en Pausa'}
-              className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all shadow-sm border cursor-pointer ${
-                agenciaAbierta
-                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300'
-                  : 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700 animate-pulse'
-              }`}
-            >
-              <Power className="h-5 w-5" />
-            </button>
-
             <button
               type="button"
               onClick={() => openStepModal('viaje')}
@@ -4795,6 +4780,21 @@ ${v.origen || ''} → ${v.destino || ''}`,
             >
               <TrendingUp className="h-5 w-5" />
             </Link>
+
+            {/* Control rápido de Estado de Atención de la Central (uso especial, al final) */}
+            <button
+              type="button"
+              onClick={() => setIsEstadoCentralModalOpen(true)}
+              title={agenciaAbierta ? 'Central Abierta (clic para pausar)' : 'Central en Pausa (clic para reabrir)'}
+              aria-label={agenciaAbierta ? 'Central Abierta' : 'Central en Pausa'}
+              className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all shadow-sm border cursor-pointer ${
+                agenciaAbierta
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300'
+                  : 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700 animate-pulse'
+              }`}
+            >
+              <Power className="h-5 w-5" />
+            </button>
           </div>
         </aside>
       </div>
