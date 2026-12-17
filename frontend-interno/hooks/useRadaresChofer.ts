@@ -30,7 +30,7 @@ function distanciaMetros(lat1: number, lon1: number, lat2: number, lon2: number)
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function reproducirTonoRadar() {
+export function reproducirTonoRadar() {
   if (typeof window === 'undefined') return;
   try {
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
@@ -50,7 +50,7 @@ function reproducirTonoRadar() {
   } catch {}
 }
 
-function reproducirVozRadar(distanciaM: number, velocidadMaxima?: number | null) {
+export function reproducirVozRadar(distanciaM: number, velocidadMaxima?: number | null) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
     window.speechSynthesis.cancel();

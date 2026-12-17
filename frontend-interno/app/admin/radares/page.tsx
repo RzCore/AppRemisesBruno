@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { radarService } from '@/lib/api';
+import { reproducirTonoRadar, reproducirVozRadar, type ModoAlertaRadar } from '@/hooks/useRadaresChofer';
 
 interface ChoferRadar {
   id: string;
@@ -63,6 +64,15 @@ export default function AdminRadaresPage() {
   // Alta manual
   const [mostrarForm, setMostrarForm] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  const [simuladorActivo, setSimuladorActivo] = useState<{
+    nombre: string;
+    ruta: string;
+    distanciaM: number;
+    velocidadMaxima: number;
+    modo: ModoAlertaRadar;
+  } | null>(null);
+  const [simDistancia, setSimDistancia] = useState(400);
+  const [simVelocidad, setSimVelocidad] = useState(60);
   const [form, setForm] = useState({
     nombre: '',
     ruta: '',
@@ -226,6 +236,22 @@ export default function AdminRadaresPage() {
 
   const activosCount = choferes.filter((c) => c.alertaRadaresActiva).length;
 
+  const dispararSimulacion = (modo: ModoAlertaRadar) => {
+    setSimuladorActivo({
+      nombre: 'Radar Ruta 5 Km 155',
+      ruta: 'Ruta Nacional 5',
+      distanciaM: simDistancia,
+      velocidadMaxima: simVelocidad,
+      modo,
+    });
+    if (modo === 'sonido' || modo === 'ambos') {
+      reproducirTonoRadar();
+    }
+    if (modo === 'voz' || modo === 'ambos') {
+      reproducirVozRadar(simDistancia, simVelocidad);
+    }
+  };
+
   return (
     <ProtectedRoute allowedRoles={['ADMIN']}>
       <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
@@ -249,6 +275,102 @@ export default function AdminRadaresPage() {
                 </p>
               </div>
             </div>
+          </div>
+
+          {/* Simulador de alerta para probar cómo lo ve y escucha el chofer */}
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                  <Radio className="w-4 h-4 text-rose-600" />
+                  Simulador de alerta al chofer
+                </h2>
+                <p className="text-xs text-gray-500">
+                  Probá cómo se ve el cartel y cómo suena cada modo de aviso en el celular del chofer.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <label className="text-gray-600 font-semibold">
+                  Distancia:
+                  <select
+                    value={simDistancia}
+                    onChange={(e) => setSimDistancia(Number(e.target.value))}
+                    className="ml-1.5 px-2 py-1 rounded-lg border border-gray-300 bg-white font-bold"
+                  >
+                    <option value={500}>500 m</option>
+                    <option value={400}>400 m</option>
+                    <option value={250}>250 m</option>
+                    <option value={100}>100 m</option>
+                  </select>
+                </label>
+                <label className="text-gray-600 font-semibold">
+                  Máxima:
+                  <select
+                    value={simVelocidad}
+                    onChange={(e) => setSimVelocidad(Number(e.target.value))}
+                    className="ml-1.5 px-2 py-1 rounded-lg border border-gray-300 bg-white font-bold"
+                  >
+                    <option value={40}>40 km/h</option>
+                    <option value={60}>60 km/h</option>
+                    <option value={80}>80 km/h</option>
+                    <option value={110}>110 km/h</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: 'ambos', label: 'Probar Voz + Sonido' },
+                  { id: 'voz', label: 'Probar Solo Voz' },
+                  { id: 'sonido', label: 'Probar Solo Sonido' },
+                  { id: 'silencio', label: 'Probar Silencio (solo cartel)' },
+                ] as Array<{ id: ModoAlertaRadar; label: string }>
+              ).map((op) => (
+                <button
+                  key={op.id}
+                  type="button"
+                  onClick={() => dispararSimulacion(op.id)}
+                  className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-colors"
+                >
+                  {op.label}
+                </button>
+              ))}
+              {simuladorActivo && (
+                <button
+                  type="button"
+                  onClick={() => setSimuladorActivo(null)}
+                  className="px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs font-semibold"
+                >
+                  Ocultar cartel
+                </button>
+              )}
+            </div>
+
+            {simuladorActivo && (
+              <div className="pt-1">
+                <div className="max-w-md rounded-xl px-3.5 py-2.5 bg-rose-600/95 border border-rose-400 text-white shadow-lg flex items-center justify-between gap-3 animate-pulse">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+                      <Radio className="w-5 h-5 text-white" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-black leading-tight truncate">
+                        Radar a {simuladorActivo.distanciaM} m
+                      </p>
+                      <p className="text-xs text-rose-100 leading-tight truncate">
+                        {simuladorActivo.nombre} · {simuladorActivo.ruta}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="w-11 h-11 rounded-full bg-white text-rose-700 border-2 border-rose-300 flex flex-col items-center justify-center shrink-0 leading-none">
+                    <span className="text-[9px] font-bold uppercase">Máx</span>
+                    <span className="text-sm font-black">{simuladorActivo.velocidadMaxima}</span>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Tabs */}
