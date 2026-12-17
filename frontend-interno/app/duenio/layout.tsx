@@ -20,7 +20,8 @@ import {
   UserCheck,
   Receipt,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  MapPin
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import DuenioBottomNav from '@/components/DuenioBottomNav';
@@ -37,6 +38,7 @@ const PRIMARY_DUENIO_ROUTES = [
   '/duenio/remiserias',
   '/duenio/art',
   '/duenio/clientes',
+  '/duenio/lugares',
   '/duenio/coordinadores',
   '/duenio/choferes',
   '/duenio/vehiculos',
@@ -117,6 +119,7 @@ export default function DuenioLayout({
     { name: 'Mi Remisería', href: '/duenio/remiserias', icon: Building2 },
     { name: 'ART', href: '/duenio/art', icon: Briefcase },
     { name: 'Clientes', href: '/duenio/clientes', icon: UserCheck },
+    { name: 'Lugares en Rutas', href: '/duenio/lugares', icon: MapPin },
     { name: 'Coordinadores', href: '/duenio/coordinadores', icon: Users },
     { name: 'Choferes', href: '/duenio/choferes', icon: Truck },
     { name: 'Vehículos', href: '/duenio/vehiculos', icon: Car },
