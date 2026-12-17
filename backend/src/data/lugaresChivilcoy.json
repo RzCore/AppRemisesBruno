@@ -1,5 +1,160 @@
 {
-  "descripcion": "Comercios y lugares de Chivilcoy con su ubicación. Se actualiza con: npx ts-node scripts/importar-lugares.ts <archivo.csv>",
-  "actualizado": null,
-  "lugares": []
+  "descripcion": "Comercios, empresas y lugares de Chivilcoy con su ubicación. Se actualiza con: npx ts-node scripts/importar-lugares.ts <archivo.csv>",
+  "actualizado": "2026-12-17",
+  "lugares": [
+    {
+      "nombre": "Transporte CDC S.A.",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Ruta Nacional 5, Chivilcoy",
+      "lat": -34.915496,
+      "lon": -59.9799587
+    },
+    {
+      "nombre": "Frigorífico y Matadero Chivilcoy S.A.",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Chivilcoy",
+      "lat": -34.9491328,
+      "lon": -60.0139519
+    },
+    {
+      "nombre": "Parque Industrial Chivilcoy",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Acceso a Parque Industrial, Chivilcoy",
+      "lat": -34.9270592,
+      "lon": -59.980542
+    },
+    {
+      "nombre": "Amarilla Gas Planta Chivilcoy",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Ruta Nacional 5, Chivilcoy",
+      "lat": -34.9130591,
+      "lon": -59.9768225
+    },
+    {
+      "nombre": "Daniel Walsh",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Ruta Nacional 5, Chivilcoy",
+      "lat": -34.9122594,
+      "lon": -59.9762651
+    },
+    {
+      "nombre": "Asociación Rural de Chivilcoy - Predio Ferial",
+      "rubro": "Institución / Ruta",
+      "direccion": "Colectora Ruta Nacional 5, Chivilcoy",
+      "lat": -34.9145992,
+      "lon": -59.977764
+    },
+    {
+      "nombre": "Andreani Chivilcoy (Ruta 5)",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Ruta Nacional 5, Chivilcoy",
+      "lat": -34.9159658,
+      "lon": -59.9803291
+    },
+    {
+      "nombre": "Puma Energy (Ruta 5)",
+      "rubro": "Estación de servicio / Ruta",
+      "direccion": "Ruta Nacional 5, Chivilcoy",
+      "lat": -34.9180109,
+      "lon": -59.9817809
+    },
+    {
+      "nombre": "Campos La Negrita S.A.",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Ruta Nacional 5, Chivilcoy",
+      "lat": -34.9126012,
+      "lon": -59.975196
+    },
+    {
+      "nombre": "Ratto Hnos. Chivilcoy",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Ruta Nacional 5, Chivilcoy",
+      "lat": -34.9041519,
+      "lon": -59.9636573
+    },
+    {
+      "nombre": "Cargill SACI Chivilcoy",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Ruta Nacional 5, Chivilcoy",
+      "lat": -34.9038207,
+      "lon": -59.9634399
+    },
+    {
+      "nombre": "Rural Repuestos S.A.",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Ruta Nacional 5, Chivilcoy",
+      "lat": -34.9017525,
+      "lon": -59.963598
+    },
+    {
+      "nombre": "Choripaso",
+      "rubro": "Comercio / Ruta",
+      "direccion": "Ruta Nacional 5, Chivilcoy",
+      "lat": -34.89918,
+      "lon": -59.959915
+    },
+    {
+      "nombre": "Don Roble Parrilla",
+      "rubro": "Comercio / Ruta",
+      "direccion": "Ruta Nacional 5, Chivilcoy",
+      "lat": -34.898601,
+      "lon": -59.9592806
+    },
+    {
+      "nombre": "Eduardo Beraza S.A. - Planta Chivilcoy",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Chivilcoy",
+      "lat": -34.9319076,
+      "lon": -59.9966025
+    },
+    {
+      "nombre": "La Bragadense S.A.",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Ruta Nacional 5, Chivilcoy",
+      "lat": -34.9354908,
+      "lon": -60.0005708
+    },
+    {
+      "nombre": "L3N S.A. (Adecoagro)",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Ruta Nacional 5, Chivilcoy",
+      "lat": -34.9378318,
+      "lon": -60.0063247
+    },
+    {
+      "nombre": "Las Tres Niñas",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Chivilcoy",
+      "lat": -34.939129,
+      "lon": -60.006899
+    },
+    {
+      "nombre": "TAR Aviation Chivilcoy 1B-668",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Acceso a Indacochea, Chivilcoy",
+      "lat": -34.9588598,
+      "lon": -60.0360292
+    },
+    {
+      "nombre": "Pastasole S.A.",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Avenida Jorge Newbery, Chivilcoy",
+      "lat": -34.8867505,
+      "lon": -59.9753473
+    },
+    {
+      "nombre": "Las Palmeras",
+      "rubro": "Empresa / Ruta",
+      "direccion": "Acceso Eva Duarte de Perón, Chivilcoy",
+      "lat": -34.8734843,
+      "lon": -59.991232
+    },
+    {
+      "nombre": "Campo Hípico La Candela",
+      "rubro": "Institución / Ruta",
+      "direccion": "Chivilcoy",
+      "lat": -34.8663278,
+      "lon": -59.9971952
+    }
+  ]
 }
