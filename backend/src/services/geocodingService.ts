@@ -338,6 +338,10 @@ const ALIASES_CALLES_CHIVILCOY: Record<string, string[]> = {
   '6': ['Calle 6', 'Doctor Francisco José Falabella', 'Avenida 6'],
   '8': ['Calle 8', 'Avenida Alfonso Bonduel', 'Avenida René Favaloro', 'Avenida 8'],
   '10': ['Calle 10', 'Vicente Abriola', 'Avenida 10'],
+  '17': ['Calle 17', 'Avenida Carlos Gardel', 'Avenida Gato y Mancha', 'Avenida 17'],
+  '84': ['Calle 84', 'Avenida Aimé Tschiffely', 'Avenida Francisco Laborde', '84 derecha', '84 izquierda'],
+  '86': ['Calle 86', 'Argentino Ortelli', 'Carlos Fajardo', '86 derecha'],
+  '92': ['Calle 92', 'Avenida Juan Manuel de Rosas', 'Avenida Jorge Newbery'],
 };
 
 function expandirNombreCalleChivilcoy(raw: string): string[] {
