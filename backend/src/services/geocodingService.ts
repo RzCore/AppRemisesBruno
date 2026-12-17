@@ -562,13 +562,96 @@ async function buscarInterseccionOsm(
   ];
 }
 
+function extraerLadoSalida(raw: string): { querySinLado: string; ladoSalida: 'derecha' | 'izquierda' | null } {
+  const texto = (raw || '').trim();
+  const match = texto.match(
+    /\b(?:(?:hacia|a)\s+la\s+|mano\s+|lado\s+|sentido\s+)?(derecha|der\.?|izquierda|izq\.?)(?:\s+saliendo(?:\s+del\s+centro)?)?\b/i
+  );
+  if (!match) return { querySinLado: texto, ladoSalida: null };
+  const ladoSalida = /^der/i.test(match[1]) ? 'derecha' : 'izquierda';
+  const querySinLado = texto
+    .replace(match[0], ' ')
+    .replace(/\s*,\s*,+/g, ',')
+    .replace(/\s+/g, ' ')
+    .replace(/^,\s*|,\s*$/g, '')
+    .trim();
+  return { querySinLado, ladoSalida };
+}
+
+function puntoMedioItemGeo(item: any): { lat: number; lon: number } | null {
+  const lines = extraerLineStringsGeoJson(item);
+  if (lines.length > 0 && lines[0].length > 0) {
+    const pts = lines.flat();
+    let sumLon = 0;
+    let sumLat = 0;
+    for (const [lon, lat] of pts) {
+      sumLon += lon;
+      sumLat += lat;
+    }
+    return { lon: sumLon / pts.length, lat: sumLat / pts.length };
+  }
+  const lat = parseFloat(item?.lat);
+  const lon = parseFloat(item?.lon);
+  if (isNaN(lat) || isNaN(lon)) return null;
+  return { lat, lon };
+}
+
+function clasificarTramosPorLadoSalida(items: any[]): {
+  derechaItem: any | null;
+  izquierdaItem: any | null;
+  tieneAmbosLados: boolean;
+} {
+  const conPunto = items
+    .map((item) => ({ item, pt: puntoMedioItemGeo(item) }))
+    .filter((x): x is { item: any; pt: { lat: number; lon: number } } => Boolean(x.pt));
+
+  if (conPunto.length === 0) return { derechaItem: null, izquierdaItem: null, tieneAmbosLados: false };
+  if (conPunto.length === 1) return { derechaItem: conPunto[0].item, izquierdaItem: conPunto[0].item, tieneAmbosLados: false };
+
+  // Centro geométrico de Chivilcoy (Plaza 25 de Mayo)
+  const centerLat = -34.8957;
+  const centerLon = -60.0189;
+  const cosLat = Math.cos((centerLat * Math.PI) / 180);
+
+  let sumX = 0;
+  let sumY = 0;
+  for (const { pt } of conPunto) {
+    sumX += (pt.lon - centerLon) * cosLat;
+    sumY += pt.lat - centerLat;
+  }
+  const vx = sumX / conPunto.length;
+  const vy = sumY / conPunto.length;
+
+  const conCross = conPunto.map(({ item, pt }) => {
+    const wx = (pt.lon - centerLon) * cosLat;
+    const wy = pt.lat - centerLat;
+    // Producto cruzado 2D (Eje X=Este, Y=Norte): < 0 es derecha saliendo del centro, > 0 es izquierda
+    const cross = vx * wy - vy * wx;
+    return { item, pt, cross };
+  });
+
+  conCross.sort((a, b) => a.cross - b.cross);
+  const masDerecha = conCross[0];
+  const masIzquierda = conCross[conCross.length - 1];
+  const distKm = haversineDistanceKm(masDerecha.pt.lat, masDerecha.pt.lon, masIzquierda.pt.lat, masIzquierda.pt.lon);
+  const tieneAmbosLados = masDerecha.cross < 0 && masIzquierda.cross > 0 && distKm >= 0.15;
+
+  return {
+    derechaItem: masDerecha.item,
+    izquierdaItem: masIzquierda.item,
+    tieneAmbosLados,
+  };
+}
+
 /** ¿El resultado de OSM es exactamente lo que se buscó? */
 export function esResultadoOsmExacto(item: any, consulta: string): boolean {
-  if (parsearInterseccion(consulta)) {
+  const { querySinLado } = extraerLadoSalida(consulta);
+  const consultaLimpia = querySinLado || consulta;
+  if (parsearInterseccion(consultaLimpia)) {
     return Boolean(item?.isIntersection);
   }
-  const m = consulta.trim().match(/^(.*?)\s+(\d{1,5})(?:\s*,.*)?$/);
-  const claves = palabrasClave(m ? m[1] : consulta);
+  const m = consultaLimpia.trim().match(/^(.*?)\s+(\d{1,5})(?:\s*,.*)?$/);
+  const claves = palabrasClave(m ? m[1] : consultaLimpia);
   if (claves.length === 0) return false;
   const texto = normalizarTextoBusqueda(textoDelResultado(item));
   const coincide = claves.every((c) => texto.includes(c));
@@ -599,10 +682,15 @@ function prolijarResultadoOsm(item: any, typedHouseNumber?: string): any {
   };
 }
 
-function analizarConsulta(queryString: string) {
+function analizarConsulta(rawQueryString: string) {
+  const { querySinLado, ladoSalida } = extraerLadoSalida(rawQueryString);
+  const queryBase = querySinLado || rawQueryString;
+  const queryString =
+    ladoSalida && /^\d{1,4}(?:\s*,.*)?$/i.test(queryBase) ? `Calle ${queryBase}` : queryBase;
   const interseccion = parsearInterseccion(queryString);
   const sinComa = queryString.split(',')[0].trim();
   const esCalleNumeradaSinAltura = /^(?:calle|c\.?|av\.?|avenida|ruta|rn|rp)\s+\d{1,4}$/i.test(sinComa);
+  const esCalleNumerada = esCalleNumeradaSinAltura || /^(?:calle|c\.?|av\.?|avenida)\s+\d{1,4}\b/i.test(sinComa);
 
   // Extraer altura / número de calle si el usuario lo ingresó (ej: "Sarmiento 340", "Calle 21 350", "Junin 15")
   // Nunca interpretar el segundo término de una intersección ("10 y 21") ni el número de una calle numerada ("Calle 21") como altura.
@@ -645,6 +733,10 @@ function analizarConsulta(queryString: string) {
     : `${queryString}, Chivilcoy`;
 
   return {
+    queryString,
+    ladoSalida,
+    esCalleNumerada,
+    esCalleNumeradaSinAltura,
     interseccion,
     streetOnly,
     typedHouseNumber,
@@ -764,6 +856,42 @@ export async function buscarDireccionesOsm(
     // Si es una intersección y no pudimos cruzar ambas calles en OSM, no devolver calles al azar de Photon
     return { data: knownMatches.slice(0, limit), exacta: knownMatches.length > 0 };
   }
+  // Calles numeradas con sentido derecha/izquierda saliendo del centro (ej: "Calle 508 derecha", "508 izq", "Calle 508")
+  if (q.ladoSalida || (q.esCalleNumeradaSinAltura && !q.hasCityConstraint)) {
+    const calleNombre = q.streetOnly || q.queryString.split(',')[0].trim();
+    const candidatos = expandirNombreCalleChivilcoy(calleNombre);
+    const tramos = await buscarCallesParaInterseccion(candidatos, 'Chivilcoy', q.viewboxParam, local);
+    if (tramos.length > 0) {
+      const { derechaItem, izquierdaItem, tieneAmbosLados } = clasificarTramosPorLadoSalida(tramos);
+      const formatearConLado = (baseItem: any, lado: 'derecha' | 'izquierda' | null) => {
+        const conAltura = q.typedHouseNumber ? interpolarAlturaEnCalleChivilcoy(baseItem, q.typedHouseNumber) : baseItem;
+        const prolijo = prolijarResultadoOsm(conAltura, q.typedHouseNumber);
+        if (!lado) return prolijo;
+        const etiquetaLado = lado === 'derecha' ? 'Derecha saliendo del centro' : 'Izquierda saliendo del centro';
+        const roadBase = prolijo.address?.road || nombreCalleDesdeItemOsm(baseItem, calleNombre);
+        const numPart = q.typedHouseNumber ? ` ${q.typedHouseNumber}` : '';
+        const city = prolijo.address?.city || 'Chivilcoy';
+        return {
+          ...prolijo,
+          ladoSalida: lado,
+          display_name: `${roadBase}${numPart} (${etiquetaLado}), ${city}`,
+        };
+      };
+
+      if (q.ladoSalida) {
+        const elegido = q.ladoSalida === 'derecha' ? derechaItem : izquierdaItem;
+        if (elegido) {
+          return { data: [formatearConLado(elegido, q.ladoSalida)], exacta: true };
+        }
+      } else if (tieneAmbosLados && derechaItem && izquierdaItem) {
+        return {
+          data: [formatearConLado(derechaItem, 'derecha'), formatearConLado(izquierdaItem, 'izquierda')].slice(0, limit),
+          exacta: !q.typedHouseNumber,
+        };
+      }
+    }
+  }
+
   const filtrarAlturaErronea = (lista: any[]) => {
     if (!q.typedHouseNumber) return lista;
     const filtrados = lista.filter((i) => {

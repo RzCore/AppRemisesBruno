@@ -181,3 +181,73 @@ test('intersecciones: resuelve en autocompletado (soloPhoton), usa aliases de Ch
     globalThis.fetch = originalFetch;
   }
 });
+
+test('calles numeradas con sentido derecha/izquierda saliendo del centro (ej: Calle 508)', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: any) => {
+    const url = String(input);
+    const jsonResponse = (body: any) =>
+      ({
+        ok: true,
+        status: 200,
+        json: async () => body,
+      } as any);
+
+    if (url.includes('nominatim.openstreetmap.org')) {
+      const q = decodeURIComponent(url.match(/[?&]q=([^&]+)/)?.[1] || '');
+      if (q === 'Calle 508, Chivilcoy') {
+        return jsonResponse([
+          {
+            osm_id: 5081,
+            lat: '-34.8652447',
+            lon: '-60.0294181',
+            address: { road: 'Calle 508', city: 'Chivilcoy' },
+            geojson: {
+              type: 'LineString',
+              coordinates: [
+                [-60.032, -34.867],
+                [-60.027, -34.863],
+              ],
+            },
+          },
+          {
+            osm_id: 5082,
+            lat: '-34.8932548',
+            lon: '-60.0599584',
+            address: { road: 'Calle 508', city: 'Chivilcoy' },
+            geojson: {
+              type: 'LineString',
+              coordinates: [
+                [-60.062, -34.895],
+                [-60.057, -34.891],
+              ],
+            },
+          },
+        ]);
+      }
+    }
+    return jsonResponse([]);
+  }) as any;
+
+  try {
+    const der = await buscarDireccionesOsm('calle 508 derecha', 5, { soloPhoton: true });
+    assert.equal(der.exacta, true);
+    assert.equal(der.data.length, 1);
+    assert.ok(der.data[0].display_name.includes('Derecha saliendo del centro'));
+    assert.ok(parseFloat(der.data[0].lat) > -34.87);
+
+    const izq = await buscarDireccionesOsm('508 izq', 5);
+    assert.equal(izq.exacta, true);
+    assert.equal(izq.data.length, 1);
+    assert.ok(izq.data[0].display_name.includes('Izquierda saliendo del centro'));
+    assert.ok(parseFloat(izq.data[0].lat) < -34.89);
+
+    const ambos = await buscarDireccionesOsm('calle 508', 5, { soloPhoton: true });
+    assert.equal(ambos.exacta, true);
+    assert.equal(ambos.data.length, 2);
+    assert.ok(ambos.data.some((d: any) => d.display_name.includes('Derecha saliendo del centro')));
+    assert.ok(ambos.data.some((d: any) => d.display_name.includes('Izquierda saliendo del centro')));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

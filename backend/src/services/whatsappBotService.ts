@@ -744,8 +744,11 @@ async function geocodificarDireccion(
   // 3. Generar variantes ordenadas de búsqueda en OpenStreetMap
   const queryFinal = limpia.length >= 3 ? limpia : q;
 
-  // Si es una intersección/esquina, resolver el cruce geométrico real en OSM primero
-  if (/\s+(?:y|e|esq\.?|esquina)\s+|\s*[\/&]\s*/i.test(queryFinal)) {
+  // Si es una intersección/esquina o calle con sentido (derecha/izquierda), resolver primero en geocodingService
+  if (
+    /\s+(?:y|e|esq\.?|esquina)\s+|\s*[\/&]\s*/i.test(queryFinal) ||
+    /\b(?:derecha|der\.?|izquierda|izq\.?)\b/i.test(queryFinal)
+  ) {
     try {
       const osmInter = await buscarDireccionesOsm(queryFinal, 1);
       if (osmInter.exacta && osmInter.data.length > 0 && osmInter.data[0].lat && osmInter.data[0].lon) {
