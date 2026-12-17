@@ -2280,6 +2280,78 @@ export const coordinadorDashboardService = {
       };
     }
   },
+
+  listarLugares: async (): Promise<ApiResponse<{ guardados: any[]; base: any[] }>> => {
+    try {
+      const response = await api.get('/coordinator-dashboard/lugares');
+      return handleApiResponse<{ guardados: any[]; base: any[] }>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al cargar lugares',
+      };
+    }
+  },
+
+  resolverLinkLugar: async (
+    link: string
+  ): Promise<ApiResponse<{ nombre: string; direccion: string; latitud: number; longitud: number; linkMaps: string }>> => {
+    try {
+      const response = await api.post('/coordinator-dashboard/lugares/resolver-link', { link });
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'No pudimos leer ese link de Google Maps',
+      };
+    }
+  },
+
+  crearLugar: async (payload: {
+    nombre: string;
+    direccion: string;
+    rubro?: string;
+    latitud: number;
+    longitud: number;
+    linkMaps?: string;
+  }): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post('/coordinator-dashboard/lugares', payload);
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al guardar el lugar',
+      };
+    }
+  },
+
+  actualizarLugar: async (
+    id: string,
+    payload: { nombre: string; direccion: string; rubro?: string }
+  ): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.patch(`/coordinator-dashboard/lugares/${id}`, payload);
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al actualizar el lugar',
+      };
+    }
+  },
+
+  eliminarLugar: async (id: string): Promise<ApiResponse<void>> => {
+    try {
+      const response = await api.delete(`/coordinator-dashboard/lugares/${id}`);
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al eliminar el lugar',
+      };
+    }
+  },
 };
 
 // Servicios de reportes para el Dueño

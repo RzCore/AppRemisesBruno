@@ -1219,3 +1219,21 @@ model EmpresaAutorizado {
   @@index([dni, activo])
   @@map("empresa_autorizados")
 }
+
+// Empresas, comercios y lugares en rutas cargados desde el panel del coordinador
+model LugarReferencia {
+  id              String   @id @default(cuid())
+  nombre          String
+  rubro           String?
+  direccion       String
+  latitud         Float
+  longitud        Float
+  linkMaps        String?
+  activo          Boolean  @default(true)
+  creadoPorUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([activo])
+  @@map("lugares_referencia")
+}

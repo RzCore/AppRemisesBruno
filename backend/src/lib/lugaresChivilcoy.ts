@@ -31,14 +31,50 @@ interface LugarIndexado extends LugarChivilcoy {
 
 let indice: LugarIndexado[] = [];
 
-/** Carga (o reemplaza, en los tests) la lista de lugares */
-export function cargarLugaresChivilcoy(lista: LugarChivilcoy[]): void {
-  indice = (lista || [])
+const lugaresBase = ((datos as any)?.lugares || []) as LugarChivilcoy[];
+
+function indexarLista(lista: LugarChivilcoy[]): LugarIndexado[] {
+  return (lista || [])
     .filter((l) => l && l.nombre && Number.isFinite(l.lat) && Number.isFinite(l.lon))
     .map((l) => ({ ...l, palabrasNombre: palabras(l.nombre), nombreNorm: normalizarLugar(l.nombre) }));
 }
 
-cargarLugaresChivilcoy(((datos as any)?.lugares || []) as LugarChivilcoy[]);
+/** Carga (o reemplaza, en los tests) la lista de lugares */
+export function cargarLugaresChivilcoy(lista: LugarChivilcoy[]): void {
+  indice = indexarLista(lista);
+}
+
+cargarLugaresChivilcoy(lugaresBase);
+
+/** Combina los lugares base del JSON con los guardados en la base de datos. */
+export async function recargarLugaresDesdeBD(): Promise<number> {
+  try {
+    const { prisma } = await import('./prisma');
+    const dbLugares = await prisma.lugarReferencia.findMany({
+      where: { activo: true },
+      orderBy: { createdAt: 'desc' },
+      select: { nombre: true, rubro: true, direccion: true, latitud: true, longitud: true },
+    });
+    const combinados = new Map<string, LugarChivilcoy>();
+    for (const l of lugaresBase) {
+      if (l?.nombre) combinados.set(normalizarLugar(l.nombre), l);
+    }
+    for (const l of dbLugares) {
+      combinados.set(normalizarLugar(l.nombre), {
+        nombre: l.nombre,
+        rubro: l.rubro || undefined,
+        direccion: l.direccion,
+        lat: l.latitud,
+        lon: l.longitud,
+      });
+    }
+    cargarLugaresChivilcoy(Array.from(combinados.values()));
+    return indice.length;
+  } catch {
+    // Si la tabla aún no existe o en tests sin BD, conserva los lugares del JSON
+    return indice.length;
+  }
+}
 
 export function cantidadLugaresChivilcoy(): number {
   return indice.length;

@@ -210,6 +210,9 @@ server.listen(Number(PORT), '0.0.0.0', () => {
   console.log(`📊 Ambiente: ${process.env.NODE_ENV || 'development'}`);
   console.log(`🔗 URL Local: http://localhost:${PORT}`);
   console.log(`📱 Acceso Red Local/Móvil disponible en el puerto ${PORT}`);
+  import('./lib/lugaresChivilcoy')
+    .then(({ recargarLugaresDesdeBD }) => recargarLugaresDesdeBD())
+    .catch(() => {});
 });
 
 export default app;

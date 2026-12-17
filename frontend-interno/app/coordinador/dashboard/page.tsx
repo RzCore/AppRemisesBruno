@@ -71,7 +71,8 @@ import {
   Power,
   Pencil,
   Trash2,
-  Route
+  Route,
+  Building2
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -4905,6 +4906,15 @@ ${v.origen || ''} → ${v.destino || ''}`,
               className="w-11 h-11 bg-indigo-600 text-white rounded-xl flex items-center justify-center hover:bg-indigo-700 transition-colors shadow-sm"
             >
               <MapPin className="h-5 w-5" />
+            </Link>
+
+            <Link
+              href="/coordinador/lugares"
+              title="Empresas y Lugares en Rutas"
+              aria-label="Empresas y Lugares en Rutas"
+              className="w-11 h-11 bg-teal-600 text-white rounded-xl flex items-center justify-center hover:bg-teal-700 transition-colors shadow-sm"
+            >
+              <Building2 className="h-5 w-5" />
             </Link>
 
             <Link

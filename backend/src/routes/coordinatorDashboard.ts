@@ -3,6 +3,7 @@ import { coordinatorDashboardController } from '../controllers/coordinatorDashbo
 import { liquidacionController } from '../controllers/liquidacionController';
 import { clienteAccesoController } from '../controllers/clienteAccesoController';
 import { tablaChoferesController } from '../controllers/tablaChoferesController';
+import { lugaresReferenciaController } from '../controllers/lugaresReferenciaController';
 import { authenticateToken, requireRoles } from '../middleware/auth';
 
 const router = express.Router();
@@ -123,5 +124,12 @@ router.patch('/liquidaciones/:id/recepcion', requireRoles('DUENIO', 'ADMIN'), li
 router.get('/cotizaciones-larga-distancia/pendientes', coordinatorDashboardController.getCotizacionesLargaDistanciaPendientes);
 router.post('/cotizaciones-larga-distancia/:id/responder', coordinatorDashboardController.responderCotizacionLargaDistancia);
 router.post('/cotizaciones-larga-distancia/:id/cancelar', coordinatorDashboardController.cancelarCotizacionLargaDistancia);
+
+// Lugares y empresas de referencia (en rutas/campos) cargados por link de Google Maps
+router.get('/lugares', lugaresReferenciaController.listar);
+router.post('/lugares/resolver-link', lugaresReferenciaController.resolverLink);
+router.post('/lugares', lugaresReferenciaController.crear);
+router.patch('/lugares/:id', lugaresReferenciaController.actualizar);
+router.delete('/lugares/:id', lugaresReferenciaController.eliminar);
 
 export default router;
