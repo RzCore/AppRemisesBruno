@@ -85,7 +85,7 @@ import toast from 'react-hot-toast';
 function formatCleanAddress(sug: any, userInput?: string): { mainText: string; secondaryText: string; fullAddress: string } {
   if (!sug) return { mainText: '', secondaryText: '', fullAddress: '' };
 
-  if ((sug.place_id || sug.provider === 'google' || sug.confirmada || !sug.address) && sug.display_name) {
+  if ((sug.place_id || sug.provider === 'google' || sug.confirmada || sug.lugar || sug.address?.amenity || !sug.address) && sug.display_name) {
     const partes = String(sug.display_name)
       .split(',')
       .map((p: string) => p.trim())

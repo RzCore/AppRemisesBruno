@@ -192,6 +192,7 @@ function buscarLugaresConocidos(rawQuery: string): any[] {
         lon: place.lon,
         display_name: place.display_name,
         address: place.address,
+        lugar: true,
       });
     }
   }
