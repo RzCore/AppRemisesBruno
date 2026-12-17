@@ -101,25 +101,52 @@ async function sugerirDireccionOsm(lat: number, lon: number): Promise<string> {
   }
 }
 
+let tablaVerificada = false;
+
+async function asegurarTablaLugares(): Promise<void> {
+  if (tablaVerificada) return;
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS "lugares_referencia" (
+      "id" TEXT NOT NULL,
+      "nombre" TEXT NOT NULL,
+      "rubro" TEXT,
+      "direccion" TEXT NOT NULL,
+      "latitud" DOUBLE PRECISION NOT NULL,
+      "longitud" DOUBLE PRECISION NOT NULL,
+      "linkMaps" TEXT,
+      "activo" BOOLEAN NOT NULL DEFAULT true,
+      "creadoPorUserId" TEXT,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT "lugares_referencia_pkey" PRIMARY KEY ("id")
+    );
+  `);
+  await prisma.$executeRawUnsafe(
+    `CREATE INDEX IF NOT EXISTS "lugares_referencia_activo_idx" ON "lugares_referencia"("activo");`
+  );
+  tablaVerificada = true;
+}
+
 export const lugaresReferenciaController = {
   async listar(req: AuthenticatedRequest, res: Response) {
+    const base = Array.isArray((datosBase as any)?.lugares) ? (datosBase as any).lugares : [];
+    let dbLugares: any[] = [];
     try {
-      const dbLugares = await prisma.lugarReferencia.findMany({
+      await asegurarTablaLugares();
+      dbLugares = await prisma.lugarReferencia.findMany({
         where: { activo: true },
         orderBy: { createdAt: 'desc' },
       });
-      const base = Array.isArray((datosBase as any)?.lugares) ? (datosBase as any).lugares : [];
-      return res.json({
-        success: true,
-        data: {
-          guardados: dbLugares,
-          base,
-        },
-      });
     } catch (error) {
-      console.error('Error listando lugares de referencia:', error);
-      return res.status(500).json({ success: false, message: 'No pudimos cargar los lugares' });
+      console.error('Error listando lugares de referencia en BD:', error);
     }
+    return res.json({
+      success: true,
+      data: {
+        guardados: dbLugares,
+        base,
+      },
+    });
   },
 
   async resolverLink(req: AuthenticatedRequest, res: Response) {
@@ -165,6 +192,7 @@ export const lugaresReferenciaController = {
 
   async crear(req: AuthenticatedRequest, res: Response) {
     try {
+      await asegurarTablaLugares();
       const nombre = String(req.body?.nombre || '').trim().slice(0, 140);
       const direccion = String(req.body?.direccion || '').trim().slice(0, 200);
       const rubro = String(req.body?.rubro || 'Empresa / Ruta').trim().slice(0, 80) || null;
