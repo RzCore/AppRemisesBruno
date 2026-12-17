@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../types';
 import { prisma } from '../lib/prisma';
+import radaresOsmSeed from '../data/radaresOsmSeed.json';
 
 let estructuraRadaresVerificada = false;
 
@@ -33,6 +34,24 @@ export async function asegurarEstructuraRadares(): Promise<void> {
     `CREATE INDEX IF NOT EXISTS "radares_latitud_longitud_idx" ON "radares"("latitud", "longitud");`
   );
   estructuraRadaresVerificada = true;
+
+  const totalActual = await prisma.radar.count();
+  if (totalActual === 0 && Array.isArray(radaresOsmSeed) && radaresOsmSeed.length > 0) {
+    await prisma.radar.createMany({
+      data: (radaresOsmSeed as any[]).map((r) => ({
+        osmId: r.osmId,
+        nombre: String(r.nombre || 'Radar').slice(0, 120),
+        ruta: r.ruta ? String(r.ruta).slice(0, 140) : null,
+        provincia: r.provincia || null,
+        latitud: Number(r.latitud),
+        longitud: Number(r.longitud),
+        velocidadMaxima: typeof r.velocidadMaxima === 'number' ? r.velocidadMaxima : null,
+        sentido: r.sentido ? String(r.sentido).slice(0, 60) : null,
+        origen: 'OSM',
+      })),
+      skipDuplicates: true,
+    });
+  }
 }
 
 const BBOX_BA_CABA_SF = '-41.05,-63.40,-27.95,-56.65';
@@ -318,12 +337,45 @@ export const radarController = {
       const elements = await consultarOverpassRadares();
       const data = await guardarElementosOsm(elements);
       return res.json({ success: true, data });
-    } catch (error) {
-      console.error('Error importando radares desde OpenStreetMap:', error);
-      return res.status(503).json({
-        success: false,
-        message: 'Los servidores de OpenStreetMap están saturados en este momento. Probá de nuevo en unos segundos.',
-      });
+    } catch {
+      // Si Overpass público está caído/saturado, importamos desde el extracto offline de Geofabrik
+      try {
+        await asegurarEstructuraRadares();
+        const existentes = await prisma.radar.findMany({
+          where: { osmId: { not: null } },
+          select: { osmId: true },
+        });
+        const existentesSet = new Set(existentes.map((e) => e.osmId));
+        const porProvincia: Record<string, number> = { 'Buenos Aires': 0, CABA: 0, 'Santa Fe': 0 };
+        const nuevos: any[] = [];
+        for (const r of radaresOsmSeed as any[]) {
+          if (r.provincia) porProvincia[r.provincia] = (porProvincia[r.provincia] || 0) + 1;
+          if (!r.osmId || existentesSet.has(r.osmId)) continue;
+          existentesSet.add(r.osmId);
+          nuevos.push({
+            osmId: r.osmId,
+            nombre: String(r.nombre || 'Radar').slice(0, 120),
+            ruta: r.ruta ? String(r.ruta).slice(0, 140) : null,
+            provincia: r.provincia || null,
+            latitud: Number(r.latitud),
+            longitud: Number(r.longitud),
+            velocidadMaxima: typeof r.velocidadMaxima === 'number' ? r.velocidadMaxima : null,
+            sentido: r.sentido ? String(r.sentido).slice(0, 60) : null,
+            origen: 'OSM',
+          });
+        }
+        if (nuevos.length > 0) {
+          await prisma.radar.createMany({ data: nuevos, skipDuplicates: true });
+        }
+        const total = await prisma.radar.count({ where: { activo: true } });
+        return res.json({
+          success: true,
+          data: { importados: nuevos.length, actualizados: 0, total, porProvincia, fuente: 'geofabrik-seed' },
+        });
+      } catch (seedErr) {
+        console.error('Error importando radares desde seed Geofabrik:', seedErr);
+        return res.status(500).json({ success: false, message: 'No pudimos importar los radares' });
+      }
     }
   },
 
