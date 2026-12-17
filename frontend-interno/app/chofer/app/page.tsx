@@ -51,7 +51,7 @@ import {
   Link2,
   Radio,
 } from 'lucide-react';
-import { useRadaresChofer, type ModoAlertaRadar } from '@/hooks/useRadaresChofer';
+import { useRadaresChofer } from '@/hooks/useRadaresChofer';
 import { choferService, coordinadorDashboardService, artEmpresaService } from '@/lib/api';
 import { choferExtraService } from '@/lib/choferApi';
 import { subscribeToPushNotifications } from '@/lib/pushNotifications';
@@ -128,8 +128,6 @@ export default function ChoferApp() {
   const {
     habilitado: radaresHabilitados,
     radarCercano,
-    modo: modoAlertaRadar,
-    setModo: setModoAlertaRadar,
   } = useRadaresChofer(latestCoords);
 
   const [viajesArtExpandidos, setViajesArtExpandidos] = useState(false);
@@ -1759,39 +1757,6 @@ export default function ChoferApp() {
               <span className="text-sm font-black">{radarCercano.radar.velocidadMaxima}</span>
             </div>
           ) : null}
-        </div>
-      )}
-
-      {/* Preferencia de alerta de radares (solo visible si el admin lo habilitó) */}
-      {radaresHabilitados && (
-        <div className="rounded-xl px-3 py-2 bg-slate-800/70 border border-slate-700/70 text-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
-            <Radio className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-            <span>Aviso de radares:</span>
-          </div>
-          <div className="flex items-center gap-1">
-            {(
-              [
-                { id: 'ambos', label: 'Voz + Sonido' },
-                { id: 'voz', label: 'Voz' },
-                { id: 'sonido', label: 'Sonido' },
-                { id: 'silencio', label: 'Silencio' },
-              ] as Array<{ id: ModoAlertaRadar; label: string }>
-            ).map((op) => (
-              <button
-                key={op.id}
-                type="button"
-                onClick={() => setModoAlertaRadar(op.id)}
-                className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${
-                  modoAlertaRadar === op.id
-                    ? 'bg-rose-600 text-white'
-                    : 'bg-slate-900/70 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {op.label}
-              </button>
-            ))}
-          </div>
         </div>
       )}
 

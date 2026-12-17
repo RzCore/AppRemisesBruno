@@ -31,7 +31,9 @@ import {
   Briefcase,
   Info,
   Smartphone,
+  Radio,
 } from 'lucide-react';
+import { useRadaresChofer, type ModoAlertaRadar } from '@/hooks/useRadaresChofer';
 import toast from 'react-hot-toast';
 import { Vehiculo } from '@/types';
 import { obtenerVersionApp, type InfoVersionApp } from '@/lib/versionApp';
@@ -42,6 +44,12 @@ let perfilResumenCache: { choferId?: string; resumen: any } | null = null;
 export default function ChoferPerfilPage() {
   const { user, updateUser, logout } = useAuth();
   const { choferData, disconnectSocketAndCleanup, sincronizarEstado, isActive, kmConPasajero, kmSinPasajero, kmTotalConectado } = useChofer();
+  const {
+    habilitado: radaresHabilitados,
+    totalRadares,
+    modo: modoAlertaRadar,
+    setModo: setModoAlertaRadar,
+  } = useRadaresChofer(null);
   const router = useRouter();
   const cacheHit = Boolean(perfilResumenCache && perfilResumenCache.choferId === user?.chofer?.id);
   const [resumen, setResumen] = useState<any>(() => (cacheHit ? perfilResumenCache!.resumen : null));
@@ -425,6 +433,50 @@ export default function ChoferPerfilPage() {
 
       {/* Pantalla Activa (WakeLock) */}
       <ChoferWakeLockControl />
+
+      {/* Aviso de Radares (solo visible si el admin lo habilitó) */}
+      {radaresHabilitados && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 space-y-3 transition-colors">
+          <div className="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-2.5">
+            <div className="flex items-center gap-2">
+              <Radio className="w-4 h-4 text-rose-500" />
+              <h3 className="text-sm font-bold text-gray-800 dark:text-slate-100">Aviso de Radares</h3>
+            </div>
+            <span className="text-[11px] font-semibold text-gray-500 dark:text-slate-400">
+              {totalRadares} cargados
+            </span>
+          </div>
+          <p className="text-xs text-gray-500 dark:text-slate-400">
+            Elegí cómo querés recibir la alerta cuando te acerques a un radar:
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {(
+              [
+                { id: 'ambos', label: 'Voz + Sonido' },
+                { id: 'voz', label: 'Solo Voz' },
+                { id: 'sonido', label: 'Solo Sonido' },
+                { id: 'silencio', label: 'Silencio' },
+              ] as Array<{ id: ModoAlertaRadar; label: string }>
+            ).map((op) => (
+              <button
+                key={op.id}
+                type="button"
+                onClick={() => {
+                  setModoAlertaRadar(op.id);
+                  toast.success(`Aviso de radares: ${op.label}`);
+                }}
+                className={`py-2 px-3 rounded-xl text-xs font-bold border transition-colors ${
+                  modoAlertaRadar === op.id
+                    ? 'bg-rose-600 text-white border-rose-600'
+                    : 'bg-gray-50 dark:bg-slate-800 text-gray-700 dark:text-slate-300 border-gray-200 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-700'
+                }`}
+              >
+                {op.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Preferencias de Viajes Especiales: Mascotas y Silla de Ruedas */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 space-y-3 transition-colors">
