@@ -1,0 +1,2158 @@
+[
+  {
+    "osmId": "node/30491494",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.461049100000004,
+    "longitud": -58.7087732
+  },
+  {
+    "osmId": "node/30958678",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.4591325,
+    "longitud": -58.69060040000001
+  },
+  {
+    "osmId": "node/32726763",
+    "nombre": "Estación Márquez",
+    "ruta": null,
+    "latitud": -34.4988517,
+    "longitud": -58.550962600000005
+  },
+  {
+    "osmId": "node/32728289",
+    "nombre": "Autopistas del Sol",
+    "ruta": null,
+    "latitud": -34.4860448,
+    "longitud": -58.55948300000001
+  },
+  {
+    "osmId": "node/32729177",
+    "nombre": "Autopistas del Sol",
+    "ruta": null,
+    "latitud": -34.486148500000006,
+    "longitud": -58.55987220000001
+  },
+  {
+    "osmId": "node/245021388",
+    "nombre": "Estación Oeste",
+    "ruta": null,
+    "latitud": -34.615109200000006,
+    "longitud": -58.719325500000004
+  },
+  {
+    "osmId": "node/246682739",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -37.3730211,
+    "longitud": -59.008031900000006
+  },
+  {
+    "osmId": "node/247688276",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -37.7337149,
+    "longitud": -57.44581850000001
+  },
+  {
+    "osmId": "node/248471060",
+    "nombre": "Peaje Larena",
+    "ruta": null,
+    "latitud": -34.403233300000004,
+    "longitud": -59.014114400000004
+  },
+  {
+    "osmId": "node/249484205",
+    "nombre": "Peaje Solís",
+    "ruta": null,
+    "latitud": -34.284469300000005,
+    "longitud": -59.363490500000005
+  },
+  {
+    "osmId": "node/249488949",
+    "nombre": "Peaje Sampacho Km 655",
+    "ruta": null,
+    "latitud": -33.424162200000005,
+    "longitud": -64.7756135
+  },
+  {
+    "osmId": "node/249763564",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.8098237,
+    "longitud": -58.5435876
+  },
+  {
+    "osmId": "node/249763735",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.809736,
+    "longitud": -58.543153200000006
+  },
+  {
+    "osmId": "node/251776758",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.507648500000002,
+    "longitud": -58.183885100000005
+  },
+  {
+    "osmId": "node/253907651",
+    "nombre": "Peaje La Huella",
+    "ruta": null,
+    "latitud": -36.4281893,
+    "longitud": -57.351117800000004
+  },
+  {
+    "osmId": "node/253907652",
+    "nombre": "Peaje La Huella",
+    "ruta": null,
+    "latitud": -36.428180700000006,
+    "longitud": -57.35089610000001
+  },
+  {
+    "osmId": "node/253932149",
+    "nombre": "Estación Samborombón",
+    "ruta": null,
+    "latitud": -35.3075716,
+    "longitud": -58.053732100000005
+  },
+  {
+    "osmId": "node/253932152",
+    "nombre": "Estación Samborombón",
+    "ruta": null,
+    "latitud": -35.307534100000005,
+    "longitud": -58.053466400000005
+  },
+  {
+    "osmId": "node/256990535",
+    "nombre": "Peaje Troncal Puerto San Martín",
+    "ruta": null,
+    "latitud": -32.6993604,
+    "longitud": -60.7854796
+  },
+  {
+    "osmId": "node/259307966",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.628509,
+    "longitud": -58.69259220000001
+  },
+  {
+    "osmId": "node/259310697",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.6278731,
+    "longitud": -58.706644600000004
+  },
+  {
+    "osmId": "node/259313129",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.6336024,
+    "longitud": -58.665682600000004
+  },
+  {
+    "osmId": "node/259313562",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.629139900000006,
+    "longitud": -58.7133345
+  },
+  {
+    "osmId": "node/259317280",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.632083800000004,
+    "longitud": -58.65250280000001
+  },
+  {
+    "osmId": "node/265676670",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.6307466,
+    "longitud": -58.6524975
+  },
+  {
+    "osmId": "node/265676836",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.633131500000005,
+    "longitud": -58.6269617
+  },
+  {
+    "osmId": "node/290324399",
+    "nombre": "Peaje Las Cuevas",
+    "ruta": null,
+    "latitud": -32.8062601,
+    "longitud": -70.06722760000001
+  },
+  {
+    "osmId": "node/298830087",
+    "nombre": "CEAMSE",
+    "ruta": null,
+    "latitud": -34.5837025,
+    "longitud": -58.675926700000005
+  },
+  {
+    "osmId": "node/298831522",
+    "nombre": "CEAMSE",
+    "ruta": null,
+    "latitud": -34.5838607,
+    "longitud": -58.678184300000005
+  },
+  {
+    "osmId": "node/298926309",
+    "nombre": "CEAMSE",
+    "ruta": null,
+    "latitud": -34.609335200000004,
+    "longitud": -58.71449870000001
+  },
+  {
+    "osmId": "node/298932760",
+    "nombre": "CEAMSE",
+    "ruta": null,
+    "latitud": -34.5684994,
+    "longitud": -58.6493333
+  },
+  {
+    "osmId": "node/298932878",
+    "nombre": "CEAMSE",
+    "ruta": null,
+    "latitud": -34.5690247,
+    "longitud": -58.655741600000006
+  },
+  {
+    "osmId": "node/303722578",
+    "nombre": "Autopistas del Sol",
+    "ruta": null,
+    "latitud": -34.485773200000004,
+    "longitud": -58.609551
+  },
+  {
+    "osmId": "node/307440495",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.6475578,
+    "longitud": -58.477783800000005
+  },
+  {
+    "osmId": "node/307440496",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.6482486,
+    "longitud": -58.478021500000004
+  },
+  {
+    "osmId": "node/307452505",
+    "nombre": "Estación Camino Real Descendente",
+    "ruta": null,
+    "latitud": -34.488829100000004,
+    "longitud": -58.57880240000001
+  },
+  {
+    "osmId": "node/310741044",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.630946800000004,
+    "longitud": -58.57108840000001
+  },
+  {
+    "osmId": "node/310741104",
+    "nombre": "Grupo Concesionario del Oeste S.A.",
+    "ruta": null,
+    "latitud": -34.6300869,
+    "longitud": -58.557707300000004
+  },
+  {
+    "osmId": "node/311346315",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.632649300000004,
+    "longitud": -58.597970000000004
+  },
+  {
+    "osmId": "node/311346406",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.631886,
+    "longitud": -58.5982381
+  },
+  {
+    "osmId": "node/315202861",
+    "nombre": "Estación Dock Sud",
+    "ruta": null,
+    "latitud": -34.651129700000006,
+    "longitud": -58.353624700000005
+  },
+  {
+    "osmId": "node/316523823",
+    "nombre": "Peaje Donovan",
+    "ruta": null,
+    "latitud": -34.708456700000006,
+    "longitud": -58.50359890000001
+  },
+  {
+    "osmId": "node/316524015",
+    "nombre": "Peaje Boulogne Sur Mer",
+    "ruta": null,
+    "latitud": -34.7045505,
+    "longitud": -58.4995454
+  },
+  {
+    "osmId": "node/318023359",
+    "nombre": "CEAMSE",
+    "ruta": null,
+    "latitud": -34.5601903,
+    "longitud": -58.627912
+  },
+  {
+    "osmId": "node/318024225",
+    "nombre": "CEAMSE",
+    "ruta": null,
+    "latitud": -34.568054800000006,
+    "longitud": -58.63948380000001
+  },
+  {
+    "osmId": "node/323122803",
+    "nombre": "Estación Buen Ayre",
+    "ruta": null,
+    "latitud": -34.4881303,
+    "longitud": -58.5907155
+  },
+  {
+    "osmId": "node/323122832",
+    "nombre": "Estación Buen Ayre",
+    "ruta": null,
+    "latitud": -34.4874881,
+    "longitud": -58.58824020000001
+  },
+  {
+    "osmId": "node/337656840",
+    "nombre": "CEAMSE",
+    "ruta": null,
+    "latitud": -34.503423600000005,
+    "longitud": -58.5897159
+  },
+  {
+    "osmId": "node/340968550",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -32.2659235,
+    "longitud": -58.09342290000001
+  },
+  {
+    "osmId": "node/350659386",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.369952700000002,
+    "longitud": -64.2995023
+  },
+  {
+    "osmId": "node/350659572",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.370218100000002,
+    "longitud": -64.29978770000001
+  },
+  {
+    "osmId": "node/379560190",
+    "nombre": "Estación de Peaje \"Villa Espil\"",
+    "ruta": null,
+    "latitud": -34.5199349,
+    "longitud": -59.30897530000001
+  },
+  {
+    "osmId": "node/441262863",
+    "nombre": "Estación de Peaje Hudson",
+    "ruta": null,
+    "latitud": -34.7743412,
+    "longitud": -58.16377010000001
+  },
+  {
+    "osmId": "node/441262865",
+    "nombre": "Estación de Peaje Hudson",
+    "ruta": null,
+    "latitud": -34.773870300000006,
+    "longitud": -58.16323750000001
+  },
+  {
+    "osmId": "node/444671904",
+    "nombre": "Estación de Peaje \"Puente General Belgrano\"",
+    "ruta": null,
+    "latitud": -27.446208000000002,
+    "longitud": -58.887293400000004
+  },
+  {
+    "osmId": "node/454551081",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.459295700000006,
+    "longitud": -58.690908300000004
+  },
+  {
+    "osmId": "node/455765322",
+    "nombre": "Estación Zárate",
+    "ruta": null,
+    "latitud": -34.118124300000005,
+    "longitud": -59.01125460000001
+  },
+  {
+    "osmId": "node/455765323",
+    "nombre": "Estación Zárate",
+    "ruta": null,
+    "latitud": -34.118041600000005,
+    "longitud": -59.01135970000001
+  },
+  {
+    "osmId": "node/457895202",
+    "nombre": "Santa Ana",
+    "ruta": null,
+    "latitud": -27.428383800000002,
+    "longitud": -55.629797800000006
+  },
+  {
+    "osmId": "node/478717865",
+    "nombre": "Peaje Luján",
+    "ruta": null,
+    "latitud": -34.5801778,
+    "longitud": -59.007664000000005
+  },
+  {
+    "osmId": "node/478717867",
+    "nombre": "Peaje Luján",
+    "ruta": null,
+    "latitud": -34.579818700000004,
+    "longitud": -59.00754740000001
+  },
+  {
+    "osmId": "node/480191010",
+    "nombre": "Peaje Ezeiza",
+    "ruta": null,
+    "latitud": -34.829624800000005,
+    "longitud": -58.50980080000001
+  },
+  {
+    "osmId": "node/480192399",
+    "nombre": "Peaje Monte Grande",
+    "ruta": null,
+    "latitud": -34.83204670000001,
+    "longitud": -58.5085563
+  },
+  {
+    "osmId": "node/481280026",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.4774831,
+    "longitud": -58.65679780000001
+  },
+  {
+    "osmId": "node/481280468",
+    "nombre": "Autopistas del Sol",
+    "ruta": null,
+    "latitud": -34.4768321,
+    "longitud": -58.6565341
+  },
+  {
+    "osmId": "node/481283368",
+    "nombre": "Estación Camino Real Ascendente",
+    "ruta": null,
+    "latitud": -34.488119000000005,
+    "longitud": -58.5803268
+  },
+  {
+    "osmId": "node/481302215",
+    "nombre": "Peaje Riccheri (Aguero)",
+    "ruta": null,
+    "latitud": -34.6987668,
+    "longitud": -58.4963673
+  },
+  {
+    "osmId": "node/481302216",
+    "nombre": "Peaje Riccheri (Aguero)",
+    "ruta": null,
+    "latitud": -34.6992642,
+    "longitud": -58.49546670000001
+  },
+  {
+    "osmId": "node/492416498",
+    "nombre": "Peaje Troncal Puerto San Martín",
+    "ruta": null,
+    "latitud": -32.6994454,
+    "longitud": -60.785612900000004
+  },
+  {
+    "osmId": "node/534271028",
+    "nombre": "Peaje Ponte Internacional",
+    "ruta": null,
+    "latitud": -28.589503500000003,
+    "longitud": -56.0337973
+  },
+  {
+    "osmId": "node/602268782",
+    "nombre": "Peaje - Tunel Hernandarias",
+    "ruta": null,
+    "latitud": -31.716622100000002,
+    "longitud": -60.5022049
+  },
+  {
+    "osmId": "node/603451894",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.483375300000006,
+    "longitud": -58.62631710000001
+  },
+  {
+    "osmId": "node/603455779",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.4840535,
+    "longitud": -58.62621670000001
+  },
+  {
+    "osmId": "node/620522802",
+    "nombre": "Peaje Tristán Suárez",
+    "ruta": null,
+    "latitud": -34.854095300000004,
+    "longitud": -58.5514171
+  },
+  {
+    "osmId": "node/659567876",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.6479155,
+    "longitud": -58.46428710000001
+  },
+  {
+    "osmId": "node/672069028",
+    "nombre": "Estación Márquez",
+    "ruta": null,
+    "latitud": -34.4978859,
+    "longitud": -58.55090990000001
+  },
+  {
+    "osmId": "node/672076529",
+    "nombre": "Estación San Martín Descendente",
+    "ruta": null,
+    "latitud": -34.491351400000006,
+    "longitud": -58.566272500000004
+  },
+  {
+    "osmId": "node/678973741",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -35.142934800000006,
+    "longitud": -58.740382100000005
+  },
+  {
+    "osmId": "node/678973745",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -35.1429448,
+    "longitud": -58.7402214
+  },
+  {
+    "osmId": "node/691344408",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.6025646,
+    "longitud": -58.90078020000001
+  },
+  {
+    "osmId": "node/691344410",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.6020855,
+    "longitud": -58.9009579
+  },
+  {
+    "osmId": "node/721559292",
+    "nombre": "Peaje Larena",
+    "ruta": null,
+    "latitud": -34.4027948,
+    "longitud": -59.013548300000004
+  },
+  {
+    "osmId": "node/738432440",
+    "nombre": "Peaje Pajas Blancas",
+    "ruta": null,
+    "latitud": -31.3128117,
+    "longitud": -64.2188764
+  },
+  {
+    "osmId": "node/742399555",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.4612616,
+    "longitud": -58.70886960000001
+  },
+  {
+    "osmId": "node/747493910",
+    "nombre": "Peaje Autopista Córdoba/Carlos Paz",
+    "ruta": null,
+    "latitud": -31.436910600000004,
+    "longitud": -64.3123358
+  },
+  {
+    "osmId": "node/747493925",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.436377800000002,
+    "longitud": -64.3123729
+  },
+  {
+    "osmId": "node/809648134",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.632094300000006,
+    "longitud": -58.611054100000004
+  },
+  {
+    "osmId": "node/809651078",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.6329098,
+    "longitud": -58.611172100000005
+  },
+  {
+    "osmId": "node/809652824",
+    "nombre": "Estación 2",
+    "ruta": null,
+    "latitud": -34.6325075,
+    "longitud": -58.624494500000004
+  },
+  {
+    "osmId": "node/810542632",
+    "nombre": "Peaje Acceso Sauce Viejo",
+    "ruta": null,
+    "latitud": -31.6909631,
+    "longitud": -60.811065000000006
+  },
+  {
+    "osmId": "node/855245544",
+    "nombre": "Estación 1",
+    "ruta": null,
+    "latitud": -34.6324162,
+    "longitud": -58.62304830000001
+  },
+  {
+    "osmId": "node/874674115",
+    "nombre": "Camino de las Sierras",
+    "ruta": null,
+    "latitud": -31.5405307,
+    "longitud": -64.30485730000001
+  },
+  {
+    "osmId": "node/898413756",
+    "nombre": "Estación Debenedetti",
+    "ruta": null,
+    "latitud": -34.5129597,
+    "longitud": -58.52094710000001
+  },
+  {
+    "osmId": "node/906181516",
+    "nombre": "Estación Debenedetti",
+    "ruta": null,
+    "latitud": -34.5131559,
+    "longitud": -58.52244460000001
+  },
+  {
+    "osmId": "node/908198325",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.473781000000002,
+    "longitud": -60.832047
+  },
+  {
+    "osmId": "node/942090551",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.628462500000005,
+    "longitud": -58.7294392
+  },
+  {
+    "osmId": "node/942090553",
+    "nombre": "Buen Ayre Ascendente",
+    "ruta": null,
+    "latitud": -34.627681700000004,
+    "longitud": -58.726702100000004
+  },
+  {
+    "osmId": "node/967830430",
+    "nombre": "Quilmes",
+    "ruta": null,
+    "latitud": -34.716135200000004,
+    "longitud": -58.2363106
+  },
+  {
+    "osmId": "node/967830435",
+    "nombre": "Quilmes",
+    "ruta": null,
+    "latitud": -34.7166208,
+    "longitud": -58.237655200000006
+  },
+  {
+    "osmId": "node/993305825",
+    "nombre": "Peaje Acceso San Lorenzo Norte",
+    "ruta": null,
+    "latitud": -32.724459200000005,
+    "longitud": -60.763036500000005
+  },
+  {
+    "osmId": "node/1015151947",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -26.829150100000003,
+    "longitud": -65.10972620000001
+  },
+  {
+    "osmId": "node/1055479106",
+    "nombre": "Peaje Desagüadero",
+    "ruta": null,
+    "latitud": -33.4117551,
+    "longitud": -67.1234848
+  },
+  {
+    "osmId": "node/1061908398",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -37.035938900000005,
+    "longitud": -57.142981600000006
+  },
+  {
+    "osmId": "node/1091546195",
+    "nombre": "Peaje Hinojo",
+    "ruta": null,
+    "latitud": -36.86171950000001,
+    "longitud": -60.122781100000005
+  },
+  {
+    "osmId": "node/1091546300",
+    "nombre": "Peaje Hinojo",
+    "ruta": null,
+    "latitud": -36.8617768,
+    "longitud": -60.12269980000001
+  },
+  {
+    "osmId": "node/1131593102",
+    "nombre": "Peaje Monte Cristo",
+    "ruta": null,
+    "latitud": -31.327835200000003,
+    "longitud": -63.8749103
+  },
+  {
+    "osmId": "node/1131593493",
+    "nombre": "Peaje Monte Cristo",
+    "ruta": null,
+    "latitud": -31.3276934,
+    "longitud": -63.874964600000006
+  },
+  {
+    "osmId": "node/1260422785",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -24.777627100000004,
+    "longitud": -65.31949010000001
+  },
+  {
+    "osmId": "node/1260422788",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -24.7775004,
+    "longitud": -65.31946660000001
+  },
+  {
+    "osmId": "node/1270117615",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.5694307,
+    "longitud": -63.995413500000005
+  },
+  {
+    "osmId": "node/1295445978",
+    "nombre": "Concesionario Vial N° 6",
+    "ruta": null,
+    "latitud": -33.3511533,
+    "longitud": -61.1338992
+  },
+  {
+    "osmId": "node/1297385867",
+    "nombre": "Peaje de Makallé",
+    "ruta": null,
+    "latitud": -27.186833800000002,
+    "longitud": -59.326303200000005
+  },
+  {
+    "osmId": "node/1329175672",
+    "nombre": "CEAMSE",
+    "ruta": null,
+    "latitud": -34.564423600000005,
+    "longitud": -58.6314575
+  },
+  {
+    "osmId": "node/1340952003",
+    "nombre": "Cabina de peaje (Fachinal)",
+    "ruta": null,
+    "latitud": -27.6441568,
+    "longitud": -55.8159198
+  },
+  {
+    "osmId": "node/1355647636",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.6288319,
+    "longitud": -58.70432830000001
+  },
+  {
+    "osmId": "node/1391802503",
+    "nombre": "Peaje R9 Toledo",
+    "ruta": null,
+    "latitud": -31.539882700000003,
+    "longitud": -63.97196160000001
+  },
+  {
+    "osmId": "node/1391802504",
+    "nombre": "Peaje R9 Toledo",
+    "ruta": null,
+    "latitud": -31.540028200000002,
+    "longitud": -63.972118800000004
+  },
+  {
+    "osmId": "node/1408771137",
+    "nombre": "CEAMSE",
+    "ruta": null,
+    "latitud": -34.533398700000006,
+    "longitud": -58.597133500000005
+  },
+  {
+    "osmId": "node/1411400604",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -33.254111400000006,
+    "longitud": -66.2270651
+  },
+  {
+    "osmId": "node/1411862333",
+    "nombre": "Peaje Los Puquios",
+    "ruta": null,
+    "latitud": -33.2713867,
+    "longitud": -66.1964683
+  },
+  {
+    "osmId": "node/1412966472",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -33.302652900000005,
+    "longitud": -66.10938490000001
+  },
+  {
+    "osmId": "node/1413019223",
+    "nombre": "Peaje La Punilla",
+    "ruta": null,
+    "latitud": -33.0910084,
+    "longitud": -65.08780730000001
+  },
+  {
+    "osmId": "node/1458097148",
+    "nombre": "Autopistas del Sol",
+    "ruta": null,
+    "latitud": -34.4862015,
+    "longitud": -58.610623000000004
+  },
+  {
+    "osmId": "node/1458097149",
+    "nombre": "Autopistas del Sol",
+    "ruta": null,
+    "latitud": -34.486495700000006,
+    "longitud": -58.6085702
+  },
+  {
+    "osmId": "node/1493828536",
+    "nombre": "Berazategui",
+    "ruta": null,
+    "latitud": -34.7537133,
+    "longitud": -58.191710400000005
+  },
+  {
+    "osmId": "node/1493828545",
+    "nombre": "Berazategui",
+    "ruta": null,
+    "latitud": -34.7536852,
+    "longitud": -58.189866800000004
+  },
+  {
+    "osmId": "node/1500798684",
+    "nombre": "Peaje Alberti",
+    "ruta": null,
+    "latitud": -34.6252429,
+    "longitud": -58.4000933
+  },
+  {
+    "osmId": "node/1529886717",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -26.294700000000002,
+    "longitud": -65.28073590000001
+  },
+  {
+    "osmId": "node/1557692638",
+    "nombre": "Peaje RN9 - General Lagos",
+    "ruta": null,
+    "latitud": -33.128894300000006,
+    "longitud": -60.578123000000005
+  },
+  {
+    "osmId": "node/1557692639",
+    "nombre": "Peaje RN9 - General Lagos",
+    "ruta": null,
+    "latitud": -33.128771900000004,
+    "longitud": -60.577980600000004
+  },
+  {
+    "osmId": "node/1599240751",
+    "nombre": "Peaje R9 Carcaraña",
+    "ruta": null,
+    "latitud": -32.8761676,
+    "longitud": -61.169818600000006
+  },
+  {
+    "osmId": "node/1599240754",
+    "nombre": "Peaje R9 Carcaraña",
+    "ruta": null,
+    "latitud": -32.876569100000005,
+    "longitud": -61.169921
+  },
+  {
+    "osmId": "node/1599491707",
+    "nombre": "Peaje Tristán Suárez",
+    "ruta": null,
+    "latitud": -34.853933100000006,
+    "longitud": -58.5515467
+  },
+  {
+    "osmId": "node/1673308369",
+    "nombre": "Peaje Acceso Villa La Ribera",
+    "ruta": null,
+    "latitud": -32.6363488,
+    "longitud": -60.824471
+  },
+  {
+    "osmId": "node/1700549550",
+    "nombre": "Peaje Pajas Blancas",
+    "ruta": null,
+    "latitud": -31.312702400000003,
+    "longitud": -64.2185927
+  },
+  {
+    "osmId": "node/1931258111",
+    "nombre": "Peaje Troncal Sauce Viejo",
+    "ruta": null,
+    "latitud": -31.708635900000004,
+    "longitud": -60.82589780000001
+  },
+  {
+    "osmId": "node/1931258115",
+    "nombre": "Peaje Troncal Sauce Viejo",
+    "ruta": null,
+    "latitud": -31.708679500000002,
+    "longitud": -60.8257673
+  },
+  {
+    "osmId": "node/1933287824",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -32.265837700000006,
+    "longitud": -58.09338580000001
+  },
+  {
+    "osmId": "node/1992373827",
+    "nombre": "Colonia Elia",
+    "ruta": null,
+    "latitud": -32.6669683,
+    "longitud": -58.441819300000006
+  },
+  {
+    "osmId": "node/1992373828",
+    "nombre": "Colonia Elia",
+    "ruta": null,
+    "latitud": -32.667024000000005,
+    "longitud": -58.441636200000005
+  },
+  {
+    "osmId": "node/2012998281",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -33.119665700000006,
+    "longitud": -65.1640144
+  },
+  {
+    "osmId": "node/2039350371",
+    "nombre": "Peaje - Tunel Hernandarias",
+    "ruta": null,
+    "latitud": -31.716564500000004,
+    "longitud": -60.5024305
+  },
+  {
+    "osmId": "node/2049605085",
+    "nombre": "Bernal",
+    "ruta": null,
+    "latitud": -34.70123460000001,
+    "longitud": -58.275025600000006
+  },
+  {
+    "osmId": "node/2049605133",
+    "nombre": "Bernal",
+    "ruta": null,
+    "latitud": -34.700970000000005,
+    "longitud": -58.274288600000006
+  },
+  {
+    "osmId": "node/2071076749",
+    "nombre": "Autopistas del Sol",
+    "ruta": null,
+    "latitud": -34.4859986,
+    "longitud": -58.6073705
+  },
+  {
+    "osmId": "node/2097561839",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.6315467,
+    "longitud": -58.572689700000005
+  },
+  {
+    "osmId": "node/2101959034",
+    "nombre": "Peaje Desagüadero",
+    "ruta": null,
+    "latitud": -33.4129,
+    "longitud": -67.11475340000001
+  },
+  {
+    "osmId": "node/2118750670",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.6292236,
+    "longitud": -58.692720300000005
+  },
+  {
+    "osmId": "node/2127045233",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.507583900000004,
+    "longitud": -58.1840224
+  },
+  {
+    "osmId": "node/2129690693",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -30.455749300000004,
+    "longitud": -57.984853900000005
+  },
+  {
+    "osmId": "node/2129690694",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -30.455741800000002,
+    "longitud": -57.9850671
+  },
+  {
+    "osmId": "node/2196602287",
+    "nombre": "Peaje Acceso San Lorenzo Centro",
+    "ruta": null,
+    "latitud": -32.7480792,
+    "longitud": -60.75900000000001
+  },
+  {
+    "osmId": "node/2207692755",
+    "nombre": "Estación Decalada Ituzaingó",
+    "ruta": null,
+    "latitud": -34.6319918,
+    "longitud": -58.67352340000001
+  },
+  {
+    "osmId": "node/2207692764",
+    "nombre": "Estación Ituzaingó",
+    "ruta": null,
+    "latitud": -34.630924400000005,
+    "longitud": -58.67595300000001
+  },
+  {
+    "osmId": "node/2207692769",
+    "nombre": "Estación Ituzaingó",
+    "ruta": null,
+    "latitud": -34.631463700000005,
+    "longitud": -58.67608680000001
+  },
+  {
+    "osmId": "node/2246707093",
+    "nombre": "Peaje Zárate ruta 9",
+    "ruta": null,
+    "latitud": -34.101052300000006,
+    "longitud": -59.150290000000005
+  },
+  {
+    "osmId": "node/2246707094",
+    "nombre": "Peaje Zárate ruta 9",
+    "ruta": null,
+    "latitud": -34.1012939,
+    "longitud": -59.150409100000005
+  },
+  {
+    "osmId": "node/2266484259",
+    "nombre": "Peaje Jesús Maria",
+    "ruta": null,
+    "latitud": -31.190817100000004,
+    "longitud": -64.15288550000001
+  },
+  {
+    "osmId": "node/2313354389",
+    "nombre": "Peaje Acceso Santo Tomé",
+    "ruta": null,
+    "latitud": -31.666606,
+    "longitud": -60.79544560000001
+  },
+  {
+    "osmId": "node/2326309075",
+    "nombre": "Estación de Peaje James Craik",
+    "ruta": null,
+    "latitud": -32.188633200000005,
+    "longitud": -63.3893387
+  },
+  {
+    "osmId": "node/2326309080",
+    "nombre": "Estación de Peaje James Craik",
+    "ruta": null,
+    "latitud": -32.188748600000004,
+    "longitud": -63.38951970000001
+  },
+  {
+    "osmId": "node/2387637817",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.582585800000004,
+    "longitud": -58.9952218
+  },
+  {
+    "osmId": "node/2442093800",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.593228700000004,
+    "longitud": -58.946037000000004
+  },
+  {
+    "osmId": "node/2442093812",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.5938979,
+    "longitud": -58.94623740000001
+  },
+  {
+    "osmId": "node/2493949393",
+    "nombre": "Estación San Martín Ascendente",
+    "ruta": null,
+    "latitud": -34.490877700000006,
+    "longitud": -58.5657932
+  },
+  {
+    "osmId": "node/2504224239",
+    "nombre": "Peaje La Paz",
+    "ruta": null,
+    "latitud": -33.4357994,
+    "longitud": -67.50245220000001
+  },
+  {
+    "osmId": "node/2504224240",
+    "nombre": "Peaje La Paz",
+    "ruta": null,
+    "latitud": -33.435885400000004,
+    "longitud": -67.50241000000001
+  },
+  {
+    "osmId": "node/2505826564",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -35.097140200000005,
+    "longitud": -58.9315184
+  },
+  {
+    "osmId": "node/2518892136",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -33.929741,
+    "longitud": -64.4520306
+  },
+  {
+    "osmId": "node/2519016416",
+    "nombre": "Peaje Los Puquios",
+    "ruta": null,
+    "latitud": -33.271461900000006,
+    "longitud": -66.1965361
+  },
+  {
+    "osmId": "node/2519324724",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -33.2541152,
+    "longitud": -66.22695440000001
+  },
+  {
+    "osmId": "node/2519379484",
+    "nombre": "Peaje Río Quinto",
+    "ruta": null,
+    "latitud": -33.871022800000006,
+    "longitud": -65.3312106
+  },
+  {
+    "osmId": "node/2519379485",
+    "nombre": "Peaje Río Quinto",
+    "ruta": null,
+    "latitud": -33.8710405,
+    "longitud": -65.33104010000001
+  },
+  {
+    "osmId": "node/2519379526",
+    "nombre": "Peaje Buena Esperanza",
+    "ruta": null,
+    "latitud": -34.780766500000006,
+    "longitud": -65.2599588
+  },
+  {
+    "osmId": "node/2519379527",
+    "nombre": "Peaje Buena Esperanza",
+    "ruta": null,
+    "latitud": -34.780906200000004,
+    "longitud": -65.2601599
+  },
+  {
+    "osmId": "node/2606133849",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.632032900000006,
+    "longitud": -58.6646294
+  },
+  {
+    "osmId": "node/2616222360",
+    "nombre": "Peaje - Tunel Hernandarias",
+    "ruta": null,
+    "latitud": -31.6873408,
+    "longitud": -60.51205290000001
+  },
+  {
+    "osmId": "node/2616222364",
+    "nombre": "Peaje - Tunel Hernandarias",
+    "ruta": null,
+    "latitud": -31.687505800000004,
+    "longitud": -60.512047800000005
+  },
+  {
+    "osmId": "node/2625122357",
+    "nombre": "Peaje Devoto",
+    "ruta": null,
+    "latitud": -31.410869,
+    "longitud": -62.205367300000006
+  },
+  {
+    "osmId": "node/2637745953",
+    "nombre": "Peaje Olivera",
+    "ruta": null,
+    "latitud": -34.6449646,
+    "longitud": -59.2943057
+  },
+  {
+    "osmId": "node/2637745954",
+    "nombre": "Peaje Olivera",
+    "ruta": null,
+    "latitud": -34.645142,
+    "longitud": -59.294246900000005
+  },
+  {
+    "osmId": "node/2665589283",
+    "nombre": "Estación de Peaje \"Gutiérrez\"",
+    "ruta": null,
+    "latitud": -34.784309300000004,
+    "longitud": -58.1531553
+  },
+  {
+    "osmId": "node/2665589285",
+    "nombre": "Estación de Peaje \"Gutiérrez\"",
+    "ruta": null,
+    "latitud": -34.7842792,
+    "longitud": -58.153244300000004
+  },
+  {
+    "osmId": "node/2704913191",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -36.8466352,
+    "longitud": -57.8667377
+  },
+  {
+    "osmId": "node/2704913194",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -36.846742000000006,
+    "longitud": -57.8665718
+  },
+  {
+    "osmId": "node/2714354952",
+    "nombre": "Peaje \"Cabeza de Buey\"",
+    "ruta": null,
+    "latitud": -24.814275900000002,
+    "longitud": -65.01589390000001
+  },
+  {
+    "osmId": "node/2714354953",
+    "nombre": "Peaje \"Cabeza de Buey\"",
+    "ruta": null,
+    "latitud": -24.8142622,
+    "longitud": -65.01581820000001
+  },
+  {
+    "osmId": "node/2721681550",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.596111300000004,
+    "longitud": -58.935116400000005
+  },
+  {
+    "osmId": "node/2721681571",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.5964047,
+    "longitud": -58.93586620000001
+  },
+  {
+    "osmId": "node/2722497996",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.5880522,
+    "longitud": -58.96970650000001
+  },
+  {
+    "osmId": "node/2722498051",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.588779900000006,
+    "longitud": -58.9689922
+  },
+  {
+    "osmId": "node/2836727443",
+    "nombre": "Autopistas del Oeste",
+    "ruta": null,
+    "latitud": -34.6290471,
+    "longitud": -58.556636000000005
+  },
+  {
+    "osmId": "node/2849125675",
+    "nombre": "Peaje Venado Tuerto",
+    "ruta": null,
+    "latitud": -33.6912808,
+    "longitud": -62.097281300000006
+  },
+  {
+    "osmId": "node/2880807071",
+    "nombre": "Peaje Santa Rosa",
+    "ruta": null,
+    "latitud": -32.3613724,
+    "longitud": -65.17479540000001
+  },
+  {
+    "osmId": "node/2895155584",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -37.733660400000005,
+    "longitud": -57.445905700000004
+  },
+  {
+    "osmId": "node/2928555227",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -35.360441400000006,
+    "longitud": -60.70291530000001
+  },
+  {
+    "osmId": "node/2928555228",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -35.360493500000004,
+    "longitud": -60.70284650000001
+  },
+  {
+    "osmId": "node/2946346972",
+    "nombre": "Peaje Venado Tuerto",
+    "ruta": null,
+    "latitud": -33.6911895,
+    "longitud": -62.0972433
+  },
+  {
+    "osmId": "node/2961981776",
+    "nombre": "Estación de Peaje \"San Vicente\"",
+    "ruta": null,
+    "latitud": -31.792153000000003,
+    "longitud": -61.56708890000001
+  },
+  {
+    "osmId": "node/2961981783",
+    "nombre": "Estación de Peaje \"San Vicente\"",
+    "ruta": null,
+    "latitud": -31.792121,
+    "longitud": -61.5672009
+  },
+  {
+    "osmId": "node/2994040760",
+    "nombre": "Peaje Acceso San Lorenzo Sur",
+    "ruta": null,
+    "latitud": -32.767168100000006,
+    "longitud": -60.7480941
+  },
+  {
+    "osmId": "node/3051113582",
+    "nombre": "Peaje Acceso Puerto San Martín",
+    "ruta": null,
+    "latitud": -32.6997402,
+    "longitud": -60.7860244
+  },
+  {
+    "osmId": "node/3060312209",
+    "nombre": "Camino de las Sierras",
+    "ruta": null,
+    "latitud": -31.540353400000004,
+    "longitud": -64.3049728
+  },
+  {
+    "osmId": "node/3161526959",
+    "nombre": "Peaje Mercado Central",
+    "ruta": null,
+    "latitud": -34.709665400000006,
+    "longitud": -58.503758100000006
+  },
+  {
+    "osmId": "node/3207131961",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.5733291,
+    "longitud": -58.395949400000006
+  },
+  {
+    "osmId": "node/3280404521",
+    "nombre": "peaje",
+    "ruta": null,
+    "latitud": -27.621226200000002,
+    "longitud": -58.738337900000005
+  },
+  {
+    "osmId": "node/3314365383",
+    "nombre": "Peaje Junin",
+    "ruta": null,
+    "latitud": -34.579313400000004,
+    "longitud": -61.0939855
+  },
+  {
+    "osmId": "node/3343101394",
+    "nombre": "Peaje Justo Daract",
+    "ruta": null,
+    "latitud": -33.8521068,
+    "longitud": -65.1508677
+  },
+  {
+    "osmId": "node/3343101401",
+    "nombre": "Peaje Justo Daract",
+    "ruta": null,
+    "latitud": -33.8484162,
+    "longitud": -65.1585689
+  },
+  {
+    "osmId": "node/3371244619",
+    "nombre": "Peaje Santa Rosa",
+    "ruta": null,
+    "latitud": -32.3613632,
+    "longitud": -65.1749829
+  },
+  {
+    "osmId": "node/3376923199",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.460156700000006,
+    "longitud": -58.7106635
+  },
+  {
+    "osmId": "node/3428603553",
+    "nombre": "Estación Peaje La Cumbre",
+    "ruta": null,
+    "latitud": -33.3590815,
+    "longitud": -66.0670771
+  },
+  {
+    "osmId": "node/3428603554",
+    "nombre": "Estación Peaje La Cumbre",
+    "ruta": null,
+    "latitud": -33.3591667,
+    "longitud": -66.06710620000001
+  },
+  {
+    "osmId": "node/3466390720",
+    "nombre": "Peaje Anchorena",
+    "ruta": null,
+    "latitud": -35.6693623,
+    "longitud": -65.375332
+  },
+  {
+    "osmId": "node/3624016771",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.519675100000004,
+    "longitud": -64.2289416
+  },
+  {
+    "osmId": "node/3624016772",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.519745200000003,
+    "longitud": -64.2288099
+  },
+  {
+    "osmId": "node/3648113471",
+    "nombre": "Estación de Peaje \"Villa Espil\"",
+    "ruta": null,
+    "latitud": -34.5197635,
+    "longitud": -59.30884890000001
+  },
+  {
+    "osmId": "node/3677043541",
+    "nombre": "Cabina de peaje Colonia Victoria",
+    "ruta": null,
+    "latitud": -26.336138400000003,
+    "longitud": -54.6175342
+  },
+  {
+    "osmId": "node/3785525758",
+    "nombre": "Estación Dock Sud",
+    "ruta": null,
+    "latitud": -34.651219100000006,
+    "longitud": -58.35267220000001
+  },
+  {
+    "osmId": "node/3866209913",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -37.8847145,
+    "longitud": -57.902083700000006
+  },
+  {
+    "osmId": "node/3866209914",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -37.8848399,
+    "longitud": -57.902125700000006
+  },
+  {
+    "osmId": "node/4037556099",
+    "nombre": "Peaje Acceso Villa La Ribera",
+    "ruta": null,
+    "latitud": -32.636337100000006,
+    "longitud": -60.8245123
+  },
+  {
+    "osmId": "node/4037556102",
+    "nombre": "Peaje Acceso Villa La Ribera",
+    "ruta": null,
+    "latitud": -32.636368700000006,
+    "longitud": -60.82440090000001
+  },
+  {
+    "osmId": "node/4041782099",
+    "nombre": "Peaje Acceso Puerto San Martín",
+    "ruta": null,
+    "latitud": -32.699268800000006,
+    "longitud": -60.7853027
+  },
+  {
+    "osmId": "node/4320901008",
+    "nombre": "Peaje Jesús Maria",
+    "ruta": null,
+    "latitud": -31.190779600000003,
+    "longitud": -64.15312580000001
+  },
+  {
+    "osmId": "node/4336963925",
+    "nombre": "AUSA",
+    "ruta": null,
+    "latitud": -34.650384200000005,
+    "longitud": -58.46598480000001
+  },
+  {
+    "osmId": "node/4336963926",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.6506072,
+    "longitud": -58.465634800000004
+  },
+  {
+    "osmId": "node/4416977277",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.635997000000003,
+    "longitud": -60.974089000000006
+  },
+  {
+    "osmId": "node/4416977286",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.636510700000002,
+    "longitud": -60.97421490000001
+  },
+  {
+    "osmId": "node/4529296141",
+    "nombre": "Arroyo Tegua",
+    "ruta": null,
+    "latitud": -32.698954,
+    "longitud": -64.3505748
+  },
+  {
+    "osmId": "node/4529296142",
+    "nombre": "Arroyo Tegua",
+    "ruta": null,
+    "latitud": -32.699023100000005,
+    "longitud": -64.3507795
+  },
+  {
+    "osmId": "node/4550086433",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -27.153203200000004,
+    "longitud": -53.904028700000005
+  },
+  {
+    "osmId": "node/4557891890",
+    "nombre": "Ituzaingó",
+    "ruta": null,
+    "latitud": -27.578654900000004,
+    "longitud": -56.6187479
+  },
+  {
+    "osmId": "node/4589207513",
+    "nombre": "Estación Fernández",
+    "ruta": null,
+    "latitud": -27.9481202,
+    "longitud": -63.84634020000001
+  },
+  {
+    "osmId": "node/4598707920",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.4559184,
+    "longitud": -58.693063900000006
+  },
+  {
+    "osmId": "node/4665585233",
+    "nombre": "Peaje La Toma",
+    "ruta": null,
+    "latitud": -33.120588000000005,
+    "longitud": -65.69122200000001
+  },
+  {
+    "osmId": "node/4665585235",
+    "nombre": "Peaje La Toma",
+    "ruta": null,
+    "latitud": -33.120473100000005,
+    "longitud": -65.691332
+  },
+  {
+    "osmId": "node/4666154588",
+    "nombre": "Peaje Villa Mercedes",
+    "ruta": null,
+    "latitud": -33.6082441,
+    "longitud": -65.4517136
+  },
+  {
+    "osmId": "node/4666155090",
+    "nombre": "Peaje Villa Mercedes",
+    "ruta": null,
+    "latitud": -33.6081884,
+    "longitud": -65.4515313
+  },
+  {
+    "osmId": "node/4719394362",
+    "nombre": "Santa Ana",
+    "ruta": null,
+    "latitud": -27.428436100000003,
+    "longitud": -55.6297672
+  },
+  {
+    "osmId": "node/4749961938",
+    "nombre": "Estación de Peaje \"Exaltación de la Cruz\" (próximamente)",
+    "ruta": null,
+    "latitud": -34.212304,
+    "longitud": -58.95844830000001
+  },
+  {
+    "osmId": "node/5041086201",
+    "nombre": "Trenque Lauquen",
+    "ruta": null,
+    "latitud": -35.918179200000004,
+    "longitud": -62.55609820000001
+  },
+  {
+    "osmId": "node/5067124256",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.330181500000002,
+    "longitud": -61.3198342
+  },
+  {
+    "osmId": "node/5067124257",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.330241500000003,
+    "longitud": -61.31985230000001
+  },
+  {
+    "osmId": "node/5265021065",
+    "nombre": "CEAMSE",
+    "ruta": null,
+    "latitud": -34.5836418,
+    "longitud": -58.67602720000001
+  },
+  {
+    "osmId": "node/5265021073",
+    "nombre": "CEAMSE",
+    "ruta": null,
+    "latitud": -34.609236,
+    "longitud": -58.7146339
+  },
+  {
+    "osmId": "node/5265026326",
+    "nombre": "Telepeaje",
+    "ruta": null,
+    "latitud": -34.566753500000004,
+    "longitud": -58.4064478
+  },
+  {
+    "osmId": "node/5473751407",
+    "nombre": "Peaje Solís",
+    "ruta": null,
+    "latitud": -34.2845918,
+    "longitud": -59.36354920000001
+  },
+  {
+    "osmId": "node/5706885925",
+    "nombre": "Corredor Cordobés",
+    "ruta": null,
+    "latitud": -32.131973300000006,
+    "longitud": -64.29358710000001
+  },
+  {
+    "osmId": "node/5706885930",
+    "nombre": "Corredor Cordobés",
+    "ruta": null,
+    "latitud": -32.132142200000004,
+    "longitud": -64.2937388
+  },
+  {
+    "osmId": "node/6013368687",
+    "nombre": "Peaje Anchorena",
+    "ruta": null,
+    "latitud": -35.669365600000006,
+    "longitud": -65.3751501
+  },
+  {
+    "osmId": "node/6119601120",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.5322231,
+    "longitud": -60.901913300000004
+  },
+  {
+    "osmId": "node/6119665122",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.546948800000003,
+    "longitud": -60.9264019
+  },
+  {
+    "osmId": "node/6434676821",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.648034100000004,
+    "longitud": -58.464068000000005
+  },
+  {
+    "osmId": "node/6434676823",
+    "nombre": "AUSA",
+    "ruta": null,
+    "latitud": -34.6502879,
+    "longitud": -58.466191300000006
+  },
+  {
+    "osmId": "node/6775789723",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -25.7288606,
+    "longitud": -54.47020870000001
+  },
+  {
+    "osmId": "node/6775789724",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -25.728866200000002,
+    "longitud": -54.470144600000005
+  },
+  {
+    "osmId": "node/7141956670",
+    "nombre": "Cabina Peaje",
+    "ruta": null,
+    "latitud": -33.254280200000004,
+    "longitud": -66.21244130000001
+  },
+  {
+    "osmId": "node/7171613652",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -26.294698800000003,
+    "longitud": -65.2808115
+  },
+  {
+    "osmId": "node/7176538411",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -27.363550000000004,
+    "longitud": -64.9572653
+  },
+  {
+    "osmId": "node/7221372206",
+    "nombre": "Peaje Coronel Domínguez",
+    "ruta": "4",
+    "latitud": -33.156387200000005,
+    "longitud": -60.720359800000004
+  },
+  {
+    "osmId": "node/7968841653",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -24.841964100000002,
+    "longitud": -65.47758350000001
+  },
+  {
+    "osmId": "node/7968841654",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -24.8420443,
+    "longitud": -65.47736420000001
+  },
+  {
+    "osmId": "node/8298507400",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -29.946022600000003,
+    "longitud": -61.8864542
+  },
+  {
+    "osmId": "node/8655896375",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.5828215,
+    "longitud": -58.996455100000006
+  },
+  {
+    "osmId": "node/8755566863",
+    "nombre": "Peaje Acceso Villa La Ribera",
+    "ruta": null,
+    "latitud": -32.636318900000006,
+    "longitud": -60.82457660000001
+  },
+  {
+    "osmId": "node/8893028189",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -38.7149032,
+    "longitud": -62.16473930000001
+  },
+  {
+    "osmId": "node/8893028190",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -38.7148775,
+    "longitud": -62.164614500000006
+  },
+  {
+    "osmId": "node/9501551077",
+    "nombre": "Peaje Las Cuevas",
+    "ruta": null,
+    "latitud": -32.8063827,
+    "longitud": -70.06730590000001
+  },
+  {
+    "osmId": "node/9501634315",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.311531400000003,
+    "longitud": -64.2189858
+  },
+  {
+    "osmId": "node/9501699603",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -27.1531753,
+    "longitud": -53.90402530000001
+  },
+  {
+    "osmId": "node/10833260554",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -38.9563293,
+    "longitud": -68.0597091
+  },
+  {
+    "osmId": "node/10833260651",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -38.956168100000006,
+    "longitud": -68.05254280000001
+  },
+  {
+    "osmId": "node/10833260652",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -38.956128400000004,
+    "longitud": -68.05254380000001
+  },
+  {
+    "osmId": "node/10833260653",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -38.9562649,
+    "longitud": -68.059762
+  },
+  {
+    "osmId": "node/10833260654",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -38.95646910000001,
+    "longitud": -68.06334700000001
+  },
+  {
+    "osmId": "node/10833260655",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -38.956419800000006,
+    "longitud": -68.0633483
+  },
+  {
+    "osmId": "node/11455997499",
+    "nombre": "Peaje Buena Esperanza",
+    "ruta": null,
+    "latitud": -34.780862600000006,
+    "longitud": -65.260097
+  },
+  {
+    "osmId": "node/11455997500",
+    "nombre": "Peaje Buena Esperanza",
+    "ruta": null,
+    "latitud": -34.7808287,
+    "longitud": -65.26004830000001
+  },
+  {
+    "osmId": "node/11455997501",
+    "nombre": "Peaje Buena Esperanza",
+    "ruta": null,
+    "latitud": -34.7807954,
+    "longitud": -65.26000040000001
+  },
+  {
+    "osmId": "node/11612208869",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -43.209338900000006,
+    "longitud": -65.2844994
+  },
+  {
+    "osmId": "node/11915981346",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -34.647896700000004,
+    "longitud": -58.4778949
+  },
+  {
+    "osmId": "node/12396584393",
+    "nombre": "Camino de las Sierras",
+    "ruta": null,
+    "latitud": -31.747983100000003,
+    "longitud": -64.41775340000001
+  },
+  {
+    "osmId": "node/12396584394",
+    "nombre": "Camino de las Sierras",
+    "ruta": null,
+    "latitud": -31.747859500000004,
+    "longitud": -64.4177095
+  },
+  {
+    "osmId": "node/12588810746",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.298768400000004,
+    "longitud": -64.47384770000001
+  },
+  {
+    "osmId": "node/12588810747",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.2988339,
+    "longitud": -64.4740508
+  },
+  {
+    "osmId": "node/12820717108",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -25.609921500000002,
+    "longitud": -54.61186310000001
+  },
+  {
+    "osmId": "node/12871630430",
+    "nombre": "Peaje La Toma",
+    "ruta": null,
+    "latitud": -33.120531,
+    "longitud": -65.6912765
+  },
+  {
+    "osmId": "node/13043406019",
+    "nombre": "Peaje Acceso San Lorenzo Sur",
+    "ruta": null,
+    "latitud": -32.767174700000005,
+    "longitud": -60.748051200000006
+  },
+  {
+    "osmId": "node/13043406020",
+    "nombre": "Peaje Acceso San Lorenzo Sur",
+    "ruta": null,
+    "latitud": -32.767182600000005,
+    "longitud": -60.7480005
+  },
+  {
+    "osmId": "node/13043406063",
+    "nombre": "Peaje Acceso San Lorenzo Centro",
+    "ruta": null,
+    "latitud": -32.7480987,
+    "longitud": -60.759056300000005
+  },
+  {
+    "osmId": "node/13043406065",
+    "nombre": "Peaje Acceso San Lorenzo Centro",
+    "ruta": null,
+    "latitud": -32.7481133,
+    "longitud": -60.75909860000001
+  },
+  {
+    "osmId": "node/13043406078",
+    "nombre": "Peaje Acceso San Lorenzo Norte",
+    "ruta": null,
+    "latitud": -32.7244796,
+    "longitud": -60.76307810000001
+  },
+  {
+    "osmId": "node/13043406079",
+    "nombre": "Peaje Acceso San Lorenzo Norte",
+    "ruta": null,
+    "latitud": -32.724439600000004,
+    "longitud": -60.762996300000005
+  },
+  {
+    "osmId": "node/13164470568",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.2800894,
+    "longitud": -64.2290624
+  },
+  {
+    "osmId": "node/13164470569",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -31.2799982,
+    "longitud": -64.22908550000001
+  },
+  {
+    "osmId": "node/13444017746",
+    "nombre": "Peaje RN9 - General Lagos",
+    "ruta": null,
+    "latitud": -33.1287091,
+    "longitud": -60.577907700000004
+  },
+  {
+    "osmId": "node/13444017747",
+    "nombre": "Peaje RN9 - General Lagos",
+    "ruta": null,
+    "latitud": -33.1289263,
+    "longitud": -60.57816030000001
+  },
+  {
+    "osmId": "node/13444017748",
+    "nombre": "Peaje RN9 - General Lagos",
+    "ruta": null,
+    "latitud": -33.128861900000004,
+    "longitud": -60.578085300000005
+  },
+  {
+    "osmId": "node/13444017749",
+    "nombre": "Peaje RN9 - General Lagos",
+    "ruta": null,
+    "latitud": -33.128830900000004,
+    "longitud": -60.57804960000001
+  },
+  {
+    "osmId": "node/13444017750",
+    "nombre": "Peaje RN9 - General Lagos",
+    "ruta": null,
+    "latitud": -33.128740900000004,
+    "longitud": -60.5779447
+  },
+  {
+    "osmId": "node/13444017751",
+    "nombre": "Peaje RN9 - General Lagos",
+    "ruta": null,
+    "latitud": -33.1288015,
+    "longitud": -60.5780152
+  },
+  {
+    "osmId": "node/13539306765",
+    "nombre": "Peaje Coronel Domínguez",
+    "ruta": "4",
+    "latitud": -33.156362300000005,
+    "longitud": -60.7204046
+  },
+  {
+    "osmId": "node/13539306766",
+    "nombre": "Peaje Coronel Domínguez",
+    "ruta": "4",
+    "latitud": -33.1564369,
+    "longitud": -60.7202703
+  },
+  {
+    "osmId": "node/13539306767",
+    "nombre": "Peaje Coronel Domínguez",
+    "ruta": "4",
+    "latitud": -33.156412100000004,
+    "longitud": -60.72031500000001
+  },
+  {
+    "osmId": "node/14106339172",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -25.610024300000003,
+    "longitud": -54.6116888
+  },
+  {
+    "osmId": "node/14355061266",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -37.702185,
+    "longitud": -57.43987860000001
+  },
+  {
+    "osmId": "node/14355061267",
+    "nombre": "Cabina de Peaje",
+    "ruta": null,
+    "latitud": -37.7022339,
+    "longitud": -57.43961040000001
+  }
+]

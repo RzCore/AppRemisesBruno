@@ -155,6 +155,2176 @@
       "direccion": "Chivilcoy",
       "lat": -34.8663278,
       "lon": -59.9971952
+    },
+    {
+      "nombre": "Puesto Vigilancia Ramon Biaus",
+      "rubro": "police",
+      "direccion": "Simón Balatti, Ramón Biaus",
+      "lat": -35.084946200000005,
+      "lon": -59.92849460000001
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria 6 Jose Manuel Estrada",
+      "rubro": "school",
+      "direccion": "San Martín, Gobernador Ugarte",
+      "lat": -35.163033000000006,
+      "lon": -60.0828496
+    },
+    {
+      "nombre": "Escuela De Educación Primaria 41 María De Los Rem. Escalada De San Martínr",
+      "rubro": "school",
+      "direccion": "Belgrano, Gobernador Ugarte",
+      "lat": -35.1641495,
+      "lon": -60.079705600000004
+    },
+    {
+      "nombre": "Bomberos Voluntarios de Gobernador Ugarte",
+      "rubro": "fire_station",
+      "direccion": "Belgrano 268, Gobernador Ugarte",
+      "lat": -35.1638207,
+      "lon": -60.08027380000001
+    },
+    {
+      "nombre": "Cooperativa",
+      "rubro": "yes",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.164436300000006,
+      "lon": -60.08146000000001
+    },
+    {
+      "nombre": "Club Defensores",
+      "rubro": "sports_centre",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.1685323,
+      "lon": -60.0767371
+    },
+    {
+      "nombre": "FM 94.5",
+      "rubro": "studio",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.1689908,
+      "lon": -60.0772394
+    },
+    {
+      "nombre": "Club Social y Deportivo",
+      "rubro": "sports_centre",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.164227800000006,
+      "lon": -60.07848990000001
+    },
+    {
+      "nombre": "Hospital de Gobernador Ugarte",
+      "rubro": "hospital",
+      "direccion": "Córdoba, Gobernador Ugarte",
+      "lat": -35.167252600000005,
+      "lon": -60.084547900000004
+    },
+    {
+      "nombre": "Correo Argentino",
+      "rubro": "post_office",
+      "direccion": "Belgrano 290, Gobernador Ugarte",
+      "lat": -35.163725500000005,
+      "lon": -60.07970950000001
+    },
+    {
+      "nombre": "Casa Santamaria",
+      "rubro": "yes",
+      "direccion": "San Martín, Gobernador Ugarte",
+      "lat": -35.164013100000005,
+      "lon": -60.0809628
+    },
+    {
+      "nombre": "Escuela Primaria 53 Roque Galarza",
+      "rubro": "school",
+      "direccion": "Camino Secundario 109-09, Panelo",
+      "lat": -35.251447000000006,
+      "lon": -59.988617500000004
+    },
+    {
+      "nombre": "Banco Provincia",
+      "rubro": "bank",
+      "direccion": "Rivadavia 250, Suipacha",
+      "lat": -34.770273800000005,
+      "lon": -59.688116900000004
+    },
+    {
+      "nombre": "Hospital Esteban Iribarne",
+      "rubro": "hospital",
+      "direccion": "Doctor Cusa 225, Suipacha",
+      "lat": -34.7649799,
+      "lon": -59.692567700000005
+    },
+    {
+      "nombre": "Capilla de la Medalla Milagrosa",
+      "rubro": "place_of_worship",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.921531900000005,
+      "lon": -59.541456600000004
+    },
+    {
+      "nombre": "Delegación Municipal",
+      "rubro": "townhall",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.9221901,
+      "lon": -59.542216
+    },
+    {
+      "nombre": "Escuela No. 14",
+      "rubro": "school",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.08684,
+      "lon": -59.925270000000005
+    },
+    {
+      "nombre": "Escuela 25 Martín Miguel Güemes",
+      "rubro": "school",
+      "direccion": "Benitez",
+      "lat": -34.966937200000004,
+      "lon": -60.124191800000006
+    },
+    {
+      "nombre": "Escuela De Educación Primaria 1 Juan Bautista Alberdi",
+      "rubro": "school",
+      "direccion": "Domingo F. Sarmiento 601, Suipacha",
+      "lat": -34.7712956,
+      "lon": -59.690257200000005
+    },
+    {
+      "nombre": "Escuela No. 15",
+      "rubro": "school",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.803081500000005,
+      "lon": -60.21192860000001
+    },
+    {
+      "nombre": "Escuela No. 6",
+      "rubro": "school",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.053498600000005,
+      "lon": -60.36800650000001
+    },
+    {
+      "nombre": "Escuela No. 20",
+      "rubro": "school",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.150247500000006,
+      "lon": -59.70557180000001
+    },
+    {
+      "nombre": "El rey de la Hamburguesa",
+      "rubro": "fast_food",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.7794868,
+      "lon": -59.674793400000006
+    },
+    {
+      "nombre": "Municipio de Suipacha",
+      "rubro": "townhall",
+      "direccion": "San Martín 325, Suipacha",
+      "lat": -34.7682209,
+      "lon": -59.68728050000001
+    },
+    {
+      "nombre": "Estación Policía Comunal Suipacha",
+      "rubro": "police",
+      "direccion": "San Martín 347, Suipacha",
+      "lat": -34.768057400000004,
+      "lon": -59.6870466
+    },
+    {
+      "nombre": "Bomberos Voluntarios de Suipacha",
+      "rubro": "fire_station",
+      "direccion": "Combate de San Lorenzo 670, Suipacha",
+      "lat": -34.7681873,
+      "lon": -59.68791960000001
+    },
+    {
+      "nombre": "La Escuadra",
+      "rubro": "restaurant",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.7508526,
+      "lon": -59.67934090000001
+    },
+    {
+      "nombre": "La Suipachense",
+      "rubro": "dairy",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.7804348,
+      "lon": -59.6751445
+    },
+    {
+      "nombre": "Hospital Municipal Angel Rossi",
+      "rubro": "hospital",
+      "direccion": "Rawson",
+      "lat": -34.6108234,
+      "lon": -60.074618300000004
+    },
+    {
+      "nombre": "Dapsa",
+      "rubro": "fuel",
+      "direccion": "San Martín, Rawson",
+      "lat": -34.607356200000005,
+      "lon": -60.06673250000001
+    },
+    {
+      "nombre": "Centro De Educacion Agraria 29",
+      "rubro": "school",
+      "direccion": "Leandro N Alem, Rawson",
+      "lat": -34.612402200000005,
+      "lon": -60.06720440000001
+    },
+    {
+      "nombre": "Puma",
+      "rubro": "fuel",
+      "direccion": "Chivilcoy",
+      "lat": -34.918101500000006,
+      "lon": -59.9818373
+    },
+    {
+      "nombre": "Axion",
+      "rubro": "fuel",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.056839800000006,
+      "lon": -60.2710579
+    },
+    {
+      "nombre": "Service Suipacha",
+      "rubro": "fuel",
+      "direccion": "Ruta Nacional 5 Ingeniero Pedro Pétriz 126, Suipacha",
+      "lat": -34.7807362,
+      "lon": -59.6766257
+    },
+    {
+      "nombre": "Bomberos Voluntarios de Castilla",
+      "rubro": "fire_station",
+      "direccion": "Calle 6, Castilla",
+      "lat": -34.6125971,
+      "lon": -59.905537300000006
+    },
+    {
+      "nombre": "Escuela De Educación Primaria 27 Juan Bautista Alberdi",
+      "rubro": "school",
+      "direccion": "9 de Julio 163, Moquehuá",
+      "lat": -35.090614200000005,
+      "lon": -59.772649300000005
+    },
+    {
+      "nombre": "club San Martín de Benitez",
+      "rubro": "sports_centre",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.9644239,
+      "lon": -60.12571750000001
+    },
+    {
+      "nombre": "Iglesia",
+      "rubro": "place_of_worship",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.9679275,
+      "lon": -60.123519300000005
+    },
+    {
+      "nombre": "Dispensario",
+      "rubro": "hospital",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.968198,
+      "lon": -60.123371500000005
+    },
+    {
+      "nombre": "Escuela Primaria 13 Domingo Faustino Sarmiento",
+      "rubro": "school",
+      "direccion": "Calle 5, Castilla",
+      "lat": -34.6128548,
+      "lon": -59.90688550000001
+    },
+    {
+      "nombre": "La Embajada",
+      "rubro": "restaurant",
+      "direccion": "Ruta 5 Km. 191, Alberti",
+      "lat": -35.057287800000005,
+      "lon": -60.271565100000004
+    },
+    {
+      "nombre": "Escuela 17 Emilio Ayarza",
+      "rubro": "school",
+      "direccion": "Emilio Ayarza",
+      "lat": -34.7466651,
+      "lon": -60.040015800000006
+    },
+    {
+      "nombre": "Salón del Reino de los Testigos de Jehová",
+      "rubro": "place_of_worship",
+      "direccion": "Brasil 28, Alberti",
+      "lat": -35.029578300000004,
+      "lon": -60.286403500000006
+    },
+    {
+      "nombre": "Masferrer Computación",
+      "rubro": "electronics",
+      "direccion": "Lavalle 38, Zona Chivilcoy",
+      "lat": -35.0363009,
+      "lon": -60.283826600000005
+    },
+    {
+      "nombre": "Escuela Primaria Nº58 Juana Manso",
+      "rubro": "school",
+      "direccion": "La Cantora",
+      "lat": -35.2642128,
+      "lon": -59.94338260000001
+    },
+    {
+      "nombre": "Escuela Primaria Nº56 José Hernández",
+      "rubro": "school",
+      "direccion": "La Llosa",
+      "lat": -35.1866465,
+      "lon": -59.97374250000001
+    },
+    {
+      "nombre": "Bomberos Voluntarios de Alberti",
+      "rubro": "fire_station",
+      "direccion": "José Inocencio Arias 177, Alberti",
+      "lat": -35.0308099,
+      "lon": -60.2786309
+    },
+    {
+      "nombre": "Bingo Chivilcoy",
+      "rubro": "casino",
+      "direccion": "San Martín 50, Chivilcoy",
+      "lat": -34.8982316,
+      "lon": -60.018760300000004
+    },
+    {
+      "nombre": "Destacamento La Rica",
+      "rubro": "police",
+      "direccion": "Los Álamos, La Rica",
+      "lat": -34.973422500000005,
+      "lon": -59.862891700000006
+    },
+    {
+      "nombre": "Petit",
+      "rubro": "hotel",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.0300147,
+      "lon": -60.2849221
+    },
+    {
+      "nombre": "Estación de Peaje \"Gorostiaga\" (Cerrado)",
+      "rubro": "yes",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.830923000000006,
+      "lon": -59.82598000000001
+    },
+    {
+      "nombre": "Escuela N° 38 \"Leopoldo Lugones\"",
+      "rubro": "school",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.793620600000004,
+      "lon": -60.3987229
+    },
+    {
+      "nombre": "Escuela 28",
+      "rubro": "school",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.680109800000004,
+      "lon": -60.34599070000001
+    },
+    {
+      "nombre": "Instituto Superior Santisima Virgen Niña",
+      "rubro": "school",
+      "direccion": "Leandro N. Alem 88, Alberti",
+      "lat": -35.033129300000006,
+      "lon": -60.279764500000006
+    },
+    {
+      "nombre": "Instituto Sma.Virgen Niña",
+      "rubro": "school",
+      "direccion": "Leandro N. Alem 88, Alberti",
+      "lat": -35.0332438,
+      "lon": -60.27971970000001
+    },
+    {
+      "nombre": "Escuela Santisima Virgen Niña",
+      "rubro": "school",
+      "direccion": "Leandro N. Alem 88, Alberti",
+      "lat": -35.033363400000006,
+      "lon": -60.279629500000006
+    },
+    {
+      "nombre": "Jardín De Infantes Nº901 Dr. Elvio Toccalino",
+      "rubro": "kindergarten",
+      "direccion": "Belgrano, Alberti",
+      "lat": -35.0310299,
+      "lon": -60.278127500000004
+    },
+    {
+      "nombre": "Escuela De Educación Primaria 1 Adriana Villa",
+      "rubro": "school",
+      "direccion": "José Inocencio Arias 152, Alberti",
+      "lat": -35.0309266,
+      "lon": -60.277898300000004
+    },
+    {
+      "nombre": "Escuela De Educación Primaria 4 Remedios De Escalada De San Martin",
+      "rubro": "school",
+      "direccion": "Castelli 129, Alberti",
+      "lat": -35.0370496,
+      "lon": -60.279349
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria Técnica 1 Almirante Guillermo Brown",
+      "rubro": "school",
+      "direccion": "Avenida Libertador General San Martín 180, Alberti",
+      "lat": -35.0304499,
+      "lon": -60.286641800000005
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria 2 Pablo A. Pizzurno",
+      "rubro": "school",
+      "direccion": "Leandro N. Alem 167, Alberti",
+      "lat": -35.031992800000005,
+      "lon": -60.28096250000001
+    },
+    {
+      "nombre": "Escuela Especial 501 Prof. Mario Vitalone",
+      "rubro": "school",
+      "direccion": "Dorrego, Alberti",
+      "lat": -35.0312366,
+      "lon": -60.28338850000001
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria 3",
+      "rubro": "school",
+      "direccion": "Castelli 129, Alberti",
+      "lat": -35.0371165,
+      "lon": -60.279495000000004
+    },
+    {
+      "nombre": "Centro De Formacion Profesional 401",
+      "rubro": "school",
+      "direccion": "Avenida Libertador General San Martín 180, Alberti",
+      "lat": -35.0302827,
+      "lon": -60.2869127
+    },
+    {
+      "nombre": "Centro De Atención Temprana Del Desarrollo Infantil 1",
+      "rubro": "school",
+      "direccion": "Saavedra, Alberti",
+      "lat": -35.027237500000005,
+      "lon": -60.28010810000001
+    },
+    {
+      "nombre": "Macro",
+      "rubro": "bank",
+      "direccion": "Avenida Vaccarezza 51, Alberti",
+      "lat": -35.0334251,
+      "lon": -60.27843550000001
+    },
+    {
+      "nombre": "Museo de Arte Contemporáneo Raúl Lozza",
+      "rubro": "museum",
+      "direccion": "9 de Julio 66, Alberti",
+      "lat": -35.0313474,
+      "lon": -60.28170120000001
+    },
+    {
+      "nombre": "Delegación Municipal Castilla",
+      "rubro": "townhall",
+      "direccion": "Calle 8, Castilla",
+      "lat": -34.6137212,
+      "lon": -59.90696690000001
+    },
+    {
+      "nombre": "Jardín De Infantes La Hormiguita Viajera",
+      "rubro": "kindergarten",
+      "direccion": "Calle 103, Castilla",
+      "lat": -34.612180900000006,
+      "lon": -59.898012400000006
+    },
+    {
+      "nombre": "Bomberos Voluntarios de Chivilcoy",
+      "rubro": "fire_station",
+      "direccion": "Pueyrredón 162, Chivilcoy",
+      "lat": -34.8931051,
+      "lon": -60.0181643
+    },
+    {
+      "nombre": "Banco Nación",
+      "rubro": "bank",
+      "direccion": "Avenida Federico Soárez 1, Chivilcoy",
+      "lat": -34.896206400000004,
+      "lon": -60.0179819
+    },
+    {
+      "nombre": "Biblioteca Popular Dr. Antonio Novaro",
+      "rubro": "library",
+      "direccion": "Moreno 30, Chivilcoy",
+      "lat": -34.896531100000004,
+      "lon": -60.01753910000001
+    },
+    {
+      "nombre": "Iglesia Nuestra Señora del Rosario",
+      "rubro": "place_of_worship",
+      "direccion": "Chivilcoy",
+      "lat": -34.897467500000005,
+      "lon": -60.020448800000004
+    },
+    {
+      "nombre": "Estación Policía Comunal Chivilcoy",
+      "rubro": "police",
+      "direccion": "San Martín 75, Chivilcoy",
+      "lat": -34.898541300000005,
+      "lon": -60.01960210000001
+    },
+    {
+      "nombre": "Credicoop",
+      "rubro": "bank",
+      "direccion": "Avenida Domingo Faustino Sarmiento 102, Chivilcoy",
+      "lat": -34.8988044,
+      "lon": -60.0162484
+    },
+    {
+      "nombre": "La Pampa",
+      "rubro": "bank",
+      "direccion": "Pueyrredón 46, Chivilcoy",
+      "lat": -34.8948699,
+      "lon": -60.0201732
+    },
+    {
+      "nombre": "Escuela De Educación Primaria 7 Juana Manso",
+      "rubro": "school",
+      "direccion": "Leandro N. Alem 172, Chivilcoy",
+      "lat": -34.897075400000006,
+      "lon": -60.01338210000001
+    },
+    {
+      "nombre": "Escuela De Educación Primaria 30 \"Republica De Filipinas\"",
+      "rubro": "school",
+      "direccion": "Monteagudo 345, Chivilcoy",
+      "lat": -34.893535,
+      "lon": -60.004552800000006
+    },
+    {
+      "nombre": "Jardín De Infantes Nº 911 El Negrito Falucho",
+      "rubro": "kindergarten",
+      "direccion": "Castelli, Chivilcoy",
+      "lat": -34.893323300000006,
+      "lon": -60.004251800000006
+    },
+    {
+      "nombre": "Escuela De Educación Primaria Nº 5 Remedios Escalada De San Martín",
+      "rubro": "school",
+      "direccion": "Colón 213, Chivilcoy",
+      "lat": -34.8913856,
+      "lon": -60.01876060000001
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria Técnica 1 \"Mariano Moreno\"",
+      "rubro": "school",
+      "direccion": "Carlos Pellegrini 338, Chivilcoy",
+      "lat": -34.891493600000004,
+      "lon": -60.0147406
+    },
+    {
+      "nombre": "Escuela De Educación Primaria Nº 68 Domingo Faustino Sarmiento",
+      "rubro": "school",
+      "direccion": "Avenida José León Suárez, Chivilcoy",
+      "lat": -34.890426700000006,
+      "lon": -60.010857200000004
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria Nº 5 Domingo Fastino Sarmiento",
+      "rubro": "school",
+      "direccion": "Avenida José León Suárez, Chivilcoy",
+      "lat": -34.8909352,
+      "lon": -60.011426400000005
+    },
+    {
+      "nombre": "Jardín De Infantes Nº 916",
+      "rubro": "kindergarten",
+      "direccion": "Avenida José León Suárez 25, Chivilcoy",
+      "lat": -34.8905012,
+      "lon": -60.0112796
+    },
+    {
+      "nombre": "Instituto Superior De Formación Docente Nº 6",
+      "rubro": "school",
+      "direccion": "Avenida José León Suárez 25, Chivilcoy",
+      "lat": -34.890631600000006,
+      "lon": -60.0116098
+    },
+    {
+      "nombre": "Escuela De Educación Primaria Nº 2 Dr. Antonio Bermejo",
+      "rubro": "school",
+      "direccion": "Avenida José León Suárez 380, Chivilcoy",
+      "lat": -34.8852405,
+      "lon": -60.006030800000005
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria Nº 9",
+      "rubro": "school",
+      "direccion": "Avenida José León Suárez 380, Chivilcoy",
+      "lat": -34.885344,
+      "lon": -60.00611490000001
+    },
+    {
+      "nombre": "Escuela Integral Catolica",
+      "rubro": "school",
+      "direccion": "San Martín 234, Chivilcoy",
+      "lat": -34.900785000000006,
+      "lon": -60.02160000000001
+    },
+    {
+      "nombre": "Instituto Integral Catolico",
+      "rubro": "school",
+      "direccion": "San Martín 234, Chivilcoy",
+      "lat": -34.9008642,
+      "lon": -60.02169120000001
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria Nº 3 Jose Hernandez",
+      "rubro": "school",
+      "direccion": "Avenida Calixto Calderón 25, Chivilcoy",
+      "lat": -34.9032889,
+      "lon": -60.02673720000001
+    },
+    {
+      "nombre": "Escuela De Educación Primaria Nº 3 Nicolas Avellaneda",
+      "rubro": "school",
+      "direccion": "Avenida Domingo Faustino Sarmiento 294, Chivilcoy",
+      "lat": -34.901185100000006,
+      "lon": -60.01324040000001
+    },
+    {
+      "nombre": "Centro De Formacion Profesional Nº401",
+      "rubro": "school",
+      "direccion": "Avenida Domingo Faustino Sarmiento 282, Chivilcoy",
+      "lat": -34.9010095,
+      "lon": -60.013408500000004
+    },
+    {
+      "nombre": "Instituto Superior De Formacion Docente Y/O Tecnica Santa Rosa",
+      "rubro": "school",
+      "direccion": "Avenida Domingo Faustino Sarmiento 227, Chivilcoy",
+      "lat": -34.9004732,
+      "lon": -60.01476590000001
+    },
+    {
+      "nombre": "Instituto Santa Rosa",
+      "rubro": "school",
+      "direccion": "Avenida Domingo Faustino Sarmiento 227, Chivilcoy",
+      "lat": -34.900507100000006,
+      "lon": -60.014713500000006
+    },
+    {
+      "nombre": "Jardín De Infantes Santa Rosa",
+      "rubro": "kindergarten",
+      "direccion": "Avenida Domingo Faustino Sarmiento 227, Chivilcoy",
+      "lat": -34.900541100000005,
+      "lon": -60.0146694
+    },
+    {
+      "nombre": "Santa Rosa",
+      "rubro": "school",
+      "direccion": "Avenida Domingo Faustino Sarmiento 227, Chivilcoy",
+      "lat": -34.900565900000004,
+      "lon": -60.014625300000006
+    },
+    {
+      "nombre": "Escuela De Educación Primaria Nº 33 Dr. Jose Leon Suarez",
+      "rubro": "school",
+      "direccion": "Avenida 22 de Octubre, Chivilcoy",
+      "lat": -34.907972400000006,
+      "lon": -60.020209400000006
+    },
+    {
+      "nombre": "Falcone",
+      "rubro": "hotel",
+      "direccion": "Belgrano 201, Chivilcoy",
+      "lat": -34.8947992,
+      "lon": -60.014779100000005
+    },
+    {
+      "nombre": "Patri Hotel",
+      "rubro": "hotel",
+      "direccion": "Avenida Ceballos 163, Chivilcoy",
+      "lat": -34.8938421,
+      "lon": -60.022676800000006
+    },
+    {
+      "nombre": "Petit Hotel",
+      "rubro": "hotel",
+      "direccion": "Hipólito Yrigoyen 259, Chivilcoy",
+      "lat": -34.899871000000005,
+      "lon": -60.0244167
+    },
+    {
+      "nombre": "Mitre",
+      "rubro": "hotel",
+      "direccion": "Avenida Bartolomé Mitre 227, Chivilcoy",
+      "lat": -34.905658300000006,
+      "lon": -60.008096800000004
+    },
+    {
+      "nombre": "Centro",
+      "rubro": "hotel",
+      "direccion": "Necochea 34, Chivilcoy",
+      "lat": -34.8980211,
+      "lon": -60.021207100000005
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria Nº 4 José L. Suarez",
+      "rubro": "school",
+      "direccion": "Avenida Antonio de Tomaso 26, Chivilcoy",
+      "lat": -34.8909041,
+      "lon": -60.0272738
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria Nº 2 Republica Federativa Del Brasil",
+      "rubro": "school",
+      "direccion": "Avenida Antonio de Tomaso 54, Chivilcoy",
+      "lat": -34.890348900000006,
+      "lon": -60.0277735
+    },
+    {
+      "nombre": "Avenida",
+      "rubro": "hotel",
+      "direccion": "Avenida Antonio de Tomaso 2608, Chivilcoy",
+      "lat": -34.861794700000004,
+      "lon": -60.0646764
+    },
+    {
+      "nombre": "Escuela De Educación Primaria 65 Patagonia Argentina",
+      "rubro": "school",
+      "direccion": "Balcarce 552, Chivilcoy",
+      "lat": -34.891819700000006,
+      "lon": -60.03080250000001
+    },
+    {
+      "nombre": "Escuela De Educación Primaria Nº 28 Carlos Ortiz",
+      "rubro": "school",
+      "direccion": "Avenida Antonio de Tomaso, Chivilcoy",
+      "lat": -34.8546787,
+      "lon": -60.07387130000001
+    },
+    {
+      "nombre": "Colegio Comienzos",
+      "rubro": "school",
+      "direccion": "Pringles 385, Chivilcoy",
+      "lat": -34.8937253,
+      "lon": -60.0104078
+    },
+    {
+      "nombre": "Jardín De Infantes Nº 913 Bomberos Voluntarios",
+      "rubro": "school",
+      "direccion": "Avenida Antonio de Tomaso, Chivilcoy",
+      "lat": -34.8548145,
+      "lon": -60.07370290000001
+    },
+    {
+      "nombre": "Escuela De Educación Primaria Nº 23 Almirante Guillermo Brown",
+      "rubro": "school",
+      "direccion": "Avenida Antonio de Tomaso 310, Chivilcoy",
+      "lat": -34.8870906,
+      "lon": -60.032040800000004
+    },
+    {
+      "nombre": "Anexo I De La Escuela De Educación Secundaria Nº 11",
+      "rubro": "school",
+      "direccion": "Avenida Antonio de Tomaso, Chivilcoy",
+      "lat": -34.8547315,
+      "lon": -60.0739766
+    },
+    {
+      "nombre": "Centro De Adultos Nº705",
+      "rubro": "school",
+      "direccion": "Avenida Antonio de Tomaso 310, Chivilcoy",
+      "lat": -34.8871472,
+      "lon": -60.032237800000004
+    },
+    {
+      "nombre": "Jardín de Infantes 914 \"República de Italia\"",
+      "rubro": "kindergarten",
+      "direccion": "Avenida Lisandro de la Torre 27, Chivilcoy",
+      "lat": -34.909085000000005,
+      "lon": -60.0320936
+    },
+    {
+      "nombre": "Escuela De Educación Primaria N º11 Florentino Ameghino",
+      "rubro": "school",
+      "direccion": "El Maestro Argentino, Chivilcoy",
+      "lat": -34.8877162,
+      "lon": -60.013555100000005
+    },
+    {
+      "nombre": "Escuela De Educación Primaria 56 Clarisa Villaamil",
+      "rubro": "school",
+      "direccion": "Pirán, Chivilcoy",
+      "lat": -34.921786100000006,
+      "lon": -59.998786200000005
+    },
+    {
+      "nombre": "Escuela de Educación Primaria 10 \"Fray Luis Beltrán\"",
+      "rubro": "school",
+      "direccion": "Florentino Ameghino 48, Chivilcoy",
+      "lat": -34.909721100000006,
+      "lon": -60.0324012
+    },
+    {
+      "nombre": "Escuela De Educación Primaria Nº 8 Manuel Belgrano",
+      "rubro": "school",
+      "direccion": "General Pinto 208, Chivilcoy",
+      "lat": -34.902255200000006,
+      "lon": -60.0185273
+    },
+    {
+      "nombre": "Jardín De Infantes Pequeño Mundo",
+      "rubro": "kindergarten",
+      "direccion": "General Pinto 256, Chivilcoy",
+      "lat": -34.9029229,
+      "lon": -60.01776040000001
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria Nº 7",
+      "rubro": "school",
+      "direccion": "El Maestro Argentino, Chivilcoy",
+      "lat": -34.887818900000006,
+      "lon": -60.01367870000001
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria Nº 11",
+      "rubro": "school",
+      "direccion": "Saavedra 7, Chivilcoy",
+      "lat": -34.9007014,
+      "lon": -60.023885400000005
+    },
+    {
+      "nombre": "Instituto Nuestra Señora De La Misericordia",
+      "rubro": "school",
+      "direccion": "9 de Julio 112, Chivilcoy",
+      "lat": -34.896175400000004,
+      "lon": -60.02193510000001
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria Nº 10",
+      "rubro": "school",
+      "direccion": "Avenida Bartolomé Mitre 246, Chivilcoy",
+      "lat": -34.905664,
+      "lon": -60.007445100000005
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria Nº 8",
+      "rubro": "school",
+      "direccion": "Basso Dastugue 366, Chivilcoy",
+      "lat": -34.9084652,
+      "lon": -60.02074470000001
+    },
+    {
+      "nombre": "Escuela De Educación Primaria Nº 18 Mariano Moreno",
+      "rubro": "school",
+      "direccion": "Vicente Loveira 53, Chivilcoy",
+      "lat": -34.895016500000004,
+      "lon": -60.0234876
+    },
+    {
+      "nombre": "Escuela De Educación Primaria Nº 12 Hipolito Yrigoyen",
+      "rubro": "school",
+      "direccion": "Avenida Bartolomé Mitre 246, Chivilcoy",
+      "lat": -34.9055277,
+      "lon": -60.0076237
+    },
+    {
+      "nombre": "Escuela De Educación Primaria Nº 43 Soldado Argentino",
+      "rubro": "school",
+      "direccion": "Avenida Juan Manuel de Rosas, Chivilcoy",
+      "lat": -34.9152988,
+      "lon": -60.0072923
+    },
+    {
+      "nombre": "Jardín De Infantes Nº 917",
+      "rubro": "kindergarten",
+      "direccion": "Pirán, Chivilcoy",
+      "lat": -34.921826700000004,
+      "lon": -59.99867100000001
+    },
+    {
+      "nombre": "Jardín De Infantes Nº918 Melvin Jones",
+      "rubro": "kindergarten",
+      "direccion": "De los Fomentistas 323, Chivilcoy",
+      "lat": -34.9154598,
+      "lon": -60.005779200000006
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria Nº 6 Presidente Nestor Kirchner",
+      "rubro": "school",
+      "direccion": "Paso 1276, Chivilcoy",
+      "lat": -34.915399,
+      "lon": -59.99991860000001
+    },
+    {
+      "nombre": "Escuela De Educación Primaria Nº 6 Bernardino Rivadavia",
+      "rubro": "school",
+      "direccion": "General Paz 12, Chivilcoy",
+      "lat": -34.895881200000005,
+      "lon": -60.0208427
+    },
+    {
+      "nombre": "Jardín Municipal Nº1 Republica De Venezuela",
+      "rubro": "kindergarten",
+      "direccion": "Laprida 470, Chivilcoy",
+      "lat": -34.90798890000001,
+      "lon": -60.020478000000004
+    },
+    {
+      "nombre": "Escuela De Educación Primaria Nº 49 General Jose De San Martin",
+      "rubro": "school",
+      "direccion": "Avenida Bartolomé Mitre 651, Chivilcoy",
+      "lat": -34.9115168,
+      "lon": -60.00063660000001
+    },
+    {
+      "nombre": "Bogliolo",
+      "rubro": "pharmacy",
+      "direccion": "Avenida 22 de Octubre 184, Chivilcoy",
+      "lat": -34.905353500000004,
+      "lon": -60.02295790000001
+    },
+    {
+      "nombre": "Rolando",
+      "rubro": "pharmacy",
+      "direccion": "Colón 199, Chivilcoy",
+      "lat": -34.891747900000006,
+      "lon": -60.019260700000004
+    },
+    {
+      "nombre": "Centro Educativo Complementario Nº 1 Ignacio Coliqueo",
+      "rubro": "music_school",
+      "direccion": "Colón, Chivilcoy",
+      "lat": -34.8899288,
+      "lon": -60.017595400000005
+    },
+    {
+      "nombre": "Traverso",
+      "rubro": "pharmacy",
+      "direccion": "Colón 50, Chivilcoy",
+      "lat": -34.8936052,
+      "lon": -60.0218325
+    },
+    {
+      "nombre": "Ceballos",
+      "rubro": "pharmacy",
+      "direccion": "Avenida Ceballos 259, Chivilcoy",
+      "lat": -34.8927953,
+      "lon": -60.02406500000001
+    },
+    {
+      "nombre": "Lucini",
+      "rubro": "pharmacy",
+      "direccion": "Avenida Ceballos 400, Chivilcoy",
+      "lat": -34.891317900000004,
+      "lon": -60.02654090000001
+    },
+    {
+      "nombre": "Cruz Roja",
+      "rubro": "pharmacy",
+      "direccion": "Carlos Pellegrini 250, Chivilcoy",
+      "lat": -34.892805300000006,
+      "lon": -60.01620700000001
+    },
+    {
+      "nombre": "Visca",
+      "rubro": "pharmacy",
+      "direccion": "Carlos Pellegrini 249, Chivilcoy",
+      "lat": -34.8930182,
+      "lon": -60.015956800000005
+    },
+    {
+      "nombre": "De Francesco",
+      "rubro": "pharmacy",
+      "direccion": "Avenida José León Suárez 136, Chivilcoy",
+      "lat": -34.888899,
+      "lon": -60.01020260000001
+    },
+    {
+      "nombre": "Rossi",
+      "rubro": "pharmacy",
+      "direccion": "Avenida Federico Soárez 294, Chivilcoy",
+      "lat": -34.892141900000006,
+      "lon": -60.01382
+    },
+    {
+      "nombre": "Fernández",
+      "rubro": "pharmacy",
+      "direccion": "Leandro N. Alem, Chivilcoy",
+      "lat": -34.8969255,
+      "lon": -60.012542100000005
+    },
+    {
+      "nombre": "Feijoo",
+      "rubro": "pharmacy",
+      "direccion": "Avenida Villarino, Chivilcoy",
+      "lat": -34.9009793,
+      "lon": -60.023531000000006
+    },
+    {
+      "nombre": "Homar",
+      "rubro": "pharmacy",
+      "direccion": "Avenida Villarino 116, Chivilcoy",
+      "lat": -34.899011,
+      "lon": -60.021727500000004
+    },
+    {
+      "nombre": "Ideal",
+      "rubro": "pharmacy",
+      "direccion": "Avenida Villarino 51, Chivilcoy",
+      "lat": -34.8984758,
+      "lon": -60.020609300000004
+    },
+    {
+      "nombre": "Villarino",
+      "rubro": "pharmacy",
+      "direccion": "Avenida Villarino 399, Chivilcoy",
+      "lat": -34.903089800000004,
+      "lon": -60.025851700000004
+    },
+    {
+      "nombre": "Frenkiel",
+      "rubro": "pharmacy",
+      "direccion": "Avenida Echeverría 199, Chivilcoy",
+      "lat": -34.9004404,
+      "lon": -60.02923630000001
+    },
+    {
+      "nombre": "Pereyra",
+      "rubro": "pharmacy",
+      "direccion": "Avenida Bartolomé Mitre 222, Chivilcoy",
+      "lat": -34.9053711,
+      "lon": -60.007864100000006
+    },
+    {
+      "nombre": "Palumbo",
+      "rubro": "pharmacy",
+      "direccion": "Avenida Bartolomé Mitre 686, Chivilcoy",
+      "lat": -34.911529400000006,
+      "lon": -59.99990640000001
+    },
+    {
+      "nombre": "Martino",
+      "rubro": "pharmacy",
+      "direccion": "Avenida Avellaneda 186, Chivilcoy",
+      "lat": -34.905329900000005,
+      "lon": -60.014270200000006
+    },
+    {
+      "nombre": "Mecca",
+      "rubro": "pharmacy",
+      "direccion": "Miguel Calderón, Chivilcoy",
+      "lat": -34.9021309,
+      "lon": -60.020442700000004
+    },
+    {
+      "nombre": "Mercé",
+      "rubro": "pharmacy",
+      "direccion": "Avenida Federico Soárez 101, Chivilcoy",
+      "lat": -34.894807500000006,
+      "lon": -60.01642220000001
+    },
+    {
+      "nombre": "Miranda",
+      "rubro": "pharmacy",
+      "direccion": "Avenida Bernardo de Irigoyen 321, Chivilcoy",
+      "lat": -34.8865227,
+      "lon": -60.017067700000005
+    },
+    {
+      "nombre": "Sivori",
+      "rubro": "pharmacy",
+      "direccion": "Paso de la Patria 194, Chivilcoy",
+      "lat": -34.8897045,
+      "lon": -60.02197520000001
+    },
+    {
+      "nombre": "Suipacha",
+      "rubro": "pharmacy",
+      "direccion": "Suipacha 80, Chivilcoy",
+      "lat": -34.896221600000004,
+      "lon": -60.022775700000004
+    },
+    {
+      "nombre": "Bomberos Voluntarios de Coronel Mom",
+      "rubro": "fire_station",
+      "direccion": "Avenida Independencia, Villa Ortiz",
+      "lat": -34.8417596,
+      "lon": -60.306046
+    },
+    {
+      "nombre": "CANDEN Bicicletas urbanas",
+      "rubro": "bicycle",
+      "direccion": "Almafuerte 130, Chivilcoy",
+      "lat": -34.9010788,
+      "lon": -60.017731700000006
+    },
+    {
+      "nombre": "BUSES Chivilcoy",
+      "rubro": "travel_agency",
+      "direccion": "General Rodríguez 80, Chivilcoy",
+      "lat": -34.893743300000004,
+      "lon": -60.01803820000001
+    },
+    {
+      "nombre": "Jardín De Infantes 907 Jesús Niño",
+      "rubro": "kindergarten",
+      "direccion": "Sarmiento 319, Gobernador Ugarte",
+      "lat": -35.1632387,
+      "lon": -60.078657400000004
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria 1 Bernardino Rivadavia",
+      "rubro": "school",
+      "direccion": "San Lorenzo 260, Moquehuá",
+      "lat": -35.093042200000006,
+      "lon": -59.772737400000004
+    },
+    {
+      "nombre": "Jardín De Infantes 903 Maria Elisa Figueroa",
+      "rubro": "kindergarten",
+      "direccion": "25 de Mayo, Moquehuá",
+      "lat": -35.093555200000004,
+      "lon": -59.771932400000004
+    },
+    {
+      "nombre": "Bomberos Voluntarios de Rawson",
+      "rubro": "fire_station",
+      "direccion": "Avenida Vieytes, Rawson",
+      "lat": -34.609743300000005,
+      "lon": -60.070888800000006
+    },
+    {
+      "nombre": "Parroquia Inmaculada Concepción",
+      "rubro": "place_of_worship",
+      "direccion": "Buenos Aires, Rawson",
+      "lat": -34.604492400000005,
+      "lon": -60.06750520000001
+    },
+    {
+      "nombre": "Subestación Policía Comunal Rawson",
+      "rubro": "police",
+      "direccion": "9 de Julio 646, Rawson",
+      "lat": -34.6046575,
+      "lon": -60.06854140000001
+    },
+    {
+      "nombre": "Escuela De Educación Primaria 11 Bernardino Rivadavia",
+      "rubro": "school",
+      "direccion": "Urquiza, Rawson",
+      "lat": -34.6027999,
+      "lon": -60.067027
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria 2 Faustino Sarmiento",
+      "rubro": "school",
+      "direccion": "Leandro N Alem, Rawson",
+      "lat": -34.612543800000005,
+      "lon": -60.0672282
+    },
+    {
+      "nombre": "Escuela De Educacion Estética 1",
+      "rubro": "school",
+      "direccion": "Domingo F. Sarmiento 601, Suipacha",
+      "lat": -34.7711904,
+      "lon": -59.690634900000006
+    },
+    {
+      "nombre": "Instituto San Luis",
+      "rubro": "school",
+      "direccion": "9 de Julio 577, Suipacha",
+      "lat": -34.7691728,
+      "lon": -59.68605410000001
+    },
+    {
+      "nombre": "Jardín De Infantes 901 Domingo Faustino Sarmiento",
+      "rubro": "kindergarten",
+      "direccion": "9 de Julio 681, Suipacha",
+      "lat": -34.767592,
+      "lon": -59.6873464
+    },
+    {
+      "nombre": "Instituto Nuestra Señora Del Carmen",
+      "rubro": "school",
+      "direccion": "Combate de San Lorenzo 631, Suipacha",
+      "lat": -34.7689588,
+      "lon": -59.68767080000001
+    },
+    {
+      "nombre": "Escuela De Educación Primaria 8 Nuestra Señora Del Rosario",
+      "rubro": "school",
+      "direccion": "Santa Fe 670, Suipacha",
+      "lat": -34.7640997,
+      "lon": -59.681700400000004
+    },
+    {
+      "nombre": "Escuela De Educación Primaria 6 Antartida Argentina",
+      "rubro": "school",
+      "direccion": "Salta 204, Suipacha",
+      "lat": -34.7749442,
+      "lon": -59.68504670000001
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria 1 Héroes De Malvinas",
+      "rubro": "school",
+      "direccion": "Padre Luis Brady 397, Suipacha",
+      "lat": -34.7717802,
+      "lon": -59.6815355
+    },
+    {
+      "nombre": "Centro De Educacion Física 30",
+      "rubro": "school",
+      "direccion": "Suipacha",
+      "lat": -34.762600600000006,
+      "lon": -59.689282500000004
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria 2",
+      "rubro": "school",
+      "direccion": "Santa Fe 670, Suipacha",
+      "lat": -34.764248800000004,
+      "lon": -59.6817124
+    },
+    {
+      "nombre": "Escuela De Educación Secundaria Técnica 1",
+      "rubro": "school",
+      "direccion": "Rivadavia 116, Suipacha",
+      "lat": -34.771503200000005,
+      "lon": -59.6908717
+    },
+    {
+      "nombre": "Centro De Adultos 702",
+      "rubro": "school",
+      "direccion": "Santa Fe 670, Suipacha",
+      "lat": -34.764095100000006,
+      "lon": -59.681440800000004
+    },
+    {
+      "nombre": "Escuela Especial 501 Juan Salvador Gaviota",
+      "rubro": "school",
+      "direccion": "1 de Mayo, Suipacha",
+      "lat": -34.773099,
+      "lon": -59.688304900000006
+    },
+    {
+      "nombre": "Centro De Adultos 701",
+      "rubro": "school",
+      "direccion": "Salta 204, Suipacha",
+      "lat": -34.7750654,
+      "lon": -59.68487580000001
+    },
+    {
+      "nombre": "Jardín De Infantes Nuestra Señora Del Carmen",
+      "rubro": "kindergarten",
+      "direccion": "Combate de San Lorenzo 631, Suipacha",
+      "lat": -34.769121500000004,
+      "lon": -59.6875799
+    },
+    {
+      "nombre": "Jardín De Infantes 903 Bernabe Porras",
+      "rubro": "kindergarten",
+      "direccion": "Colectividad Italiana, Suipacha",
+      "lat": -34.7782963,
+      "lon": -59.6786286
+    },
+    {
+      "nombre": "Biblioteca Popular y Museo José Manuel Estrada",
+      "rubro": "library",
+      "direccion": "Balcarce 645, Suipacha",
+      "lat": -34.770092700000006,
+      "lon": -59.689825000000006
+    },
+    {
+      "nombre": "Centro médico de Suipacha",
+      "rubro": "clinic",
+      "direccion": "Balcarce 623, Suipacha",
+      "lat": -34.769507600000004,
+      "lon": -59.69034250000001
+    },
+    {
+      "nombre": "Hotel Alto Suipacha",
+      "rubro": "hotel",
+      "direccion": "Padre Luis Brady 560, Suipacha",
+      "lat": -34.768787800000005,
+      "lon": -59.683967300000006
+    },
+    {
+      "nombre": "Castellari",
+      "rubro": "pharmacy",
+      "direccion": "San Martín 240, Suipacha",
+      "lat": -34.7695303,
+      "lon": -59.688932900000005
+    },
+    {
+      "nombre": "Daglio",
+      "rubro": "pharmacy",
+      "direccion": "Rivadavia 288, Suipacha",
+      "lat": -34.769791600000005,
+      "lon": -59.68721430000001
+    },
+    {
+      "nombre": "El Ternero",
+      "rubro": "restaurant",
+      "direccion": "Chivilcoy",
+      "lat": -34.914256,
+      "lon": -59.977332100000005
+    },
+    {
+      "nombre": "Escuela De Educación Primaria 19 Jose Manuel Estrada",
+      "rubro": "school",
+      "direccion": "Santa Fe 260, Moll",
+      "lat": -35.0775766,
+      "lon": -59.65092020000001
+    },
+    {
+      "nombre": "Jardín De Infantes 903 Arribeños",
+      "rubro": "kindergarten",
+      "direccion": "Santa Fe 260, Moll",
+      "lat": -35.0779298,
+      "lon": -59.65082100000001
+    },
+    {
+      "nombre": "Bomberos Voluntarios de Villa Moll",
+      "rubro": "fire_station",
+      "direccion": "Moll",
+      "lat": -35.075030100000006,
+      "lon": -59.65061430000001
+    },
+    {
+      "nombre": "Sala de Primeros Auxilios",
+      "rubro": "doctors",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.0782941,
+      "lon": -59.65273620000001
+    },
+    {
+      "nombre": "Destacamento Villa Moll",
+      "rubro": "police",
+      "direccion": "La Rioja, Moll",
+      "lat": -35.078534000000005,
+      "lon": -59.651072600000006
+    },
+    {
+      "nombre": "Delegación Municipal Villa Moll",
+      "rubro": "townhall",
+      "direccion": "Tucumán, Moll",
+      "lat": -35.078562000000005,
+      "lon": -59.6526671
+    },
+    {
+      "nombre": "Club Racing restó",
+      "rubro": "restaurant",
+      "direccion": "Avenida Federico Soárez 313, Chivilcoy",
+      "lat": -34.8919578,
+      "lon": -60.013262700000006
+    },
+    {
+      "nombre": "Eucalipto",
+      "rubro": "grave_yard",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.157787500000005,
+      "lon": -60.13480440000001
+    },
+    {
+      "nombre": "Q Pizza (Pizza Libre)",
+      "rubro": "restaurant",
+      "direccion": "Bolivar, Chivilcoy",
+      "lat": -34.8945871,
+      "lon": -60.018852700000004
+    },
+    {
+      "nombre": "Comisaría de la Mujer y la Familia de Suipacha",
+      "rubro": "police",
+      "direccion": "9 de Julio 673, Suipacha",
+      "lat": -34.7677527,
+      "lon": -59.687188600000006
+    },
+    {
+      "nombre": "Grupo Scout Santísima Eucaristía",
+      "rubro": "community_centre",
+      "direccion": "Paunero 25, Chivilcoy",
+      "lat": -34.8890186,
+      "lon": -60.009256300000004
+    },
+    {
+      "nombre": "Grupo Scout Cura Brochero",
+      "rubro": "community_centre",
+      "direccion": "Chivilcoy",
+      "lat": -34.910518800000006,
+      "lon": -59.993695300000006
+    },
+    {
+      "nombre": "Jardín De Infantes Nº 915 Ingeniero Mauricio Birabent",
+      "rubro": "kindergarten",
+      "direccion": "Emilio Ayarza",
+      "lat": -34.7468324,
+      "lon": -60.0400034
+    },
+    {
+      "nombre": "Escuela 48 Rosa Pagano De Siri",
+      "rubro": "school",
+      "direccion": "La Carlota",
+      "lat": -34.7949186,
+      "lon": -60.032459300000006
+    },
+    {
+      "nombre": "Jardín De Infantes Rural Nº 3",
+      "rubro": "kindergarten",
+      "direccion": "La Carlota",
+      "lat": -34.794862900000005,
+      "lon": -60.03230920000001
+    },
+    {
+      "nombre": "Museo de Artes Plásticas Pompeo Boggio",
+      "rubro": "museum",
+      "direccion": "Bolívar 319, Chivilcoy",
+      "lat": -34.8912872,
+      "lon": -60.022563600000005
+    },
+    {
+      "nombre": "Cabaña Piedras Blancas",
+      "rubro": "cheese",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.791842200000005,
+      "lon": -59.70941140000001
+    },
+    {
+      "nombre": "Centro Integrador Comunitario",
+      "rubro": "clinic",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.0285634,
+      "lon": -60.28473220000001
+    },
+    {
+      "nombre": "La Poca Pinta",
+      "rubro": "bakery",
+      "direccion": "Chivilcoy",
+      "lat": -34.8917007,
+      "lon": -60.02082910000001
+    },
+    {
+      "nombre": "Crazy Candy",
+      "rubro": "kiosk",
+      "direccion": "Chivilcoy",
+      "lat": -34.891608700000006,
+      "lon": -60.022659700000006
+    },
+    {
+      "nombre": "Agencia Pleno el 32",
+      "rubro": "lottery",
+      "direccion": "Chivilcoy",
+      "lat": -34.904875000000004,
+      "lon": -60.010664500000004
+    },
+    {
+      "nombre": "Food Basics",
+      "rubro": "supermarket",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.798197900000005,
+      "lon": -60.206372800000004
+    },
+    {
+      "nombre": "Kiosco de jabón - Todo Suelto",
+      "rubro": "chemist",
+      "direccion": "Chivilcoy",
+      "lat": -34.8865393,
+      "lon": -60.00696610000001
+    },
+    {
+      "nombre": "Che Donald's",
+      "rubro": "kiosk",
+      "direccion": "Chivilcoy",
+      "lat": -34.886591,
+      "lon": -60.007012
+    },
+    {
+      "nombre": "Doña Palta",
+      "rubro": "greengrocer",
+      "direccion": "General Rodríguez 352, Chivilcoy",
+      "lat": -34.890297200000006,
+      "lon": -60.0227014
+    },
+    {
+      "nombre": "01 Pesca",
+      "rubro": "fishing",
+      "direccion": "General Rodríguez 349, Chivilcoy",
+      "lat": -34.8902872,
+      "lon": -60.022254200000006
+    },
+    {
+      "nombre": "La Onda Verde",
+      "rubro": "greengrocer",
+      "direccion": "Paso de la Patria 135, Chivilcoy",
+      "lat": -34.8906293,
+      "lon": -60.02266410000001
+    },
+    {
+      "nombre": "Super Moli",
+      "rubro": "convenience",
+      "direccion": "Rivadavia 349, Chivilcoy",
+      "lat": -34.891665100000004,
+      "lon": -60.0238335
+    },
+    {
+      "nombre": "Panadería La Victoria",
+      "rubro": "bakery",
+      "direccion": "General Rodríguez 351, Chivilcoy",
+      "lat": -34.890110500000006,
+      "lon": -60.022496100000005
+    },
+    {
+      "nombre": "Textil Rivadavia",
+      "rubro": "fabric",
+      "direccion": "Rivadavia 351, Chivilcoy",
+      "lat": -34.8914762,
+      "lon": -60.024049700000006
+    },
+    {
+      "nombre": "UCA - Campo El Villarino",
+      "rubro": "university",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.0505251,
+      "lon": -60.11694070000001
+    },
+    {
+      "nombre": "Estudio Jurídico Mercé",
+      "rubro": "lawyer",
+      "direccion": "Avenida Federico Soárez 109, Chivilcoy",
+      "lat": -34.8947591,
+      "lon": -60.01636990000001
+    },
+    {
+      "nombre": "La Familia",
+      "rubro": "butcher",
+      "direccion": "Paso de la Patria 141, Chivilcoy",
+      "lat": -34.890587000000004,
+      "lon": -60.0226181
+    },
+    {
+      "nombre": "Caricati Muebles",
+      "rubro": "furniture",
+      "direccion": "Paso de la Patria 187, Chivilcoy",
+      "lat": -34.8899063,
+      "lon": -60.021837500000004
+    },
+    {
+      "nombre": "YPF Primas Group",
+      "rubro": "fuel",
+      "direccion": "Avenida Bartolomé Mitre 101, Chivilcoy",
+      "lat": -34.904350900000004,
+      "lon": -60.0097608
+    },
+    {
+      "nombre": "La Anónima",
+      "rubro": "supermarket",
+      "direccion": "Avenida Federico Soárez 52, Chivilcoy",
+      "lat": -34.8952316,
+      "lon": -60.0175144
+    },
+    {
+      "nombre": "OSDE",
+      "rubro": "health_insurance",
+      "direccion": "Bolívar 2, Chivilcoy",
+      "lat": -34.895464800000006,
+      "lon": -60.017745000000005
+    },
+    {
+      "nombre": "Vacunatorio Club Racing",
+      "rubro": "vaccination_centre",
+      "direccion": "Alsina 46, Chivilcoy",
+      "lat": -34.8923958,
+      "lon": -60.012951900000004
+    },
+    {
+      "nombre": "Vacunatorio CIC Evita",
+      "rubro": "vaccination_centre",
+      "direccion": "Colombia, Alberti",
+      "lat": -35.0285147,
+      "lon": -60.28479490000001
+    },
+    {
+      "nombre": "Patas de Pato Suipacha",
+      "rubro": "copyshop",
+      "direccion": "Córdoba 298, Suipacha",
+      "lat": -34.767029400000006,
+      "lon": -59.689318400000005
+    },
+    {
+      "nombre": "Potel Negocios Inmobiliarios",
+      "rubro": "estate_agent",
+      "direccion": "Avenida Domingo Faustino Sarmiento 92, Chivilcoy",
+      "lat": -34.8985659,
+      "lon": -60.0166285
+    },
+    {
+      "nombre": "Dickens",
+      "rubro": "cafe",
+      "direccion": "Avenida Domingo Faustino Sarmiento 101, Chivilcoy",
+      "lat": -34.8990553,
+      "lon": -60.01657850000001
+    },
+    {
+      "nombre": "AFIP Distrito Chivilcoy",
+      "rubro": "government",
+      "direccion": "Avenida Domingo Faustino Sarmiento 80, Chivilcoy",
+      "lat": -34.8984478,
+      "lon": -60.016812800000004
+    },
+    {
+      "nombre": "Trapani",
+      "rubro": "ice_cream",
+      "direccion": "Avenida Domingo Faustino Sarmiento 61, Chivilcoy",
+      "lat": -34.8984742,
+      "lon": -60.017279900000005
+    },
+    {
+      "nombre": "Lounge Bingo Chivilcoy",
+      "rubro": "casino",
+      "direccion": "Avenida Domingo Faustino Sarmiento 39, Chivilcoy",
+      "lat": -34.898025700000005,
+      "lon": -60.017856800000004
+    },
+    {
+      "nombre": "Handicap",
+      "rubro": "cafe",
+      "direccion": "San Martín 24, Chivilcoy",
+      "lat": -34.8979091,
+      "lon": -60.018469100000004
+    },
+    {
+      "nombre": "Delicity",
+      "rubro": "cafe",
+      "direccion": "Avenida Domingo Faustino Sarmiento 150, Chivilcoy",
+      "lat": -34.8992817,
+      "lon": -60.015707500000005
+    },
+    {
+      "nombre": "Bodegon Bairoletto",
+      "rubro": "restaurant",
+      "direccion": "Pringles 50, Chivilcoy",
+      "lat": -34.898128500000006,
+      "lon": -60.015957300000004
+    },
+    {
+      "nombre": "Neumaticos Centro",
+      "rubro": "tyres",
+      "direccion": "Chacabuco 6, Chivilcoy",
+      "lat": -34.898481000000004,
+      "lon": -60.017501900000006
+    },
+    {
+      "nombre": "Confitería y Panadería Los Trigales",
+      "rubro": "bakery",
+      "direccion": "Moreno 100, Chivilcoy",
+      "lat": -34.897325,
+      "lon": -60.0165658
+    },
+    {
+      "nombre": "EDEN",
+      "rubro": "energy_supplier",
+      "direccion": "Moreno 50, Chivilcoy",
+      "lat": -34.8966749,
+      "lon": -60.01739860000001
+    },
+    {
+      "nombre": "El comedor de los D'amelio",
+      "rubro": "restaurant",
+      "direccion": "Avenida Ceballos 157, Chivilcoy",
+      "lat": -34.894022,
+      "lon": -60.022474
+    },
+    {
+      "nombre": "Panaderia Rigone",
+      "rubro": "bakery",
+      "direccion": "Avenida Antonio de Tomaso 1600, Chivilcoy",
+      "lat": -34.8701662,
+      "lon": -60.0536748
+    },
+    {
+      "nombre": "Tiro Federal Argentino",
+      "rubro": "shooting_ground",
+      "direccion": "Chivilcoy",
+      "lat": -34.922038300000004,
+      "lon": -59.98566700000001
+    },
+    {
+      "nombre": "MECHITA",
+      "rubro": "attraction",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.091499000000006,
+      "lon": -60.393959300000006
+    },
+    {
+      "nombre": "Pardo",
+      "rubro": "appliance",
+      "direccion": "Chivilcoy",
+      "lat": -34.8956984,
+      "lon": -60.01743340000001
+    },
+    {
+      "nombre": "Ambrosía",
+      "rubro": "restaurant",
+      "direccion": "Rivadavia 25, Chivilcoy",
+      "lat": -34.895732900000006,
+      "lon": -60.018534900000006
+    },
+    {
+      "nombre": "Café Bar Colón",
+      "rubro": "restaurant",
+      "direccion": "Vicente López 170, Chivilcoy",
+      "lat": -34.891906600000006,
+      "lon": -60.018989000000005
+    },
+    {
+      "nombre": "Galante",
+      "rubro": "groundkeeping",
+      "direccion": "Avenida 22 de Octubre 185, Chivilcoy",
+      "lat": -34.9055587,
+      "lon": -60.0231519
+    },
+    {
+      "nombre": "MOROSI",
+      "rubro": "hardware",
+      "direccion": "Avenida Bartolomé Mitre 220, Chivilcoy",
+      "lat": -34.905486,
+      "lon": -60.0077446
+    },
+    {
+      "nombre": "LANKA Piscinas",
+      "rubro": "hardware",
+      "direccion": "Avenida Güemes 426, Chivilcoy",
+      "lat": -34.896115900000005,
+      "lon": -60.0048303
+    },
+    {
+      "nombre": "Autoservicio Santillán",
+      "rubro": "convenience",
+      "direccion": "Chivilcoy",
+      "lat": -34.8937259,
+      "lon": -60.02159820000001
+    },
+    {
+      "nombre": "Calzados Base",
+      "rubro": "shoes",
+      "direccion": "Chivilcoy",
+      "lat": -34.8943573,
+      "lon": -60.01749290000001
+    },
+    {
+      "nombre": "Puerto Argentino",
+      "rubro": "shoes",
+      "direccion": "Chivilcoy",
+      "lat": -34.8941627,
+      "lon": -60.0172693
+    },
+    {
+      "nombre": "Calzados Berro",
+      "rubro": "shoes",
+      "direccion": "Chivilcoy",
+      "lat": -34.9004812,
+      "lon": -60.0197063
+    },
+    {
+      "nombre": "Puerto Deseado",
+      "rubro": "shoes",
+      "direccion": "Chivilcoy",
+      "lat": -34.894479600000004,
+      "lon": -60.01763640000001
+    },
+    {
+      "nombre": "Escuela 32 Hipólito Almeyra",
+      "rubro": "school",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.9208152,
+      "lon": -59.54234110000001
+    },
+    {
+      "nombre": "Escuela Nuestra Señora Del Carmen",
+      "rubro": "school",
+      "direccion": "Combate de San Lorenzo 631, Suipacha",
+      "lat": -34.769025500000005,
+      "lon": -59.687611800000006
+    },
+    {
+      "nombre": "Eduardo Beraza",
+      "rubro": "transport",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.052350800000006,
+      "lon": -60.26335
+    },
+    {
+      "nombre": "Parroquía San Cayetano",
+      "rubro": "place_of_worship",
+      "direccion": "Chivilcoy",
+      "lat": -34.8861391,
+      "lon": -60.0339225
+    },
+    {
+      "nombre": "René Favaloro",
+      "rubro": "park",
+      "direccion": "Chivilcoy",
+      "lat": -34.891618300000005,
+      "lon": -60.035547400000006
+    },
+    {
+      "nombre": "El Forastero",
+      "rubro": "clothes",
+      "direccion": "Junín 559, Chivilcoy",
+      "lat": -34.8945019,
+      "lon": -60.0035942
+    },
+    {
+      "nombre": "A tu medida",
+      "rubro": "clothes",
+      "direccion": "padre zacarias 72, Chivilcoy",
+      "lat": -34.905416100000004,
+      "lon": -60.0263513
+    },
+    {
+      "nombre": "capilla santo cristo",
+      "rubro": "place_of_worship",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.867921800000005,
+      "lon": -60.394502
+    },
+    {
+      "nombre": "Fatima shoes",
+      "rubro": "shoes",
+      "direccion": "Chivilcoy",
+      "lat": -34.905815800000006,
+      "lon": -60.002738900000004
+    },
+    {
+      "nombre": "de los Robles",
+      "rubro": "hotel",
+      "direccion": "Chivilcoy",
+      "lat": -34.8991728,
+      "lon": -59.9595192
+    },
+    {
+      "nombre": "Escuela Agraria de Alberti",
+      "rubro": "school",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.979863400000006,
+      "lon": -60.28873480000001
+    },
+    {
+      "nombre": "Central Fitness Francisco Bassi",
+      "rubro": "fitness_centre",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.032931100000006,
+      "lon": -60.2850686
+    },
+    {
+      "nombre": "Museo Don Andrés Vaccarezza, El Molino",
+      "rubro": "museum",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.0313364,
+      "lon": -60.27911830000001
+    },
+    {
+      "nombre": "María Nazaret Freggiaro",
+      "rubro": "lawyer",
+      "direccion": "10 de Junio 180, Alberti",
+      "lat": -35.032169,
+      "lon": -60.281923500000005
+    },
+    {
+      "nombre": "SUTEBA",
+      "rubro": "union",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.0324637,
+      "lon": -60.281755100000005
+    },
+    {
+      "nombre": "La Rica Cocina Taller",
+      "rubro": "restaurant",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.9731857,
+      "lon": -59.8621496
+    },
+    {
+      "nombre": "La Rica",
+      "rubro": "information",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.9744247,
+      "lon": -59.8740304
+    },
+    {
+      "nombre": "Panadería '' Sabores de La Rica ''",
+      "rubro": "bakery",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.9724883,
+      "lon": -59.86183020000001
+    },
+    {
+      "nombre": "Espacio Magma",
+      "rubro": "events_venue",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.9719458,
+      "lon": -59.8619246
+    },
+    {
+      "nombre": "Salón de Usos Múltiples '' La Rica ''",
+      "rubro": "events_venue",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.973863400000006,
+      "lon": -59.8643951
+    },
+    {
+      "nombre": "Cerveza Artesanal '' La Rica ''",
+      "rubro": "bar",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.971169800000006,
+      "lon": -59.86512940000001
+    },
+    {
+      "nombre": "Centro de Atención Primaria de la Salud '' Ana D. Abadie de Gutiérrez ''",
+      "rubro": "primary",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.9724396,
+      "lon": -59.861522900000004
+    },
+    {
+      "nombre": "Weisbert Ahumados",
+      "rubro": "frozen_food",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.9722336,
+      "lon": -59.86000730000001
+    },
+    {
+      "nombre": "La Panadería de Pla",
+      "rubro": "cafe",
+      "direccion": "Pla",
+      "lat": -35.125384200000006,
+      "lon": -60.2211324
+    },
+    {
+      "nombre": "Laboratorio Chivilcoy",
+      "rubro": "laboratory",
+      "direccion": "Ruta Provincial 30, Chivilcoy",
+      "lat": -34.8554077,
+      "lon": -60.030098
+    },
+    {
+      "nombre": "Destacamento Castilla",
+      "rubro": "police",
+      "direccion": "Calle 5 sur, Castilla",
+      "lat": -34.612495200000005,
+      "lon": -59.906524700000006
+    },
+    {
+      "nombre": "Centro de Atención a la Infancia \"Solcito\"",
+      "rubro": "doctors",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.612298700000004,
+      "lon": -59.897868300000006
+    },
+    {
+      "nombre": "Centro de Jubilados",
+      "rubro": "social_facility",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.6114922,
+      "lon": -59.8995613
+    },
+    {
+      "nombre": "Sociedad de Fomento",
+      "rubro": "social_centre",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.610742200000004,
+      "lon": -59.897313200000006
+    },
+    {
+      "nombre": "Cámping La Capilla",
+      "rubro": "camp_site",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.610062400000004,
+      "lon": -59.912181600000004
+    },
+    {
+      "nombre": "San Martín",
+      "rubro": "artwork",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.6134792,
+      "lon": -59.906108100000004
+    },
+    {
+      "nombre": "Cartel de Castilla",
+      "rubro": "information",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.6080369,
+      "lon": -59.897518600000005
+    },
+    {
+      "nombre": "Mapa de Castilla",
+      "rubro": "information",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.6104435,
+      "lon": -59.899962900000006
+    },
+    {
+      "nombre": "Carrefour",
+      "rubro": "supermarket",
+      "direccion": "Chivilcoy",
+      "lat": -34.9202245,
+      "lon": -59.9880349
+    },
+    {
+      "nombre": "Club aeromodelistas Chivilcoy",
+      "rubro": "pitch",
+      "direccion": "Chivilcoy",
+      "lat": -34.9612849,
+      "lon": -60.03890820000001
+    },
+    {
+      "nombre": "Subdelegación Alberti - Ministerio De Trabajo",
+      "rubro": "government",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.0301884,
+      "lon": -60.27820740000001
+    },
+    {
+      "nombre": "Escuela Superior de Serv. Social",
+      "rubro": "college",
+      "direccion": "424, Chivilcoy",
+      "lat": -34.9090341,
+      "lon": -60.0326785
+    },
+    {
+      "nombre": "Policía Vial",
+      "rubro": "police",
+      "direccion": "Chivilcoy",
+      "lat": -34.8490496,
+      "lon": -60.0807148
+    },
+    {
+      "nombre": "Ep N°8",
+      "rubro": "school",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.764340600000004,
+      "lon": -59.681794000000004
+    },
+    {
+      "nombre": "CASA La Roti",
+      "rubro": "fast_food",
+      "direccion": "Zona Chivilcoy",
+      "lat": -35.0344636,
+      "lon": -60.2740592
+    },
+    {
+      "nombre": "cristo obrero",
+      "rubro": "place_of_worship",
+      "direccion": "Chivilcoy",
+      "lat": -34.9125485,
+      "lon": -59.9990997
+    },
+    {
+      "nombre": "Plaza Varela",
+      "rubro": "park",
+      "direccion": "Chivilcoy",
+      "lat": -34.89703960000001,
+      "lon": -60.0263349
+    },
+    {
+      "nombre": "Bandera Blanca",
+      "rubro": "fuel",
+      "direccion": "Chivilcoy",
+      "lat": -34.886963900000005,
+      "lon": -60.00698630000001
+    },
+    {
+      "nombre": "Escuela Primaria 28 Fortín Mulitas",
+      "rubro": "school",
+      "direccion": "Solache",
+      "lat": -35.293492400000005,
+      "lon": -60.109084
+    },
+    {
+      "nombre": "Jardín De Infantes Rural 6",
+      "rubro": "kindergarten",
+      "direccion": "Camino Secundario 109-09, Panelo",
+      "lat": -35.251227500000006,
+      "lon": -59.988355600000006
+    },
+    {
+      "nombre": "El Clásico",
+      "rubro": "pitch",
+      "direccion": "El Maestro Argentino 500, Chivilcoy",
+      "lat": -34.8821607,
+      "lon": -60.006646100000005
+    },
+    {
+      "nombre": "Jardín 906",
+      "rubro": "kindergarten",
+      "direccion": "Ernesto Marrone 100, Chivilcoy",
+      "lat": -34.883528500000004,
+      "lon": -60.00653560000001
+    },
+    {
+      "nombre": "Capilla Nuestra Señora de Fatima",
+      "rubro": "place_of_worship",
+      "direccion": "Nuestra Señora de Fátima 50, Chivilcoy",
+      "lat": -34.8824423,
+      "lon": -60.003722800000006
+    },
+    {
+      "nombre": "CAPS La Unión",
+      "rubro": "clinic",
+      "direccion": "Avenida Protesta de los Labradores 40, Chivilcoy",
+      "lat": -34.8822928,
+      "lon": -60.003030200000005
+    },
+    {
+      "nombre": "Super 33",
+      "rubro": "supermarket",
+      "direccion": "Chivilcoy",
+      "lat": -34.9092393,
+      "lon": -60.020408700000004
+    },
+    {
+      "nombre": "La Posta Chacabuco",
+      "rubro": "restaurant",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.7219744,
+      "lon": -60.37560680000001
+    },
+    {
+      "nombre": "Escuela Nº 43 - Ejército de los Andes",
+      "rubro": "school",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.687141100000005,
+      "lon": -60.4292469
+    },
+    {
+      "nombre": "Luber",
+      "rubro": "company",
+      "direccion": "Zona Chivilcoy",
+      "lat": -34.7208789,
+      "lon": -60.32823380000001
+    },
+    {
+      "nombre": "Biblioteca Popular Guillermo Rawson",
+      "rubro": "library",
+      "direccion": "25 de Mayo, Rawson",
+      "lat": -34.6085957,
+      "lon": -60.0677681
+    },
+    {
+      "nombre": "Cooperativa de Servicios Públicos",
+      "rubro": "ngo",
+      "direccion": "25 de Mayo, Rawson",
+      "lat": -34.6084557,
+      "lon": -60.06736900000001
+    },
+    {
+      "nombre": "La Maga Rancho Cultural",
+      "rubro": "community_centre",
+      "direccion": "Avenida Pastor Obligado, Chivilcoy",
+      "lat": -34.8841503,
+      "lon": -60.000587800000005
     }
   ]
 }

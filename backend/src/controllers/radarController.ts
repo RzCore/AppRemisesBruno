@@ -2,6 +2,18 @@ import { Response } from 'express';
 import { AuthenticatedRequest } from '../types';
 import { prisma } from '../lib/prisma';
 import radaresOsmSeed from '../data/radaresOsmSeed.json';
+import estacionesGnc from '../data/estacionesGncArgentina.json';
+import peajesArgentina from '../data/peajesArgentina.json';
+
+function distanciaKmSimple(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
 let estructuraRadaresVerificada = false;
 
@@ -433,5 +445,40 @@ export const radarController = {
       console.error('Error obteniendo radares para chofer:', error);
       return res.status(500).json({ success: false, message: 'Error al cargar radares' });
     }
+  },
+
+  async getGncCercanos(req: AuthenticatedRequest, res: Response) {
+    const lat = parseFloat(String(req.query.lat || ''));
+    const lon = parseFloat(String(req.query.lon || ''));
+    const limite = Math.min(Math.max(parseInt(String(req.query.limite || '6'), 10) || 6, 1), 20);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      return res.status(400).json({ success: false, message: 'Coordenadas inválidas' });
+    }
+    const ordenadas = (estacionesGnc as any[])
+      .map((e) => ({
+        ...e,
+        distanciaKm: Math.round(distanciaKmSimple(lat, lon, e.latitud, e.longitud) * 10) / 10,
+      }))
+      .sort((a, b) => a.distanciaKm - b.distanciaKm)
+      .slice(0, limite);
+    return res.json({ success: true, data: ordenadas });
+  },
+
+  async getPeajesEnRuta(req: AuthenticatedRequest, res: Response) {
+    const fromLat = parseFloat(String(req.query.fromLat || ''));
+    const fromLon = parseFloat(String(req.query.fromLon || ''));
+    const toLat = parseFloat(String(req.query.toLat || ''));
+    const toLon = parseFloat(String(req.query.toLon || ''));
+    if ([fromLat, fromLon, toLat, toLon].some((n) => !Number.isFinite(n))) {
+      return res.status(400).json({ success: false, message: 'Coordenadas inválidas' });
+    }
+    const minLat = Math.min(fromLat, toLat) - 0.15;
+    const maxLat = Math.max(fromLat, toLat) + 0.15;
+    const minLon = Math.min(fromLon, toLon) - 0.15;
+    const maxLon = Math.max(fromLon, toLon) + 0.15;
+    const cercanos = (peajesArgentina as any[]).filter(
+      (p) => p.latitud >= minLat && p.latitud <= maxLat && p.longitud >= minLon && p.longitud <= maxLon
+    );
+    return res.json({ success: true, data: cercanos });
   },
 };

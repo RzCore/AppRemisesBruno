@@ -3613,6 +3613,31 @@ export const radarService = {
       return { success: false, message: error.response?.data?.message || 'Error al obtener radares' };
     }
   },
+
+  getGncCercanos: async (
+    lat: number,
+    lon: number,
+    limite = 6
+  ): Promise<
+    ApiResponse<
+      Array<{
+        osmId: string;
+        nombre: string;
+        marca?: string | null;
+        direccion?: string | null;
+        latitud: number;
+        longitud: number;
+        distanciaKm: number;
+      }>
+    >
+  > => {
+    try {
+      const response = await api.get('/radares/gnc-cercanos', { params: { lat, lon, limite } });
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al buscar estaciones de GNC' };
+    }
+  },
 };
 
 export default api;

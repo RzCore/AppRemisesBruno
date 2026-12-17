@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useChofer } from '@/contexts/ChoferContext';
-import { choferService } from '@/lib/api';
+import { choferService, radarService } from '@/lib/api';
 import { choferExtraService } from '@/lib/choferApi';
 import ThemeToggle from '@/components/ThemeToggle';
 import ChoferWakeLockControl from '@/components/chofer/ChoferWakeLockControl';
@@ -33,7 +33,13 @@ import {
   Smartphone,
   Radio,
 } from 'lucide-react';
-import { useRadaresChofer, type ModoAlertaRadar } from '@/hooks/useRadaresChofer';
+import {
+  detenerTonoRadar,
+  reproducirTonoRadar,
+  reproducirVozRadar,
+  useRadaresChofer,
+  type ModoAlertaRadar,
+} from '@/hooks/useRadaresChofer';
 import toast from 'react-hot-toast';
 import { Vehiculo } from '@/types';
 import { obtenerVersionApp, type InfoVersionApp } from '@/lib/versionApp';
@@ -43,7 +49,35 @@ let perfilResumenCache: { choferId?: string; resumen: any } | null = null;
 
 export default function ChoferPerfilPage() {
   const { user, updateUser, logout } = useAuth();
-  const { choferData, disconnectSocketAndCleanup, sincronizarEstado, isActive, kmConPasajero, kmSinPasajero, kmTotalConectado } = useChofer();
+  const { choferData, disconnectSocketAndCleanup, sincronizarEstado, isActive, kmConPasajero, kmSinPasajero, kmTotalConectado, latestCoords } = useChofer();
+  const [gncLista, setGncLista] = useState<Array<{ osmId: string; nombre: string; direccion?: string | null; latitud: number; longitud: number; distanciaKm: number }>>([]);
+  const [buscandoGnc, setBuscandoGnc] = useState(false);
+
+  const buscarGncCercanos = async () => {
+    setBuscandoGnc(true);
+    let coords = latestCoords;
+    if (!coords && typeof window !== 'undefined' && 'geolocation' in navigator) {
+      coords = await new Promise<{ lat: number; lon: number } | null>((resolve) => {
+        navigator.geolocation.getCurrentPosition(
+          (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
+          () => resolve(null),
+          { enableHighAccuracy: true, timeout: 6000 }
+        );
+      });
+    }
+    if (!coords) {
+      setBuscandoGnc(false);
+      toast.error('Activá el GPS para buscar GNC cercanos');
+      return;
+    }
+    const res = await radarService.getGncCercanos(coords.lat, coords.lon, 6);
+    setBuscandoGnc(false);
+    if (!res.success || !res.data) {
+      toast.error(res.message || 'No pudimos buscar estaciones');
+      return;
+    }
+    setGncLista(res.data);
+  };
   const {
     habilitado: radaresHabilitados,
     totalRadares,
@@ -462,7 +496,17 @@ export default function ChoferPerfilPage() {
                 key={op.id}
                 type="button"
                 onClick={() => {
+                  detenerTonoRadar();
+                  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                  }
                   setModoAlertaRadar(op.id);
+                  if (op.id === 'sonido' || op.id === 'ambos') {
+                    reproducirTonoRadar(op.id === 'sonido');
+                  }
+                  if (op.id === 'voz' || op.id === 'ambos') {
+                    reproducirVozRadar(400, 60);
+                  }
                   toast.success(`Aviso de radares: ${op.label}`);
                 }}
                 className={`py-2 px-3 rounded-xl text-xs font-bold border transition-colors ${
@@ -477,6 +521,55 @@ export default function ChoferPerfilPage() {
           </div>
         </div>
       )}
+
+      {/* Estaciones de GNC cercanas (útil en viajes largos) */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 space-y-3 transition-colors">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Fuel className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <div>
+              <h3 className="text-sm font-bold text-gray-800 dark:text-slate-100">Estaciones de GNC</h3>
+              <p className="text-[11px] text-gray-500 dark:text-slate-400">Buscá las más cercanas en ruta</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={buscandoGnc}
+            onClick={buscarGncCercanos}
+            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50"
+          >
+            {buscandoGnc ? 'Buscando...' : 'Buscar GNC'}
+          </button>
+        </div>
+
+        {gncLista.length > 0 && (
+          <div className="divide-y divide-gray-100 dark:divide-slate-800 border border-gray-100 dark:border-slate-800 rounded-xl overflow-hidden">
+            {gncLista.map((g) => (
+              <div key={g.osmId} className="p-2.5 flex items-center justify-between gap-2 bg-gray-50/50 dark:bg-slate-800/40">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-gray-900 dark:text-slate-100 truncate">
+                    {g.nombre}{' '}
+                    <span className="text-emerald-600 dark:text-emerald-400 font-extrabold">
+                      · {g.distanciaKm} km
+                    </span>
+                  </p>
+                  {g.direccion && (
+                    <p className="text-[11px] text-gray-500 dark:text-slate-400 truncate">{g.direccion}</p>
+                  )}
+                </div>
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${g.latitud},${g.longitud}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-2.5 py-1 rounded-lg bg-primary-600 text-white text-[11px] font-bold shrink-0"
+                >
+                  Ir
+                </a>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Preferencias de Viajes Especiales: Mascotas y Silla de Ruedas */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 space-y-3 transition-colors">
