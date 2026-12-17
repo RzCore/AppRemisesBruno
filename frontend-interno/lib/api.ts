@@ -3577,6 +3577,22 @@ export const radarService = {
     }
   },
 
+  importarLote: async (
+    elements: any[]
+  ): Promise<
+    ApiResponse<{ importados: number; actualizados: number; total: number; porProvincia: Record<string, number> }>
+  > => {
+    try {
+      const response = await api.post('/radares/admin/importar-lote', { elements }, { timeout: 60000 });
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'No pudimos guardar el lote de radares',
+      };
+    }
+  },
+
   getRadaresChofer: async (): Promise<
     ApiResponse<{
       habilitado: boolean;

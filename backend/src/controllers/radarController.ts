@@ -46,6 +46,8 @@ function inferirProvincia(lat: number, lon: number): string {
 const OVERPASS_ENDPOINTS = [
   'https://overpass.kumi.systems/api/interpreter',
   'https://overpass-api.de/api/interpreter',
+  'https://lz4.overpass-api.de/api/interpreter',
+  'https://z.overpass-api.de/api/interpreter',
 ];
 
 function parsearVelocidadMaxima(raw: unknown): number | null {
@@ -64,10 +66,10 @@ async function consultarOverpassRadares(): Promise<any[]> {
       const resp = await fetch(`${endpoint}?data=${encodeURIComponent(query)}`, {
         method: 'GET',
         headers: {
-          Accept: 'application/json',
+          Accept: '*/*',
           'User-Agent': 'AppRemisesBruno/1.0',
         },
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(20000),
       });
       if (!resp.ok) {
         lastErr = new Error(`Overpass ${endpoint} -> ${resp.status}`);
@@ -85,6 +87,63 @@ async function consultarOverpassRadares(): Promise<any[]> {
     }
   }
   throw lastErr || new Error('Overpass no disponible');
+}
+
+async function guardarElementosOsm(elements: any[]) {
+  await asegurarEstructuraRadares();
+  const existentes = await prisma.radar.findMany({
+    where: { osmId: { not: null } },
+    select: { osmId: true },
+  });
+  const existentesSet = new Set(existentes.map((e) => e.osmId));
+
+  const porProvincia: Record<string, number> = { 'Buenos Aires': 0, CABA: 0, 'Santa Fe': 0 };
+  const nuevos: Array<{
+    osmId: string;
+    nombre: string;
+    ruta: string | null;
+    provincia: string;
+    latitud: number;
+    longitud: number;
+    velocidadMaxima: number | null;
+    sentido: string | null;
+    origen: string;
+  }> = [];
+
+  for (const el of elements) {
+    if (typeof el?.lat !== 'number' || typeof el?.lon !== 'number' || !el?.id) continue;
+    const osmId = `node/${el.id}`;
+    const provincia = inferirProvincia(el.lat, el.lon);
+    porProvincia[provincia] = (porProvincia[provincia] || 0) + 1;
+    if (existentesSet.has(osmId)) continue;
+    existentesSet.add(osmId);
+
+    const tags = el.tags || {};
+    const velocidadMaxima = parsearVelocidadMaxima(tags.maxspeed);
+    const ruta = [tags.ref, tags.road, tags.street, tags['addr:street']].filter(Boolean).join(' · ') || null;
+    const nombre =
+      (tags.name && String(tags.name).trim()) ||
+      (ruta ? `Radar ${ruta}` : `Radar ${provincia}`);
+
+    nuevos.push({
+      osmId,
+      nombre: nombre.slice(0, 120),
+      ruta: ruta ? ruta.slice(0, 140) : null,
+      provincia,
+      latitud: el.lat,
+      longitud: el.lon,
+      velocidadMaxima,
+      sentido: tags.direction ? String(tags.direction).slice(0, 60) : null,
+      origen: 'OSM',
+    });
+  }
+
+  if (nuevos.length > 0) {
+    await prisma.radar.createMany({ data: nuevos, skipDuplicates: true });
+  }
+
+  const total = await prisma.radar.count({ where: { activo: true } });
+  return { importados: nuevos.length, actualizados: 0, total, porProvincia };
 }
 
 export const radarController = {
@@ -256,71 +315,29 @@ export const radarController = {
 
   async importarDesdeOsm(req: AuthenticatedRequest, res: Response) {
     try {
-      await asegurarEstructuraRadares();
       const elements = await consultarOverpassRadares();
-
-      const existentes = await prisma.radar.findMany({
-        where: { osmId: { not: null } },
-        select: { osmId: true },
-      });
-      const existentesSet = new Set(existentes.map((e) => e.osmId));
-
-      const porProvincia: Record<string, number> = { 'Buenos Aires': 0, CABA: 0, 'Santa Fe': 0 };
-      const nuevos: Array<{
-        osmId: string;
-        nombre: string;
-        ruta: string | null;
-        provincia: string;
-        latitud: number;
-        longitud: number;
-        velocidadMaxima: number | null;
-        sentido: string | null;
-        origen: string;
-      }> = [];
-
-      for (const el of elements) {
-        if (typeof el?.lat !== 'number' || typeof el?.lon !== 'number' || !el?.id) continue;
-        const osmId = `node/${el.id}`;
-        const provincia = inferirProvincia(el.lat, el.lon);
-        porProvincia[provincia] = (porProvincia[provincia] || 0) + 1;
-        if (existentesSet.has(osmId)) continue;
-        existentesSet.add(osmId);
-
-        const tags = el.tags || {};
-        const velocidadMaxima = parsearVelocidadMaxima(tags.maxspeed);
-        const ruta = [tags.ref, tags.road, tags.street, tags['addr:street']].filter(Boolean).join(' · ') || null;
-        const nombre =
-          (tags.name && String(tags.name).trim()) ||
-          (ruta ? `Radar ${ruta}` : `Radar ${provincia}`);
-
-        nuevos.push({
-          osmId,
-          nombre: nombre.slice(0, 120),
-          ruta: ruta ? ruta.slice(0, 140) : null,
-          provincia,
-          latitud: el.lat,
-          longitud: el.lon,
-          velocidadMaxima,
-          sentido: tags.direction ? String(tags.direction).slice(0, 60) : null,
-          origen: 'OSM',
-        });
-      }
-
-      if (nuevos.length > 0) {
-        await prisma.radar.createMany({ data: nuevos, skipDuplicates: true });
-      }
-
-      const total = await prisma.radar.count({ where: { activo: true } });
-      return res.json({
-        success: true,
-        data: { importados: nuevos.length, actualizados: 0, total, porProvincia },
-      });
+      const data = await guardarElementosOsm(elements);
+      return res.json({ success: true, data });
     } catch (error) {
       console.error('Error importando radares desde OpenStreetMap:', error);
       return res.status(503).json({
         success: false,
         message: 'Los servidores de OpenStreetMap están saturados en este momento. Probá de nuevo en unos segundos.',
       });
+    }
+  },
+
+  async importarLote(req: AuthenticatedRequest, res: Response) {
+    try {
+      const elements = Array.isArray(req.body?.elements) ? req.body.elements : null;
+      if (!elements) {
+        return res.status(400).json({ success: false, message: 'Listado inválido' });
+      }
+      const data = await guardarElementosOsm(elements);
+      return res.json({ success: true, data });
+    } catch (error) {
+      console.error('Error guardando lote de radares OSM:', error);
+      return res.status(500).json({ success: false, message: 'No pudimos guardar los radares' });
     }
   },
 

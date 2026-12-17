@@ -15,6 +15,7 @@ router.patch('/admin/choferes/:id', requireAdmin, radarController.toggleChofer);
 router.get('/admin', requireAdmin, radarController.listarRadares);
 router.post('/admin', requireAdmin, radarController.crearRadar);
 router.post('/admin/importar-osm', requireAdmin, radarController.importarDesdeOsm);
+router.post('/admin/importar-lote', requireAdmin, radarController.importarLote);
 router.patch('/admin/:id', requireAdmin, radarController.actualizarRadar);
 router.delete('/admin/:id', requireAdmin, radarController.eliminarRadar);
 

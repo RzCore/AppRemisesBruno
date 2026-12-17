@@ -121,7 +121,30 @@ export default function AdminRadaresPage() {
 
   const handleImportarOsm = async () => {
     setImportando(true);
-    const res = await radarService.importarDesdeOsm();
+    let res = await radarService.importarDesdeOsm();
+
+    // Si el servidor en la nube está limitado por IP en Overpass, consultamos desde el navegador del admin
+    if (!res.success) {
+      const q = '[out:json][timeout:25];node["highway"="speed_camera"](-41.05,-63.40,-27.95,-56.65);out body;';
+      for (const ep of [
+        'https://overpass-api.de/api/interpreter',
+        'https://overpass.kumi.systems/api/interpreter',
+        'https://lz4.overpass-api.de/api/interpreter',
+      ]) {
+        try {
+          const r = await fetch(`${ep}?data=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(25000) });
+          if (!r.ok) continue;
+          const text = await r.text();
+          if (!text.trim().startsWith('{')) continue;
+          const json = JSON.parse(text);
+          if (Array.isArray(json?.elements)) {
+            res = await radarService.importarLote(json.elements);
+            break;
+          }
+        } catch {}
+      }
+    }
+
     setImportando(false);
     if (!res.success || !res.data) {
       toast.error(res.message || 'Error importando desde OpenStreetMap');
