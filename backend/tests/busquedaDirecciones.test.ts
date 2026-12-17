@@ -1,7 +1,11 @@
 // Regla de búsqueda: OpenStreetMap solo cuenta como "encontrada" si es exacta; si no, se consulta Google.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { esResultadoOsmExacto, interpolarAlturaEnCalleChivilcoy } from '../src/controllers/coordinatorDashboardController';
+import {
+  buscarDireccionesOsm,
+  esResultadoOsmExacto,
+  interpolarAlturaEnCalleChivilcoy,
+} from '../src/controllers/coordinatorDashboardController';
 
 const osm = (road: string, alturaOsm: string, name?: string) => ({
   lat: '-34.89',
@@ -66,4 +70,114 @@ test('interpolarAlturaEnCalleChivilcoy desplaza la altura a lo largo de la traza
   const sinCambios = interpolarAlturaEnCalleChivilcoy(conAlturaExacta, '300');
   assert.equal(sinCambios.lat, '-34.8920');
   assert.equal(sinCambios.lon, '-60.0230');
+});
+
+test('intersecciones: solo cuentan como exactas si tienen isIntersection', () => {
+  assert.ok(esResultadoOsmExacto({ isIntersection: true, address: { road: 'San Martín y 25 de Mayo' } }, 'san martin y 25 de mayo'));
+  assert.ok(!esResultadoOsmExacto(osm('25 de Mayo', '', 'CAPS sur'), 'san martin y 25 de mayo'));
+  assert.ok(!esResultadoOsmExacto(osm('basso dastugue y calle 86', ''), 'calle 8 y tomaso'));
+});
+
+test('intersecciones: resuelve en autocompletado (soloPhoton), usa aliases de Chivilcoy y no devuelve calles al azar si falla', async () => {
+  const originalFetch = globalThis.fetch;
+  const calledUrls: string[] = [];
+
+  globalThis.fetch = (async (input: any) => {
+    const url = String(input);
+    calledUrls.push(url);
+    const jsonResponse = (body: any) =>
+      ({
+        ok: true,
+        status: 200,
+        json: async () => body,
+      } as any);
+
+    if (url.includes('nominatim.openstreetmap.org')) {
+      const q = decodeURIComponent(url.match(/[?&]q=([^&]+)/)?.[1] || '');
+      if (q === 'Calle 8, Chivilcoy') {
+        // Simula Calle 8 en Emilio Ayarza (~17 km al norte)
+        return jsonResponse([
+          {
+            osm_id: 1,
+            lat: '-34.7457',
+            lon: '-60.0371',
+            address: { road: 'Calle 8', village: 'Emilio Ayarza' },
+            geojson: {
+              type: 'LineString',
+              coordinates: [
+                [-60.038, -34.746],
+                [-60.036, -34.745],
+              ],
+            },
+          },
+        ]);
+      }
+      if (q === 'Avenida Alfonso Bonduel, Chivilcoy') {
+        return jsonResponse([
+          {
+            osm_id: 2,
+            lat: '-34.8832',
+            lon: '-60.0366',
+            address: { road: 'Avenida Alfonso Bonduel', city: 'Chivilcoy' },
+            geojson: {
+              type: 'LineString',
+              coordinates: [
+                [-60.038, -34.884],
+                [-60.035, -34.882],
+              ],
+            },
+          },
+        ]);
+      }
+      if (q === 'tomaso, Chivilcoy') {
+        return jsonResponse([
+          {
+            osm_id: 3,
+            lat: '-34.8832',
+            lon: '-60.0366',
+            address: { road: 'Avenida Antonio de Tomaso', city: 'Chivilcoy' },
+            geojson: {
+              type: 'LineString',
+              coordinates: [
+                [-60.038, -34.882],
+                [-60.035, -34.884],
+              ],
+            },
+          },
+        ]);
+      }
+      return jsonResponse([]);
+    }
+
+    if (url.includes('photon.komoot.io')) {
+      return jsonResponse({
+        features: [
+          {
+            properties: { street: 'basso dastugue y calle 86', city: 'Chivilcoy', countrycode: 'AR' },
+            geometry: { coordinates: [-60.011, -34.916] },
+          },
+        ],
+      });
+    }
+
+    return jsonResponse([]);
+  }) as any;
+
+  try {
+    // 1. Incluso con soloPhoton: true (autocompletado), debe resolver la intersección usando el alias
+    const res = await buscarDireccionesOsm('calle 8 y tomaso', 5, { soloPhoton: true });
+    assert.equal(res.exacta, true);
+    assert.equal(res.data.length, 1);
+    assert.equal(res.data[0].isIntersection, true);
+    assert.ok(res.data[0].display_name.includes('Avenida Alfonso Bonduel'));
+    assert.ok(res.data[0].display_name.includes('Avenida Antonio de Tomaso'));
+    assert.ok(calledUrls.some((u) => u.includes('dedupe=0')));
+
+    // 2. Si una calle no existe en OSM, no debe devolver resultados al azar de Photon
+    const noExiste = await buscarDireccionesOsm('calle inexistente y tomaso', 5, { soloPhoton: true });
+    assert.equal(noExiste.exacta, false);
+    assert.equal(noExiste.data.length, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

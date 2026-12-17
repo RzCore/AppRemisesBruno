@@ -6,6 +6,7 @@ import { checkAgenciaEstado } from './agencyScheduleService';
 import { calcularAjusteOrigenRemoto, calcularPrecioTarifaNormal, UMBRAL_LARGA_DISTANCIA_KM } from '../lib/pricingUtils';
 import crypto from 'crypto';
 import { limiteViajeVigente } from '../lib/viajesAsignados';
+import { buscarDireccionesOsm } from './geocodingService';
 
 // ==============================================================================
 // MÁQUINA DE ESTADOS Y CONTROLADOR CONVERSACIONAL DEL BOT DE WHATSAPP
@@ -742,6 +743,26 @@ async function geocodificarDireccion(
 
   // 3. Generar variantes ordenadas de búsqueda en OpenStreetMap
   const queryFinal = limpia.length >= 3 ? limpia : q;
+
+  // Si es una intersección/esquina, resolver el cruce geométrico real en OSM primero
+  if (/\s+(?:y|e|esq\.?|esquina)\s+|\s*[\/&]\s*/i.test(queryFinal)) {
+    try {
+      const osmInter = await buscarDireccionesOsm(queryFinal, 1);
+      if (osmInter.exacta && osmInter.data.length > 0 && osmInter.data[0].lat && osmInter.data[0].lon) {
+        const hit = osmInter.data[0];
+        const resultado = {
+          lat: parseFloat(hit.lat),
+          lon: parseFloat(hit.lon),
+          display: hit.display_name || queryFinal,
+        };
+        geocodeCache.set(cacheKey, resultado);
+        return resultado;
+      }
+    } catch {
+      // Continuar con variantes estándar si falla
+    }
+  }
+
   const variantes: string[] = [];
   const hasCityConstraint =
     /chivilcoy|alberti|moquehu[aá]|gorostiaga|la\s+rica|suipacha|bragado|mercedes|chacabuco|ezeiza|aeroparque|caba|buenos\s+aires|lujan|navarro/i.test(

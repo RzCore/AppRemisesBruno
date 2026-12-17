@@ -219,14 +219,16 @@ async function fetchNominatimList(
   qParam: string,
   limit: number,
   viewboxParam: string,
-  includeGeoJson = false
+  includeGeoJson = false,
+  dedupeZero = false
 ): Promise<any[]> {
   try {
     const viewboxSuffix = viewboxParam ? `&${viewboxParam}&bounded=0` : '';
     const geoJsonSuffix = includeGeoJson ? '&polygon_geojson=1' : '';
+    const dedupeSuffix = dedupeZero ? '&dedupe=0' : '';
     const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
       qParam
-    )}&countrycodes=ar&limit=${limit}&addressdetails=1${viewboxSuffix}${geoJsonSuffix}`;
+    )}&countrycodes=ar&limit=${limit}&addressdetails=1${viewboxSuffix}${geoJsonSuffix}${dedupeSuffix}`;
     const response = await fetch(url, {
       headers: {
         'User-Agent': 'RemisesBrunoApp/1.1 (contacto@brunoremises.com.ar)',
@@ -332,23 +334,21 @@ function parsearInterseccion(queryString: string): { calle1: string; calle2: str
   return { calle1, calle2, citySuffix };
 }
 
+const ALIASES_CALLES_CHIVILCOY: Record<string, string[]> = {
+  '6': ['Calle 6', 'Doctor Francisco José Falabella', 'Avenida 6'],
+  '8': ['Calle 8', 'Avenida Alfonso Bonduel', 'Avenida René Favaloro', 'Avenida 8'],
+  '10': ['Calle 10', 'Vicente Abriola', 'Avenida 10'],
+};
+
 function expandirNombreCalleChivilcoy(raw: string): string[] {
   const clean = (raw || '').trim();
   if (!clean) return [];
-  if (/^\d{1,3}$/.test(clean)) {
-    return [`Calle ${clean}`, `Avenida ${clean}`];
-  }
-  const cMatch = clean.match(/^c\.?\s*(\d{1,3})$/i);
-  if (cMatch) {
-    return [`Calle ${cMatch[1]}`, `Avenida ${cMatch[1]}`];
-  }
-  const calleMatch = clean.match(/^calle\s+(\d{1,3})$/i);
-  if (calleMatch) {
-    return [`Calle ${calleMatch[1]}`, `Avenida ${calleMatch[1]}`];
-  }
-  const avMatch = clean.match(/^av(?:enida)?\.?\s+(\d{1,3})$/i);
-  if (avMatch) {
-    return [`Avenida ${avMatch[1]}`, `Calle ${avMatch[1]}`];
+  const numOnly = clean.match(/^(?:(?:calle|c\.?|av(?:enida)?\.?)\s+)?(\d{1,3})$/i);
+  if (numOnly) {
+    const n = numOnly[1];
+    if (ALIASES_CALLES_CHIVILCOY[n]) return ALIASES_CALLES_CHIVILCOY[n];
+    const esAv = /^av(?:enida)?\.?\s+/i.test(clean);
+    return esAv ? [`Avenida ${n}`, `Calle ${n}`] : [`Calle ${n}`, `Avenida ${n}`];
   }
   return [clean];
 }
@@ -470,19 +470,60 @@ function encontrarPuntoInterseccionCalles(
   return null;
 }
 
+const streetGeoCache = new Map<string, { data: any[]; expiresAt: number }>();
+
 async function buscarCallesParaInterseccion(
   candidatos: string[],
   cityPart: string,
   viewboxParam: string,
   filtrarLocal: (lista: any[]) => any[]
 ): Promise<any[]> {
+  const vistos = new Set<string>();
+  const acumulados: any[] = [];
+  const ahora = Date.now();
+
   for (const cand of candidatos) {
     const qStr = `${cand}, ${cityPart}`;
-    const res = filtrarLocal(await fetchNominatimList(qStr, 8, viewboxParam, true));
-    const conLinea = res.filter((it) => extraerLineStringsGeoJson(it).length > 0);
-    if (conLinea.length > 0) return conLinea;
+    const cacheKey = `${qStr.toLowerCase()}|${viewboxParam}`;
+    const cached = streetGeoCache.get(cacheKey);
+    let conLinea: any[];
+    if (cached && cached.expiresAt > ahora) {
+      conLinea = cached.data;
+    } else {
+      const raw = await fetchNominatimList(qStr, 20, viewboxParam, true, true);
+      conLinea = filtrarLocal(raw).filter((it) => extraerLineStringsGeoJson(it).length > 0);
+      if (conLinea.length > 0) {
+        if (streetGeoCache.size >= 500) {
+          const oldest = streetGeoCache.keys().next().value;
+          if (oldest) streetGeoCache.delete(oldest);
+        }
+        streetGeoCache.set(cacheKey, { data: conLinea, expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS });
+      }
+    }
+
+    for (const it of conLinea) {
+      const id = String(it?.osm_id || `${it?.lat},${it?.lon}`);
+      if (!vistos.has(id)) {
+        vistos.add(id);
+        acumulados.push(it);
+      }
+    }
+
+    // Si ya encontramos tramos dentro del casco urbano de Chivilcoy (<= 6 km), no hace falta seguir buscando alias
+    const tieneUrbano = conLinea.some(
+      (it) => haversineDistanceKm(DEFAULT_BASE_LAT, DEFAULT_BASE_LON, parseFloat(it.lat), parseFloat(it.lon)) <= 6
+    );
+    if (tieneUrbano) break;
   }
-  return [];
+
+  // Priorizar calles del casco urbano de Chivilcoy sobre localidades vecinas (ej. Emilio Ayarza)
+  acumulados.sort((a, b) => {
+    const dA = haversineDistanceKm(DEFAULT_BASE_LAT, DEFAULT_BASE_LON, parseFloat(a.lat), parseFloat(a.lon));
+    const dB = haversineDistanceKm(DEFAULT_BASE_LAT, DEFAULT_BASE_LON, parseFloat(b.lat), parseFloat(b.lon));
+    return dA - dB;
+  });
+
+  return acumulados;
 }
 
 async function buscarInterseccionOsm(
@@ -495,10 +536,9 @@ async function buscarInterseccionOsm(
   if (cands1.length === 0 || cands2.length === 0) return [];
 
   const cityPart = inter.citySuffix || 'Chivilcoy';
-  const [items1, items2] = await Promise.all([
-    buscarCallesParaInterseccion(cands1, cityPart, viewboxParam, filtrarLocal),
-    buscarCallesParaInterseccion(cands2, cityPart, viewboxParam, filtrarLocal),
-  ]);
+  const items1 = await buscarCallesParaInterseccion(cands1, cityPart, viewboxParam, filtrarLocal);
+  if (items1.length === 0) return [];
+  const items2 = await buscarCallesParaInterseccion(cands2, cityPart, viewboxParam, filtrarLocal);
 
   if (items1.length === 0 || items2.length === 0) return [];
 
@@ -715,12 +755,14 @@ export async function buscarDireccionesOsm(
   const hayExacto = (lista: any[]) => knownMatches.length > 0 || lista.some((i) => esResultadoOsmExacto(i, queryString));
 
   // Intersecciones / esquinas (ej: "10 y 21", "Sarmiento y Calle 21", "Calle 10 esq 21"):
-  // calcular el cruce real entre las trazas de ambas calles en OSM.
-  if (q.interseccion && !opciones.soloPhoton) {
+  // calcular el cruce real entre las trazas de ambas calles en OSM (con caché de trazas para autocompletado).
+  if (q.interseccion) {
     const interMatches = await buscarInterseccionOsm(q.interseccion, q.viewboxParam, local);
     if (interMatches.length > 0) {
       return { data: interMatches.slice(0, limit), exacta: true };
     }
+    // Si es una intersección y no pudimos cruzar ambas calles en OSM, no devolver calles al azar de Photon
+    return { data: knownMatches.slice(0, limit), exacta: knownMatches.length > 0 };
   }
   const filtrarAlturaErronea = (lista: any[]) => {
     if (!q.typedHouseNumber) return lista;
