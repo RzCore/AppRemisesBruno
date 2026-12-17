@@ -309,3 +309,50 @@ test('grilla de Av. Antonio de Tomaso (30..2 y 500..580 pares) completa lados fa
     globalThis.fetch = originalFetch;
   }
 });
+
+test('calle numerada con altura y sentido (ej: "calle 105 64 derecha" -> Eustaquia Sánchez 64)', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: any) => {
+    const url = String(input);
+    const jsonResponse = (body: any) =>
+      ({
+        ok: true,
+        status: 200,
+        json: async () => body,
+      } as any);
+
+    if (url.includes('nominatim.openstreetmap.org')) {
+      const q = decodeURIComponent(url.match(/[?&]q=([^&]+)/)?.[1] || '');
+      if (q === 'Eustaquia Sánchez, Chivilcoy') {
+        return jsonResponse([
+          {
+            osm_id: 1051,
+            lat: '-34.9143918',
+            lon: '-60.0421172',
+            address: { road: 'Eustaquia Sánchez', city: 'Chivilcoy' },
+            geojson: {
+              type: 'LineString',
+              coordinates: [
+                [-60.04053, -34.91559],
+                [-60.0435, -34.913],
+              ],
+            },
+          },
+        ]);
+      }
+    }
+    return jsonResponse([]);
+  }) as any;
+
+  try {
+    const res = await buscarDireccionesOsm('calle 105 64 derecha', 5, { soloPhoton: true });
+    assert.equal(res.exacta, true);
+    assert.equal(res.data.length, 1);
+    assert.ok(res.data[0].display_name.includes('Eustaquia Sánchez 64'));
+    assert.ok(res.data[0].display_name.includes('Derecha saliendo del centro'));
+    // La altura 64 (~80m) debe desplazar el pin desde el cruce en -60.04053 hacia el NO
+    assert.ok(parseFloat(res.data[0].lon) < -60.0406);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

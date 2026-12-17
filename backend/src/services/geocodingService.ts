@@ -335,13 +335,68 @@ function parsearInterseccion(queryString: string): { calle1: string; calle2: str
 }
 
 const ALIASES_CALLES_CHIVILCOY: Record<string, string[]> = {
+  // Eje NE (Suárez / Eva Perón - impares)
+  '1': ['Calle 1', 'Sessarego de Bogliasco', 'Avenida 1'],
+  '3': ['Calle 3', 'Raúl Gutiérrez'],
+  '5': ['Calle 5', 'El Tropero'],
+  '7': ['Calle 7', 'Francisco Menta', 'Paseo Aurora Serio de Santilli'],
+  '9': ['Calle 9', 'Avenida Pastor Obligado', 'Avenida Protesta de los Labradores'],
+  '11': ['Calle 11', 'María Cura', 'Nuestra Señora de Fátima'],
+  '13': ['Calle 13', 'Gaspar Astarita', 'Domingo Zerpa'],
+  '15': ['Calle 15', 'Patricia Leiva', 'Ernesto Marrone'],
+  '17': ['Calle 17', 'Avenida Carlos Gardel', 'Avenida Gato y Mancha', 'Avenida 17'],
+  '19': ['Calle 19', 'Pascual Contursi', 'Mauricio Birabent'],
+  '21': ['Calle 21', 'Antonio Bardi', '11 de Septiembre'],
+  '23': ['Calle 23', 'Julio Cortázar', 'Diego Rositto'],
+  '25': ['Calle 25', 'Augusto Krause', 'Antártida Argentina'],
+  '27': ['Calle 27', 'Conesa', 'Paunero'],
+  '29': ['Calle 29', 'Monteagudo', 'Viamonte'],
+  '31': ['Calle 31', 'Industria'],
+  // Eje NO (Tomaso - pares)
   '6': ['Calle 6', 'Doctor Francisco José Falabella', 'Avenida 6'],
   '8': ['Calle 8', 'Avenida Alfonso Bonduel', 'Avenida René Favaloro', 'Avenida 8'],
   '10': ['Calle 10', 'Vicente Abriola', 'Avenida 10'],
-  '17': ['Calle 17', 'Avenida Carlos Gardel', 'Avenida Gato y Mancha', 'Avenida 17'],
+  // Eje SE (Mitre / Alfonsín - pares)
+  '72': ['Calle 72', 'Bomberos Voluntarios', 'Manuel López'],
+  '74': ['Calle 74', 'Gabriel Ramírez', 'Ángel Greco'],
+  '76': ['Calle 76', 'Cayetano Castro', 'Bartolomé Benitez'],
+  '78': ['Calle 78', 'Argentino Galván', 'Gregorio Molina'],
+  '80': ['Calle 80', 'Anastasio Chávez', 'Roque Maceira'],
+  '82': ['Calle 82', 'Pedro San Mauro', 'Valentín Rebollo'],
   '84': ['Calle 84', 'Avenida Aimé Tschiffely', 'Avenida Francisco Laborde', '84 derecha', '84 izquierda'],
   '86': ['Calle 86', 'Argentino Ortelli', 'Carlos Fajardo', '86 derecha'],
+  '88': ['Calle 88', 'Antonio Bermejo', 'Ceferino Namuncurá'],
+  '90': ['Calle 90', 'Carlota Guzmán', 'Clarisa Villamil'],
   '92': ['Calle 92', 'Avenida Juan Manuel de Rosas', 'Avenida Jorge Newbery'],
+  '94': ['Calle 94', 'De los Fomentistas'],
+  '96': ['Calle 96', 'Federico González', 'Soldado de Malvinas'],
+  '98': ['Calle 98', 'Monseñor Angelelli', 'Presbítero Badano'],
+  '100': ['Calle 100', 'Alfredo Palacios', 'José Estrada'],
+  '102': ['Calle 102', 'Bruno Medina'],
+  '104': ['Calle 104', 'Venancio Saravia', 'Intendente Saturnino López'],
+  '106': ['Calle 106', 'Juan Gómez'],
+  '108': ['Calle 108', 'Rafael Becerra', 'Scalabrini Ortíz'],
+  '110': ['Calle 110', 'Grito de Alcorta'],
+  '112': ['Calle 112', 'Hilario Vignales'],
+  '114': ['Calle 114', 'Monseñor Luis Conti', 'De los Fundadores'],
+  '116': ['Calle 116', 'Andrés Pierretti'],
+  // Eje SO (Villarino / Calderón / Hijas de San José - impares)
+  '75': ['Calle 75', 'Basso Dastugue'],
+  '77': ['Calle 77', 'Italia', 'Padre Zacarías'],
+  '79': ['Calle 79', 'Francia', 'Carlos Ortíz'],
+  '81': ['Calle 81', 'España', 'De los Inmigrantes'],
+  '83': ['Calle 83', 'Crucero General Belgrano', 'Rogelio Ventemiglia'],
+  '85': ['Calle 85', 'Malvinas Argentinas', 'Santiago Fornos'],
+  '87': ['Calle 87', 'Portugal', 'Antonio Novaro'],
+  '89': ['Calle 89', 'Avenida La Razón', 'Avenida Lisandro de la Torre'],
+  '91': ['Calle 91', 'Siria', 'Polonia'],
+  '93': ['Calle 93', 'Rumania', 'Líbano'],
+  '95': ['Calle 95', 'Irlanda', 'Luis Piedrabuena'],
+  '97': ['Calle 97', 'José Moras', 'Francisco Viñas'],
+  '99': ['Calle 99', 'Cecilia Grierson'],
+  '103': ['Calle 103', 'Indira Gandhi'],
+  '105': ['Calle 105', 'Eustaquia Sánchez'],
+  '107': ['Calle 107', 'Sor Juana Inés de la Cruz'],
 };
 
 function expandirNombreCalleChivilcoy(raw: string): string[] {
@@ -512,12 +567,6 @@ async function buscarCallesParaInterseccion(
         acumulados.push(it);
       }
     }
-
-    // Si ya encontramos tramos dentro del casco urbano de Chivilcoy (<= 6 km), no hace falta seguir buscando alias
-    const tieneUrbano = conLinea.some(
-      (it) => haversineDistanceKm(DEFAULT_BASE_LAT, DEFAULT_BASE_LON, parseFloat(it.lat), parseFloat(it.lon)) <= 6
-    );
-    if (tieneUrbano) break;
   }
 
   // Priorizar calles del casco urbano de Chivilcoy sobre localidades vecinas (ej. Emilio Ayarza)
@@ -872,9 +921,10 @@ export function interpolarAlturaEnCalleChivilcoy(item: any, typedHouseNumber?: s
   const coords = dLast < dFirst ? [...rawCoords].reverse() : rawCoords;
   const distStart = Math.min(dFirst, dLast);
 
-  // En Chivilcoy cada cuadra (~100 números) mide ~125 metros desde los ejes céntricos.
+  // En Chivilcoy cada cuadra (~100 números) mide ~125 metros.
+  // Si la calle arranca fuera del casco céntrico (>= 350 m del centro), su numeración 0..100 empieza en la avenida (coords[0]).
   const targetDistKm = Math.min(3.5, (num / 100) * 0.125);
-  let remainingKm = Math.max(0, targetDistKm - distStart);
+  let remainingKm = distStart >= 0.35 ? targetDistKm : Math.max(0, targetDistKm - distStart);
 
   let targetLat = coords[0][1];
   let targetLon = coords[0][0];
