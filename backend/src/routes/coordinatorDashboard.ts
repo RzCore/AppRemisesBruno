@@ -1,5 +1,6 @@
 import express from 'express';
 import { coordinatorDashboardController } from '../controllers/coordinatorDashboardController';
+import { getSugerenciasDireccion, getDetalleSugerencia } from '../controllers/clienteDireccionesController';
 import { liquidacionController } from '../controllers/liquidacionController';
 import { clienteAccesoController } from '../controllers/clienteAccesoController';
 import { tablaChoferesController } from '../controllers/tablaChoferesController';
@@ -11,8 +12,10 @@ const router = express.Router();
 // Aplicar middleware de autenticación a todas las rutas
 router.use(authenticateToken);
 
-// Rutas compartidas con Chofer (geocodificación e historial propio de liquidaciones)
+// Rutas compartidas con Chofer (geocodificación, sugerencias e historial propio de liquidaciones)
 router.get('/geocode', coordinatorDashboardController.geocode);
+router.get('/sugerencias', getSugerenciasDireccion);
+router.get('/sugerencias/detalle', getDetalleSugerencia);
 router.get(
   '/liquidaciones/chofer/historial',
   requireRoles('CHOFER', 'COORDINADOR', 'DUENIO', 'ADMIN'),

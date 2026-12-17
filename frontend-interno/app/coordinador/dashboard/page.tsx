@@ -85,6 +85,20 @@ import toast from 'react-hot-toast';
 function formatCleanAddress(sug: any, userInput?: string): { mainText: string; secondaryText: string; fullAddress: string } {
   if (!sug) return { mainText: '', secondaryText: '', fullAddress: '' };
 
+  if ((sug.place_id || sug.provider === 'google' || sug.confirmada || !sug.address) && sug.display_name) {
+    const partes = String(sug.display_name)
+      .split(',')
+      .map((p: string) => p.trim())
+      .filter(Boolean);
+    const mainText = partes[0] || String(sug.display_name);
+    const secondaryText = partes.slice(1).join(', ');
+    return {
+      mainText,
+      secondaryText,
+      fullAddress: String(sug.display_name),
+    };
+  }
+
   const addr = sug.address || {};
 
   // 1. Nombre de la calle principal
@@ -434,6 +448,30 @@ export default function CoordinadorDashboard() {
       e.preventDefault();
       onSelect(suggestions[highlightedSuggestionIdx]);
       setHighlightedSuggestionIdx(-1);
+    }
+  };
+
+  const seleccionarSugerenciaDireccion = async (
+    sug: any,
+    campo: 'nv-origen' | 'nv-destino' | 'ex-origen' | 'ex-destino',
+    userInput: string,
+    setTexto: (dir: string) => void,
+    setCoords: (coords: { lat: number; lon: number } | null) => void,
+    setSelected: (v: boolean) => void,
+    setSuggestions: (s: any[]) => void
+  ) => {
+    const clean = formatCleanAddress(sug, userInput);
+    setTexto(clean.fullAddress);
+    setSelected(true);
+    setSuggestions([]);
+    setFocusedAddressField(null);
+    if (sug?.lat && sug?.lon) {
+      setCoords({ lat: parseFloat(sug.lat), lon: parseFloat(sug.lon) });
+      return;
+    }
+    const completa = await coordinadorDashboardService.completarSugerencia(sug, campo);
+    if (completa?.lat && completa?.lon) {
+      setCoords({ lat: parseFloat(completa.lat), lon: parseFloat(completa.lon) });
     }
   };
   const [isOrigenSelected, setIsOrigenSelected] = useState(false);
@@ -1345,7 +1383,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
     let cancelado = false;
     const delayDebounceFn = setTimeout(async () => {
       try {
-        const res = await coordinadorDashboardService.geocode(tripData.origen.trim());
+        const res = await coordinadorDashboardService.buscarSugerencias(tripData.origen.trim(), 'nv-origen');
         if (!cancelado && res.success && Array.isArray(res.data)) {
           setOrigenSuggestions(res.data);
         }
@@ -1369,7 +1407,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
     let cancelado = false;
     const delayDebounceFn = setTimeout(async () => {
       try {
-        const res = await coordinadorDashboardService.geocode(tripData.destino.trim());
+        const res = await coordinadorDashboardService.buscarSugerencias(tripData.destino.trim(), 'nv-destino');
         if (!cancelado && res.success && Array.isArray(res.data)) {
           setDestinoSuggestions(res.data);
         }
@@ -1392,7 +1430,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
     }
     const delayDebounceFn = setTimeout(async () => {
       try {
-        const res = await coordinadorDashboardService.geocode(clientData.direccion);
+        const res = await coordinadorDashboardService.buscarSugerencias(clientData.direccion, 'nv-cliente-dir');
         if (res.success && res.data) {
           setDireccionSuggestions(res.data);
         }
@@ -2179,7 +2217,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
     setBuscandoExpressOrigen(true);
     const delayDebounceFn = setTimeout(async () => {
       try {
-        const res = await coordinadorDashboardService.geocode(expressData.origen.trim());
+        const res = await coordinadorDashboardService.buscarSugerencias(expressData.origen.trim(), 'ex-origen');
         if (res && res.success && res.data) {
           setExpressOrigenSuggestions(res.data);
         }
@@ -2205,7 +2243,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
     setBuscandoExpressDestino(true);
     const delayDebounceFn = setTimeout(async () => {
       try {
-        const res = await coordinadorDashboardService.geocode(expressData.destino.trim());
+        const res = await coordinadorDashboardService.buscarSugerencias(expressData.destino.trim(), 'ex-destino');
         if (res && res.success && res.data) {
           setExpressDestinoSuggestions(res.data);
         }
@@ -5280,16 +5318,16 @@ ${v.origen || ''} → ${v.destino || ''}`,
                           handleAddressKeyDown(
                             e,
                             focusedAddressField === 'nv-origen' && !isOrigenSelected ? origenSuggestions : [],
-                            (sug) => {
-                              const clean = formatCleanAddress(sug, tripData.origen);
-                              setTripData({ ...tripData, origen: clean.fullAddress });
-                              setIsOrigenSelected(true);
-                              setOrigenSuggestions([]);
-                              setFocusedAddressField(null);
-                              if (sug.lat && sug.lon) {
-                                setOrigenCoords({ lat: parseFloat(sug.lat), lon: parseFloat(sug.lon) });
-                              }
-                            },
+                            (sug) =>
+                              seleccionarSugerenciaDireccion(
+                                sug,
+                                'nv-origen',
+                                tripData.origen,
+                                (dir) => setTripData((prev) => ({ ...prev, origen: dir })),
+                                setOrigenCoords,
+                                setIsOrigenSelected,
+                                setOrigenSuggestions
+                              ),
                             () => {
                               setOrigenSuggestions([]);
                               setFocusedAddressField(null);
@@ -5330,13 +5368,15 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                 key={idx}
                                 onMouseDown={(e) => {
                                   e.preventDefault();
-                                  setTripData({ ...tripData, origen: clean.fullAddress });
-                                  setIsOrigenSelected(true);
-                                  setOrigenSuggestions([]);
-                                  setFocusedAddressField(null);
-                                  if (sug.lat && sug.lon) {
-                                    setOrigenCoords({ lat: parseFloat(sug.lat), lon: parseFloat(sug.lon) });
-                                  }
+                                  seleccionarSugerenciaDireccion(
+                                    sug,
+                                    'nv-origen',
+                                    tripData.origen,
+                                    (dir) => setTripData((prev) => ({ ...prev, origen: dir })),
+                                    setOrigenCoords,
+                                    setIsOrigenSelected,
+                                    setOrigenSuggestions
+                                  );
                                 }}
                                 className={`p-2 cursor-pointer text-xs transition-colors ${
                                   highlightedSuggestionIdx === idx ? 'bg-blue-50 text-blue-900' : 'hover:bg-gray-50'
@@ -5430,16 +5470,16 @@ ${v.origen || ''} → ${v.destino || ''}`,
                           handleAddressKeyDown(
                             e,
                             focusedAddressField === 'nv-destino' && !isDestinoSelected ? destinoSuggestions : [],
-                            (sug) => {
-                              const clean = formatCleanAddress(sug, tripData.destino);
-                              setTripData({ ...tripData, destino: clean.fullAddress });
-                              setIsDestinoSelected(true);
-                              setDestinoSuggestions([]);
-                              setFocusedAddressField(null);
-                              if (sug.lat && sug.lon) {
-                                setDestinoCoords({ lat: parseFloat(sug.lat), lon: parseFloat(sug.lon) });
-                              }
-                            },
+                            (sug) =>
+                              seleccionarSugerenciaDireccion(
+                                sug,
+                                'nv-destino',
+                                tripData.destino,
+                                (dir) => setTripData((prev) => ({ ...prev, destino: dir })),
+                                setDestinoCoords,
+                                setIsDestinoSelected,
+                                setDestinoSuggestions
+                              ),
                             () => {
                               setDestinoSuggestions([]);
                               setFocusedAddressField(null);
@@ -5480,13 +5520,15 @@ ${v.origen || ''} → ${v.destino || ''}`,
                                 key={idx}
                                 onMouseDown={(e) => {
                                   e.preventDefault();
-                                  setTripData({ ...tripData, destino: clean.fullAddress });
-                                  setIsDestinoSelected(true);
-                                  setDestinoSuggestions([]);
-                                  setFocusedAddressField(null);
-                                  if (sug.lat && sug.lon) {
-                                    setDestinoCoords({ lat: parseFloat(sug.lat), lon: parseFloat(sug.lon) });
-                                  }
+                                  seleccionarSugerenciaDireccion(
+                                    sug,
+                                    'nv-destino',
+                                    tripData.destino,
+                                    (dir) => setTripData((prev) => ({ ...prev, destino: dir })),
+                                    setDestinoCoords,
+                                    setIsDestinoSelected,
+                                    setDestinoSuggestions
+                                  );
                                 }}
                                 className={`p-2 cursor-pointer text-xs transition-colors ${
                                   highlightedSuggestionIdx === idx ? 'bg-emerald-50 text-emerald-900' : 'hover:bg-gray-50'
@@ -5940,16 +5982,16 @@ ${v.origen || ''} → ${v.destino || ''}`,
                       handleAddressKeyDown(
                         e,
                         focusedAddressField === 'ex-origen' && !isExpressOrigenSelected ? expressOrigenSuggestions : [],
-                        (sug) => {
-                          const clean = formatCleanAddress(sug, expressData.origen);
-                          setExpressData((prev) => ({ ...prev, origen: clean.fullAddress }));
-                          setIsExpressOrigenSelected(true);
-                          setExpressOrigenSuggestions([]);
-                          setFocusedAddressField(null);
-                          if (sug.lat && sug.lon) {
-                            setExpressOrigenCoords({ lat: parseFloat(sug.lat), lon: parseFloat(sug.lon) });
-                          }
-                        },
+                        (sug) =>
+                          seleccionarSugerenciaDireccion(
+                            sug,
+                            'ex-origen',
+                            expressData.origen,
+                            (dir) => setExpressData((prev) => ({ ...prev, origen: dir })),
+                            setExpressOrigenCoords,
+                            setIsExpressOrigenSelected,
+                            setExpressOrigenSuggestions
+                          ),
                         () => {
                           setExpressOrigenSuggestions([]);
                           setFocusedAddressField(null);
@@ -5990,13 +6032,15 @@ ${v.origen || ''} → ${v.destino || ''}`,
                             key={idx}
                             onMouseDown={(e) => {
                               e.preventDefault();
-                              setExpressData((prev) => ({ ...prev, origen: clean.fullAddress }));
-                              setIsExpressOrigenSelected(true);
-                              setExpressOrigenSuggestions([]);
-                              setFocusedAddressField(null);
-                              if (sug.lat && sug.lon) {
-                                setExpressOrigenCoords({ lat: parseFloat(sug.lat), lon: parseFloat(sug.lon) });
-                              }
+                              seleccionarSugerenciaDireccion(
+                                sug,
+                                'ex-origen',
+                                expressData.origen,
+                                (dir) => setExpressData((prev) => ({ ...prev, origen: dir })),
+                                setExpressOrigenCoords,
+                                setIsExpressOrigenSelected,
+                                setExpressOrigenSuggestions
+                              );
                             }}
                             className={`p-2.5 cursor-pointer text-xs text-gray-800 transition-colors flex items-start space-x-2 ${
                               highlightedSuggestionIdx === idx ? 'bg-blue-100/70' : 'hover:bg-blue-50/70'
@@ -6100,16 +6144,16 @@ ${v.origen || ''} → ${v.destino || ''}`,
                       handleAddressKeyDown(
                         e,
                         focusedAddressField === 'ex-destino' && !isExpressDestinoSelected ? expressDestinoSuggestions : [],
-                        (sug) => {
-                          const clean = formatCleanAddress(sug, expressData.destino);
-                          setExpressData((prev) => ({ ...prev, destino: clean.fullAddress }));
-                          setIsExpressDestinoSelected(true);
-                          setExpressDestinoSuggestions([]);
-                          setFocusedAddressField(null);
-                          if (sug.lat && sug.lon) {
-                            setExpressDestinoCoords({ lat: parseFloat(sug.lat), lon: parseFloat(sug.lon) });
-                          }
-                        },
+                        (sug) =>
+                          seleccionarSugerenciaDireccion(
+                            sug,
+                            'ex-destino',
+                            expressData.destino,
+                            (dir) => setExpressData((prev) => ({ ...prev, destino: dir })),
+                            setExpressDestinoCoords,
+                            setIsExpressDestinoSelected,
+                            setExpressDestinoSuggestions
+                          ),
                         () => {
                           setExpressDestinoSuggestions([]);
                           setFocusedAddressField(null);
@@ -6150,13 +6194,15 @@ ${v.origen || ''} → ${v.destino || ''}`,
                             key={idx}
                             onMouseDown={(e) => {
                               e.preventDefault();
-                              setExpressData((prev) => ({ ...prev, destino: clean.fullAddress }));
-                              setIsExpressDestinoSelected(true);
-                              setExpressDestinoSuggestions([]);
-                              setFocusedAddressField(null);
-                              if (sug.lat && sug.lon) {
-                                setExpressDestinoCoords({ lat: parseFloat(sug.lat), lon: parseFloat(sug.lon) });
-                              }
+                              seleccionarSugerenciaDireccion(
+                                sug,
+                                'ex-destino',
+                                expressData.destino,
+                                (dir) => setExpressData((prev) => ({ ...prev, destino: dir })),
+                                setExpressDestinoCoords,
+                                setIsExpressDestinoSelected,
+                                setExpressDestinoSuggestions
+                              );
                             }}
                             className={`p-2.5 cursor-pointer text-xs text-gray-800 transition-colors flex items-start space-x-2 ${
                               highlightedSuggestionIdx === idx ? 'bg-emerald-100/70' : 'hover:bg-emerald-50/70'

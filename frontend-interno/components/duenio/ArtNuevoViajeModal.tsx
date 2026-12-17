@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Car, Navigation, MapPin, CheckCircle, X } from 'lucide-react';
+import { coordinadorDashboardService } from '@/lib/api';
 
 export default function ArtNuevoViajeModal(props: Record<string, any>) {
   const {
@@ -279,12 +280,17 @@ export default function ArtNuevoViajeModal(props: Record<string, any>) {
                         <button
                           key={idx}
                           type="button"
-                          onClick={() => {
+                          onClick={async () => {
                             setNuevoViajeArtForm((prev: any) => ({ ...prev, origen: sug.display_name || sug.label || prev.origen }));
                             setIsArtOrigenSelected(true);
                             setArtOrigenSuggestions([]);
                             if (sug.lat && sug.lon) {
                               setArtOrigenCoords({ lat: parseFloat(sug.lat), lon: parseFloat(sug.lon) });
+                            } else {
+                              const completa = await coordinadorDashboardService.completarSugerencia(sug, 'art-origen');
+                              if (completa?.lat && completa?.lon) {
+                                setArtOrigenCoords({ lat: parseFloat(completa.lat), lon: parseFloat(completa.lon) });
+                              }
                             }
                           }}
                           className="w-full text-left px-3 py-2 hover:bg-emerald-50 text-[11px] text-slate-700 flex items-start gap-2 transition-colors"
@@ -321,12 +327,17 @@ export default function ArtNuevoViajeModal(props: Record<string, any>) {
                         <button
                           key={idx}
                           type="button"
-                          onClick={() => {
+                          onClick={async () => {
                             setNuevoViajeArtForm((prev: any) => ({ ...prev, destino: sug.display_name || sug.label || prev.destino }));
                             setIsArtDestinoSelected(true);
                             setArtDestinoSuggestions([]);
                             if (sug.lat && sug.lon) {
                               setArtDestinoCoords({ lat: parseFloat(sug.lat), lon: parseFloat(sug.lon) });
+                            } else {
+                              const completa = await coordinadorDashboardService.completarSugerencia(sug, 'art-destino');
+                              if (completa?.lat && completa?.lon) {
+                                setArtDestinoCoords({ lat: parseFloat(completa.lat), lon: parseFloat(completa.lon) });
+                              }
                             }
                           }}
                           className="w-full text-left px-3 py-2 hover:bg-emerald-50 text-[11px] text-slate-700 flex items-start gap-2 transition-colors"

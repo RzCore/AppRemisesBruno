@@ -1578,6 +1578,17 @@ export const cargosPasajerosService = {
 };
 
 // Servicios para coordinadores
+const sesionesLugares: Record<string, string> = {};
+function tokenSesionLugares(campo: string): string {
+  if (!sesionesLugares[campo]) {
+    sesionesLugares[campo] =
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  }
+  return sesionesLugares[campo];
+}
+
 export const coordinadorDashboardService = {
   // Viajes
   getViajesEnCurso: async (): Promise<ApiResponse<any[]>> => {
@@ -1790,6 +1801,43 @@ export const coordinadorDashboardService = {
     } catch {
       return { success: false, message: 'Error al buscar direcciones' };
     }
+  },
+
+  buscarSugerencias: async (q: string, campo = 'general'): Promise<ApiResponse<any[]>> => {
+    const texto = (q || '').trim();
+    if (texto.length < 3) return { success: true, data: [] };
+    try {
+      const response = await api.get('/coordinator-dashboard/sugerencias', {
+        params: { q: texto, sesion: tokenSesionLugares(campo) },
+        timeout: 6000,
+      });
+      const res = handleApiResponse<any[]>(response);
+      if (res.success && Array.isArray(res.data) && res.data.length > 0) return res;
+    } catch {
+      // Si el servidor no responde o no devuelve sugerencias, usar respaldo de geocode
+    }
+    return coordinadorDashboardService.geocode(texto);
+  },
+
+  completarSugerencia: async (s: any, campo = 'general'): Promise<any | null> => {
+    if (!s) return null;
+    if (!s.place_id || (s.lat && s.lon)) return s;
+    try {
+      const response = await api.get('/coordinator-dashboard/sugerencias/detalle', {
+        params: { id: s.place_id, sesion: sesionesLugares[campo] },
+        timeout: 6000,
+      });
+      const res = handleApiResponse<any>(response);
+      delete sesionesLugares[campo];
+      if (res.success && res.data?.lat && res.data?.lon) {
+        return { ...s, lat: res.data.lat, lon: res.data.lon };
+      }
+    } catch {
+      // Continuar con respaldo de geocode
+    }
+    const alt = await coordinadorDashboardService.geocode(s.display_name).catch(() => null);
+    const primero = alt && alt.success && Array.isArray(alt.data) ? alt.data[0] : null;
+    return primero?.lat && primero?.lon ? { ...s, lat: primero.lat, lon: primero.lon } : s;
   },
 
   createReserva: async (data: any): Promise<ApiResponse<any>> => {

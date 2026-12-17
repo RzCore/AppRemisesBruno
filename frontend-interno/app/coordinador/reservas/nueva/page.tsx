@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppTracking } from '@/hooks/useAppTracking';
@@ -64,6 +64,51 @@ export default function NuevaReserva() {
   });
 
   const [isLoading, setIsLoading] = useState(false);
+  const [origenSuggestions, setOrigenSuggestions] = useState<any[]>([]);
+  const [destinoSuggestions, setDestinoSuggestions] = useState<any[]>([]);
+  const [isOrigenSelected, setIsOrigenSelected] = useState(false);
+  const [isDestinoSelected, setIsDestinoSelected] = useState(false);
+  const [focusedField, setFocusedField] = useState<'origen' | 'destino' | null>(null);
+
+  useEffect(() => {
+    if (isOrigenSelected || !formData.direccionOrigen || formData.direccionOrigen.trim().length < 3) {
+      setOrigenSuggestions([]);
+      return;
+    }
+    let cancelado = false;
+    const t = setTimeout(async () => {
+      try {
+        const res = await coordinadorDashboardService.buscarSugerencias(formData.direccionOrigen.trim(), 'reserva-origen');
+        if (!cancelado && res.success && Array.isArray(res.data)) {
+          setOrigenSuggestions(res.data);
+        }
+      } catch {}
+    }, 300);
+    return () => {
+      cancelado = true;
+      clearTimeout(t);
+    };
+  }, [formData.direccionOrigen, isOrigenSelected]);
+
+  useEffect(() => {
+    if (isDestinoSelected || !formData.direccionDestino || formData.direccionDestino.trim().length < 3) {
+      setDestinoSuggestions([]);
+      return;
+    }
+    let cancelado = false;
+    const t = setTimeout(async () => {
+      try {
+        const res = await coordinadorDashboardService.buscarSugerencias(formData.direccionDestino.trim(), 'reserva-destino');
+        if (!cancelado && res.success && Array.isArray(res.data)) {
+          setDestinoSuggestions(res.data);
+        }
+      } catch {}
+    }, 300);
+    return () => {
+      cancelado = true;
+      clearTimeout(t);
+    };
+  }, [formData.direccionDestino, isDestinoSelected]);
 
   const diasSemana = [
     { value: '1', label: 'Lunes' },
@@ -243,10 +288,35 @@ export default function NuevaReserva() {
                       type="text"
                       required
                       value={formData.direccionOrigen}
-                      onChange={(e) => handleInputChange('direccionOrigen', e.target.value)}
+                      onFocus={() => setFocusedField('origen')}
+                      onBlur={() => setTimeout(() => setFocusedField((prev) => (prev === 'origen' ? null : prev)), 150)}
+                      onChange={(e) => {
+                        handleInputChange('direccionOrigen', e.target.value);
+                        setIsOrigenSelected(false);
+                        setFocusedField('origen');
+                      }}
                       className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="Calle y número"
+                      placeholder="Calle y número o lugar"
                     />
+                    {focusedField === 'origen' && origenSuggestions.length > 0 && !isOrigenSelected && (
+                      <div className="absolute z-30 left-0 right-0 bg-white mt-1 border border-gray-200 rounded-lg shadow-xl max-h-44 overflow-y-auto divide-y divide-gray-100">
+                        {origenSuggestions.slice(0, 5).map((sug, idx) => (
+                          <div
+                            key={idx}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleInputChange('direccionOrigen', sug.display_name || formData.direccionOrigen);
+                              setIsOrigenSelected(true);
+                              setOrigenSuggestions([]);
+                              setFocusedField(null);
+                            }}
+                            className="p-2 cursor-pointer text-xs hover:bg-blue-50 transition-colors"
+                          >
+                            <div className="font-semibold text-gray-800">{sug.display_name}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
                 
@@ -260,10 +330,35 @@ export default function NuevaReserva() {
                       type="text"
                       required
                       value={formData.direccionDestino}
-                      onChange={(e) => handleInputChange('direccionDestino', e.target.value)}
+                      onFocus={() => setFocusedField('destino')}
+                      onBlur={() => setTimeout(() => setFocusedField((prev) => (prev === 'destino' ? null : prev)), 150)}
+                      onChange={(e) => {
+                        handleInputChange('direccionDestino', e.target.value);
+                        setIsDestinoSelected(false);
+                        setFocusedField('destino');
+                      }}
                       className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="Calle y número"
+                      placeholder="Calle y número o lugar"
                     />
+                    {focusedField === 'destino' && destinoSuggestions.length > 0 && !isDestinoSelected && (
+                      <div className="absolute z-30 left-0 right-0 bg-white mt-1 border border-gray-200 rounded-lg shadow-xl max-h-44 overflow-y-auto divide-y divide-gray-100">
+                        {destinoSuggestions.slice(0, 5).map((sug, idx) => (
+                          <div
+                            key={idx}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleInputChange('direccionDestino', sug.display_name || formData.direccionDestino);
+                              setIsDestinoSelected(true);
+                              setDestinoSuggestions([]);
+                              setFocusedField(null);
+                            }}
+                            className="p-2 cursor-pointer text-xs hover:bg-emerald-50 transition-colors"
+                          >
+                            <div className="font-semibold text-gray-800">{sug.display_name}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

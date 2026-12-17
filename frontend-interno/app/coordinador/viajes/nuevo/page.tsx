@@ -76,7 +76,7 @@ export default function NuevoViaje() {
     let cancelado = false;
     const t = setTimeout(async () => {
       try {
-        const res = await coordinadorDashboardService.geocode(formData.direccionOrigen.trim());
+        const res = await coordinadorDashboardService.buscarSugerencias(formData.direccionOrigen.trim(), 'nuevo-origen');
         if (!cancelado && res.success && Array.isArray(res.data)) {
           setOrigenSuggestions(res.data);
         }
@@ -98,7 +98,7 @@ export default function NuevoViaje() {
     let cancelado = false;
     const t = setTimeout(async () => {
       try {
-        const res = await coordinadorDashboardService.geocode(formData.direccionDestino.trim());
+        const res = await coordinadorDashboardService.buscarSugerencias(formData.direccionDestino.trim(), 'nuevo-destino');
         if (!cancelado && res.success && Array.isArray(res.data)) {
           setDestinoSuggestions(res.data);
         }
@@ -429,7 +429,7 @@ export default function NuevoViaje() {
                         {origenSuggestions.slice(0, 4).map((sug, idx) => (
                           <div
                             key={idx}
-                            onMouseDown={(e) => {
+                            onMouseDown={async (e) => {
                               e.preventDefault();
                               handleInputChange('direccionOrigen', sug.display_name || formData.direccionOrigen);
                               setIsOrigenSelected(true);
@@ -437,6 +437,11 @@ export default function NuevoViaje() {
                               setFocusedField(null);
                               if (sug.lat && sug.lon) {
                                 setOrigenCoords({ lat: parseFloat(sug.lat), lon: parseFloat(sug.lon) });
+                              } else {
+                                const completa = await coordinadorDashboardService.completarSugerencia(sug, 'nuevo-origen');
+                                if (completa?.lat && completa?.lon) {
+                                  setOrigenCoords({ lat: parseFloat(completa.lat), lon: parseFloat(completa.lon) });
+                                }
                               }
                             }}
                             className="p-2 cursor-pointer text-xs hover:bg-blue-50 transition-colors"
@@ -475,7 +480,7 @@ export default function NuevoViaje() {
                         {destinoSuggestions.slice(0, 4).map((sug, idx) => (
                           <div
                             key={idx}
-                            onMouseDown={(e) => {
+                            onMouseDown={async (e) => {
                               e.preventDefault();
                               handleInputChange('direccionDestino', sug.display_name || formData.direccionDestino);
                               setIsDestinoSelected(true);
@@ -483,6 +488,11 @@ export default function NuevoViaje() {
                               setFocusedField(null);
                               if (sug.lat && sug.lon) {
                                 setDestinoCoords({ lat: parseFloat(sug.lat), lon: parseFloat(sug.lon) });
+                              } else {
+                                const completa = await coordinadorDashboardService.completarSugerencia(sug, 'nuevo-destino');
+                                if (completa?.lat && completa?.lon) {
+                                  setDestinoCoords({ lat: parseFloat(completa.lat), lon: parseFloat(completa.lon) });
+                                }
                               }
                             }}
                             className="p-2 cursor-pointer text-xs hover:bg-emerald-50 transition-colors"

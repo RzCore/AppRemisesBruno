@@ -26,7 +26,7 @@ interface Props {
 
 const soloNumeros = (val: string) => val.replace(/\D/g, '');
 
-function useGeocodeSuggestions(query: string, enabled: boolean) {
+function useGeocodeSuggestions(query: string, enabled: boolean, campo: string) {
   const [suggestions, setSuggestions] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
@@ -40,7 +40,7 @@ function useGeocodeSuggestions(query: string, enabled: boolean) {
     setLoading(true);
     const t = setTimeout(async () => {
       try {
-        const res = await coordinadorDashboardService.geocode(trimmed);
+        const res = await coordinadorDashboardService.buscarSugerencias(trimmed, campo);
         if (!cancelled && res.success && Array.isArray(res.data)) {
           setSuggestions(res.data.slice(0, 6));
         } else if (!cancelled) {
@@ -56,7 +56,7 @@ function useGeocodeSuggestions(query: string, enabled: boolean) {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [query, enabled]);
+  }, [query, enabled, campo]);
   return [suggestions, setSuggestions, loading] as const;
 }
 
@@ -108,8 +108,8 @@ export default function DuenioNuevoViajeModal({
 
   const activeRemiseriaId = selectedRemiseriaId || remiseriaId || remiserias[0]?.id || undefined;
 
-  const [origenSug, setOrigenSug, buscandoOrigen] = useGeocodeSuggestions(origen, open && !origenSel);
-  const [destinoSug, setDestinoSug, buscandoDestino] = useGeocodeSuggestions(destino, open && !destinoSel);
+  const [origenSug, setOrigenSug, buscandoOrigen] = useGeocodeSuggestions(origen, open && !origenSel, 'duenio-origen');
+  const [destinoSug, setDestinoSug, buscandoDestino] = useGeocodeSuggestions(destino, open && !destinoSel, 'duenio-destino');
 
   // Búsqueda predictiva de clientes frecuentes / cuenta corriente
   useEffect(() => {
@@ -734,12 +734,19 @@ export default function DuenioNuevoViajeModal({
               {focus === 'origen' && !origenSel &&
                 renderSugerencias(
                   origenSug,
-                  (s) => {
+                  async (s) => {
                     setOrigen(s.display_name || s.nombre || s.label || origen);
-                    if (s.lat && s.lon) setOrigenCoords({ lat: parseFloat(s.lat), lon: parseFloat(s.lon) });
                     setOrigenSel(true);
                     setOrigenSug([]);
                     setFocus(null);
+                    if (s.lat && s.lon) {
+                      setOrigenCoords({ lat: parseFloat(s.lat), lon: parseFloat(s.lon) });
+                    } else {
+                      const completa = await coordinadorDashboardService.completarSugerencia(s, 'duenio-origen');
+                      if (completa?.lat && completa?.lon) {
+                        setOrigenCoords({ lat: parseFloat(completa.lat), lon: parseFloat(completa.lon) });
+                      }
+                    }
                   },
                   () => {
                     setOrigenSug([]);
@@ -778,12 +785,19 @@ export default function DuenioNuevoViajeModal({
               {focus === 'destino' && !destinoSel &&
                 renderSugerencias(
                   destinoSug,
-                  (s) => {
+                  async (s) => {
                     setDestino(s.display_name || s.nombre || s.label || destino);
-                    if (s.lat && s.lon) setDestinoCoords({ lat: parseFloat(s.lat), lon: parseFloat(s.lon) });
                     setDestinoSel(true);
                     setDestinoSug([]);
                     setFocus(null);
+                    if (s.lat && s.lon) {
+                      setDestinoCoords({ lat: parseFloat(s.lat), lon: parseFloat(s.lon) });
+                    } else {
+                      const completa = await coordinadorDashboardService.completarSugerencia(s, 'duenio-destino');
+                      if (completa?.lat && completa?.lon) {
+                        setDestinoCoords({ lat: parseFloat(completa.lat), lon: parseFloat(completa.lon) });
+                      }
+                    }
                   },
                   () => {
                     setDestinoSug([]);

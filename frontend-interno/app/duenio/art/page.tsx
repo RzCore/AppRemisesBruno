@@ -410,7 +410,7 @@ export default function ArtPage() {
     setBuscandoArtOrigen(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await coordinadorDashboardService.geocode(nuevoViajeArtForm.origen.trim());
+        const res = await coordinadorDashboardService.buscarSugerencias(nuevoViajeArtForm.origen.trim(), 'art-origen');
         if (res && res.success && res.data) {
           setArtOrigenSuggestions(res.data);
         }
@@ -435,7 +435,7 @@ export default function ArtPage() {
     setBuscandoArtDestino(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await coordinadorDashboardService.geocode(nuevoViajeArtForm.destino.trim());
+        const res = await coordinadorDashboardService.buscarSugerencias(nuevoViajeArtForm.destino.trim(), 'art-destino');
         if (res && res.success && res.data) {
           setArtDestinoSuggestions(res.data);
         }

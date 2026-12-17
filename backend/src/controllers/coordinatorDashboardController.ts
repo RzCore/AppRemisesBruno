@@ -2413,11 +2413,12 @@ export const coordinatorDashboardController = {
         });
       }
 
-      const [{ buscarDireccionesConfirmadas }, principal] = await Promise.all([
-        import('../services/direccionesConfirmadasService'),
+      const [confirmadas, principal] = await Promise.all([
+        import('../services/direccionesConfirmadasService')
+          .then(({ buscarDireccionesConfirmadas }) => buscarDireccionesConfirmadas(q, 2))
+          .catch(() => []),
         searchNominatimCached(q, 5),
       ]);
-      const confirmadas = await buscarDireccionesConfirmadas(q, 2).catch(() => []);
       const vistas = new Set(confirmadas.map((c: any) => normalizarTextoBusqueda(c.display_name)));
       const data = [
         ...confirmadas,

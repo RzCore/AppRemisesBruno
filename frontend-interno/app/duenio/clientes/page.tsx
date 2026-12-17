@@ -294,7 +294,7 @@ export default function DuenioClientesPage() {
     const timer = setTimeout(async () => {
       setBuscandoDireccionEmpresa(true);
       try {
-        const res = await coordinadorDashboardService.geocode(query);
+        const res = await coordinadorDashboardService.buscarSugerencias(query, 'empresa-dir');
         if (res.success && Array.isArray(res.data)) {
           setSugerenciasDireccionEmpresa(res.data.slice(0, 6));
         } else {
