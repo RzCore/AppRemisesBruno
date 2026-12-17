@@ -2380,9 +2380,9 @@ export const clienteService = {
         timeout: 6000,
       });
       const res = handleApiResponse<any[]>(response);
-      if (res.success && Array.isArray(res.data)) return res;
+      if (res.success && Array.isArray(res.data) && res.data.length > 0) return res;
     } catch {
-      // El servidor no respondió: se usa la búsqueda común (que tiene respaldo desde el celular)
+      // El servidor no respondió o no devolvió sugerencias: se usa la búsqueda común (que tiene respaldo desde el celular)
     }
     return clienteService.geocode(texto);
   },
