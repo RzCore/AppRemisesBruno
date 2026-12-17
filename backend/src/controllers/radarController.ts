@@ -4,7 +4,7 @@ import { prisma } from '../lib/prisma';
 
 let estructuraRadaresVerificada = false;
 
-async function asegurarEstructuraRadares(): Promise<void> {
+export async function asegurarEstructuraRadares(): Promise<void> {
   if (estructuraRadaresVerificada) return;
   await prisma.$executeRawUnsafe(
     `ALTER TABLE "choferes" ADD COLUMN IF NOT EXISTS "alertaRadaresActiva" BOOLEAN NOT NULL DEFAULT false;`

@@ -215,6 +215,9 @@ server.listen(Number(PORT), '0.0.0.0', () => {
   import('./lib/lugaresChivilcoy')
     .then(({ recargarLugaresDesdeBD }) => recargarLugaresDesdeBD())
     .catch(() => {});
+  import('./controllers/radarController')
+    .then(({ asegurarEstructuraRadares }) => asegurarEstructuraRadares())
+    .catch((err) => console.error('Error asegurando estructura de radares:', err));
 });
 
 export default app;
