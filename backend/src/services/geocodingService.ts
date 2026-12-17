@@ -537,29 +537,55 @@ async function buscarInterseccionOsm(
 
   const cityPart = inter.citySuffix || 'Chivilcoy';
   const items1 = await buscarCallesParaInterseccion(cands1, cityPart, viewboxParam, filtrarLocal);
-  if (items1.length === 0) return [];
   const items2 = await buscarCallesParaInterseccion(cands2, cityPart, viewboxParam, filtrarLocal);
 
-  if (items1.length === 0 || items2.length === 0) return [];
+  if (items1.length > 0 && items2.length > 0) {
+    const punto = encontrarPuntoInterseccionCalles(items1, items2, cands1[0], cands2[0]);
+    if (punto) {
+      const roadLabel = `${punto.nombre1} y ${punto.nombre2}`;
+      return [
+        {
+          lat: String(punto.lat),
+          lon: String(punto.lon),
+          display_name: `${roadLabel}, ${punto.city}`,
+          address: {
+            road: roadLabel,
+            city: punto.city,
+            state: 'Buenos Aires',
+          },
+          isIntersection: true,
+          provider: 'osm-intersection',
+        },
+      ];
+    }
+  }
 
-  const punto = encontrarPuntoInterseccionCalles(items1, items2, cands1[0], cands2[0]);
-  if (!punto) return [];
-
-  const roadLabel = `${punto.nombre1} y ${punto.nombre2}`;
-  return [
-    {
-      lat: String(punto.lat),
-      lon: String(punto.lon),
-      display_name: `${roadLabel}, ${punto.city}`,
-      address: {
-        road: roadLabel,
-        city: punto.city,
-        state: 'Buenos Aires',
+  // Respaldo geométrico sobre Av. Antonio de Tomaso (calles pares 30..2 y 500..580)
+  const n1 = esCalleNumeradaDeTomaso(inter.calle1);
+  const n2 = esCalleNumeradaDeTomaso(inter.calle2);
+  const esTomaso1 = /tomaso/i.test(inter.calle1);
+  const esTomaso2 = /tomaso/i.test(inter.calle2);
+  const numEnTomaso = esTomaso1 && n2 !== null ? n2 : esTomaso2 && n1 !== null ? n1 : null;
+  if (numEnTomaso !== null) {
+    const cruce = estimarCruceEnTomaso(numEnTomaso);
+    const roadLabel = `Calle ${numEnTomaso} y Avenida Antonio de Tomaso`;
+    return [
+      {
+        lat: String(cruce.lat),
+        lon: String(cruce.lon),
+        display_name: `${roadLabel}, Chivilcoy`,
+        address: {
+          road: roadLabel,
+          city: 'Chivilcoy',
+          state: 'Buenos Aires',
+        },
+        isIntersection: true,
+        provider: 'tomaso-grid',
       },
-      isIntersection: true,
-      provider: 'osm-intersection',
-    },
-  ];
+    ];
+  }
+
+  return [];
 }
 
 function extraerLadoSalida(raw: string): { querySinLado: string; ladoSalida: 'derecha' | 'izquierda' | null } {
@@ -596,7 +622,62 @@ function puntoMedioItemGeo(item: any): { lat: number; lon: number } | null {
   return { lat, lon };
 }
 
-function clasificarTramosPorLadoSalida(items: any[]): {
+function esCalleNumeradaDeTomaso(raw: string): number | null {
+  const m = (raw || '').trim().match(/^(?:(?:calle|c\.?|av(?:enida)?\.?)\s+)?(\d{1,3})$/i);
+  if (!m) return null;
+  const n = parseInt(m[1], 10);
+  if (!Number.isFinite(n) || n % 2 !== 0) return null;
+  if ((n >= 2 && n <= 30) || (n >= 500 && n <= 580)) return n;
+  return null;
+}
+
+function estimarCruceEnTomaso(n: number): { lat: number; lon: number } {
+  // Referencia real en OSM: Calle 500 (-34.880651, -60.039984) -> Calle 530 (-34.870705, -60.052754)
+  const idx = n >= 500 ? (n - 500) / 2 : -(n / 2);
+  return {
+    lat: -34.880651 + idx * 0.00066307,
+    lon: -60.039984 - idx * 0.00085133,
+  };
+}
+
+function ladoRespectoTomaso(pt: { lat: number; lon: number }): 'derecha' | 'izquierda' {
+  // Vector saliendo del centro por Av. Antonio de Tomaso (SE -> NO)
+  const baseLat = -34.880651;
+  const baseLon = -60.039984;
+  const cosLat = Math.cos((baseLat * Math.PI) / 180);
+  const vx = -0.00085133 * cosLat;
+  const vy = 0.00066307;
+  const wx = (pt.lon - baseLon) * cosLat;
+  const wy = pt.lat - baseLat;
+  return vx * wy - vy * wx < 0 ? 'derecha' : 'izquierda';
+}
+
+function crearTramoSinteticoTomaso(n: number, lado: 'derecha' | 'izquierda'): any {
+  const cruce = estimarCruceEnTomaso(n);
+  const sign = lado === 'derecha' ? 1 : -1;
+  // Perpendicular a Av. Antonio de Tomaso: (+NE derecha / -SO izquierda)
+  const dLatPerKm = 0.00652 * sign;
+  const dLonPerKm = 0.00754 * sign;
+  const pinLat = cruce.lat + 0.25 * dLatPerKm;
+  const pinLon = cruce.lon + 0.25 * dLonPerKm;
+  return {
+    lat: String(pinLat),
+    lon: String(pinLon),
+    name: `Calle ${n}`,
+    address: { road: `Calle ${n}`, city: 'Chivilcoy', state: 'Buenos Aires' },
+    geojson: {
+      type: 'LineString',
+      coordinates: [
+        [cruce.lon, cruce.lat],
+        [cruce.lon + 0.5 * dLonPerKm, cruce.lat + 0.5 * dLatPerKm],
+        [cruce.lon + 1.0 * dLonPerKm, cruce.lat + 1.0 * dLatPerKm],
+      ],
+    },
+    provider: 'tomaso-grid',
+  };
+}
+
+function clasificarTramosPorLadoSalida(items: any[], numTomaso: number | null = null): {
   derechaItem: any | null;
   izquierdaItem: any | null;
   tieneAmbosLados: boolean;
@@ -606,7 +687,17 @@ function clasificarTramosPorLadoSalida(items: any[]): {
     .filter((x): x is { item: any; pt: { lat: number; lon: number } } => Boolean(x.pt));
 
   if (conPunto.length === 0) return { derechaItem: null, izquierdaItem: null, tieneAmbosLados: false };
-  if (conPunto.length === 1) return { derechaItem: conPunto[0].item, izquierdaItem: conPunto[0].item, tieneAmbosLados: false };
+  if (conPunto.length === 1) {
+    if (numTomaso !== null) {
+      const ladoReal = ladoRespectoTomaso(conPunto[0].pt);
+      return {
+        derechaItem: ladoReal === 'derecha' ? conPunto[0].item : null,
+        izquierdaItem: ladoReal === 'izquierda' ? conPunto[0].item : null,
+        tieneAmbosLados: false,
+      };
+    }
+    return { derechaItem: conPunto[0].item, izquierdaItem: conPunto[0].item, tieneAmbosLados: false };
+  }
 
   // Centro geométrico de Chivilcoy (Plaza 25 de Mayo)
   const centerLat = -34.8957;
@@ -856,13 +947,19 @@ export async function buscarDireccionesOsm(
     // Si es una intersección y no pudimos cruzar ambas calles en OSM, no devolver calles al azar de Photon
     return { data: knownMatches.slice(0, limit), exacta: knownMatches.length > 0 };
   }
-  // Calles numeradas con sentido derecha/izquierda saliendo del centro (ej: "Calle 508 derecha", "508 izq", "Calle 508")
+  // Calles numeradas con sentido derecha/izquierda saliendo del centro (ej: "Calle 508 derecha", "510 izq", "Calle 510")
   if (q.ladoSalida || (q.esCalleNumeradaSinAltura && !q.hasCityConstraint)) {
     const calleNombre = q.streetOnly || q.queryString.split(',')[0].trim();
+    const numTomaso = esCalleNumeradaDeTomaso(calleNombre);
     const candidatos = expandirNombreCalleChivilcoy(calleNombre);
     const tramos = await buscarCallesParaInterseccion(candidatos, 'Chivilcoy', q.viewboxParam, local);
-    if (tramos.length > 0) {
-      const { derechaItem, izquierdaItem, tieneAmbosLados } = clasificarTramosPorLadoSalida(tramos);
+    if (tramos.length > 0 || numTomaso !== null) {
+      const clasif = clasificarTramosPorLadoSalida(tramos, numTomaso);
+      const derechaItem = clasif.derechaItem ?? (numTomaso !== null ? crearTramoSinteticoTomaso(numTomaso, 'derecha') : null);
+      const izquierdaItem =
+        clasif.izquierdaItem ?? (numTomaso !== null ? crearTramoSinteticoTomaso(numTomaso, 'izquierda') : null);
+      const tieneAmbosLados = clasif.tieneAmbosLados || (numTomaso !== null && Boolean(derechaItem && izquierdaItem));
+
       const formatearConLado = (baseItem: any, lado: 'derecha' | 'izquierda' | null) => {
         const conAltura = q.typedHouseNumber ? interpolarAlturaEnCalleChivilcoy(baseItem, q.typedHouseNumber) : baseItem;
         const prolijo = prolijarResultadoOsm(conAltura, q.typedHouseNumber);

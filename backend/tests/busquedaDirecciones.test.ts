@@ -251,3 +251,61 @@ test('calles numeradas con sentido derecha/izquierda saliendo del centro (ej: Ca
     globalThis.fetch = originalFetch;
   }
 });
+
+test('grilla de Av. Antonio de Tomaso (30..2 y 500..580 pares) completa lados faltantes como Calle 510', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: any) => {
+    const url = String(input);
+    const jsonResponse = (body: any) =>
+      ({
+        ok: true,
+        status: 200,
+        json: async () => body,
+      } as any);
+
+    if (url.includes('nominatim.openstreetmap.org')) {
+      const q = decodeURIComponent(url.match(/[?&]q=([^&]+)/)?.[1] || '');
+      if (q === 'Calle 510, Chivilcoy') {
+        // OSM solo tiene el tramo izquierdo (SO)
+        return jsonResponse([
+          {
+            osm_id: 5101,
+            lat: '-34.8779105',
+            lon: '-60.0447649',
+            address: { road: 'Calle 510', city: 'Chivilcoy' },
+            geojson: {
+              type: 'LineString',
+              coordinates: [
+                [-60.046, -34.879],
+                [-60.044, -34.877],
+              ],
+            },
+          },
+        ]);
+      }
+    }
+    return jsonResponse([]);
+  }) as any;
+
+  try {
+    const res510 = await buscarDireccionesOsm('calle 510', 5, { soloPhoton: true });
+    assert.equal(res510.exacta, true);
+    assert.equal(res510.data.length, 2);
+    assert.ok(res510.data.some((d: any) => d.display_name.includes('Derecha saliendo del centro')));
+    assert.ok(res510.data.some((d: any) => d.display_name.includes('Izquierda saliendo del centro')));
+
+    const der510 = await buscarDireccionesOsm('calle 510 derecha', 5, { soloPhoton: true });
+    assert.equal(der510.exacta, true);
+    assert.equal(der510.data.length, 1);
+    assert.ok(parseFloat(der510.data[0].lat) > -34.877);
+    assert.ok(parseFloat(der510.data[0].lon) > -60.044);
+
+    // Calle 560 y Tomaso (sin traza en OSM, resuelta por la grilla 500..580)
+    const inter560 = await buscarDireccionesOsm('calle 560 y tomaso', 5, { soloPhoton: true });
+    assert.equal(inter560.exacta, true);
+    assert.equal(inter560.data[0].isIntersection, true);
+    assert.ok(inter560.data[0].display_name.includes('Calle 560 y Avenida Antonio de Tomaso'));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
