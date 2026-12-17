@@ -22,6 +22,7 @@ import { coordinadorDashboardService } from '@/lib/api';
 interface LugarGuardado {
   id: string;
   nombre: string;
+  alias?: string | null;
   direccion: string;
   rubro?: string | null;
   latitud: number;
@@ -31,6 +32,7 @@ interface LugarGuardado {
 
 interface LugarBase {
   nombre: string;
+  alias?: string;
   direccion: string;
   rubro?: string;
   lat: number;
@@ -57,6 +59,7 @@ export default function LugaresReferenciaView({
   const [guardando, setGuardando] = useState(false);
   const [borrador, setBorrador] = useState<{
     nombre: string;
+    alias: string;
     direccion: string;
     rubro: string;
     latitud: string;
@@ -66,7 +69,7 @@ export default function LugaresReferenciaView({
 
   // Edición inline
   const [editandoId, setEditandoId] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState({ nombre: '', direccion: '', rubro: '' });
+  const [editForm, setEditForm] = useState({ nombre: '', alias: '', direccion: '', rubro: '' });
 
   const cargar = async () => {
     setCargando(true);
@@ -97,6 +100,7 @@ export default function LugaresReferenciaView({
     }
     setBorrador({
       nombre: res.data.nombre || '',
+      alias: '',
       direccion: res.data.direccion || 'Chivilcoy',
       rubro: 'Empresa / Ruta',
       latitud: String(res.data.latitud),
@@ -117,6 +121,7 @@ export default function LugaresReferenciaView({
     setGuardando(true);
     const res = await coordinadorDashboardService.crearLugar({
       nombre: borrador.nombre.trim(),
+      alias: borrador.alias.trim() || undefined,
       direccion: borrador.direccion.trim(),
       rubro: borrador.rubro.trim() || 'Empresa / Ruta',
       latitud: lat,
@@ -141,6 +146,7 @@ export default function LugaresReferenciaView({
     }
     const res = await coordinadorDashboardService.actualizarLugar(id, {
       nombre: editForm.nombre.trim(),
+      alias: editForm.alias.trim(),
       direccion: editForm.direccion.trim(),
       rubro: editForm.rubro.trim() || undefined,
     });
@@ -171,6 +177,7 @@ export default function LugaresReferenciaView({
         ? guardados.filter(
             (l) =>
               l.nombre.toLowerCase().includes(q) ||
+              (l.alias || '').toLowerCase().includes(q) ||
               l.direccion.toLowerCase().includes(q) ||
               (l.rubro || '').toLowerCase().includes(q)
           )
@@ -184,6 +191,7 @@ export default function LugaresReferenciaView({
         ? base.filter(
             (l) =>
               l.nombre.toLowerCase().includes(q) ||
+              (l.alias || '').toLowerCase().includes(q) ||
               l.direccion.toLowerCase().includes(q) ||
               (l.rubro || '').toLowerCase().includes(q)
           )
@@ -249,6 +257,7 @@ export default function LugaresReferenciaView({
                   onClick={() =>
                     setBorrador({
                       nombre: '',
+                      alias: '',
                       direccion: 'Chivilcoy',
                       rubro: 'Empresa / Ruta',
                       latitud: '',
@@ -286,6 +295,18 @@ export default function LugaresReferenciaView({
                     value={borrador.nombre}
                     onChange={(e) => setBorrador({ ...borrador, nombre: e.target.value })}
                     placeholder="Ej: Transporte CDC S.A."
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm text-gray-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Alias / otros nombres (separados por coma)
+                  </label>
+                  <input
+                    type="text"
+                    value={borrador.alias}
+                    onChange={(e) => setBorrador({ ...borrador, alias: e.target.value })}
+                    placeholder="Ej: aeroclub, club aéreo"
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm text-gray-900"
                   />
                 </div>
@@ -379,17 +400,26 @@ export default function LugaresReferenciaView({
                     {guardadosFiltrados.map((l) => (
                       <div key={l.id} className="p-3 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         {editandoId === l.id ? (
-                          <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <div className="flex-1 grid grid-cols-1 sm:grid-cols-4 gap-2">
                             <input
                               type="text"
                               value={editForm.nombre}
                               onChange={(e) => setEditForm({ ...editForm, nombre: e.target.value })}
+                              placeholder="Nombre"
+                              className="px-2.5 py-1.5 rounded-lg border border-gray-300 text-sm text-gray-900"
+                            />
+                            <input
+                              type="text"
+                              value={editForm.alias}
+                              onChange={(e) => setEditForm({ ...editForm, alias: e.target.value })}
+                              placeholder="Alias (ej: aeroclub)"
                               className="px-2.5 py-1.5 rounded-lg border border-gray-300 text-sm text-gray-900"
                             />
                             <input
                               type="text"
                               value={editForm.direccion}
                               onChange={(e) => setEditForm({ ...editForm, direccion: e.target.value })}
+                              placeholder="Dirección"
                               className="px-2.5 py-1.5 rounded-lg border border-gray-300 text-sm text-gray-900"
                             />
                             <div className="flex items-center gap-1.5">
@@ -412,7 +442,14 @@ export default function LugaresReferenciaView({
                         ) : (
                           <>
                             <div className="min-w-0">
-                              <p className="font-bold text-sm text-gray-900 truncate">{l.nombre}</p>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="font-bold text-sm text-gray-900 truncate">{l.nombre}</p>
+                                {l.alias && (
+                                  <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-medium">
+                                    Alias: {l.alias}
+                                  </span>
+                                )}
+                              </div>
                               <p className="text-xs text-gray-500 flex items-center gap-1">
                                 <MapPin className="w-3 h-3 shrink-0" />
                                 <span>{l.direccion}</span>
@@ -440,6 +477,7 @@ export default function LugaresReferenciaView({
                                   setEditandoId(l.id);
                                   setEditForm({
                                     nombre: l.nombre,
+                                    alias: l.alias || '',
                                     direccion: l.direccion,
                                     rubro: l.rubro || '',
                                   });
@@ -478,21 +516,52 @@ export default function LugaresReferenciaView({
                     {baseFiltrados.map((l, idx) => (
                       <div key={`${l.nombre}-${idx}`} className="p-3 bg-gray-50/50 flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="font-semibold text-sm text-gray-800 truncate">{l.nombre}</p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-semibold text-sm text-gray-800 truncate">{l.nombre}</p>
+                            {l.alias && (
+                              <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-medium">
+                                Alias: {l.alias}
+                              </span>
+                            )}
+                          </div>
                           <p className="text-xs text-gray-500 flex items-center gap-1">
                             <MapPin className="w-3 h-3 shrink-0" />
                             <span>{l.direccion}</span>
                           </p>
                         </div>
-                        <a
-                          href={`https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lon}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 shrink-0"
-                          title="Ver en Google Maps"
-                        >
-                          <ExternalLink className="w-4 h-4" />
-                        </a>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBorrador({
+                                nombre: l.nombre,
+                                alias: l.alias || '',
+                                direccion: l.direccion,
+                                rubro: l.rubro || 'Empresa / Ruta',
+                                latitud: String(l.lat),
+                                longitud: String(l.lon),
+                                linkMaps: '',
+                              });
+                              if (typeof window !== 'undefined') {
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-lg text-indigo-600 hover:bg-indigo-50 text-xs font-semibold inline-flex items-center gap-1"
+                            title="Agregar alias o editar"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Alias</span>
+                          </button>
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lon}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 shrink-0"
+                            title="Ver en Google Maps"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                          </a>
+                        </div>
                       </div>
                     ))}
                   </div>

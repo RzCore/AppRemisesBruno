@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../types';
 import { prisma } from '../lib/prisma';
-import { recargarLugaresDesdeBD } from '../lib/lugaresChivilcoy';
+import { recargarLugaresDesdeBD, normalizarLugar } from '../lib/lugaresChivilcoy';
 import datosBase from '../data/lugaresChivilcoy.json';
 
 const HOSTS_MAPS_PERMITIDOS = new Set([
@@ -109,6 +109,7 @@ async function asegurarTablaLugares(): Promise<void> {
     CREATE TABLE IF NOT EXISTS "lugares_referencia" (
       "id" TEXT NOT NULL,
       "nombre" TEXT NOT NULL,
+      "alias" TEXT,
       "rubro" TEXT,
       "direccion" TEXT NOT NULL,
       "latitud" DOUBLE PRECISION NOT NULL,
@@ -122,6 +123,9 @@ async function asegurarTablaLugares(): Promise<void> {
     );
   `);
   await prisma.$executeRawUnsafe(
+    `ALTER TABLE "lugares_referencia" ADD COLUMN IF NOT EXISTS "alias" TEXT;`
+  );
+  await prisma.$executeRawUnsafe(
     `CREATE INDEX IF NOT EXISTS "lugares_referencia_activo_idx" ON "lugares_referencia"("activo");`
   );
   tablaVerificada = true;
@@ -129,7 +133,7 @@ async function asegurarTablaLugares(): Promise<void> {
 
 export const lugaresReferenciaController = {
   async listar(req: AuthenticatedRequest, res: Response) {
-    const base = Array.isArray((datosBase as any)?.lugares) ? (datosBase as any).lugares : [];
+    const rawBase = Array.isArray((datosBase as any)?.lugares) ? (datosBase as any).lugares : [];
     let dbLugares: any[] = [];
     try {
       await asegurarTablaLugares();
@@ -140,6 +144,8 @@ export const lugaresReferenciaController = {
     } catch (error) {
       console.error('Error listando lugares de referencia en BD:', error);
     }
+    const nombresGuardados = new Set(dbLugares.map((l) => normalizarLugar(l.nombre)));
+    const base = rawBase.filter((l: any) => !nombresGuardados.has(normalizarLugar(l?.nombre || '')));
     return res.json({
       success: true,
       data: {
@@ -194,6 +200,7 @@ export const lugaresReferenciaController = {
     try {
       await asegurarTablaLugares();
       const nombre = String(req.body?.nombre || '').trim().slice(0, 140);
+      const alias = String(req.body?.alias || '').trim().slice(0, 300) || null;
       const direccion = String(req.body?.direccion || '').trim().slice(0, 200);
       const rubro = String(req.body?.rubro || 'Empresa / Ruta').trim().slice(0, 80) || null;
       const linkMaps = String(req.body?.linkMaps || '').trim().slice(0, 500) || null;
@@ -210,6 +217,7 @@ export const lugaresReferenciaController = {
       const creado = await prisma.lugarReferencia.create({
         data: {
           nombre,
+          alias,
           direccion,
           rubro,
           latitud,
@@ -231,6 +239,8 @@ export const lugaresReferenciaController = {
     try {
       const { id } = req.params;
       const nombre = String(req.body?.nombre || '').trim().slice(0, 140);
+      const alias =
+        req.body?.alias !== undefined ? String(req.body.alias || '').trim().slice(0, 300) || null : undefined;
       const direccion = String(req.body?.direccion || '').trim().slice(0, 200);
       const rubro = String(req.body?.rubro || '').trim().slice(0, 80) || null;
 
@@ -243,7 +253,12 @@ export const lugaresReferenciaController = {
 
       const actualizado = await prisma.lugarReferencia.update({
         where: { id },
-        data: { nombre, direccion, rubro },
+        data: {
+          nombre,
+          ...(alias !== undefined ? { alias } : {}),
+          direccion,
+          rubro,
+        },
       });
 
       await recargarLugaresDesdeBD();

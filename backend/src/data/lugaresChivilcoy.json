@@ -2174,6 +2174,7 @@
     },
     {
       "nombre": "Club aeromodelistas Chivilcoy",
+      "alias": "aeroclub",
       "rubro": "pitch",
       "direccion": "Chivilcoy",
       "lat": -34.9612849,

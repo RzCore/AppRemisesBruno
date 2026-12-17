@@ -4,6 +4,7 @@ import datos from '../data/lugaresChivilcoy.json';
 
 export interface LugarChivilcoy {
   nombre: string;
+  alias?: string;
   rubro?: string;
   direccion: string;
   lat: number;
@@ -26,6 +27,7 @@ const palabras = (texto: string) => normalizarLugar(texto).split(' ').filter((w)
 
 interface LugarIndexado extends LugarChivilcoy {
   palabrasNombre: string[];
+  palabrasAlias: string[];
   nombreNorm: string;
 }
 
@@ -36,7 +38,12 @@ const lugaresBase = ((datos as any)?.lugares || []) as LugarChivilcoy[];
 function indexarLista(lista: LugarChivilcoy[]): LugarIndexado[] {
   return (lista || [])
     .filter((l) => l && l.nombre && Number.isFinite(l.lat) && Number.isFinite(l.lon))
-    .map((l) => ({ ...l, palabrasNombre: palabras(l.nombre), nombreNorm: normalizarLugar(l.nombre) }));
+    .map((l) => ({
+      ...l,
+      palabrasNombre: palabras(l.nombre),
+      palabrasAlias: palabras(l.alias || ''),
+      nombreNorm: normalizarLugar(l.nombre),
+    }));
 }
 
 /** Carga (o reemplaza, en los tests) la lista de lugares */
@@ -53,7 +60,7 @@ export async function recargarLugaresDesdeBD(): Promise<number> {
     const dbLugares = await prisma.lugarReferencia.findMany({
       where: { activo: true },
       orderBy: { createdAt: 'desc' },
-      select: { nombre: true, rubro: true, direccion: true, latitud: true, longitud: true },
+      select: { nombre: true, alias: true, rubro: true, direccion: true, latitud: true, longitud: true },
     });
     const combinados = new Map<string, LugarChivilcoy>();
     for (const l of lugaresBase) {
@@ -62,6 +69,7 @@ export async function recargarLugaresDesdeBD(): Promise<number> {
     for (const l of dbLugares) {
       combinados.set(normalizarLugar(l.nombre), {
         nombre: l.nombre,
+        alias: l.alias || undefined,
         rubro: l.rubro || undefined,
         direccion: l.direccion,
         lat: l.latitud,
@@ -89,14 +97,21 @@ export function buscarLugaresChivilcoy(consulta: string, limite = 3): any[] {
   if (buscadas.length === 0 || normalizarLugar(consulta).length < 3) return [];
   const consultaNorm = buscadas.join(' ');
 
-  const encontrados = indice.filter((l) =>
-    buscadas.every((b) => l.palabrasNombre.some((p) => p.startsWith(b)))
-  );
+  const encontrados = indice.filter((l) => {
+    const todas = [...l.palabrasNombre, ...l.palabrasAlias];
+    return buscadas.every((b) => todas.some((p) => p.startsWith(b)));
+  });
 
   // Primero los que empiezan igual que lo escrito y los de nombre más corto
   encontrados.sort((a, b) => {
-    const ea = a.palabrasNombre.join(' ').startsWith(consultaNorm) ? 0 : 1;
-    const eb = b.palabrasNombre.join(' ').startsWith(consultaNorm) ? 0 : 1;
+    const ea =
+      a.palabrasNombre.join(' ').startsWith(consultaNorm) || a.palabrasAlias.join(' ').startsWith(consultaNorm)
+        ? 0
+        : 1;
+    const eb =
+      b.palabrasNombre.join(' ').startsWith(consultaNorm) || b.palabrasAlias.join(' ').startsWith(consultaNorm)
+        ? 0
+        : 1;
     return ea - eb || a.palabrasNombre.length - b.palabrasNombre.length || a.nombre.localeCompare(b.nombre);
   });
 

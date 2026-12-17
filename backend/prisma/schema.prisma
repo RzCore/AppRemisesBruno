@@ -1225,6 +1225,7 @@ model EmpresaAutorizado {
 model LugarReferencia {
   id              String   @id @default(cuid())
   nombre          String
+  alias           String?
   rubro           String?
   direccion       String
   latitud         Float

@@ -2357,6 +2357,7 @@ export const coordinadorDashboardService = {
 
   crearLugar: async (payload: {
     nombre: string;
+    alias?: string;
     direccion: string;
     rubro?: string;
     latitud: number;
@@ -2376,7 +2377,7 @@ export const coordinadorDashboardService = {
 
   actualizarLugar: async (
     id: string,
-    payload: { nombre: string; direccion: string; rubro?: string }
+    payload: { nombre: string; alias?: string; direccion: string; rubro?: string }
   ): Promise<ApiResponse<any>> => {
     try {
       const response = await api.patch(`/coordinator-dashboard/lugares/${id}`, payload);
