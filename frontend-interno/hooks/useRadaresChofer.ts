@@ -30,23 +30,46 @@ function distanciaMetros(lat1: number, lon1: number, lat2: number, lon2: number)
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-export function reproducirTonoRadar() {
+export let activeAudioCtx: AudioContext | null = null;
+
+export function detenerTonoRadar() {
+  if (activeAudioCtx) {
+    try {
+      activeAudioCtx.close();
+    } catch {}
+    activeAudioCtx = null;
+  }
+}
+
+export function reproducirTonoRadar(secuenciaLarga = true) {
   if (typeof window === 'undefined') return;
   try {
+    detenerTonoRadar();
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(880, ctx.currentTime);
-    osc.frequency.setValueAtTime(660, ctx.currentTime + 0.14);
-    gain.gain.setValueAtTime(0.22, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.36);
+    activeAudioCtx = ctx;
+
+    // Secuencia acelerada (~6.5 s) para "Solo Sonido", o 2 pitidos cortos antes de la voz
+    const offsets = secuenciaLarga
+      ? [0, 0.75, 1.4, 1.98, 2.5, 2.95, 3.35, 3.7, 4.0, 4.27, 4.51, 4.72, 4.91, 5.08, 5.23, 5.37, 5.5, 5.62, 5.73, 5.83]
+      : [0, 0.22];
+
+    offsets.forEach((offset, idx) => {
+      const start = ctx.currentTime + offset;
+      const dur = secuenciaLarga ? (idx > 12 ? 0.08 : 0.12) : 0.12;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(idx % 2 === 0 ? 1175 : 1397, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.55, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.01);
+    });
   } catch {}
 }
 
@@ -152,7 +175,7 @@ export function useRadaresChofer(latestCoords: { lat: number; lon: number } | nu
       if (ahora - ultimo >= COOLDOWN_RADAR_MS) {
         ultimoAvisoRef.current.set(mejor.radar.id, ahora);
         if (modo === 'sonido' || modo === 'ambos') {
-          reproducirTonoRadar();
+          reproducirTonoRadar(modo === 'sonido');
         }
         if (modo === 'voz' || modo === 'ambos') {
           reproducirVozRadar(mejor.distanciaM, mejor.radar.velocidadMaxima);

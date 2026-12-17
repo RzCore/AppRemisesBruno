@@ -18,7 +18,12 @@ import {
 } from 'lucide-react';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { radarService } from '@/lib/api';
-import { reproducirTonoRadar, reproducirVozRadar, type ModoAlertaRadar } from '@/hooks/useRadaresChofer';
+import {
+  detenerTonoRadar,
+  reproducirTonoRadar,
+  reproducirVozRadar,
+  type ModoAlertaRadar,
+} from '@/hooks/useRadaresChofer';
 
 interface ChoferRadar {
   id: string;
@@ -237,6 +242,10 @@ export default function AdminRadaresPage() {
   const activosCount = choferes.filter((c) => c.alertaRadaresActiva).length;
 
   const dispararSimulacion = (modo: ModoAlertaRadar) => {
+    detenerTonoRadar();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
     setSimuladorActivo({
       nombre: 'Radar Ruta 5 Km 155',
       ruta: 'Ruta Nacional 5',
@@ -245,7 +254,7 @@ export default function AdminRadaresPage() {
       modo,
     });
     if (modo === 'sonido' || modo === 'ambos') {
-      reproducirTonoRadar();
+      reproducirTonoRadar(modo === 'sonido');
     }
     if (modo === 'voz' || modo === 'ambos') {
       reproducirVozRadar(simDistancia, simVelocidad);
@@ -340,7 +349,13 @@ export default function AdminRadaresPage() {
               {simuladorActivo && (
                 <button
                   type="button"
-                  onClick={() => setSimuladorActivo(null)}
+                  onClick={() => {
+                    detenerTonoRadar();
+                    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                      window.speechSynthesis.cancel();
+                    }
+                    setSimuladorActivo(null);
+                  }}
                   className="px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs font-semibold"
                 >
                   Ocultar cartel
