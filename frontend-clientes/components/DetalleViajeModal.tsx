@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
-import { X, Share2, Printer, RotateCcw, PackageSearch, Receipt, UserX, HelpCircle, MessageCircle } from 'lucide-react';
+import { X, Share2, Printer, RotateCcw, PackageSearch, Receipt, UserX, HelpCircle, MessageCircle, FileText } from 'lucide-react';
 import { ViajeCliente } from '@/types';
 import { TELEFONOS_FIJOS, WHATSAPP_REMISERIA } from '@/lib/constants/telefonos';
 
@@ -45,7 +45,7 @@ export function urlRepetirViaje(v: Pick<ViajeCliente, 'origen' | 'destino'>) {
 }
 
 /** Abre WhatsApp con la central y un mensaje armado con los datos del viaje (o llama si no hay WhatsApp). */
-export function contactarCentralPorViaje(v: ViajeCliente, asunto: string) {
+export function contactarCentralPorViaje(v: ViajeCliente, asunto: string, extraLineas: string[] = []) {
   const chofer = v.chofer ? `${v.chofer.nombre} ${v.chofer.apellido || ''}`.trim() : null;
   const auto = v.vehiculo || v.chofer?.vehiculo;
   const lineas = [
@@ -55,6 +55,7 @@ export function contactarCentralPorViaje(v: ViajeCliente, asunto: string) {
     `A: ${v.destino}`,
     chofer ? `Chofer: ${chofer}` : null,
     auto ? `Auto: ${auto.marca} ${auto.modelo} (${auto.patente})` : null,
+    ...extraLineas,
   ].filter(Boolean);
 
   if (WHATSAPP_REMISERIA) {
@@ -77,6 +78,7 @@ export function ayudaViajeVigente(v: Pick<ViajeCliente, 'estado' | 'fecha' | 'ca
 const AYUDA = [
   { asunto: 'me olvidé algo en el auto', titulo: 'Me olvidé algo en el auto', icono: PackageSearch },
   { asunto: 'tengo un problema con el cobro', titulo: 'Problema con el cobro', icono: Receipt },
+  { asunto: 'necesito factura', titulo: 'Necesito factura', icono: FileText, soloCompletado: true },
   { asunto: 'quiero reportar un problema con el chofer o el auto', titulo: 'Problema con el chofer o el auto', icono: UserX },
   { asunto: 'tengo otra consulta', titulo: 'Otra consulta', icono: HelpCircle },
 ] as const;
@@ -111,6 +113,12 @@ export default function DetalleViajeModal({
   if (cancelado && viaje.debeAbonarMinimo && Number(viaje.costoCancelacion) > 0) {
     filas.push(['Cargo por cancelación', pesos(viaje.costoCancelacion)]);
   }
+
+  const solicitarFactura = () =>
+    contactarCentralPorViaje(viaje, 'necesito factura', [
+      `Total: ${pesos(viaje.precio)}`,
+      'Por favor, ¿me la podrían emitir y enviar por WhatsApp o mail? (Si necesitan mis datos fiscales o correo, se los paso por acá).',
+    ]);
 
   const textoComprobante = () =>
     [`Remises Bruno – Comprobante de viaje`, ...filas.map(([k, v]) => `${k}: ${v}`), `Total: ${pesos(viaje.precio)}`].join('\n');
@@ -204,22 +212,42 @@ export default function DetalleViajeModal({
                 Ayuda con este viaje
               </p>
               <div className="grid grid-cols-1 gap-1.5">
-                {AYUDA.map(({ asunto, titulo, icono: Icono }) => (
-                  <button
-                    key={asunto}
-                    type="button"
-                    onClick={() => contactarCentralPorViaje(viaje, asunto)}
-                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 text-left text-sm font-semibold text-gray-800 dark:text-slate-100 hover:bg-gray-50 dark:hover:bg-slate-800"
-                  >
-                    <Icono className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0" />
-                    {titulo}
-                  </button>
-                ))}
+                {AYUDA.filter((item) => !('soloCompletado' in item && item.soloCompletado) || viaje.estado === 'COMPLETADO').map(
+                  ({ asunto, titulo, icono: Icono }) => (
+                    <button
+                      key={asunto}
+                      type="button"
+                      onClick={() =>
+                        asunto === 'necesito factura' ? solicitarFactura() : contactarCentralPorViaje(viaje, asunto)
+                      }
+                      className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 text-left text-sm font-semibold text-gray-800 dark:text-slate-100 hover:bg-gray-50 dark:hover:bg-slate-800"
+                    >
+                      <Icono className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0" />
+                      {titulo}
+                    </button>
+                  )
+                )}
               </div>
               <p className="text-xs text-gray-500 dark:text-slate-400 leading-relaxed">
                 Te abrimos WhatsApp con la central y los datos del viaje ya cargados. Recordá que la remisería no se hace
                 cargo de objetos olvidados, pero vamos a consultar con el chofer. Podés pedir ayuda hasta {HORAS_AYUDA_VIAJE} h
                 después del viaje.
+              </p>
+            </div>
+          )}
+
+          {!mostrarAyuda && viaje.estado === 'COMPLETADO' && (
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={solicitarFactura}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 text-left text-sm font-semibold text-gray-800 dark:text-slate-100 hover:bg-gray-50 dark:hover:bg-slate-800"
+              >
+                <FileText className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0" />
+                Necesito factura
+              </button>
+              <p className="text-xs text-gray-500 dark:text-slate-400 leading-relaxed">
+                Te abrimos WhatsApp con la central y los datos del viaje para que te envíen la factura por WhatsApp o mail.
               </p>
             </div>
           )}
