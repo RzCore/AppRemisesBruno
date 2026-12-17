@@ -73,17 +73,65 @@ export function reproducirTonoRadar(secuenciaLarga = true) {
   } catch {}
 }
 
-export function reproducirVozRadar(distanciaM: number, velocidadMaxima?: number | null) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const dist = Math.max(50, Math.round(distanciaM / 50) * 50);
-    const vel = velocidadMaxima ? `, máxima ${velocidadMaxima}` : '';
-    const u = new SpeechSynthesisUtterance(`Atención, radar a ${dist} metros${vel}`);
-    u.lang = 'es-AR';
-    u.rate = 1.05;
-    window.speechSynthesis.speak(u);
-  } catch {}
+function obtenerPluginRastreo(): any | null {
+  if (typeof window === 'undefined') return null;
+  const cap = (window as any).Capacitor;
+  if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform()) return null;
+  return (
+    cap.Plugins?.RastreoChofer ||
+    (typeof cap.registerPlugin === 'function' ? cap.registerPlugin('RastreoChofer') : null)
+  );
+}
+
+export async function reproducirVozRadar(
+  distanciaM: number,
+  velocidadMaxima?: number | null,
+  conRespaldoSonoro = true
+) {
+  if (typeof window === 'undefined') return;
+  const dist = Math.max(50, Math.round(distanciaM / 50) * 50);
+  const vel = velocidadMaxima ? `, máxima ${velocidadMaxima}` : '';
+  const mensaje = `Atención, radar a ${dist} metros${vel}`;
+
+  // 1. Si corre en la APK Android con TTS nativo, hablar por Android TextToSpeech
+  const plugin = obtenerPluginRastreo();
+  if (plugin && typeof plugin.hablar === 'function') {
+    try {
+      const res = await plugin.hablar({ texto: mensaje });
+      if (res?.ok) return;
+    } catch {
+      // APK vieja sin método hablar(): sigue con WebView / respaldo sonoro
+    }
+  }
+
+  // 2. Navegador web o WebView con speechSynthesis
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(mensaje);
+      u.lang = 'es-AR';
+      u.rate = 1.05;
+      let empezo = false;
+      u.onstart = () => {
+        empezo = true;
+      };
+      window.speechSynthesis.speak(u);
+      // En WebView Android muchas veces speechSynthesis no dispara ni error ni audio:
+      // si en 450 ms no empezó, disparamos el tono sonoro para que nunca quede mudo.
+      if (conRespaldoSonoro) {
+        setTimeout(() => {
+          if (!empezo && !window.speechSynthesis.speaking) {
+            reproducirTonoRadar(true);
+          }
+        }, 450);
+      }
+      return;
+    } catch {}
+  }
+
+  if (conRespaldoSonoro) {
+    reproducirTonoRadar(true);
+  }
 }
 
 export function useRadaresChofer(latestCoords: { lat: number; lon: number } | null) {

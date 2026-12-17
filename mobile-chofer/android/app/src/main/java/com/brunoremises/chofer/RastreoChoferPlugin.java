@@ -4,8 +4,11 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.os.Build;
+import android.speech.tts.TextToSpeech;
 
 import android.Manifest;
+
+import java.util.Locale;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -40,6 +43,27 @@ import com.getcapacitor.annotation.PermissionCallback;
         }
 )
 public class RastreoChoferPlugin extends Plugin {
+    private TextToSpeech tts;
+    private boolean ttsListo = false;
+
+    private void iniciarTtsSiHaceFalta(Runnable alEstarListo) {
+        if (tts != null && ttsListo) {
+            if (alEstarListo != null) alEstarListo.run();
+            return;
+        }
+        if (tts == null) {
+            tts = new TextToSpeech(getContext().getApplicationContext(), status -> {
+                if (status == TextToSpeech.SUCCESS && tts != null) {
+                    int res = tts.setLanguage(new Locale("es", "AR"));
+                    if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        tts.setLanguage(new Locale("es"));
+                    }
+                    ttsListo = true;
+                    if (alEstarListo != null) alEstarListo.run();
+                }
+            });
+        }
+    }
 
     @Override
     public void load() {
@@ -57,6 +81,14 @@ public class RastreoChoferPlugin extends Plugin {
     protected void handleOnDestroy() {
         // La página se va (app cerrada); el servicio sigue enviando por su cuenta
         RastreoService.escucha = null;
+        if (tts != null) {
+            try {
+                tts.stop();
+                tts.shutdown();
+            } catch (Exception ignored) {}
+            tts = null;
+            ttsListo = false;
+        }
         super.handleOnDestroy();
     }
 
@@ -143,5 +175,33 @@ public class RastreoChoferPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("No se pudo leer la versión de la app: " + e.getMessage());
         }
+    }
+
+    @PluginMethod
+    public void hablar(PluginCall call) {
+        String texto = call.getString("texto", "");
+        if (texto == null || texto.trim().isEmpty()) {
+            call.resolve();
+            return;
+        }
+        String mensaje = texto.trim();
+        iniciarTtsSiHaceFalta(() -> {
+            if (tts != null && ttsListo) {
+                tts.speak(mensaje, TextToSpeech.QUEUE_FLUSH, null, "radar_tts");
+            }
+        });
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void callar(PluginCall call) {
+        if (tts != null) {
+            try {
+                tts.stop();
+            } catch (Exception ignored) {}
+        }
+        call.resolve();
     }
 }
