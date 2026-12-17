@@ -19,7 +19,8 @@ import {
   Minimize2,
   Compass,
   Search,
-  Phone
+  Phone,
+  Camera
 } from 'lucide-react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -32,8 +33,8 @@ import {
   formatDistance,
   isEnChivilcoy
 } from '@/lib/mapConfig';
-import { coordinadorDashboardService, remiseriaService, getSocketUrl } from '@/lib/api';
-import { RemiseriaBase } from '@/components/RealMapComponent';
+import { coordinadorDashboardService, remiseriaService, radarService, getSocketUrl } from '@/lib/api';
+import { RemiseriaBase, RadarMapa } from '@/components/RealMapComponent';
 import { io, Socket } from 'socket.io-client';
 
 // Cargar dinámicamente el componente del mapa real (Leaflet) para desactivar SSR
@@ -82,6 +83,8 @@ export default function MapaTiempoReal() {
   const [mostrarDetalles, setMostrarDetalles] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [vehiculoSeleccionado, setVehiculoSeleccionado] = useState<Vehiculo | null>(null);
+  const [radares, setRadares] = useState<RadarMapa[]>([]);
+  const [mostrarRadares, setMostrarRadares] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const mapWrapperRef = useRef<HTMLDivElement>(null);
   const socketRef = useRef<Socket | null>(null);
@@ -271,6 +274,11 @@ export default function MapaTiempoReal() {
   useEffect(() => {
     cargarRemiseria();
     cargarVehiculosReales({ silent: false });
+    radarService.getRadaresMapa().then((res) => {
+      if (res.success && Array.isArray(res.data)) {
+        setRadares(res.data);
+      }
+    }).catch(() => {});
 
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
@@ -818,6 +826,20 @@ export default function MapaTiempoReal() {
                   <span className="text-gray-300">|</span>
                   <button
                     type="button"
+                    onClick={() => setMostrarRadares((v) => !v)}
+                    className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
+                      mostrarRadares
+                        ? 'bg-red-50 hover:bg-red-100 text-red-700 border border-red-200'
+                        : 'bg-gray-100 hover:bg-gray-200 text-gray-600 border border-gray-200'
+                    }`}
+                    title={mostrarRadares ? 'Ocultar radares en el mapa' : 'Mostrar radares en el mapa'}
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Radares ({radares.length})</span>
+                  </button>
+                  <span className="text-gray-300">|</span>
+                  <button
+                    type="button"
                     onClick={toggleFullscreen}
                     className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
                       isFullscreen
@@ -850,6 +872,8 @@ export default function MapaTiempoReal() {
                   zoom={MAP_CONFIG.DEFAULT_ZOOM}
                   height={isFullscreen ? '100%' : '520px'}
                   selectedVehiculo={vehiculoSeleccionado}
+                  radares={radares}
+                  mostrarRadares={mostrarRadares}
                 />
               </div>
             </div>

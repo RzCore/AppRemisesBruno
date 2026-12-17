@@ -60,6 +60,17 @@ export interface RemiseriaBase {
   longitud?: number | null;
 }
 
+export interface RadarMapa {
+  id: string;
+  nombre: string;
+  ruta?: string | null;
+  provincia?: string | null;
+  sentido?: string | null;
+  latitud: number;
+  longitud: number;
+  velocidadMaxima?: number | null;
+}
+
 interface RealMapComponentProps {
   vehiculos: Vehiculo[];
   remiseria?: RemiseriaBase | null;
@@ -68,6 +79,8 @@ interface RealMapComponentProps {
   zoom?: number;
   height?: string;
   selectedVehiculo?: Vehiculo | null;
+  radares?: RadarMapa[];
+  mostrarRadares?: boolean;
 }
 
 interface MapActionSignal {
@@ -154,7 +167,9 @@ export default function RealMapComponent({
   center = MAP_CONFIG.DEFAULT_CENTER,
   zoom = MAP_CONFIG.DEFAULT_ZOOM,
   height = '500px',
-  selectedVehiculo = null
+  selectedVehiculo = null,
+  radares = [],
+  mostrarRadares = false,
 }: RealMapComponentProps) {
   const [actionSignal, setActionSignal] = useState<MapActionSignal | null>(null);
 
@@ -190,6 +205,22 @@ export default function RealMapComponent({
       popupAnchor: [0, -20]
     });
   }, [baseNombre]);
+
+  // Marcador de radar vial (señal circular roja/blanca con velocidad máxima)
+  const createRadarIcon = (velocidadMaxima?: number | null) => {
+    const vel = typeof velocidadMaxima === 'number' && velocidadMaxima > 0 ? String(velocidadMaxima) : 'R';
+    return L.divIcon({
+      className: 'radar-marker-wrapper z-[350]',
+      html: `
+        <div class="flex items-center justify-center w-7 h-7 rounded-full bg-white border-[3px] border-red-600 text-gray-900 font-extrabold text-[10px] shadow-md hover:scale-110 transition-transform" title="Radar">
+          ${vel}
+        </div>
+      `,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+      popupAnchor: [0, -14],
+    });
+  };
 
   // Marcador SVG dinámico según el estado del vehículo
   const createCustomIcon = (estado: string, etiqueta: string, isSelected: boolean, velocidadKmh?: number | null) => {
@@ -283,6 +314,47 @@ export default function RealMapComponent({
             </div>
           </Popup>
         </Marker>
+
+        {/* Marcadores de radares viales */}
+        {mostrarRadares &&
+          radares.map((radar) => {
+            if (typeof radar.latitud !== 'number' || typeof radar.longitud !== 'number') return null;
+            return (
+              <Marker
+                key={`radar-${radar.id}`}
+                position={[radar.latitud, radar.longitud]}
+                icon={createRadarIcon(radar.velocidadMaxima)}
+              >
+                <Popup maxWidth={250} className="custom-leaflet-popup">
+                  <div className="p-2.5 font-sans text-xs">
+                    <div className="flex items-center justify-between gap-2 border-b pb-1.5 mb-1.5">
+                      <span className="font-bold text-gray-900">📷 {radar.nombre}</span>
+                      {typeof radar.velocidadMaxima === 'number' && radar.velocidadMaxima > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-red-600 text-white font-extrabold text-[10px] shrink-0">
+                          Máx {radar.velocidadMaxima} km/h
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-1 text-gray-600">
+                      {radar.ruta && (
+                        <p>
+                          <span className="font-semibold text-gray-700">Ruta:</span> {radar.ruta}
+                        </p>
+                      )}
+                      {radar.sentido && (
+                        <p>
+                          <span className="font-semibold text-gray-700">Sentido:</span> {radar.sentido}
+                        </p>
+                      )}
+                      {radar.provincia && (
+                        <p className="text-[10px] text-gray-400">{radar.provincia}</p>
+                      )}
+                    </div>
+                  </div>
+                </Popup>
+              </Marker>
+            );
+          })}
 
         {/* Marcadores de todos los vehículos (donde sea que se encuentren) */}
         {vehiculos.map((vehiculo) => {

@@ -270,6 +270,30 @@ export const radarController = {
     }
   },
 
+  async listarRadaresMapa(_req: AuthenticatedRequest, res: Response) {
+    try {
+      await asegurarEstructuraRadares();
+      const radares = await prisma.radar.findMany({
+        where: { activo: true },
+        select: {
+          id: true,
+          nombre: true,
+          ruta: true,
+          provincia: true,
+          sentido: true,
+          latitud: true,
+          longitud: true,
+          velocidadMaxima: true,
+        },
+        orderBy: [{ provincia: 'asc' }, { nombre: 'asc' }],
+      });
+      return res.json({ success: true, data: radares });
+    } catch (error) {
+      console.error('Error listando radares para el mapa:', error);
+      return res.status(500).json({ success: false, message: 'No pudimos cargar los radares' });
+    }
+  },
+
   async crearRadar(req: AuthenticatedRequest, res: Response) {
     try {
       await asegurarEstructuraRadares();

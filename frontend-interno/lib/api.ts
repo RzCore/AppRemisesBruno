@@ -3642,6 +3642,28 @@ export const radarService = {
     }
   },
 
+  getRadaresMapa: async (): Promise<
+    ApiResponse<
+      Array<{
+        id: string;
+        nombre: string;
+        ruta?: string | null;
+        provincia?: string | null;
+        sentido?: string | null;
+        latitud: number;
+        longitud: number;
+        velocidadMaxima?: number | null;
+      }>
+    >
+  > => {
+    try {
+      const response = await api.get('/radares/mapa');
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al obtener radares' };
+    }
+  },
+
   getRadaresChofer: async (): Promise<
     ApiResponse<{
       habilitado: boolean;
