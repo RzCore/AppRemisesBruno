@@ -2732,9 +2732,9 @@ ${v.origen || ''} → ${v.destino || ''}`,
   const hasAlerts = viajesSinAsignarNormales.length > 0;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col overflow-x-hidden w-full">
+    <div className="min-h-screen bg-gray-50 flex flex-col overflow-x-clip w-full">
       {/* Header */}
-      <div className="bg-white shadow-sm border-b shrink-0">
+      <div className="sticky top-0 z-30 bg-white shadow-sm border-b shrink-0">
         <div className="w-full px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center py-3 sm:py-4 gap-3">
             <div className="flex items-center gap-3">
