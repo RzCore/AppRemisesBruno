@@ -1,0 +1,21 @@
+import express from 'express';
+import { radarController } from '../controllers/radarController';
+import { authenticateToken, requireAdmin, requireRoles } from '../middleware/auth';
+
+const router = express.Router();
+
+router.use(authenticateToken);
+
+// Ruta para el chofer (solo devuelve radares si tiene alertaRadaresActiva = true)
+router.get('/chofer', requireRoles('CHOFER'), radarController.getRadaresChofer);
+
+// Rutas exclusivas del panel Admin
+router.get('/admin/choferes', requireAdmin, radarController.listarChoferes);
+router.patch('/admin/choferes/:id', requireAdmin, radarController.toggleChofer);
+router.get('/admin', requireAdmin, radarController.listarRadares);
+router.post('/admin', requireAdmin, radarController.crearRadar);
+router.post('/admin/importar-osm', requireAdmin, radarController.importarDesdeOsm);
+router.patch('/admin/:id', requireAdmin, radarController.actualizarRadar);
+router.delete('/admin/:id', requireAdmin, radarController.eliminarRadar);
+
+export default router;

@@ -290,6 +290,7 @@ model Chofer {
   aceptaMascotas   Boolean  @default(false)
   aceptaSillaRuedas Boolean @default(true)
   aceptaBaul       Boolean  @default(true)
+  alertaRadaresActiva Boolean @default(false)
   comisionPorcentaje Float  @default(30.0)
   isOnline         Boolean  @default(false)
   fotoUrl          String?
@@ -1236,4 +1237,25 @@ model LugarReferencia {
 
   @@index([activo])
   @@map("lugares_referencia")
+}
+
+// Radares de velocidad (importados de OpenStreetMap o cargados por el Admin)
+model Radar {
+  id              String   @id @default(cuid())
+  nombre          String
+  ruta            String?
+  provincia       String?
+  latitud         Float
+  longitud        Float
+  velocidadMaxima Int?
+  sentido         String?
+  origen          String   @default("MANUAL") // OSM | MANUAL
+  osmId           String?  @unique
+  activo          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([activo])
+  @@index([latitud, longitud])
+  @@map("radares")
 }

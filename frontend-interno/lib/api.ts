@@ -3500,4 +3500,103 @@ export const gastoRemiseriaService = {
   },
 };
 
+export const radarService = {
+  listarChoferes: async (params?: { q?: string; remiseriaId?: string }): Promise<ApiResponse<any[]>> => {
+    try {
+      const response = await api.get('/radares/admin/choferes', { params });
+      return handleApiResponse<any[]>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al cargar choferes' };
+    }
+  },
+
+  toggleChofer: async (id: string, alertaRadaresActiva: boolean): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.patch(`/radares/admin/choferes/${id}`, { alertaRadaresActiva });
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al actualizar chofer' };
+    }
+  },
+
+  listarRadares: async (params?: { q?: string; provincia?: string; origen?: string }): Promise<ApiResponse<any[]>> => {
+    try {
+      const response = await api.get('/radares/admin', { params });
+      return handleApiResponse<any[]>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al cargar radares' };
+    }
+  },
+
+  crearRadar: async (payload: {
+    nombre: string;
+    ruta?: string;
+    provincia?: string;
+    latitud: number;
+    longitud: number;
+    velocidadMaxima?: number | null;
+    sentido?: string;
+  }): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post('/radares/admin', payload);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al crear radar' };
+    }
+  },
+
+  actualizarRadar: async (id: string, payload: any): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.patch(`/radares/admin/${id}`, payload);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al actualizar radar' };
+    }
+  },
+
+  eliminarRadar: async (id: string): Promise<ApiResponse<void>> => {
+    try {
+      const response = await api.delete(`/radares/admin/${id}`);
+      return handleApiResponse<void>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al eliminar radar' };
+    }
+  },
+
+  importarDesdeOsm: async (): Promise<
+    ApiResponse<{ importados: number; actualizados: number; total: number; porProvincia: Record<string, number> }>
+  > => {
+    try {
+      const response = await api.post('/radares/admin/importar-osm', {}, { timeout: 120000 });
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'No pudimos importar radares de OpenStreetMap',
+      };
+    }
+  },
+
+  getRadaresChofer: async (): Promise<
+    ApiResponse<{
+      habilitado: boolean;
+      radares: Array<{
+        id: string;
+        nombre: string;
+        ruta?: string | null;
+        latitud: number;
+        longitud: number;
+        velocidadMaxima?: number | null;
+      }>;
+    }>
+  > => {
+    try {
+      const response = await api.get('/radares/chofer');
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al obtener radares' };
+    }
+  },
+};
+
 export default api;

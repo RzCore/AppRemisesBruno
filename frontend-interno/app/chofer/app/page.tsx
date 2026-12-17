@@ -49,7 +49,9 @@ import {
   Shield,
   Flame,
   Link2,
+  Radio,
 } from 'lucide-react';
+import { useRadaresChofer, type ModoAlertaRadar } from '@/hooks/useRadaresChofer';
 import { choferService, coordinadorDashboardService, artEmpresaService } from '@/lib/api';
 import { choferExtraService } from '@/lib/choferApi';
 import { subscribeToPushNotifications } from '@/lib/pushNotifications';
@@ -101,6 +103,7 @@ export default function ChoferApp() {
     avisoLlegandoEnviado,
     setAvisoLlegandoEnviado,
     alertaEsperaMovimiento,
+    latestCoords,
     actionLoading,
     setActionLoading,
     actionLoadingRef,
@@ -121,6 +124,13 @@ export default function ChoferApp() {
     emitirUbicacionGps,
     iniciarViajeArt,
   } = useChofer();
+
+  const {
+    habilitado: radaresHabilitados,
+    radarCercano,
+    modo: modoAlertaRadar,
+    setModo: setModoAlertaRadar,
+  } = useRadaresChofer(latestCoords);
 
   const [viajesArtExpandidos, setViajesArtExpandidos] = useState(false);
   const [modalDetalleArt, setModalDetalleArt] = useState<any | null>(null);
@@ -1723,6 +1733,65 @@ export default function ChoferApp() {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Alerta en tiempo real de Radar cercano (solo choferes habilitados) */}
+      {radaresHabilitados && radarCercano && (
+        <div className="rounded-xl px-3.5 py-2.5 bg-rose-600/95 border border-rose-400 text-white shadow-lg flex items-center justify-between gap-3 animate-pulse">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+              <Radio className="w-5 h-5 text-white" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-black leading-tight truncate">
+                Radar a {Math.max(20, Math.round(radarCercano.distanciaM / 10) * 10)} m
+              </p>
+              <p className="text-xs text-rose-100 leading-tight truncate">
+                {radarCercano.radar.nombre}
+                {radarCercano.radar.ruta ? ` · ${radarCercano.radar.ruta}` : ''}
+              </p>
+            </div>
+          </div>
+          {radarCercano.radar.velocidadMaxima ? (
+            <div className="w-11 h-11 rounded-full bg-white text-rose-700 border-2 border-rose-300 flex flex-col items-center justify-center shrink-0 leading-none">
+              <span className="text-[9px] font-bold uppercase">Máx</span>
+              <span className="text-sm font-black">{radarCercano.radar.velocidadMaxima}</span>
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      {/* Preferencia de alerta de radares (solo visible si el admin lo habilitó) */}
+      {radaresHabilitados && (
+        <div className="rounded-xl px-3 py-2 bg-slate-800/70 border border-slate-700/70 text-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
+            <Radio className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+            <span>Aviso de radares:</span>
+          </div>
+          <div className="flex items-center gap-1">
+            {(
+              [
+                { id: 'ambos', label: 'Voz + Sonido' },
+                { id: 'voz', label: 'Voz' },
+                { id: 'sonido', label: 'Sonido' },
+                { id: 'silencio', label: 'Silencio' },
+              ] as Array<{ id: ModoAlertaRadar; label: string }>
+            ).map((op) => (
+              <button
+                key={op.id}
+                type="button"
+                onClick={() => setModoAlertaRadar(op.id)}
+                className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                  modoAlertaRadar === op.id
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-slate-900/70 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {op.label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 

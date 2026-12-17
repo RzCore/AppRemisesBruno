@@ -1,0 +1,512 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { toast } from 'react-hot-toast';
+import {
+  ArrowLeft,
+  Check,
+  Download,
+  ExternalLink,
+  Loader2,
+  MapPin,
+  Plus,
+  Radio,
+  Search,
+  Trash2,
+  Users,
+} from 'lucide-react';
+import ProtectedRoute from '@/components/ProtectedRoute';
+import { radarService } from '@/lib/api';
+
+interface ChoferRadar {
+  id: string;
+  numeroChofer: string;
+  nombre: string;
+  apellido: string;
+  dni: string;
+  telefono: string;
+  isOnline: boolean;
+  alertaRadaresActiva: boolean;
+  remiseria?: { id: string; nombreFantasia: string };
+}
+
+interface RadarItem {
+  id: string;
+  nombre: string;
+  ruta?: string | null;
+  provincia?: string | null;
+  latitud: number;
+  longitud: number;
+  velocidadMaxima?: number | null;
+  sentido?: string | null;
+  origen: string;
+  activo: boolean;
+}
+
+export default function AdminRadaresPage() {
+  const [tab, setTab] = useState<'choferes' | 'radares'>('choferes');
+
+  // Choferes
+  const [choferes, setChoferes] = useState<ChoferRadar[]>([]);
+  const [cargandoChoferes, setCargandoChoferes] = useState(true);
+  const [busquedaChofer, setBusquedaChofer] = useState('');
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  // Radares
+  const [radares, setRadares] = useState<RadarItem[]>([]);
+  const [cargandoRadares, setCargandoRadares] = useState(true);
+  const [busquedaRadar, setBusquedaRadar] = useState('');
+  const [filtroProvincia, setFiltroProvincia] = useState('');
+  const [importando, setImportando] = useState(false);
+
+  // Alta manual
+  const [mostrarForm, setMostrarForm] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [form, setForm] = useState({
+    nombre: '',
+    ruta: '',
+    provincia: 'Buenos Aires',
+    latitud: '',
+    longitud: '',
+    velocidadMaxima: '',
+    sentido: '',
+  });
+
+  const cargarChoferes = async () => {
+    setCargandoChoferes(true);
+    const res = await radarService.listarChoferes();
+    if (res.success && Array.isArray(res.data)) {
+      setChoferes(res.data);
+    } else {
+      toast.error(res.message || 'Error al cargar choferes');
+    }
+    setCargandoChoferes(false);
+  };
+
+  const cargarRadares = async () => {
+    setCargandoRadares(true);
+    const res = await radarService.listarRadares();
+    if (res.success && Array.isArray(res.data)) {
+      setRadares(res.data);
+    } else {
+      toast.error(res.message || 'Error al cargar radares');
+    }
+    setCargandoRadares(false);
+  };
+
+  useEffect(() => {
+    cargarChoferes();
+    cargarRadares();
+  }, []);
+
+  const handleToggleChofer = async (c: ChoferRadar) => {
+    setTogglingId(c.id);
+    const nuevoEstado = !c.alertaRadaresActiva;
+    const res = await radarService.toggleChofer(c.id, nuevoEstado);
+    setTogglingId(null);
+    if (!res.success) {
+      toast.error(res.message || 'No pudimos cambiar el estado');
+      return;
+    }
+    setChoferes((prev) =>
+      prev.map((item) => (item.id === c.id ? { ...item, alertaRadaresActiva: nuevoEstado } : item))
+    );
+    toast.success(
+      nuevoEstado
+        ? `Radares activados para ${c.nombre} ${c.apellido}`
+        : `Radares desactivados para ${c.nombre} ${c.apellido}`
+    );
+  };
+
+  const handleImportarOsm = async () => {
+    setImportando(true);
+    const res = await radarService.importarDesdeOsm();
+    setImportando(false);
+    if (!res.success || !res.data) {
+      toast.error(res.message || 'Error importando desde OpenStreetMap');
+      return;
+    }
+    const { importados, actualizados, total } = res.data;
+    toast.success(`OSM sincronizado: ${importados} nuevos, ${actualizados} actualizados (Total: ${total})`);
+    cargarRadares();
+  };
+
+  const handleCrearRadar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const lat = Number(form.latitud);
+    const lon = Number(form.longitud);
+    if (!form.nombre.trim() || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+      toast.error('Completá nombre y coordenadas válidas');
+      return;
+    }
+    setGuardando(true);
+    const res = await radarService.crearRadar({
+      nombre: form.nombre.trim(),
+      ruta: form.ruta.trim() || undefined,
+      provincia: form.provincia,
+      latitud: lat,
+      longitud: lon,
+      velocidadMaxima: form.velocidadMaxima ? parseInt(form.velocidadMaxima, 10) : null,
+      sentido: form.sentido.trim() || undefined,
+    });
+    setGuardando(false);
+    if (!res.success) {
+      toast.error(res.message || 'No pudimos guardar el radar');
+      return;
+    }
+    toast.success('Radar agregado');
+    setForm({
+      nombre: '',
+      ruta: '',
+      provincia: 'Buenos Aires',
+      latitud: '',
+      longitud: '',
+      velocidadMaxima: '',
+      sentido: '',
+    });
+    setMostrarForm(false);
+    cargarRadares();
+  };
+
+  const handleEliminarRadar = async (r: RadarItem) => {
+    if (!confirm(`¿Eliminar "${r.nombre}"?`)) return;
+    const res = await radarService.eliminarRadar(r.id);
+    if (!res.success) {
+      toast.error(res.message || 'No pudimos eliminar');
+      return;
+    }
+    setRadares((prev) => prev.filter((item) => item.id !== r.id));
+    toast.success('Radar eliminado');
+  };
+
+  const choferesFiltrados = useMemo(() => {
+    const q = busquedaChofer.trim().toLowerCase();
+    if (!q) return choferes;
+    return choferes.filter((c) =>
+      `${c.nombre} ${c.apellido} ${c.dni} ${c.numeroChofer} ${c.remiseria?.nombreFantasia || ''}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [choferes, busquedaChofer]);
+
+  const radaresFiltrados = useMemo(() => {
+    const q = busquedaRadar.trim().toLowerCase();
+    return radares.filter((r) => {
+      if (filtroProvincia && r.provincia !== filtroProvincia) return false;
+      if (q && !`${r.nombre} ${r.ruta || ''} ${r.provincia || ''}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [radares, busquedaRadar, filtroProvincia]);
+
+  const activosCount = choferes.filter((c) => c.alertaRadaresActiva).length;
+
+  return (
+    <ProtectedRoute allowedRoles={['ADMIN']}>
+      <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
+        <div className="max-w-6xl mx-auto space-y-6">
+          {/* Header */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <Link
+                href="/admin/dashboard"
+                className="p-2 rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-gray-100"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </Link>
+              <div>
+                <h1 className="text-xl sm:text-2xl font-black text-gray-900 flex items-center gap-2">
+                  <Radio className="w-6 h-6 text-rose-600" />
+                  Radares y Habilitación a Choferes
+                </h1>
+                <p className="text-xs sm:text-sm text-gray-500">
+                  Activá el servicio mensual por chofer y administrá los radares de Buenos Aires, CABA y Santa Fe.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Tabs */}
+          <div className="flex gap-2 bg-white p-1.5 rounded-xl border border-gray-200 w-fit">
+            <button
+              type="button"
+              onClick={() => setTab('choferes')}
+              className={`px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors ${
+                tab === 'choferes' ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              <span>Choferes ({activosCount} activos)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('radares')}
+              className={`px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors ${
+                tab === 'radares' ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              <Radio className="w-4 h-4" />
+              <span>Catálogo de Radares ({radares.length})</span>
+            </button>
+          </div>
+
+          {/* TAB 1: CHOFERES */}
+          {tab === 'choferes' && (
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-sm text-gray-600">
+                  Solo los choferes habilitados reciben alertas de radar en su app.
+                </p>
+                <div className="relative w-full sm:w-72">
+                  <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={busquedaChofer}
+                    onChange={(e) => setBusquedaChofer(e.target.value)}
+                    placeholder="Buscar chofer, DNI o remisería..."
+                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-300 text-sm"
+                  />
+                </div>
+              </div>
+
+              {cargandoChoferes ? (
+                <div className="py-10 text-center text-gray-500 text-sm">Cargando choferes...</div>
+              ) : (
+                <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden">
+                  {choferesFiltrados.map((c) => (
+                    <div key={c.id} className="p-3.5 flex items-center justify-between gap-3 bg-white">
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-gray-900">
+                          {c.nombre} {c.apellido}{' '}
+                          <span className="text-xs font-normal text-gray-500">#{c.numeroChofer}</span>
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {c.remiseria?.nombreFantasia || 'Sin remisería'} · DNI {c.dni} · {c.telefono}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={togglingId === c.id}
+                        onClick={() => handleToggleChofer(c)}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors shrink-0 ${
+                          c.alertaRadaresActiva
+                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                            : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                        }`}
+                      >
+                        {togglingId === c.id
+                          ? 'Guardando...'
+                          : c.alertaRadaresActiva
+                          ? 'Activo (Desactivar)'
+                          : 'Inactivo (Activar)'}
+                      </button>
+                    </div>
+                  ))}
+                  {choferesFiltrados.length === 0 && (
+                    <div className="p-6 text-center text-sm text-gray-400">No hay choferes con ese filtro.</div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: CATALOGO DE RADARES */}
+          {tab === 'radares' && (
+            <div className="space-y-4">
+              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-bold text-gray-900 text-sm sm:text-base">
+                    Radares de OpenStreetMap (BA, CABA y Santa Fe)
+                  </h2>
+                  <p className="text-xs text-gray-500">
+                    Importa radares fijos cargados en Street Maps (`highway=speed_camera`) y sumá propios manualmente.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={importando}
+                    onClick={handleImportarOsm}
+                    className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 disabled:opacity-50"
+                  >
+                    {importando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                    <span>{importando ? 'Importando de OSM...' : 'Importar / Actualizar de OSM'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMostrarForm((v) => !v)}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Agregar manual</span>
+                  </button>
+                </div>
+              </div>
+
+              {mostrarForm && (
+                <form
+                  onSubmit={handleCrearRadar}
+                  className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 space-y-3"
+                >
+                  <h3 className="font-bold text-sm text-gray-900">Nuevo radar manual</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Nombre (ej: Radar Ruta 5 Km 155)"
+                      value={form.nombre}
+                      onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+                      className="px-3 py-2 rounded-lg border border-gray-300 text-sm"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Ruta / Calle"
+                      value={form.ruta}
+                      onChange={(e) => setForm({ ...form, ruta: e.target.value })}
+                      className="px-3 py-2 rounded-lg border border-gray-300 text-sm"
+                    />
+                    <select
+                      value={form.provincia}
+                      onChange={(e) => setForm({ ...form, provincia: e.target.value })}
+                      className="px-3 py-2 rounded-lg border border-gray-300 text-sm"
+                    >
+                      <option value="Buenos Aires">Buenos Aires</option>
+                      <option value="CABA">CABA</option>
+                      <option value="Santa Fe">Santa Fe</option>
+                    </select>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Latitud (ej: -34.9154)"
+                      value={form.latitud}
+                      onChange={(e) => setForm({ ...form, latitud: e.target.value })}
+                      className="px-3 py-2 rounded-lg border border-gray-300 text-sm font-mono"
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Longitud (ej: -59.9799)"
+                      value={form.longitud}
+                      onChange={(e) => setForm({ ...form, longitud: e.target.value })}
+                      className="px-3 py-2 rounded-lg border border-gray-300 text-sm font-mono"
+                    />
+                    <input
+                      type="number"
+                      placeholder="Velocidad máx (km/h)"
+                      value={form.velocidadMaxima}
+                      onChange={(e) => setForm({ ...form, velocidadMaxima: e.target.value })}
+                      className="px-3 py-2 rounded-lg border border-gray-300 text-sm"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setMostrarForm(false)}
+                      className="px-3 py-2 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={guardando}
+                      className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                    >
+                      <Check className="w-4 h-4" /> Guardar
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row gap-2 justify-between">
+                  <div className="relative flex-1 max-w-sm">
+                    <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={busquedaRadar}
+                      onChange={(e) => setBusquedaRadar(e.target.value)}
+                      placeholder="Buscar por nombre o ruta..."
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-300 text-sm"
+                    />
+                  </div>
+                  <select
+                    value={filtroProvincia}
+                    onChange={(e) => setFiltroProvincia(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-gray-300 text-sm"
+                  >
+                    <option value="">Todas las provincias</option>
+                    <option value="Buenos Aires">Buenos Aires</option>
+                    <option value="CABA">CABA</option>
+                    <option value="Santa Fe">Santa Fe</option>
+                  </select>
+                </div>
+
+                {cargandoRadares ? (
+                  <div className="py-10 text-center text-gray-500 text-sm">Cargando radares...</div>
+                ) : (
+                  <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden max-h-[540px] overflow-y-auto">
+                    {radaresFiltrados.slice(0, 200).map((r) => (
+                      <div key={r.id} className="p-3 flex items-center justify-between gap-2 bg-white">
+                        <div className="min-w-0">
+                          <p className="font-bold text-sm text-gray-900 truncate">
+                            {r.nombre}{' '}
+                            {r.velocidadMaxima ? (
+                              <span className="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-xs font-extrabold">
+                                Máx {r.velocidadMaxima}
+                              </span>
+                            ) : null}
+                          </p>
+                          <p className="text-xs text-gray-500 flex items-center gap-1.5 flex-wrap">
+                            <MapPin className="w-3 h-3 shrink-0" />
+                            <span>{r.ruta || 'Sin ruta'}</span>
+                            <span>·</span>
+                            <span>{r.provincia || '-'}</span>
+                            <span>·</span>
+                            <span className="px-1.5 py-0.2 rounded bg-gray-100 text-[10px] font-bold">
+                              {r.origen}
+                            </span>
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${r.latitud},${r.longitud}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100"
+                            title="Ver en Google Maps"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleEliminarRadar(r)}
+                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                            title="Eliminar"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {radaresFiltrados.length === 0 && (
+                      <div className="p-6 text-center text-sm text-gray-400">
+                        Todavía no hay radares cargados. Tocá &ldquo;Importar / Actualizar de OSM&rdquo; para traer los de Buenos Aires, CABA y Santa Fe.
+                      </div>
+                    )}
+                    {radaresFiltrados.length > 200 && (
+                      <div className="p-3 text-center text-xs text-gray-500 bg-gray-50">
+                        Mostrando 200 de {radaresFiltrados.length} radares. Usá el buscador para filtrar.
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </ProtectedRoute>
+  );
+}
