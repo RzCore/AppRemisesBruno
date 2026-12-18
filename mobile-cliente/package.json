@@ -1,0 +1,20 @@
+{
+  "name": "remises-bruno-cliente-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App Android (Capacitor) para clientes de Remises Bruno",
+  "scripts": {
+    "cap:sync": "npx cap sync android",
+    "android:debug": "cd android && .\\gradlew.bat assembleDebug",
+    "android:release": "cd android && .\\gradlew.bat assembleRelease",
+    "android:bundle": "cd android && .\\gradlew.bat bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "app-remises": "file:.."
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "appId": "com.brunoremises.cliente",
+  "appName": "Remises Bruno",
+  "webDir": "www",
+  "server": {
+    "url": "https://www.brunoremises.com.ar",
+    "cleartext": false,
+    "allowNavigation": [
+      "www.brunoremises.com.ar",
+      "brunoremises.com.ar",
+      "*.brunoremises.com.ar"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#060b16",
+    "useLegacyBridge": true,
+    "adjustMarginsForEdgeToEdge": "force"
+  }
+}

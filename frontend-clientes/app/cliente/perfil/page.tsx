@@ -45,8 +45,10 @@ import {
   Fingerprint,
   ScanFace,
   Settings,
+  Smartphone,
 } from 'lucide-react';
 import { esDispositivoApple } from '@/lib/biometria';
+import { obtenerVersionApp, type InfoVersionApp } from '@/lib/versionApp';
 import ReportarProblema from '@/components/ReportarProblema';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -153,6 +155,19 @@ export default function ClientePerfilPage() {
   const [pinCambioEmail, setPinCambioEmail] = useState('');
   const [mostrarPin, setMostrarPin] = useState(false);
   const [guardandoPin, setGuardandoPin] = useState(false);
+  const [versionApp, setVersionApp] = useState<InfoVersionApp | null>(null);
+
+  useEffect(() => {
+    let activo = true;
+    obtenerVersionApp()
+      .then((info) => {
+        if (activo) setVersionApp(info);
+      })
+      .catch(() => {});
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   // Huella / Face ID / biometría WebAuthn
   const [soportaHuella, setSoportaHuella] = useState(false);
@@ -1759,6 +1774,48 @@ export default function ClientePerfilPage() {
             </div>
           </div>
           <ThemeToggle variant="inline" />
+        </div>
+
+        {/* TARJETA: VERSIÓN DE LA APP Y PRIVACIDAD */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 p-5 space-y-3 transition-colors">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
+                <Smartphone className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-gray-900 dark:text-white">
+                  Remises Bruno
+                </h2>
+                <p className="text-xs text-gray-500 dark:text-slate-400">
+                  {versionApp === null
+                    ? 'Leyendo versión…'
+                    : versionApp.tipo === 'web'
+                      ? 'Usando la versión web (navegador)'
+                      : 'App para Android'}
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/privacidad"
+              className="text-xs font-semibold text-primary-600 dark:text-primary-400 hover:underline shrink-0"
+            >
+              Privacidad
+            </Link>
+          </div>
+
+          {versionApp?.tipo === 'app' && (
+            <div className="grid grid-cols-2 gap-2 text-center">
+              <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5">
+                <p className="text-[10px] text-slate-600 dark:text-slate-400 uppercase font-semibold">Versión instalada</p>
+                <p className="text-base font-black text-slate-900 dark:text-white">{versionApp.version}</p>
+              </div>
+              <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5">
+                <p className="text-[10px] text-slate-600 dark:text-slate-400 uppercase font-semibold">Compilación</p>
+                <p className="text-base font-black text-slate-900 dark:text-white">{versionApp.build ?? '—'}</p>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* TARJETA: ZONA DE BAJA DE CUENTA (SEPARADA DE CERRAR SESIÓN) */}
