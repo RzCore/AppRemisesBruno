@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
@@ -32,6 +32,43 @@ export default function DuenioBottomNav() {
   const router = useRouter();
   const { user, logout } = useAuth();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const sheetHistoryPushedRef = useRef(false);
+
+  const openSheet = () => {
+    if (typeof window !== 'undefined' && !sheetHistoryPushedRef.current) {
+      window.history.pushState(
+        { ...(window.history.state || {}), __duenioSheet: true },
+        '',
+        window.location.href
+      );
+      sheetHistoryPushedRef.current = true;
+    }
+    setSheetOpen(true);
+  };
+
+  const closeSheet = (fromPopState = false) => {
+    setSheetOpen(false);
+    if (!fromPopState && sheetHistoryPushedRef.current && typeof window !== 'undefined') {
+      sheetHistoryPushedRef.current = false;
+      if (window.history.state?.__duenioSheet) {
+        window.history.back();
+      }
+    } else {
+      sheetHistoryPushedRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const handlePopState = () => {
+      if (sheetHistoryPushedRef.current) {
+        sheetHistoryPushedRef.current = false;
+        setSheetOpen(false);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [sheetOpen]);
 
   // Prefetch de rutas secundarias del menú "Más" aunque el drawer esté cerrado
   useEffect(() => {
@@ -141,7 +178,7 @@ export default function DuenioBottomNav() {
           {/* Backdrop */}
           <div
             className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
-            onClick={() => setSheetOpen(false)}
+            onClick={() => closeSheet(false)}
           />
 
           {/* Drawer content */}
@@ -160,7 +197,7 @@ export default function DuenioBottomNav() {
                 </div>
               </div>
               <button
-                onClick={() => setSheetOpen(false)}
+                onClick={() => closeSheet(false)}
                 className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 transition-colors"
               >
                 <X className="w-5 h-5" />
@@ -190,7 +227,10 @@ export default function DuenioBottomNav() {
                         <Link
                           key={item.name}
                           href={item.href}
-                          onClick={() => setSheetOpen(false)}
+                          onClick={() => {
+                            sheetHistoryPushedRef.current = false;
+                            setSheetOpen(false);
+                          }}
                           className={`flex items-center justify-between p-3 rounded-xl transition-all ${
                             active
                               ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 font-semibold'
@@ -257,7 +297,7 @@ export default function DuenioBottomNav() {
 
           {/* 5th Tab: Más */}
           <button
-            onClick={() => setSheetOpen(true)}
+            onClick={openSheet}
             className={`relative flex flex-col items-center justify-center h-full transition-colors ${
               sheetOpen || isMoreActive
                 ? 'text-primary-600 dark:text-primary-400 font-bold'

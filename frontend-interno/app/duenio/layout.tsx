@@ -26,6 +26,7 @@ import {
 import { toast } from 'react-hot-toast';
 import DuenioBottomNav from '@/components/DuenioBottomNav';
 import DuenioNotifications from '@/components/DuenioNotifications';
+import MobileBackGuard from '@/components/MobileBackGuard';
 import ThemeToggle from '@/components/ThemeToggle';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { ThemeModuleProvider } from '@/contexts/ThemeContext';
@@ -275,6 +276,7 @@ export default function DuenioLayout({
 
           {/* Mobile App Bottom Navigation */}
           <DuenioBottomNav />
+          <MobileBackGuard homeHref="/duenio/dashboard" />
         </div>
       </div>
       </DuenioDataProvider>

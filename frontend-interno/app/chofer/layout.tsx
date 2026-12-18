@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import LogoutButton from '@/components/LogoutButton';
 import ChoferBottomNav from '@/components/ChoferBottomNav';
+import MobileBackGuard from '@/components/MobileBackGuard';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import ThemeToggle from '@/components/ThemeToggle';
 import HelpGuideButton from '@/components/HelpGuideButton';
@@ -377,6 +378,7 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
 
       {/* Solo mostrar la barra de navegación inferior si el chofer está activo */}
       {estadoChofer === 'ACTIVO' && <ChoferBottomNav />}
+      <MobileBackGuard homeHref="/chofer/app" />
     </div>
   );
 }
