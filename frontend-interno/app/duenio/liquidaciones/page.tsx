@@ -585,6 +585,8 @@ export default function HistorialLiquidacionesPage() {
         netoEfectivoTotal: number;
         pendienteEntregarEfectivo: number;
         yaEntregadoEfectivo: number;
+        pendientePagarDuenioAChoferes: number;
+        pagadoDuenioAChoferes: number;
         totalTransfAgencia: number;
         totalCuentaCorriente: number;
       }
@@ -605,6 +607,8 @@ export default function HistorialLiquidacionesPage() {
           netoEfectivoTotal: 0,
           pendienteEntregarEfectivo: 0,
           yaEntregadoEfectivo: 0,
+          pendientePagarDuenioAChoferes: 0,
+          pagadoDuenioAChoferes: 0,
           totalTransfAgencia: 0,
           totalCuentaCorriente: 0,
         });
@@ -643,6 +647,12 @@ export default function HistorialLiquidacionesPage() {
           efecPagadoAChofer = Number(liq.montoEfectivo || 0);
         } else {
           efecPagadoAChofer = Number(liq.montoEfectivo || saldoAFavor);
+        }
+      } else if (saldoAFavor > 0 && liq.quienPagaSaldoAFavor === 'PENDIENTE_DUENIO') {
+        if (recibido) {
+          acc.pagadoDuenioAChoferes += saldoAFavor;
+        } else {
+          acc.pendientePagarDuenioAChoferes += saldoAFavor;
         }
       }
 
@@ -705,6 +715,8 @@ export default function HistorialLiquidacionesPage() {
         netoEfectivoTotal: 0,
         pendienteEntregarEfectivo: 0,
         yaEntregadoEfectivo: 0,
+        pendientePagarDuenioAChoferes: 0,
+        pagadoDuenioAChoferes: 0,
         totalTransfAgencia: 0,
         totalCuentaCorriente: 0,
       },
@@ -2074,19 +2086,24 @@ export default function HistorialLiquidacionesPage() {
               </div>
               <div className="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {resumenPorCoordinador.map((c) => {
-                  const tienePendiente = !c.esDuenio && c.pendienteEntregarEfectivo > 0;
+                  const coordDebeEntregar = !c.esDuenio && c.pendienteEntregarEfectivo > 0;
+                  const duenioDebeReintegrarCoord = !c.esDuenio && c.pendienteEntregarEfectivo < 0;
+                  const duenioDebePagarChoferes = c.pendientePagarDuenioAChoferes > 0;
+                  const tieneAlgoPendiente = coordDebeEntregar || duenioDebeReintegrarCoord || duenioDebePagarChoferes;
                   return (
                     <button
                       key={c.key}
                       type="button"
                       onClick={() => setSelectedCoordModalKey(c.key)}
                       className={`w-full text-left p-3 rounded-xl border transition-all active:scale-[0.98] flex items-center justify-between gap-3 ${
-                        tienePendiente
+                        duenioDebeReintegrarCoord || duenioDebePagarChoferes
+                          ? 'bg-rose-50/50 hover:bg-rose-50 border-rose-300'
+                          : coordDebeEntregar
                           ? 'bg-amber-50/50 hover:bg-amber-50 border-amber-300'
                           : 'bg-slate-50/70 hover:bg-teal-50/60 border-slate-200 hover:border-teal-300'
                       }`}
                     >
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-extrabold text-sm text-slate-900 truncate">
                             {c.nombre}
@@ -2095,9 +2112,9 @@ export default function HistorialLiquidacionesPage() {
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 text-slate-700">
                               Directo Dueño
                             </span>
-                          ) : c.cierresPendientes > 0 ? (
+                          ) : c.cierresPendientes > 0 || tieneAlgoPendiente ? (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">
-                              {c.cierresPendientes} {c.cierresPendientes === 1 ? 'pend.' : 'pend.'} / {c.cierres}
+                              {c.cierresPendientes} pend. / {c.cierres}
                             </span>
                           ) : (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
@@ -2105,24 +2122,60 @@ export default function HistorialLiquidacionesPage() {
                             </span>
                           )}
                         </div>
-                        <div className="mt-1 flex items-baseline gap-1.5">
-                          <span className="text-[11px] text-slate-500">
-                            {c.esDuenio ? 'Cierres propios:' : 'Debe entregar:'}
-                          </span>
-                          <span
-                            className={`text-sm font-black tabular-nums ${
-                              c.esDuenio
-                                ? 'text-slate-700'
-                                : tienePendiente
-                                ? 'text-amber-800'
-                                : 'text-emerald-700'
-                            }`}
-                          >
-                            {c.esDuenio
-                              ? `${c.cierres} ${c.cierres === 1 ? 'cierre' : 'cierres'}`
-                              : `$${c.pendienteEntregarEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`}
-                          </span>
-                        </div>
+
+                        {c.esDuenio ? (
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-[11px] text-slate-500">Cierres propios:</span>
+                            <span className="text-sm font-black text-slate-700 tabular-nums">
+                              {c.cierres} {c.cierres === 1 ? 'cierre' : 'cierres'}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="space-y-0.5">
+                            <div className="flex items-baseline gap-1.5 flex-wrap">
+                              <span className="text-[11px] text-slate-600 font-medium">
+                                {coordDebeEntregar
+                                  ? 'Coord. entrega al Dueño:'
+                                  : duenioDebeReintegrarCoord
+                                  ? 'Dueño reintegra al Coord.:'
+                                  : 'Caja del Coord.:'}
+                              </span>
+                              <span
+                                className={`text-sm font-black tabular-nums ${
+                                  coordDebeEntregar
+                                    ? 'text-amber-800'
+                                    : duenioDebeReintegrarCoord
+                                    ? 'text-rose-700'
+                                    : 'text-emerald-700'
+                                }`}
+                              >
+                                {coordDebeEntregar
+                                  ? `$${c.pendienteEntregarEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`
+                                  : duenioDebeReintegrarCoord
+                                  ? `$${Math.abs(c.pendienteEntregarEfectivo).toLocaleString('es-AR', { minimumFractionDigits: 2 })}`
+                                  : '$0,00 (Al día)'}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-slate-500 leading-tight">
+                              Cobró ${c.cobradoEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 0 })} efvo.
+                              {c.pagadoChoferesEfectivo > 0
+                                ? ` − pagó $${c.pagadoChoferesEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 0 })} a choferes`
+                                : ''}
+                              {c.yaEntregadoEfectivo !== 0
+                                ? ` − ya rindió $${c.yaEntregadoEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 0 })}`
+                                : ''}
+                            </p>
+                          </div>
+                        )}
+
+                        {duenioDebePagarChoferes && (
+                          <div className="pt-0.5 flex items-baseline gap-1.5 flex-wrap">
+                            <span className="text-[11px] font-bold text-rose-700">Dueño paga a choferes:</span>
+                            <span className="text-xs font-black text-rose-800 tabular-nums">
+                              ${c.pendientePagarDuenioAChoferes.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                            </span>
+                          </div>
+                        )}
                       </div>
                       <span className="shrink-0 w-8 h-8 rounded-lg bg-white border border-slate-200 text-teal-700 flex items-center justify-center shadow-2xs">
                         <ChevronRight className="w-4 h-4" />
@@ -3872,61 +3925,153 @@ export default function HistorialLiquidacionesPage() {
             </div>
 
             <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
-              {/* Resumen financiero completo del coordinador */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
-                  <span className="text-amber-800 font-semibold block text-[11px]">Debe Entregar al Dueño</span>
-                  <span className="text-sm sm:text-base font-black text-amber-900">
-                    {selectedCoordModalData.summary.esDuenio
-                      ? 'Directo Dueño'
-                      : `$${selectedCoordModalData.summary.pendienteEntregarEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
-                  <span className="text-emerald-700 font-semibold block text-[11px]">Ya Entregado</span>
-                  <span className="text-sm sm:text-base font-black text-emerald-800">
-                    ${selectedCoordModalData.summary.yaEntregadoEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 font-semibold block text-[11px]">Cobrado en Efectivo</span>
-                  <span className="text-sm sm:text-base font-black text-slate-900">
-                    ${selectedCoordModalData.summary.cobradoEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200">
-                  <span className="text-rose-700 font-semibold block text-[11px]">Pagó a Choferes</span>
-                  <span className="text-sm sm:text-base font-black text-rose-800">
-                    {selectedCoordModalData.summary.pagadoChoferesEfectivo > 0
-                      ? `- $${selectedCoordModalData.summary.pagadoChoferesEfectivo.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`
-                      : '$0,00'}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 font-semibold block text-[11px]">Neto Efectivo Total</span>
-                  <span className="text-sm sm:text-base font-black text-slate-900">
-                    ${selectedCoordModalData.summary.netoEfectivoTotal.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-blue-50 border border-blue-200">
-                  <span className="text-blue-700 font-semibold block text-[11px]">Transf. Agencia</span>
-                  <span className="text-sm sm:text-base font-black text-blue-800">
-                    ${selectedCoordModalData.summary.totalTransfAgencia.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-purple-50 border border-purple-200">
-                  <span className="text-purple-700 font-semibold block text-[11px]">Cta. Cte.</span>
-                  <span className="text-sm sm:text-base font-black text-purple-800">
-                    ${selectedCoordModalData.summary.totalCuentaCorriente.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 font-semibold block text-[11px]">Total Cierres</span>
-                  <span className="text-sm sm:text-base font-black text-slate-900">
-                    {selectedCoordModalData.closures.length}
-                  </span>
-                </div>
-              </div>
+              {/* Explicación detallada de qué entra, qué sale, qué rinde el coordinador y qué paga el dueño */}
+              {(() => {
+                const s = selectedCoordModalData.summary;
+                const coordDebeEntregar = !s.esDuenio && s.pendienteEntregarEfectivo > 0;
+                const duenioDebeReintegrar = !s.esDuenio && s.pendienteEntregarEfectivo < 0;
+                const fmt = (n: number) => `$${Math.abs(n).toLocaleString('es-AR', { minimumFractionDigits: 2 })}`;
+                return (
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">
+                    {/* Bloque 1: Caja del Coordinador (Qué tiene que entregar o qué se le reintegra) */}
+                    <div
+                      className={`p-3.5 rounded-xl border space-y-2 ${
+                        coordDebeEntregar
+                          ? 'bg-amber-50/70 border-amber-300'
+                          : duenioDebeReintegrar
+                          ? 'bg-rose-50/70 border-rose-300'
+                          : 'bg-emerald-50/60 border-emerald-200'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-extrabold uppercase tracking-wider text-[11px] text-slate-800">
+                          1. Caja del Coordinador (Efectivo)
+                        </span>
+                      </div>
+                      {s.esDuenio ? (
+                        <p className="text-[11px] text-slate-600 leading-relaxed">
+                          Estos cierres fueron realizados directamente por el <strong>Dueño</strong>, por lo que no hay rendición pendiente de coordinador.
+                        </p>
+                      ) : (
+                        <>
+                          <div className="space-y-1 text-[11px] bg-white/80 rounded-lg p-2.5 border border-slate-200/80">
+                            <div className="flex justify-between gap-2">
+                              <span className="text-slate-600">+ Cobró en efvo. a choferes:</span>
+                              <span className="font-bold text-slate-900 tabular-nums">{fmt(s.cobradoEfectivo)}</span>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <span className="text-rose-700">− Pagó en efvo. a choferes:</span>
+                              <span className="font-bold text-rose-700 tabular-nums">
+                                {s.pagadoChoferesEfectivo > 0 ? `- ${fmt(s.pagadoChoferesEfectivo)}` : '$0,00'}
+                              </span>
+                            </div>
+                            <div className="flex justify-between gap-2 border-t border-slate-200 pt-1">
+                              <span className="text-slate-700 font-semibold">= Neto generado en caja:</span>
+                              <span className="font-extrabold text-slate-900 tabular-nums">
+                                {s.netoEfectivoTotal < 0 ? `- ${fmt(s.netoEfectivoTotal)}` : fmt(s.netoEfectivoTotal)}
+                              </span>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <span className="text-emerald-700">− Ya rendido al Dueño:</span>
+                              <span className="font-bold text-emerald-700 tabular-nums">
+                                {s.yaEntregadoEfectivo < 0
+                                  ? `+ ${fmt(s.yaEntregadoEfectivo)}`
+                                  : fmt(s.yaEntregadoEfectivo)}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="pt-0.5">
+                            <span className="block text-[11px] font-bold text-slate-700">
+                              {coordDebeEntregar
+                                ? '→ El Coordinador debe entregar al Dueño:'
+                                : duenioDebeReintegrar
+                                ? '→ El Dueño debe reintegrar al Coordinador:'
+                                : '→ Saldo pendiente entre Coordinador y Dueño:'}
+                            </span>
+                            <span
+                              className={`text-lg font-black tabular-nums ${
+                                coordDebeEntregar
+                                  ? 'text-amber-900'
+                                  : duenioDebeReintegrar
+                                  ? 'text-rose-800'
+                                  : 'text-emerald-700'
+                              }`}
+                            >
+                              {fmt(s.pendienteEntregarEfectivo)}
+                            </span>
+                            <p className="text-[10px] text-slate-600 mt-0.5 leading-snug">
+                              {coordDebeEntregar
+                                ? 'Por qué: recaudó más efectivo de choferes que lo que pagó en saldos a favor y todavía falta rendirlo.'
+                                : duenioDebeReintegrar
+                                ? 'Por qué: el coordinador pagó de su bolsillo a choferes con saldo a favor más efectivo del que cobró en estos turnos.'
+                                : 'Por qué: todo el efectivo neto de estos cierres ya fue entregado o quedó en $0.'}
+                            </p>
+                            {s.cobradoTransferencia > 0 && (
+                              <p className="text-[10px] text-blue-700 font-semibold mt-1">
+                                + Además recibió {fmt(s.cobradoTransferencia)} por transferencia de choferes.
+                              </p>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Bloque 2: Qué tiene que pagar el Dueño directo a Choferes */}
+                    <div
+                      className={`p-3.5 rounded-xl border space-y-2 ${
+                        s.pendientePagarDuenioAChoferes > 0
+                          ? 'bg-rose-50/70 border-rose-300'
+                          : 'bg-slate-50 border-slate-200'
+                      }`}
+                    >
+                      <span className="font-extrabold uppercase tracking-wider text-[11px] text-slate-800 block">
+                        2. Pagos del Dueño a Choferes
+                      </span>
+                      <div className="space-y-1 text-[11px] bg-white/80 rounded-lg p-2.5 border border-slate-200/80">
+                        <div className="flex justify-between gap-2">
+                          <span className="text-rose-700 font-semibold">Pendiente de pagar a choferes:</span>
+                          <span className="font-black text-rose-800 tabular-nums">
+                            {fmt(s.pendientePagarDuenioAChoferes)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-emerald-700">Ya pagado por el Dueño:</span>
+                          <span className="font-bold text-emerald-700 tabular-nums">
+                            {fmt(s.pagadoDuenioAChoferes)}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-slate-600 leading-relaxed">
+                        <strong>Por qué:</strong> cuando un chofer hace muchos viajes por <em>Transferencia</em> o <em>Cuenta Corriente</em>, su efectivo no alcanza a cubrir lo que ganó. Ese saldo a favor se deriva al <strong>Dueño</strong> (`PENDIENTE_DUENIO`) y <strong>no sale de la caja del coordinador</strong>.
+                      </p>
+                    </div>
+
+                    {/* Bloque 3: Dinero que no pasa por la mano del Coordinador */}
+                    <div className="p-3.5 rounded-xl border bg-blue-50/50 border-blue-200 space-y-2">
+                      <span className="font-extrabold uppercase tracking-wider text-[11px] text-blue-900 block">
+                        3. No pasa por el Coordinador
+                      </span>
+                      <div className="space-y-1 text-[11px] bg-white/80 rounded-lg p-2.5 border border-blue-100">
+                        <div className="flex justify-between gap-2">
+                          <span className="text-blue-800">Transf. directas a Agencia:</span>
+                          <span className="font-black text-blue-900 tabular-nums">{fmt(s.totalTransfAgencia)}</span>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-purple-800">Viajes Cta. Cte. / ART:</span>
+                          <span className="font-black text-purple-900 tabular-nums">{fmt(s.totalCuentaCorriente)}</span>
+                        </div>
+                        <div className="flex justify-between gap-2 border-t border-blue-100 pt-1">
+                          <span className="text-slate-600">Cantidad de cierres:</span>
+                          <span className="font-bold text-slate-900 tabular-nums">{selectedCoordModalData.closures.length}</span>
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-slate-600 leading-relaxed">
+                        <strong>Por qué:</strong> las transferencias a la remisería ya ingresaron directo al banco/MP de la agencia, y la Cuenta Corriente/ART se cobra aparte a las empresas. El coordinador no debe rendir este dinero.
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Listado de cierres del coordinador */}
               {selectedCoordModalData.closures.length === 0 ? (
@@ -3943,13 +4088,29 @@ export default function HistorialLiquidacionesPage() {
                         <th className="px-3 py-2.5 text-right font-semibold text-slate-500">Recaudado</th>
                         <th className="px-3 py-2.5 text-right font-semibold text-slate-500">Agencia</th>
                         <th className="px-3 py-2.5 text-right font-semibold text-slate-500">Saldo Neto</th>
-                        <th className="px-3 py-2.5 text-center font-semibold text-slate-500">Estado</th>
+                        <th className="px-3 py-2.5 text-left font-semibold text-slate-500">Estado y Por qué</th>
                         <th className="px-3 py-2.5 text-right font-semibold text-slate-500">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 bg-white">
                       {selectedCoordModalData.closures.map((liq: any) => {
                         const estFin = getEstadoFinancieroLiq(liq);
+                        const sAFavor = Number(liq.saldoAFavorChofer || 0);
+                        const sNeto = Number(liq.saldoNeto || 0);
+                        const recibido = Boolean(liq.dineroRecibido);
+                        let explicacionFila = 'Cierre equilibrado ($0,00).';
+                        if (sAFavor > 0 && liq.quienPagaSaldoAFavor === 'PENDIENTE_DUENIO') {
+                          explicacionFila = recibido
+                            ? `Dueño pagó $${sAFavor.toLocaleString('es-AR', { minimumFractionDigits: 2 })} al chofer (no pasó por coord.).`
+                            : `Dueño debe pagar $${sAFavor.toLocaleString('es-AR', { minimumFractionDigits: 2 })} al chofer (mucho Transf./Cta. Cte.).`;
+                        } else if (sAFavor > 0 && liq.quienPagaSaldoAFavor === 'COORDINADOR') {
+                          explicacionFila = `Coord. pagó $${sAFavor.toLocaleString('es-AR', { minimumFractionDigits: 2 })} al chofer (se descuenta de lo que rinde).`;
+                        } else if (sNeto > 0) {
+                          const medio = liq.metodoPagoChofer === 'TRANSFERENCIA' ? 'transf.' : liq.metodoPagoChofer === 'AMBOS' ? 'efvo./transf.' : 'efvo.';
+                          explicacionFila = recibido
+                            ? `Chofer entregó $${sNeto.toLocaleString('es-AR', { minimumFractionDigits: 2 })} (${medio}) — Ya rendido al Dueño.`
+                            : `Chofer entregó $${sNeto.toLocaleString('es-AR', { minimumFractionDigits: 2 })} (${medio}) — Coord. debe rendir al Dueño.`;
+                        }
                         return (
                           <tr key={liq.id} className={`${estFin.rowClass} transition-colors`}>
                             <td className="px-3 py-2.5 whitespace-nowrap">
@@ -3973,13 +4134,16 @@ export default function HistorialLiquidacionesPage() {
                               ${Number(liq.comisionAgencia || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}
                             </td>
                             <td className="px-3 py-2.5 whitespace-nowrap text-right font-bold text-slate-800">
-                              {Number(liq.saldoAFavorChofer || 0) > 0
-                                ? `-$${Number(liq.saldoAFavorChofer).toLocaleString('es-AR', { minimumFractionDigits: 2 })}`
-                                : `$${Number(liq.saldoNeto || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}`}
+                              {sAFavor > 0
+                                ? `-$${sAFavor.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`
+                                : `$${sNeto.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`}
                             </td>
-                            <td className="px-3 py-2.5 whitespace-nowrap text-center">
+                            <td className="px-3 py-2.5">
                               <span className={`inline-flex px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${estFin.badgeClass}`}>
                                 {liq.dineroRecibido ? 'Recibido' : 'Pendiente'} • {estFin.label}
+                              </span>
+                              <span className="block text-[10px] text-slate-600 mt-0.5 leading-snug max-w-[260px]">
+                                {explicacionFila}
                               </span>
                             </td>
                             <td className="px-3 py-2.5 whitespace-nowrap text-right">
