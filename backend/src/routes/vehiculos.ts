@@ -13,6 +13,11 @@ router.get('/', vehiculoController.getAll);
 // Obtener vehículos por remisería
 router.get('/remiseria/:remiseriaId', vehiculoController.getByRemiseria);
 
+// Propietarios de flota
+router.get('/propietarios', vehiculoController.getPropietarios);
+router.post('/propietarios', requireRoles('DUENIO', 'ADMIN'), vehiculoController.upsertPropietario);
+router.put('/propietarios', requireRoles('DUENIO', 'ADMIN'), vehiculoController.upsertPropietario);
+
 // Obtener vehículo por ID
 router.get('/:id', vehiculoController.getById);
 

@@ -138,6 +138,9 @@ model Remiseria {
   bloqueosClienteChofer      BloqueoClienteChofer[]
   cotizacionesLargaDistancia CotizacionLargaDistancia[]
 
+  // Relación 1:N con Propietarios de Flota
+  propietariosFlota          PropietarioFlota[]
+
   @@map("remiserias")
 }
 
@@ -365,6 +368,7 @@ model Vehiculo {
   estado          VehiculoEstado @default(ACTIVO)
   propietario     String
   propietarioEmail String?
+  propietarioWhatsapp String?
   vtoVtv          DateTime?
   vtoMatafuego    DateTime?
   vtoSeguro       DateTime?
@@ -396,6 +400,21 @@ model Vehiculo {
   gastos GastoChofer[]
 
   @@map("vehiculos")
+}
+
+// Modelo para Propietarios de Flota (datos de contacto para notificaciones de cierre)
+model PropietarioFlota {
+  id          String   @id @default(cuid())
+  nombre      String
+  whatsapp    String?
+  email       String?
+  remiseriaId String
+  remiseria   Remiseria @relation(fields: [remiseriaId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([remiseriaId, nombre])
+  @@map("propietarios_flota")
 }
 
 // Modelo para Viajes (recaudación)

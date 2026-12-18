@@ -197,10 +197,10 @@ export const liquidacionController = {
       const { choferId } = req.params;
       const { rol, id: userId } = req.user!;
 
-      // Obtener el chofer con su remisería
+      // Obtener el chofer con su remisería y vehículo asignado
       const chofer = await prisma.chofer.findUnique({
         where: { id: choferId },
-        include: { remiseria: true }
+        include: { remiseria: true, vehiculo: true }
       });
 
       if (!chofer) {
@@ -426,10 +426,10 @@ export const liquidacionController = {
 
       const combustibleVal = combustible !== undefined ? parseFloat(combustible) : 0;
 
-      // Obtener el chofer con su remisería
+      // Obtener el chofer con su remisería y vehículo asignado
       const chofer = await prisma.chofer.findUnique({
         where: { id: choferId },
-        include: { remiseria: true }
+        include: { remiseria: true, vehiculo: true }
       });
 
       if (!chofer) {
@@ -648,6 +648,94 @@ export const liquidacionController = {
           userAgent: req.get('User-Agent') || null
         }
       });
+
+      // Notificar al propietario del vehículo (Email + WhatsApp) si el chofer no es propietario
+      if (!chofer.esPropietario) {
+        (async () => {
+          try {
+            let vehiculoProp = chofer.vehiculo;
+            if (!vehiculoProp) {
+              const vehiculoIdViaje = viajes.find((v: any) => v.vehiculoId)?.vehiculoId;
+              if (vehiculoIdViaje) {
+                vehiculoProp = await prisma.vehiculo.findUnique({ where: { id: vehiculoIdViaje } });
+              }
+            }
+            const propNombre = vehiculoProp?.propietario?.trim();
+            if (!vehiculoProp || !propNombre || propNombre.toLowerCase() === 'chofer') return;
+
+            let emailProp = vehiculoProp.propietarioEmail?.trim() || '';
+            let whatsappProp = (vehiculoProp as any).propietarioWhatsapp?.trim() || '';
+
+            if (!emailProp || !whatsappProp) {
+              const propFlota = await prisma.propietarioFlota.findFirst({
+                where: {
+                  remiseriaId: chofer.remiseriaId,
+                  nombre: { equals: propNombre, mode: 'insensitive' },
+                },
+              }).catch(() => null);
+              if (!emailProp && propFlota?.email) emailProp = propFlota.email.trim();
+              if (!whatsappProp && propFlota?.whatsapp) whatsappProp = propFlota.whatsapp.trim();
+            }
+
+            const choferNombre = `${chofer.nombre} ${chofer.apellido}`.trim();
+            const vehiculoModelo = `${vehiculoProp.marca} ${vehiculoProp.modelo}`.trim() || 'Vehículo';
+
+            if (emailProp) {
+              const { sendCierreCajaPropietarioEmail } = await import('../lib/mailer');
+              await sendCierreCajaPropietarioEmail(emailProp, {
+                propietarioNombre: propNombre,
+                choferNombre,
+                numeroChofer: chofer.numeroChofer,
+                vehiculoPatente: vehiculoProp.patente,
+                vehiculoModelo,
+                fechaCierre: liquidacion.fecha,
+                cantidadViajes: viajes.length,
+                totalRecaudado: calc.totalRecaudado,
+                comisionChofer: calc.comisionChofer,
+                comisionAgencia: calc.comisionAgencia,
+                combustible: chofer.esPropietario ? 0 : combustibleVal,
+                gananciaPropietario: calc.gananciaPropietario,
+                totalEfectivoViajes: calc.totalEfectivoViajes,
+                totalTransferenciaAgencia: calc.totalTransferenciaAgencia,
+                totalTransferenciaPropia: calc.totalTransferenciaPropia,
+                totalCuentaCorrienteViajes: calc.totalCuentaCorrienteViajes,
+                saldoNeto: calc.saldoNeto,
+                saldoAFavorChofer: calc.saldoAFavorChofer,
+                observaciones: observaciones || null,
+              });
+            }
+
+            if (whatsappProp) {
+              const { whatsappService } = await import('../services/whatsappService');
+              const fmt = (n: number) =>
+                `$${Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+              const fechaStr = new Date(liquidacion.fecha).toLocaleString('es-AR', {
+                timeZone: 'America/Argentina/Buenos_Aires',
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              });
+              const mensaje = [
+                `📋 *Copia de Cierre de Caja - Remises Bruno*`,
+                `Hola *${propNombre}*, el chofer *${choferNombre} (#${chofer.numeroChofer})* realizó un cierre con el móvil *${vehiculoProp.patente}* (${vehiculoModelo}).`,
+                `🗓️ Fecha: ${fechaStr} hs`,
+                `🚕 Viajes liquidados: ${viajes.length}`,
+                `💵 Bruto: *${fmt(calc.totalRecaudado)}*`,
+                `👤 Comisión Chofer: -${fmt(calc.comisionChofer)}`,
+                `🏢 Comisión Agencia: -${fmt(calc.comisionAgencia)}`,
+                `⛽ Combustible: -${fmt(combustibleVal)}`,
+                `✅ *Ganancia Propietario: ${fmt(calc.gananciaPropietario)}*`,
+                `💳 Efectivo: ${fmt(calc.totalEfectivoViajes)} | Transf. Ag.: ${fmt(calc.totalTransferenciaAgencia)} | Transf. Propia: ${fmt(calc.totalTransferenciaPropia)} | Cta. Cte.: ${fmt(calc.totalCuentaCorrienteViajes)}`,
+              ].join('\n');
+              await whatsappService.enviarTexto(whatsappProp, mensaje);
+            }
+          } catch (notifErr) {
+            console.warn('Aviso notificación cierre de caja a propietario:', notifErr);
+          }
+        })();
+      }
 
       res.status(201).json({
         success: true,

@@ -1280,6 +1280,40 @@ export const choferService = {
 
 // Servicios de vehículos
 export const vehiculoService = {
+  getPropietarios: async (): Promise<ApiResponse<any[]>> => {
+    try {
+      const response = await api.get('/vehiculos/propietarios');
+      return handleApiResponse<any[]>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al cargar propietarios',
+      };
+    }
+  },
+
+  upsertPropietario: async (data: {
+    id?: string;
+    nombreActual?: string;
+    nombre: string;
+    whatsapp?: string;
+    email?: string;
+    remiseriaId?: string;
+    vehiculoIds?: string[];
+  }): Promise<ApiResponse<any>> => {
+    try {
+      const response = data.id || data.nombreActual
+        ? await api.put('/vehiculos/propietarios', data)
+        : await api.post('/vehiculos/propietarios', data);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al guardar propietario',
+      };
+    }
+  },
+
   getAll: async (): Promise<ApiResponse<Vehiculo[]>> => {
     try {
       const response = await api.get('/vehiculos');

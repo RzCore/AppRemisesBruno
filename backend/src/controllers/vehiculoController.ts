@@ -5,6 +5,73 @@ import { getDuenioRemiseriasInfo } from '../lib/duenioLookupCache';
 import { AuthenticatedRequest } from '../types';
 import { emitirAlertaDocumentacionSiCorresponde, evaluarDocumentacionChoferYVehiculo } from '../services/documentacionService';
 
+let propietariosSchemaChecked = false;
+export async function ensurePropietariosSchema(): Promise<void> {
+  if (propietariosSchemaChecked) return;
+  try {
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE "vehiculos" ADD COLUMN IF NOT EXISTS "propietarioWhatsapp" TEXT;
+    `);
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "propietarios_flota" (
+        "id" TEXT NOT NULL,
+        "nombre" TEXT NOT NULL,
+        "whatsapp" TEXT,
+        "email" TEXT,
+        "remiseriaId" TEXT NOT NULL,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT "propietarios_flota_pkey" PRIMARY KEY ("id"),
+        CONSTRAINT "propietarios_flota_remiseriaId_fkey" FOREIGN KEY ("remiseriaId") REFERENCES "remiserias"("id") ON DELETE CASCADE ON UPDATE CASCADE
+      );
+    `);
+    await prisma.$executeRawUnsafe(`
+      CREATE UNIQUE INDEX IF NOT EXISTS "propietarios_flota_remiseriaId_nombre_key"
+        ON "propietarios_flota"("remiseriaId", "nombre");
+    `);
+    propietariosSchemaChecked = true;
+  } catch (err) {
+    console.warn('No se pudo verificar esquema de propietarios_flota:', err);
+  }
+}
+
+async function syncPropietarioFlotaDesdeVehiculo(
+  remiseriaId: string,
+  nombre: string,
+  email?: string | null,
+  whatsapp?: string | null
+) {
+  const nombreClean = String(nombre || '').trim();
+  if (!nombreClean || nombreClean.toLowerCase() === 'chofer') return;
+  await ensurePropietariosSchema();
+  const existente = await prisma.propietarioFlota.findFirst({
+    where: {
+      remiseriaId,
+      nombre: { equals: nombreClean, mode: 'insensitive' },
+    },
+  });
+  const emailNorm = email !== undefined ? (email ? String(email).trim().toLowerCase() : null) : undefined;
+  const whatsappNorm = whatsapp !== undefined ? (whatsapp ? String(whatsapp).trim() : null) : undefined;
+
+  if (existente) {
+    const data: any = {};
+    if (emailNorm !== undefined && emailNorm !== null) data.email = emailNorm;
+    if (whatsappNorm !== undefined && whatsappNorm !== null) data.whatsapp = whatsappNorm;
+    if (Object.keys(data).length > 0) {
+      await prisma.propietarioFlota.update({ where: { id: existente.id }, data });
+    }
+  } else {
+    await prisma.propietarioFlota.create({
+      data: {
+        nombre: nombreClean,
+        email: emailNorm ?? null,
+        whatsapp: whatsappNorm ?? null,
+        remiseriaId,
+      },
+    });
+  }
+}
+
 
 export const vehiculoController = {
   // Obtener todos los vehículos
@@ -212,6 +279,7 @@ export const vehiculoController = {
         capacidad, 
         propietario, 
         propietarioEmail,
+        propietarioWhatsapp,
         vtoVtv, 
         vtoMatafuego, 
         vtoSeguro, 
@@ -272,6 +340,8 @@ export const vehiculoController = {
         }
       }
 
+      await ensurePropietariosSchema();
+
       const vehiculo = await prisma.vehiculo.create({
         data: {
           patente,
@@ -283,6 +353,7 @@ export const vehiculoController = {
           capacidad,
           propietario,
           propietarioEmail: propietarioEmail ? String(propietarioEmail).trim().toLowerCase() : null,
+          propietarioWhatsapp: propietarioWhatsapp ? String(propietarioWhatsapp).trim() : null,
           vtoVtv: vtoVtv ? new Date(vtoVtv) : null,
           vtoMatafuego: vtoMatafuego ? new Date(vtoMatafuego) : null,
           vtoSeguro: vtoSeguro ? new Date(vtoSeguro) : null,
@@ -310,6 +381,13 @@ export const vehiculoController = {
           },
         },
       });
+
+      await syncPropietarioFlotaDesdeVehiculo(
+        vehiculo.remiseriaId,
+        vehiculo.propietario,
+        vehiculo.propietarioEmail,
+        vehiculo.propietarioWhatsapp
+      );
 
       // Registrar log de auditoría
       if (req.user) {
@@ -381,6 +459,7 @@ export const vehiculoController = {
         capacidad, 
         propietario, 
         propietarioEmail,
+        propietarioWhatsapp,
         vtoVtv, 
         vtoMatafuego, 
         vtoSeguro, 
@@ -451,11 +530,16 @@ export const vehiculoController = {
       if (propietarioEmail !== undefined) {
         updateData.propietarioEmail = propietarioEmail ? String(propietarioEmail).trim().toLowerCase() : null;
       }
+      if (propietarioWhatsapp !== undefined) {
+        updateData.propietarioWhatsapp = propietarioWhatsapp ? String(propietarioWhatsapp).trim() : null;
+      }
       if (vtoVtv !== undefined) updateData.vtoVtv = vtoVtv ? new Date(vtoVtv) : null;
       if (vtoMatafuego !== undefined) updateData.vtoMatafuego = vtoMatafuego ? new Date(vtoMatafuego) : null;
       if (vtoSeguro !== undefined) updateData.vtoSeguro = vtoSeguro ? new Date(vtoSeguro) : null;
       if (observaciones !== undefined) updateData.observaciones = observaciones;
       if (estado) updateData.estado = estado;
+
+      await ensurePropietariosSchema();
 
       const vehiculo = await prisma.vehiculo.update({
         where: { id },
@@ -525,6 +609,13 @@ export const vehiculoController = {
           },
         },
       });
+
+      await syncPropietarioFlotaDesdeVehiculo(
+        vehiculo.remiseriaId,
+        vehiculo.propietario,
+        vehiculo.propietarioEmail,
+        vehiculo.propietarioWhatsapp
+      );
 
       // Registrar log de auditoría
       if (req.user) {
@@ -708,4 +799,222 @@ export const vehiculoController = {
       });
     }
   },
-}; 
+
+  // Listar propietarios de flota (combinando tabla propietarios_flota + propietarios en vehículos)
+  async getPropietarios(req: AuthenticatedRequest, res: Response) {
+    try {
+      await ensurePropietariosSchema();
+      const { rol, id: userId } = req.user!;
+      let remiseriaIds: string[] = [];
+
+      if (rol === 'DUENIO') {
+        remiseriaIds = (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [];
+      } else if (rol === 'COORDINADOR') {
+        const coord = await getCoordinadorByUserId(userId);
+        if (coord?.remiseriaId) remiseriaIds = [coord.remiseriaId];
+      }
+
+      const whereRem = remiseriaIds.length > 0 ? { remiseriaId: { in: remiseriaIds } } : {};
+
+      const [propsDb, vehiculos] = await Promise.all([
+        prisma.propietarioFlota.findMany({
+          where: whereRem,
+          orderBy: { nombre: 'asc' },
+        }),
+        prisma.vehiculo.findMany({
+          where: { ...whereRem, estado: { not: 'INACTIVO' } },
+          select: {
+            id: true,
+            propietario: true,
+            propietarioEmail: true,
+            propietarioWhatsapp: true,
+            remiseriaId: true,
+          },
+        }),
+      ]);
+
+      const mapa = new Map<
+        string,
+        {
+          id?: string;
+          nombre: string;
+          whatsapp: string | null;
+          email: string | null;
+          remiseriaId: string;
+          vehiculoIds: string[];
+        }
+      >();
+
+      for (const p of propsDb) {
+        const key = `${p.remiseriaId}::${p.nombre.trim().toLowerCase()}`;
+        mapa.set(key, {
+          id: p.id,
+          nombre: p.nombre.trim(),
+          whatsapp: p.whatsapp || null,
+          email: p.email || null,
+          remiseriaId: p.remiseriaId,
+          vehiculoIds: [],
+        });
+      }
+
+      for (const v of vehiculos) {
+        const nombre = v.propietario?.trim();
+        if (!nombre || nombre.toLowerCase() === 'chofer') continue;
+        const key = `${v.remiseriaId}::${nombre.toLowerCase()}`;
+        const existing = mapa.get(key);
+        if (existing) {
+          existing.vehiculoIds.push(v.id);
+          if (!existing.email && v.propietarioEmail) existing.email = v.propietarioEmail;
+          if (!existing.whatsapp && v.propietarioWhatsapp) existing.whatsapp = v.propietarioWhatsapp;
+        } else {
+          mapa.set(key, {
+            nombre,
+            whatsapp: v.propietarioWhatsapp || null,
+            email: v.propietarioEmail || null,
+            remiseriaId: v.remiseriaId,
+            vehiculoIds: [v.id],
+          });
+        }
+      }
+
+      const lista = Array.from(mapa.values()).sort((a, b) =>
+        a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })
+      );
+
+      res.json({ success: true, data: lista });
+    } catch (error) {
+      console.error('Error listando propietarios:', error);
+      res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
+  // Crear o actualizar un propietario de flota (nombre, whatsapp, email y vehículos asignados)
+  async upsertPropietario(req: AuthenticatedRequest, res: Response) {
+    try {
+      await ensurePropietariosSchema();
+      const { rol, id: userId } = req.user!;
+      if (rol !== 'DUENIO' && rol !== 'ADMIN') {
+        return res.status(403).json({
+          success: false,
+          message: 'Solo el dueño puede gestionar propietarios de flota',
+        });
+      }
+
+      const {
+        id,
+        nombreActual,
+        nombre,
+        whatsapp,
+        email,
+        remiseriaId: bodyRemiseriaId,
+        vehiculoIds,
+      } = req.body;
+
+      const nombreClean = String(nombre || '').trim();
+      if (!nombreClean) {
+        return res.status(400).json({ success: false, message: 'El nombre del propietario es obligatorio' });
+      }
+      if (nombreClean.toLowerCase() === 'chofer') {
+        return res.status(400).json({ success: false, message: 'Usá un nombre válido para el propietario de flota' });
+      }
+
+      const remiseriaIds = rol === 'DUENIO' ? (await getDuenioRemiseriasInfo(userId))?.remiseriaIds || [] : [];
+      let remiseriaId = bodyRemiseriaId ? String(bodyRemiseriaId).trim() : '';
+      if (!remiseriaId && rol === 'DUENIO') {
+        remiseriaId = remiseriaIds[0] || '';
+      }
+      if (!remiseriaId) {
+        return res.status(400).json({ success: false, message: 'Remisería requerida' });
+      }
+      if (rol === 'DUENIO' && !remiseriaIds.includes(remiseriaId)) {
+        return res.status(403).json({ success: false, message: 'No tenés permisos sobre esta remisería' });
+      }
+
+      const whatsappClean = whatsapp ? String(whatsapp).trim() : null;
+      const emailClean = email ? String(email).trim().toLowerCase() : null;
+
+      let propRecord = id
+        ? await prisma.propietarioFlota.findUnique({ where: { id } })
+        : null;
+
+      if (!propRecord && nombreActual) {
+        propRecord = await prisma.propietarioFlota.findFirst({
+          where: {
+            remiseriaId,
+            nombre: { equals: String(nombreActual).trim(), mode: 'insensitive' },
+          },
+        });
+      }
+
+      if (!propRecord) {
+        propRecord = await prisma.propietarioFlota.findFirst({
+          where: {
+            remiseriaId,
+            nombre: { equals: nombreClean, mode: 'insensitive' },
+          },
+        });
+      }
+
+      if (propRecord) {
+        propRecord = await prisma.propietarioFlota.update({
+          where: { id: propRecord.id },
+          data: {
+            nombre: nombreClean,
+            whatsapp: whatsappClean,
+            email: emailClean,
+          },
+        });
+      } else {
+        propRecord = await prisma.propietarioFlota.create({
+          data: {
+            nombre: nombreClean,
+            whatsapp: whatsappClean,
+            email: emailClean,
+            remiseriaId,
+          },
+        });
+      }
+
+      // Sincronizar vehículos existentes del propietario anterior si cambió el nombre o contacto
+      const nombreBuscar = String(nombreActual || nombreClean).trim();
+      await prisma.vehiculo.updateMany({
+        where: {
+          remiseriaId,
+          propietario: { equals: nombreBuscar, mode: 'insensitive' },
+        },
+        data: {
+          propietario: nombreClean,
+          propietarioEmail: emailClean,
+          propietarioWhatsapp: whatsappClean,
+        },
+      });
+
+      // Si se enviaron vehiculoIds explícitos, asignar esos vehículos al propietario
+      if (Array.isArray(vehiculoIds) && vehiculoIds.length > 0) {
+        await prisma.vehiculo.updateMany({
+          where: {
+            id: { in: vehiculoIds.map(String) },
+            remiseriaId,
+          },
+          data: {
+            propietario: nombreClean,
+            propietarioEmail: emailClean,
+            propietarioWhatsapp: whatsappClean,
+          },
+        });
+      }
+
+      res.json({
+        success: true,
+        data: propRecord,
+        message: 'Propietario guardado correctamente',
+      });
+    } catch (error: any) {
+      console.error('Error guardando propietario:', error);
+      res.status(500).json({
+        success: false,
+        message: error?.message || 'Error interno del servidor',
+      });
+    }
+  },
+};

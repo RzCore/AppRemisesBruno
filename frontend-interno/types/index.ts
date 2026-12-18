@@ -267,6 +267,7 @@ export interface Vehiculo {
   estado: 'ACTIVO' | 'MANTENIMIENTO' | 'INACTIVO';
   propietario: string;
   propietarioEmail?: string;
+  propietarioWhatsapp?: string;
   vtoVtv?: string;
   vtoMatafuego?: string;
   vtoSeguro?: string;
@@ -316,6 +317,7 @@ export interface CreateVehiculoData {
   capacidad: number;
   propietario: string;
   propietarioEmail?: string;
+  propietarioWhatsapp?: string;
   vtoVtv?: string;
   vtoMatafuego?: string;
   vtoSeguro?: string;
@@ -334,6 +336,7 @@ export interface UpdateVehiculoData {
   capacidad?: number;
   propietario?: string;
   propietarioEmail?: string;
+  propietarioWhatsapp?: string;
   vtoVtv?: string;
   vtoMatafuego?: string;
   vtoSeguro?: string;

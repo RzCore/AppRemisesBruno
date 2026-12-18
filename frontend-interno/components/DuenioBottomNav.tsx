@@ -21,7 +21,8 @@ import {
   Briefcase,
   Receipt,
   LogOut,
-  ChevronRight
+  ChevronRight,
+  MapPin
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -37,9 +38,11 @@ export default function DuenioBottomNav() {
     const timer = setTimeout(() => {
       const routes = [
         '/duenio/remiserias',
+        '/duenio/lugares',
         '/duenio/coordinadores',
         '/duenio/vehiculos',
         '/duenio/gastos',
+        '/duenio/impagos',
         '/duenio/art',
         '/duenio/informes/diario',
         '/duenio/informes/mensual',
@@ -88,6 +91,7 @@ export default function DuenioBottomNav() {
       category: 'Operación & Flota',
       items: [
         { name: 'Mi Remisería', href: '/duenio/remiserias', icon: Building2, desc: 'Datos y sucursales' },
+        { name: 'Lugares en Rutas', href: '/duenio/lugares', icon: MapPin, desc: 'Empresas y destinos frecuentes' },
         { name: 'Coordinadores', href: '/duenio/coordinadores', icon: Users, desc: 'Operadores de base' },
         { name: 'Vehículos', href: '/duenio/vehiculos', icon: Car, desc: 'Móviles y estados' },
       ]
@@ -120,12 +124,14 @@ export default function DuenioBottomNav() {
 
   const isMoreActive =
     pathname.startsWith('/duenio/remiserias') ||
+    pathname.startsWith('/duenio/lugares') ||
     pathname.startsWith('/duenio/coordinadores') ||
     pathname.startsWith('/duenio/vehiculos') ||
     pathname.startsWith('/duenio/art') ||
     pathname.startsWith('/duenio/gastos') ||
+    pathname.startsWith('/duenio/impagos') ||
     pathname.startsWith('/duenio/configuracion') ||
-    (pathname.startsWith('/duenio/informes') && !pathname.includes('diario'));
+    pathname.startsWith('/duenio/informes');
 
   return (
     <>

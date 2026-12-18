@@ -306,6 +306,123 @@ export async function sendCierreTurnoPropietarioEmail(
   }
 }
 
+export interface CierreCajaPropietarioEmailData {
+  propietarioNombre: string;
+  choferNombre: string;
+  numeroChofer: string;
+  vehiculoPatente: string;
+  vehiculoModelo: string;
+  fechaCierre: Date | string;
+  cantidadViajes: number;
+  totalRecaudado: number;
+  comisionChofer: number;
+  comisionAgencia: number;
+  combustible: number;
+  gananciaPropietario: number;
+  totalEfectivoViajes: number;
+  totalTransferenciaAgencia: number;
+  totalTransferenciaPropia: number;
+  totalCuentaCorrienteViajes: number;
+  saldoNeto: number;
+  saldoAFavorChofer: number;
+  observaciones?: string | null;
+}
+
+export async function sendCierreCajaPropietarioEmail(
+  to: string,
+  data: CierreCajaPropietarioEmailData
+): Promise<void> {
+  const emailNorm = String(to || '').trim();
+  if (!emailNorm || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm)) return;
+  if (!process.env.RESEND_API_KEY) {
+    console.info(`[CierreCajaEmail] RESEND_API_KEY no configurada. Destinatario pendiente: ${emailNorm}`);
+    return;
+  }
+
+  const fmt = (n: number) =>
+    `$${Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const fmtFecha = (d: Date | string) =>
+    new Date(d).toLocaleString('es-AR', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+  try {
+    const resend = getResendClient();
+    const { error } = await resend.emails.send({
+      from: getSender(),
+      to: [emailNorm],
+      subject: `Copia de Cierre de Caja ${data.vehiculoPatente} (${data.choferNombre}) — Remises Bruno`,
+      html: `
+        <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 32px 18px;">
+          <div style="background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%); border-radius: 16px 16px 0 0; padding: 26px; text-align: center;">
+            <img src="https://www.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="68" height="68" style="display: block; margin: 0 auto 10px auto; border-radius: 14px; object-fit: cover;" />
+            <h1 style="margin: 0; color: #ffffff; font-size: 20px; font-weight: 700;">Copia de Cierre de Caja</h1>
+            <p style="margin: 6px 0 0; color: #a7f3d0; font-size: 13px;">Vehículo ${data.vehiculoPatente} · ${data.vehiculoModelo}</p>
+          </div>
+
+          <div style="background: #ffffff; border-radius: 0 0 16px 16px; padding: 28px 24px; box-shadow: 0 4px 24px rgba(0,0,0,0.08);">
+            <p style="margin: 0 0 16px; color: #334155; font-size: 14px; line-height: 1.5;">
+              Hola <strong>${data.propietarioNombre || 'Propietario'}</strong>, se registró un cierre de caja del chofer <strong>${data.choferNombre} (#${data.numeroChofer})</strong> con el móvil <strong>${data.vehiculoPatente}</strong>.
+            </p>
+
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; font-size: 12px; color: #475569;">
+              <div><strong>Fecha del cierre:</strong> ${fmtFecha(data.fechaCierre)} hs</div>
+              <div><strong>Viajes liquidados:</strong> ${data.cantidadViajes}</div>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; font-size: 14px; color: #1e293b;">
+              <tr>
+                <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;">Total Recaudado (Bruto)</td>
+                <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700;">${fmt(data.totalRecaudado)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; color: #475569;">Comisión Chofer</td>
+                <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; text-align: right; color: #b91c1c; font-weight: 600;">- ${fmt(data.comisionChofer)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; color: #475569;">Comisión Agencia</td>
+                <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; text-align: right; color: #b45309; font-weight: 600;">- ${fmt(data.comisionAgencia)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; border-bottom: 2px solid #0f172a; color: #475569;">Combustible</td>
+                <td style="padding: 8px 0; border-bottom: 2px solid #0f172a; text-align: right; color: #be123c; font-weight: 600;">- ${fmt(data.combustible)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 12px 0 4px; font-size: 16px; font-weight: 800; color: #047857;">Ganancia Propietario</td>
+                <td style="padding: 12px 0 4px; text-align: right; font-size: 18px; font-weight: 900; color: #047857;">${fmt(data.gananciaPropietario)}</td>
+              </tr>
+            </table>
+
+            <div style="margin-top: 18px; background: #f1f5f9; border-radius: 10px; padding: 12px 14px; font-size: 12px; color: #334155;">
+              <strong>Medios de cobro:</strong><br/>
+              Efectivo: ${fmt(data.totalEfectivoViajes)} · Transf. Agencia: ${fmt(data.totalTransferenciaAgencia)} · Transf. Propia: ${fmt(data.totalTransferenciaPropia)} · Cta. Cte.: ${fmt(data.totalCuentaCorrienteViajes)}
+            </div>
+
+            ${data.observaciones ? `<p style="margin: 14px 0 0; font-size: 12px; color: #475569;"><strong>Observaciones:</strong> ${data.observaciones}</p>` : ''}
+          </div>
+
+          <div style="text-align: center; margin-top: 18px;">
+            <p style="margin: 0; color: #94a3b8; font-size: 12px;">
+              © ${new Date().getFullYear()} <strong>Remises Bruno</strong> · Copia automática de cierre de caja
+            </p>
+          </div>
+        </div>
+      `,
+    });
+
+    if (error) {
+      console.error('Error enviando email de cierre de caja al propietario:', error);
+    }
+  } catch (err) {
+    console.error('No se pudo enviar email de cierre de caja al propietario:', err);
+  }
+}
+
 export function esEmailRealChofer(email?: string | null): boolean {
   const emailNorm = String(email || '').trim().toLowerCase();
   if (!emailNorm || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm)) return false;

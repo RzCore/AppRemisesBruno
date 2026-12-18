@@ -27,7 +27,10 @@ import {
   AlertTriangle,
   ChevronRight,
   ChevronDown,
-  Coins
+  Coins,
+  Plus,
+  Phone,
+  Mail
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -93,14 +96,33 @@ export default function HistorialLiquidacionesPage() {
 
   // Alertas pendientes de choferes sin cerrar y comisiones pendientes
   const [alertasPendientes, setAlertasPendientes] = useState<AlertasPendientesDuenioResponse | null>(null);
+  const [choferesSinCerrarExpanded, setChoferesSinCerrarExpanded] = useState(false);
   // Modal de detalle de cierres por coordinador
   const [selectedCoordModalKey, setSelectedCoordModalKey] = useState<string | null>(null);
 
   // Filtros Tab 2: Liquidación a Propietarios de Autos
+  const [propietariosFlota, setPropietariosFlota] = useState<any[]>([]);
   const [selectedPropietario, setSelectedPropietario] = useState<string>('');
   const [selectedVehiculoIds, setSelectedVehiculoIds] = useState<string[]>([]);
   const [periodoPropietario, setPeriodoPropietario] = useState<'hoy' | 'semana' | 'mes' | 'todos'>('mes');
   const [showPdfModal, setShowPdfModal] = useState(false);
+  const [showPropietarioModal, setShowPropietarioModal] = useState(false);
+  const [savingPropietario, setSavingPropietario] = useState(false);
+  const [propietarioForm, setPropietarioForm] = useState<{
+    id?: string;
+    nombreActual?: string;
+    nombre: string;
+    whatsapp: string;
+    email: string;
+    remiseriaId: string;
+    vehiculoIds: string[];
+  }>({
+    nombre: '',
+    whatsapp: '',
+    email: '',
+    remiseriaId: '',
+    vehiculoIds: [],
+  });
 
   const loadData = useCallback(async (force = false) => {
     const cLiq = getCached<any>(DUENIO_CACHE_KEYS.LIQUIDACIONES_HISTORIAL, 60_000);
@@ -121,13 +143,18 @@ export default function HistorialLiquidacionesPage() {
             setAlertasPendientes(alertasRes.data);
           }
         }).catch(() => {});
+        vehiculoService.getPropietarios().then((propsRes) => {
+          if (propsRes.success && propsRes.data) {
+            setPropietariosFlota(propsRes.data);
+          }
+        }).catch(() => {});
         return;
       }
     }
 
     try {
       if (!hasWarm && !force) setLoading(true);
-      const [liqRes, vehRes, chofRes, alertasRes] = await Promise.all([
+      const [liqRes, vehRes, chofRes, alertasRes, propsRes] = await Promise.all([
         fetchResource(
           DUENIO_CACHE_KEYS.LIQUIDACIONES_HISTORIAL,
           () => coordinadorDashboardService.getHistorialDuenio(),
@@ -144,6 +171,7 @@ export default function HistorialLiquidacionesPage() {
           { staleTimeMs: 60_000, force }
         ),
         coordinadorDashboardService.getAlertasPendientesDuenio(),
+        vehiculoService.getPropietarios(),
       ]);
 
       if (liqRes.success && liqRes.data) {
@@ -163,6 +191,10 @@ export default function HistorialLiquidacionesPage() {
       if (alertasRes.success && alertasRes.data) {
         setAlertasPendientes(alertasRes.data);
       }
+
+      if (propsRes?.success && propsRes.data) {
+        setPropietariosFlota(propsRes.data);
+      }
     } catch (error) {
       console.error('Error loading data:', error);
       if (!hasWarm) toast.error('Error al sincronizar datos');
@@ -179,20 +211,124 @@ export default function HistorialLiquidacionesPage() {
     loadData(false);
   }, [user, router, loadData]);
 
-  // Propietarios únicos de vehículos cargados
+  // Propietarios únicos de vehículos cargados + propietarios de flota registrados
   const listaPropietarios = useMemo(() => {
-    const map = new Map<string, number>();
+    const map = new Map<
+      string,
+      {
+        id?: string;
+        nombre: string;
+        cantidad: number;
+        whatsapp: string;
+        email: string;
+        remiseriaId: string;
+        vehiculoIds: string[];
+      }
+    >();
+
+    propietariosFlota.forEach((p) => {
+      const prop = p.nombre?.trim();
+      if (!prop || prop.toLowerCase() === 'chofer') return;
+      map.set(prop.toLowerCase(), {
+        id: p.id,
+        nombre: prop,
+        cantidad: 0,
+        whatsapp: p.whatsapp || '',
+        email: p.email || '',
+        remiseriaId: p.remiseriaId || '',
+        vehiculoIds: [],
+      });
+    });
+
     vehiculos.forEach((v) => {
       const prop = v.propietario?.trim();
       if (prop && prop.toLowerCase() !== 'chofer') {
-        map.set(prop, (map.get(prop) || 0) + 1);
+        const key = prop.toLowerCase();
+        const actual = map.get(key);
+        if (actual) {
+          actual.cantidad += 1;
+          actual.vehiculoIds.push(v.id);
+          if (!actual.whatsapp && v.propietarioWhatsapp) actual.whatsapp = v.propietarioWhatsapp;
+          if (!actual.email && v.propietarioEmail) actual.email = v.propietarioEmail;
+          if (!actual.remiseriaId && v.remiseriaId) actual.remiseriaId = v.remiseriaId;
+        } else {
+          map.set(key, {
+            nombre: prop,
+            cantidad: 1,
+            whatsapp: v.propietarioWhatsapp || '',
+            email: v.propietarioEmail || '',
+            remiseriaId: v.remiseriaId || '',
+            vehiculoIds: [v.id],
+          });
+        }
       }
     });
-    return Array.from(map.entries()).map(([nombre, cantidad]) => ({
-      nombre,
-      cantidad
-    }));
-  }, [vehiculos]);
+
+    return Array.from(map.values()).sort((a, b) =>
+      a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })
+    );
+  }, [vehiculos, propietariosFlota]);
+
+  const propietarioSeleccionadoObj = useMemo(
+    () =>
+      listaPropietarios.find(
+        (p) => p.nombre.trim().toLowerCase() === selectedPropietario.trim().toLowerCase()
+      ) || null,
+    [listaPropietarios, selectedPropietario]
+  );
+
+  const openNuevoPropietarioModal = () => {
+    setPropietarioForm({
+      nombre: '',
+      whatsapp: '',
+      email: '',
+      remiseriaId: vehiculos[0]?.remiseriaId || '',
+      vehiculoIds: [],
+    });
+    setShowPropietarioModal(true);
+  };
+
+  const openEditarPropietarioModal = () => {
+    if (!propietarioSeleccionadoObj) return;
+    setPropietarioForm({
+      id: propietarioSeleccionadoObj.id,
+      nombreActual: propietarioSeleccionadoObj.nombre,
+      nombre: propietarioSeleccionadoObj.nombre,
+      whatsapp: propietarioSeleccionadoObj.whatsapp || '',
+      email: propietarioSeleccionadoObj.email || '',
+      remiseriaId: propietarioSeleccionadoObj.remiseriaId || vehiculos[0]?.remiseriaId || '',
+      vehiculoIds: propietarioSeleccionadoObj.vehiculoIds || [],
+    });
+    setShowPropietarioModal(true);
+  };
+
+  const handleSavePropietario = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!propietarioForm.nombre.trim()) {
+      toast.error('Ingresá el nombre del propietario');
+      return;
+    }
+    setSavingPropietario(true);
+    const res = await vehiculoService.upsertPropietario({
+      id: propietarioForm.id,
+      nombreActual: propietarioForm.nombreActual,
+      nombre: propietarioForm.nombre.trim(),
+      whatsapp: propietarioForm.whatsapp.trim(),
+      email: propietarioForm.email.trim(),
+      remiseriaId: propietarioForm.remiseriaId || vehiculos[0]?.remiseriaId,
+      vehiculoIds: propietarioForm.vehiculoIds,
+    });
+    setSavingPropietario(false);
+    if (!res.success) {
+      toast.error(res.message || 'No se pudo guardar el propietario');
+      return;
+    }
+    toast.success('Propietario guardado correctamente');
+    setShowPropietarioModal(false);
+    setSelectedPropietario(propietarioForm.nombre.trim());
+    invalidate(DUENIO_CACHE_KEYS.VEHICULOS);
+    loadData(true);
+  };
 
   useEffect(() => {
     if (listaPropietarios.length > 0 && !selectedPropietario) {
@@ -1773,13 +1909,18 @@ export default function HistorialLiquidacionesPage() {
         <div className="space-y-6 animate-in fade-in duration-200 print:hidden">
           {/* Alerta de choferes con cierres anteriores sin arreglar con el coordinador */}
           {alertasPendientes && alertasPendientes.choferesSinCerrar.length > 0 && (
-            <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
+            <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl shadow-xs overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setChoferesSinCerrarExpanded((prev) => !prev)}
+                aria-expanded={choferesSinCerrarExpanded}
+                className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-amber-100/50 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
                     <AlertTriangle className="w-5 h-5" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="text-sm font-extrabold text-amber-950">
                       Choferes con cierres anteriores sin cerrar con el coordinador ({alertasPendientes.choferesSinCerrar.length})
                     </h3>
@@ -1788,39 +1929,49 @@ export default function HistorialLiquidacionesPage() {
                     </p>
                   </div>
                 </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                {alertasPendientes.choferesSinCerrar.map((ch) => (
-                  <div
-                    key={ch.choferId}
-                    className="bg-white rounded-xl border border-amber-200 p-3 flex items-center justify-between gap-2 shadow-2xs"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-extrabold text-slate-900 truncate">
-                        {ch.nombre} {ch.apellido} <span className="text-amber-700">#{ch.numeroChofer}</span>
-                      </p>
-                      <p className="text-[11px] text-slate-600 mt-0.5">
-                        <strong>{ch.viajesAnterioresCount}</strong> {ch.viajesAnterioresCount === 1 ? 'viaje anterior' : 'viajes anteriores'} sin cerrar
-                        {ch.viajesSinCerrarCount > ch.viajesAnterioresCount ? ` (${ch.viajesSinCerrarCount} total)` : ''}
-                      </p>
-                      <p className="text-[10px] text-slate-500">
-                        Desde: {new Date(ch.fechaViajeMasAntiguo).toLocaleDateString('es-AR')} • Pendiente:{' '}
-                        <strong className="text-amber-800">${Number(ch.totalPendiente || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</strong>
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('cierre');
-                        handleSelectChoferCierre(ch.choferId);
-                      }}
-                      className="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold">
+                  <span className="hidden sm:inline">{choferesSinCerrarExpanded ? 'Ocultar' : 'Ver'}</span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform duration-200 ${
+                      choferesSinCerrarExpanded ? 'rotate-180' : ''
+                    }`}
+                  />
+                </span>
+              </button>
+              {choferesSinCerrarExpanded && (
+                <div className="px-4 pb-4 sm:px-5 sm:pb-5 pt-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {alertasPendientes.choferesSinCerrar.map((ch) => (
+                    <div
+                      key={ch.choferId}
+                      className="bg-white rounded-xl border border-amber-200 p-3 flex items-center justify-between gap-2 shadow-2xs"
                     >
-                      Hacer Cierre
-                    </button>
-                  </div>
-                ))}
-              </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-slate-900 truncate">
+                          {ch.nombre} {ch.apellido} <span className="text-amber-700">#{ch.numeroChofer}</span>
+                        </p>
+                        <p className="text-[11px] text-slate-600 mt-0.5">
+                          <strong>{ch.viajesAnterioresCount}</strong> {ch.viajesAnterioresCount === 1 ? 'viaje anterior' : 'viajes anteriores'} sin cerrar
+                          {ch.viajesSinCerrarCount > ch.viajesAnterioresCount ? ` (${ch.viajesSinCerrarCount} total)` : ''}
+                        </p>
+                        <p className="text-[10px] text-slate-500">
+                          Desde: {new Date(ch.fechaViajeMasAntiguo).toLocaleDateString('es-AR')} • Pendiente:{' '}
+                          <strong className="text-amber-800">${Number(ch.totalPendiente || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</strong>
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('cierre');
+                          handleSelectChoferCierre(ch.choferId);
+                        }}
+                        className="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                      >
+                        Hacer Cierre
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -2806,14 +2957,24 @@ export default function HistorialLiquidacionesPage() {
                 </p>
               </div>
 
-              <button
-                onClick={() => setShowPdfModal(true)}
-                disabled={liquidacionesPropietario.length === 0}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs shadow-md shadow-primary-500/20 active:scale-95 transition-all shrink-0"
-              >
-                <Printer className="w-4 h-4" />
-                Generar Liquidación en PDF
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={openNuevoPropietarioModal}
+                  className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm active:scale-95 transition-all"
+                >
+                  <Plus className="w-4 h-4" />
+                  Nuevo Propietario
+                </button>
+                <button
+                  onClick={() => setShowPdfModal(true)}
+                  disabled={liquidacionesPropietario.length === 0}
+                  className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs shadow-md shadow-primary-500/20 active:scale-95 transition-all"
+                >
+                  <Printer className="w-4 h-4" />
+                  Generar Liquidación en PDF
+                </button>
+              </div>
             </div>
 
             {/* Selector de Propietario y Período */}
@@ -2849,6 +3010,30 @@ export default function HistorialLiquidacionesPage() {
                         </span>
                       </button>
                     ))}
+                  </div>
+                )}
+                {propietarioSeleccionadoObj && (
+                  <div className="mt-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-3 text-slate-600">
+                      <span className="inline-flex items-center gap-1">
+                        <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                        <strong className="text-slate-800">WhatsApp:</strong>{' '}
+                        {propietarioSeleccionadoObj.whatsapp || <span className="text-slate-400 italic">Sin cargar</span>}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Mail className="w-3.5 h-3.5 text-blue-600" />
+                        <strong className="text-slate-800">Email:</strong>{' '}
+                        {propietarioSeleccionadoObj.email || <span className="text-slate-400 italic">Sin cargar</span>}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openEditarPropietarioModal}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-[11px] transition-colors"
+                    >
+                      <Edit2 className="w-3 h-3" />
+                      Editar contacto / autos
+                    </button>
                   </div>
                 )}
               </div>
@@ -3617,6 +3802,30 @@ export default function HistorialLiquidacionesPage() {
                     </div>
                   </>
                 )}
+                {propietarioSeleccionadoObj && (
+                  <div className="mt-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-3 text-slate-600">
+                      <span className="inline-flex items-center gap-1">
+                        <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                        <strong className="text-slate-800">WhatsApp:</strong>{' '}
+                        {propietarioSeleccionadoObj.whatsapp || <span className="text-slate-400 italic">Sin cargar</span>}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Mail className="w-3.5 h-3.5 text-blue-600" />
+                        <strong className="text-slate-800">Email:</strong>{' '}
+                        {propietarioSeleccionadoObj.email || <span className="text-slate-400 italic">Sin cargar</span>}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openEditarPropietarioModal}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-[11px] transition-colors"
+                    >
+                      <Edit2 className="w-3 h-3" />
+                      Editar contacto / autos
+                    </button>
+                  </div>
+                )}
               </div>
             ) : null}
           </div>
@@ -4006,6 +4215,30 @@ export default function HistorialLiquidacionesPage() {
                     </table>
                   </div>
                 )}
+                {propietarioSeleccionadoObj && (
+                  <div className="mt-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-3 text-slate-600">
+                      <span className="inline-flex items-center gap-1">
+                        <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                        <strong className="text-slate-800">WhatsApp:</strong>{' '}
+                        {propietarioSeleccionadoObj.whatsapp || <span className="text-slate-400 italic">Sin cargar</span>}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Mail className="w-3.5 h-3.5 text-blue-600" />
+                        <strong className="text-slate-800">Email:</strong>{' '}
+                        {propietarioSeleccionadoObj.email || <span className="text-slate-400 italic">Sin cargar</span>}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openEditarPropietarioModal}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-[11px] transition-colors"
+                    >
+                      <Edit2 className="w-3 h-3" />
+                      Editar contacto / autos
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -4196,6 +4429,133 @@ export default function HistorialLiquidacionesPage() {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Nuevo / Editar Propietario de Flota */}
+      {showPropietarioModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto print:hidden">
+          <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 my-8">
+            <div className="px-6 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  {propietarioForm.id || propietarioForm.nombreActual ? 'Editar Propietario de Flota' : 'Nuevo Propietario de Flota'}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Recibirá una copia automática por WhatsApp y/o mail cada vez que un chofer haga un cierre de caja con su vehículo.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPropietarioModal(false)}
+                className="p-1.5 rounded-full hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSavePropietario} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Nombre del Propietario *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={propietarioForm.nombre}
+                  onChange={(e) => setPropietarioForm({ ...propietarioForm, nombre: e.target.value })}
+                  placeholder="Ej: Juan Pérez"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    WhatsApp
+                  </label>
+                  <input
+                    type="tel"
+                    value={propietarioForm.whatsapp}
+                    onChange={(e) => setPropietarioForm({ ...propietarioForm, whatsapp: e.target.value })}
+                    placeholder="+54 9 2346 123456"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-primary-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    value={propietarioForm.email}
+                    onChange={(e) => setPropietarioForm({ ...propietarioForm, email: e.target.value })}
+                    placeholder="propietario@email.com"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-primary-500"
+                  />
+                </div>
+              </div>
+
+              {vehiculos.length > 0 && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Vehículos asignados (Opcional)
+                  </label>
+                  <div className="max-h-44 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+                    {vehiculos.map((v) => {
+                      const checked = propietarioForm.vehiculoIds.includes(v.id);
+                      return (
+                        <label
+                          key={v.id}
+                          className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-slate-50 cursor-pointer text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => {
+                                setPropietarioForm((prev) => ({
+                                  ...prev,
+                                  vehiculoIds: checked
+                                    ? prev.vehiculoIds.filter((id) => id !== v.id)
+                                    : [...prev.vehiculoIds, v.id],
+                                }));
+                              }}
+                              className="rounded text-primary-600"
+                            />
+                            <span className="font-bold text-slate-900">{v.patente}</span>
+                            <span className="text-slate-500 truncate">{v.marca} {v.modelo}</span>
+                          </div>
+                          {v.propietario && (
+                            <span className="text-[10px] text-slate-400 shrink-0">{v.propietario}</span>
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={savingPropietario}
+                  onClick={() => setShowPropietarioModal(false)}
+                  className="px-4 py-2.5 rounded-xl text-slate-500 hover:bg-slate-100 text-xs font-semibold transition-all"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPropietario}
+                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 active:scale-95 transition-all disabled:opacity-50"
+                >
+                  <CheckCircle className="w-4 h-4" />
+                  {savingPropietario ? 'Guardando...' : 'Guardar Propietario'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
