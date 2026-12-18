@@ -7,6 +7,8 @@ import {
   ArrowLeft,
   Building2,
   Check,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   Link2,
   Loader2,
@@ -44,6 +46,57 @@ interface LugaresReferenciaViewProps {
   embedded?: boolean;
 }
 
+const ITEMS_POR_PAGINA = 50;
+
+const compararAlfabeticamente = (a: { nombre: string }, b: { nombre: string }) =>
+  a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' });
+
+function PaginationBar({
+  page,
+  totalPages,
+  totalItems,
+  onPageChange,
+}: {
+  page: number;
+  totalPages: number;
+  totalItems: number;
+  onPageChange: (nextPage: number) => void;
+}) {
+  if (totalPages <= 1) return null;
+  const start = (page - 1) * ITEMS_POR_PAGINA + 1;
+  const end = Math.min(page * ITEMS_POR_PAGINA, totalItems);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-gray-600">
+      <span>
+        Mostrando <strong>{start}-{end}</strong> de <strong>{totalItems}</strong>
+      </span>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => onPageChange(Math.max(1, page - 1))}
+          disabled={page <= 1}
+          className="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 font-medium"
+        >
+          <ChevronLeft className="w-3.5 h-3.5" />
+          <span>Anterior</span>
+        </button>
+        <span className="px-2 font-semibold text-gray-700">
+          Página {page} de {totalPages}
+        </span>
+        <button
+          type="button"
+          onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+          disabled={page >= totalPages}
+          className="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 font-medium"
+        >
+          <span>Siguiente</span>
+          <ChevronRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function LugaresReferenciaView({
   backHref,
   embedded = false,
@@ -52,6 +105,8 @@ export default function LugaresReferenciaView({
   const [base, setBase] = useState<LugarBase[]>([]);
   const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState('');
+  const [paginaGuardados, setPaginaGuardados] = useState(1);
+  const [paginaBase, setPaginaBase] = useState(1);
 
   // Formulario de alta por link
   const [linkInput, setLinkInput] = useState('');
@@ -173,7 +228,7 @@ export default function LugaresReferenciaView({
   const q = busqueda.trim().toLowerCase();
   const guardadosFiltrados = useMemo(
     () =>
-      q
+      (q
         ? guardados.filter(
             (l) =>
               l.nombre.toLowerCase().includes(q) ||
@@ -181,13 +236,16 @@ export default function LugaresReferenciaView({
               l.direccion.toLowerCase().includes(q) ||
               (l.rubro || '').toLowerCase().includes(q)
           )
-        : guardados,
+        : guardados
+      )
+        .slice()
+        .sort(compararAlfabeticamente),
     [guardados, q]
   );
 
   const baseFiltrados = useMemo(
     () =>
-      q
+      (q
         ? base.filter(
             (l) =>
               l.nombre.toLowerCase().includes(q) ||
@@ -195,8 +253,45 @@ export default function LugaresReferenciaView({
               l.direccion.toLowerCase().includes(q) ||
               (l.rubro || '').toLowerCase().includes(q)
           )
-        : base,
+        : base
+      )
+        .slice()
+        .sort(compararAlfabeticamente),
     [base, q]
+  );
+
+  const totalPaginasGuardados = Math.max(1, Math.ceil(guardadosFiltrados.length / ITEMS_POR_PAGINA));
+  const totalPaginasBase = Math.max(1, Math.ceil(baseFiltrados.length / ITEMS_POR_PAGINA));
+
+  useEffect(() => {
+    setPaginaGuardados(1);
+    setPaginaBase(1);
+  }, [q]);
+
+  useEffect(() => {
+    if (paginaGuardados > totalPaginasGuardados) setPaginaGuardados(totalPaginasGuardados);
+  }, [paginaGuardados, totalPaginasGuardados]);
+
+  useEffect(() => {
+    if (paginaBase > totalPaginasBase) setPaginaBase(totalPaginasBase);
+  }, [paginaBase, totalPaginasBase]);
+
+  const guardadosPaginados = useMemo(
+    () =>
+      guardadosFiltrados.slice(
+        (paginaGuardados - 1) * ITEMS_POR_PAGINA,
+        paginaGuardados * ITEMS_POR_PAGINA
+      ),
+    [guardadosFiltrados, paginaGuardados]
+  );
+
+  const basePaginados = useMemo(
+    () =>
+      baseFiltrados.slice(
+        (paginaBase - 1) * ITEMS_POR_PAGINA,
+        paginaBase * ITEMS_POR_PAGINA
+      ),
+    [baseFiltrados, paginaBase]
   );
 
   return (
@@ -397,7 +492,7 @@ export default function LugaresReferenciaView({
                     Agregados desde el panel ({guardadosFiltrados.length})
                   </p>
                   <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden">
-                    {guardadosFiltrados.map((l) => (
+                    {guardadosPaginados.map((l) => (
                       <div key={l.id} className="p-3 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         {editandoId === l.id ? (
                           <div className="flex-1 grid grid-cols-1 sm:grid-cols-4 gap-2">
@@ -501,6 +596,12 @@ export default function LugaresReferenciaView({
                       </div>
                     ))}
                   </div>
+                  <PaginationBar
+                    page={paginaGuardados}
+                    totalPages={totalPaginasGuardados}
+                    totalItems={guardadosFiltrados.length}
+                    onPageChange={setPaginaGuardados}
+                  />
                 </div>
               )}
 
@@ -513,7 +614,7 @@ export default function LugaresReferenciaView({
                   <p className="text-sm text-gray-400">No hay coincidencias.</p>
                 ) : (
                   <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden">
-                    {baseFiltrados.map((l, idx) => (
+                    {basePaginados.map((l, idx) => (
                       <div key={`${l.nombre}-${idx}`} className="p-3 bg-gray-50/50 flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
@@ -566,6 +667,12 @@ export default function LugaresReferenciaView({
                     ))}
                   </div>
                 )}
+                <PaginationBar
+                  page={paginaBase}
+                  totalPages={totalPaginasBase}
+                  totalItems={baseFiltrados.length}
+                  onPageChange={setPaginaBase}
+                />
               </div>
             </div>
           )}
