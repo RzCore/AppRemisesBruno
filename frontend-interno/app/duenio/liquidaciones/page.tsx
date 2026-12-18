@@ -78,6 +78,8 @@ export default function HistorialLiquidacionesPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterTipo, setFilterTipo] = useState<'all' | 'propietario' | 'comisionista'>('all');
   const [filterRecepcion, setFilterRecepcion] = useState<'all' | 'pendiente' | 'recibido'>('all');
+  const [filterPeriodo, setFilterPeriodo] = useState<'todos' | 'hoy' | 'ayer' | '7dias' | 'fecha'>('todos');
+  const [filterFechaExacta, setFilterFechaExacta] = useState<string>('');
   const [vistaCierres, setVistaCierres] = useState<'por_chofer' | 'cronologico'>('por_chofer');
   const [expandedChoferIds, setExpandedChoferIds] = useState<Record<string, boolean>>({});
   const [selectedLiqIds, setSelectedLiqIds] = useState<Record<string, boolean>>({});
@@ -99,6 +101,7 @@ export default function HistorialLiquidacionesPage() {
   const [choferesSinCerrarExpanded, setChoferesSinCerrarExpanded] = useState(false);
   // Modal de detalle de cierres por coordinador
   const [selectedCoordModalKey, setSelectedCoordModalKey] = useState<string | null>(null);
+  const [coordModalFiltro, setCoordModalFiltro] = useState<'hoy_y_pendientes' | 'hoy' | 'pendientes' | 'todos'>('hoy_y_pendientes');
 
   // Filtros Tab 2: Liquidación a Propietarios de Autos
   const [propietariosFlota, setPropietariosFlota] = useState<any[]>([]);
@@ -365,8 +368,24 @@ export default function HistorialLiquidacionesPage() {
     setSelectedVehiculoIds([]);
   };
 
+  const toArgDateKey = (input: Date | string) => {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date(input));
+    } catch {
+      return '';
+    }
+  };
+
   // Filtrado de liquidaciones Tab 1 (Choferes)
   const filteredLiquidaciones = useMemo(() => {
+    const hoyKey = toArgDateKey(new Date());
+    const ayerDate = new Date();
+    ayerDate.setDate(ayerDate.getDate() - 1);
+    const ayerKey = toArgDateKey(ayerDate);
+    const hace7Date = new Date();
+    hace7Date.setDate(hace7Date.getDate() - 6);
+    const hace7Key = toArgDateKey(hace7Date);
+
     return liquidaciones.filter((liq) => {
       const choferNombre = `${liq.chofer?.nombre || ''} ${liq.chofer?.apellido || ''}`.toLowerCase();
       const coordinadorNombre = `${liq.coordinador?.coordinador?.nombre || ''} ${liq.coordinador?.duenio?.nombre || ''} ${liq.coordinador?.email || ''}`.toLowerCase();
@@ -385,9 +404,18 @@ export default function HistorialLiquidacionesPage() {
         (filterRecepcion === 'recibido' && Boolean(liq.dineroRecibido)) ||
         (filterRecepcion === 'pendiente' && !liq.dineroRecibido);
 
-      return matchesSearch && matchesTipo && matchesRecepcion;
+      let matchesFecha = true;
+      if (filterPeriodo !== 'todos') {
+        const liqKey = toArgDateKey(liq.fecha);
+        if (filterPeriodo === 'hoy') matchesFecha = liqKey === hoyKey;
+        else if (filterPeriodo === 'ayer') matchesFecha = liqKey === ayerKey;
+        else if (filterPeriodo === '7dias') matchesFecha = liqKey >= hace7Key && liqKey <= hoyKey;
+        else if (filterPeriodo === 'fecha' && filterFechaExacta) matchesFecha = liqKey === filterFechaExacta;
+      }
+
+      return matchesSearch && matchesTipo && matchesRecepcion && matchesFecha;
     });
-  }, [liquidaciones, searchTerm, filterTipo, filterRecepcion]);
+  }, [liquidaciones, searchTerm, filterTipo, filterRecepcion, filterPeriodo, filterFechaExacta]);
 
   // Agrupar cierres por chofer (pendientes primero, luego por fecha descendente)
   const cierresAgrupadosPorChofer = useMemo(() => {
@@ -697,32 +725,52 @@ export default function HistorialLiquidacionesPage() {
 
   const selectedCoordModalData = useMemo(() => {
     if (!selectedCoordModalKey) return null;
-    const summary = resumenPorCoordinador.find((c) => c.key === selectedCoordModalKey) || null;
-    const closures = filteredLiquidaciones.filter(
+    const allClosures = filteredLiquidaciones.filter(
       (liq) => getCoordinadorInfoLiq(liq).key === selectedCoordModalKey
     );
-    if (!summary && closures.length === 0) return null;
-    return {
-      summary: summary || {
-        key: selectedCoordModalKey,
-        nombre: closures[0] ? getCoordinadorInfoLiq(closures[0]).nombre : 'Coordinador',
-        esDuenio: closures[0] ? getCoordinadorInfoLiq(closures[0]).esDuenio : false,
-        cierres: closures.length,
-        cierresPendientes: 0,
-        cobradoEfectivo: 0,
-        cobradoTransferencia: 0,
-        pagadoChoferesEfectivo: 0,
-        netoEfectivoTotal: 0,
-        pendienteEntregarEfectivo: 0,
-        yaEntregadoEfectivo: 0,
-        pendientePagarDuenioAChoferes: 0,
-        pagadoDuenioAChoferes: 0,
-        totalTransfAgencia: 0,
-        totalCuentaCorriente: 0,
-      },
-      closures,
+    if (allClosures.length === 0) return null;
+
+    const hoyKey = toArgDateKey(new Date());
+    const closures = allClosures.filter((liq) => {
+      const esHoy = toArgDateKey(liq.fecha) === hoyKey;
+      const esPendiente = !Boolean(liq.dineroRecibido);
+      if (coordModalFiltro === 'hoy') return esHoy;
+      if (coordModalFiltro === 'pendientes') return esPendiente;
+      if (coordModalFiltro === 'hoy_y_pendientes') return esHoy || esPendiente;
+      return true;
+    });
+
+    const summary = calcularResumenPorCoordinador(closures)[0] || {
+      key: selectedCoordModalKey,
+      nombre: getCoordinadorInfoLiq(allClosures[0]).nombre,
+      esDuenio: getCoordinadorInfoLiq(allClosures[0]).esDuenio,
+      cierres: 0,
+      cierresPendientes: 0,
+      cobradoEfectivo: 0,
+      cobradoTransferencia: 0,
+      pagadoChoferesEfectivo: 0,
+      netoEfectivoTotal: 0,
+      pendienteEntregarEfectivo: 0,
+      yaEntregadoEfectivo: 0,
+      pendientePagarDuenioAChoferes: 0,
+      pagadoDuenioAChoferes: 0,
+      totalTransfAgencia: 0,
+      totalCuentaCorriente: 0,
     };
-  }, [selectedCoordModalKey, resumenPorCoordinador, filteredLiquidaciones]);
+
+    const counts = {
+      hoy: allClosures.filter((l) => toArgDateKey(l.fecha) === hoyKey).length,
+      pendientes: allClosures.filter((l) => !Boolean(l.dineroRecibido)).length,
+      hoy_y_pendientes: allClosures.filter((l) => toArgDateKey(l.fecha) === hoyKey || !Boolean(l.dineroRecibido)).length,
+      todos: allClosures.length,
+    };
+
+    return {
+      summary,
+      closures,
+      counts,
+    };
+  }, [selectedCoordModalKey, filteredLiquidaciones, coordModalFiltro]);
 
   const totalGananciaPropietarioChoferes = filteredLiquidaciones.reduce(
     (sum, l) => sum + (l.gananciaPropietario || 0),
@@ -2074,14 +2122,34 @@ export default function HistorialLiquidacionesPage() {
           {/* Resumen por Coordinador: botones compactos para ver toda la info al entrar */}
           {resumenPorCoordinador.length > 0 && (
             <div className="bg-white rounded-2xl shadow-sm border border-teal-200 overflow-hidden">
-              <div className="px-4 py-2.5 bg-teal-50/70 border-b border-teal-100 flex items-center justify-between gap-2">
+              <div className="px-4 py-2.5 bg-teal-50/70 border-b border-teal-100 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-xs sm:text-sm font-extrabold text-teal-900 uppercase tracking-wider">
-                    Rendición por Coordinador
+                    Rendición por Coordinador {filterPeriodo === 'hoy' ? '• Solo Hoy' : filterPeriodo === 'ayer' ? '• Ayer' : filterPeriodo === '7dias' ? '• Últimos 7 días' : filterPeriodo === 'fecha' && filterFechaExacta ? `• ${filterFechaExacta}` : ''}
                   </h3>
                   <p className="text-[11px] text-teal-700">
-                    Tocá un coordinador para ver el desglose completo y sus cierres.
+                    Tocá un coordinador para ver el desglose completo y sus cierres del día.
                   </p>
+                </div>
+                <div className="inline-flex rounded-xl border border-teal-200 bg-white p-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setFilterPeriodo('hoy')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                      filterPeriodo === 'hoy' ? 'bg-teal-700 text-white' : 'text-teal-800 hover:bg-teal-50'
+                    }`}
+                  >
+                    Solo Hoy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFilterPeriodo('todos')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                      filterPeriodo === 'todos' ? 'bg-teal-700 text-white' : 'text-teal-800 hover:bg-teal-50'
+                    }`}
+                  >
+                    Todos
+                  </button>
                 </div>
               </div>
               <div className="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -2094,7 +2162,10 @@ export default function HistorialLiquidacionesPage() {
                     <button
                       key={c.key}
                       type="button"
-                      onClick={() => setSelectedCoordModalKey(c.key)}
+                      onClick={() => {
+                        setCoordModalFiltro(filterPeriodo === 'hoy' ? 'hoy' : 'hoy_y_pendientes');
+                        setSelectedCoordModalKey(c.key);
+                      }}
                       className={`w-full text-left p-3 rounded-xl border transition-all active:scale-[0.98] flex items-center justify-between gap-3 ${
                         duenioDebeReintegrarCoord || duenioDebePagarChoferes
                           ? 'bg-rose-50/50 hover:bg-rose-50 border-rose-300'
@@ -2370,6 +2441,31 @@ export default function HistorialLiquidacionesPage() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
+              <select
+                value={filterPeriodo}
+                onChange={(e) => {
+                  const val = e.target.value as any;
+                  setFilterPeriodo(val);
+                  if (val === 'fecha' && !filterFechaExacta) {
+                    setFilterFechaExacta(toArgDateKey(new Date()));
+                  }
+                }}
+                className="w-full sm:max-w-[165px] px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary-500 text-xs sm:text-sm bg-white cursor-pointer text-slate-700 font-medium"
+              >
+                <option value="todos">Todas las fechas</option>
+                <option value="hoy">Cierres de Hoy</option>
+                <option value="ayer">Cierres de Ayer</option>
+                <option value="7dias">Últimos 7 días</option>
+                <option value="fecha">Elegir día…</option>
+              </select>
+              {filterPeriodo === 'fecha' && (
+                <input
+                  type="date"
+                  value={filterFechaExacta}
+                  onChange={(e) => setFilterFechaExacta(e.target.value)}
+                  className="w-full sm:w-auto px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary-500 text-xs sm:text-sm bg-white text-slate-700"
+                />
+              )}
               <select
                 value={filterTipo}
                 onChange={(e) => setFilterTipo(e.target.value as any)}
@@ -3925,6 +4021,34 @@ export default function HistorialLiquidacionesPage() {
             </div>
 
             <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
+              {/* Filtro rápido dentro del modal para no mezclar cierres viejos ya arreglados */}
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <span className="text-[11px] font-bold text-slate-600">
+                  Mostrando:
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {([
+                    { id: 'hoy', label: `Solo Hoy (${selectedCoordModalData.counts.hoy})` },
+                    { id: 'hoy_y_pendientes', label: `Hoy + Pendientes (${selectedCoordModalData.counts.hoy_y_pendientes})` },
+                    { id: 'pendientes', label: `Solo Pendientes (${selectedCoordModalData.counts.pendientes})` },
+                    { id: 'todos', label: `Historial completo (${selectedCoordModalData.counts.todos})` },
+                  ] as const).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setCoordModalFiltro(opt.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                        coordModalFiltro === opt.id
+                          ? 'bg-teal-700 text-white shadow-2xs'
+                          : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Explicación detallada de qué entra, qué sale, qué rinde el coordinador y qué paga el dueño */}
               {(() => {
                 const s = selectedCoordModalData.summary;
