@@ -471,6 +471,10 @@ export default function ArtPage() {
         toast.error('Ingresá origen y destino');
         return;
       }
+      if (!isArtOrigenSelected || !isArtDestinoSelected) {
+        toast.error('Seleccioná el origen y el destino desde la lista de sugerencias.');
+        return;
+      }
       if (!nuevoViajeArtForm.fecha || !nuevoViajeArtForm.horaSalidaChofer) {
         toast.error('Ingresá fecha y hora de salida');
         return;
@@ -491,6 +495,10 @@ export default function ArtPage() {
 
     if (!origenTrim || !destinoTrim) {
       toast.error('Ingresá origen y destino para calcular la distancia');
+      return;
+    }
+    if (!isArtOrigenSelected || !isArtDestinoSelected) {
+      toast.error('Seleccioná el origen y el destino desde la lista de sugerencias.');
       return;
     }
 

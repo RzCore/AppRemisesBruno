@@ -13,6 +13,9 @@ import { MAP_CONFIG } from '@/lib/mapConfig';
 
 type Punto = { lat: number; lon: number } | null;
 
+const esPuntoValido = (p: Punto): p is { lat: number; lon: number } =>
+  Boolean(p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
+
 const crearPin = (color: string) =>
   L.divIcon({
     className: 'inicio-mapa-pin',
@@ -45,13 +48,15 @@ function Encuadre({ origen, destino }: { origen: Punto; destino: Punto }) {
 }
 
 export default function InicioMapa({ origen, destino }: { origen: Punto; destino: Punto }) {
-  const centro: [number, number] = origen ? [origen.lat, origen.lon] : MAP_CONFIG.DEFAULT_CENTER;
+  const origenValido = esPuntoValido(origen) ? origen : null;
+  const destinoValido = esPuntoValido(destino) ? destino : null;
+  const centro: [number, number] = origenValido ? [origenValido.lat, origenValido.lon] : MAP_CONFIG.DEFAULT_CENTER;
   const capa = MAP_CONFIG.TILE_LAYERS.OPENSTREETMAP;
 
   return (
     <MapContainer
       center={centro}
-      zoom={origen ? 16 : 14}
+      zoom={origenValido ? 16 : 14}
       zoomControl={false}
       dragging={false}
       scrollWheelZoom={false}
@@ -64,9 +69,9 @@ export default function InicioMapa({ origen, destino }: { origen: Punto; destino
       style={{ zIndex: 0 }}
     >
       <TileLayer url={capa.url} attribution={capa.attribution} />
-      <Encuadre origen={origen} destino={destino} />
-      {origen && <Marker position={[origen.lat, origen.lon]} icon={PIN_ORIGEN} interactive={false} />}
-      {destino && <Marker position={[destino.lat, destino.lon]} icon={PIN_DESTINO} interactive={false} />}
+      <Encuadre origen={origenValido} destino={destinoValido} />
+      {origenValido && <Marker position={[origenValido.lat, origenValido.lon]} icon={PIN_ORIGEN} interactive={false} />}
+      {destinoValido && <Marker position={[destinoValido.lat, destinoValido.lon]} icon={PIN_DESTINO} interactive={false} />}
     </MapContainer>
   );
 }

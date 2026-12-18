@@ -2935,35 +2935,18 @@ export const empresaAdminService = {
 };
 
 /**
- * Resuelve coordenadas antes de cotizar solo cuando ya fueron seleccionadas o provienen
- * de una sugerencia exacta (Google, dirección confirmada, lugar conocido o altura exacta en OSM).
- * Si no, devuelve null para que el backend ubique la dirección con Google + interpolación de calle.
+ * Devuelve las coordenadas solo si ya fueron confirmadas por selección del usuario
+ * (sugerencia elegida, GPS, pin en mapa o dirección frecuente/reciente con coordenadas).
+ * Nunca auto-selecciona una sugerencia sin confirmación explícita del pasajero.
  */
 export async function resolverCoordenadasSiFalta(
-  texto: string,
+  _texto: string,
   actual: { lat: number; lon: number } | null,
-  sugerencias: any[],
-  campo: 'origen' | 'destino'
+  _sugerencias: any[],
+  _campo: 'origen' | 'destino'
 ): Promise<{ lat: number; lon: number } | null> {
-  if (actual) return actual;
-  if (Array.isArray(sugerencias) && sugerencias.length > 0) {
-    const s = sugerencias[0];
-    const textoLimpio = (texto || '').trim();
-    const alturaMatch = textoLimpio.match(/^(?:.*?)\s+(\d{1,5})(?:\s*,.*)?$/);
-    const alturaEscrita = alturaMatch?.[1];
-    const esExacta =
-      Boolean(s?.place_id) ||
-      Boolean(s?.confirmada) ||
-      Boolean(s?.lugar) ||
-      !alturaEscrita ||
-      String(s?.alturaOsm || '') === alturaEscrita;
-
-    if (esExacta) {
-      const completa = s?.lat && s?.lon ? s : await clienteService.completarSugerencia(s, campo);
-      const lat = parseFloat(completa?.lat);
-      const lon = parseFloat(completa?.lon);
-      if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
-    }
+  if (actual && Number.isFinite(actual.lat) && Number.isFinite(actual.lon)) {
+    return actual;
   }
   return null;
 }

@@ -1117,25 +1117,23 @@ export default function ChoferApp() {
 
   const handleAgregarParadaChofer = async () => {
     if (!nuevaParadaDireccionChofer.trim() || !viajeActual) return;
+    if (
+      !isNuevaParadaSelectedChofer ||
+      !nuevaParadaCoordsChofer ||
+      !Number.isFinite(nuevaParadaCoordsChofer.lat) ||
+      !Number.isFinite(nuevaParadaCoordsChofer.lon)
+    ) {
+      toast.error('Seleccioná la dirección de la parada desde la lista de sugerencias.');
+      return;
+    }
     setIsAddingStopChofer(true);
     try {
-      let coords = nuevaParadaCoordsChofer;
-      if (!coords) {
-        try {
-          const geoRes = await coordinadorDashboardService.geocode(nuevaParadaDireccionChofer.trim());
-          if (geoRes.success && Array.isArray(geoRes.data) && geoRes.data.length > 0) {
-            coords = {
-              lat: parseFloat(geoRes.data[0].lat),
-              lon: parseFloat(geoRes.data[0].lon),
-            };
-          }
-        } catch {}
-      }
+      const coords = nuevaParadaCoordsChofer;
 
       const res = await choferService.agregarParada(viajeActual.id, {
         direccion: nuevaParadaDireccionChofer.trim(),
-        lat: coords?.lat,
-        lon: coords?.lon,
+        lat: coords.lat,
+        lon: coords.lon,
       });
 
       if (res.success && res.data) {

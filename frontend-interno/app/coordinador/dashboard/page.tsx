@@ -1383,7 +1383,14 @@ ${v.origen || ''} → ${v.destino || ''}`,
     if (!isModalOpen) return;
     const origenTrim = tripData.origen?.trim() || '';
     const destinoTrim = tripData.destino?.trim() || '';
-    if (origenTrim.length < 3 || destinoTrim.length < 3) {
+    if (
+      origenTrim.length < 3 ||
+      destinoTrim.length < 3 ||
+      !isOrigenSelected ||
+      !origenCoords ||
+      !isDestinoSelected ||
+      !destinoCoords
+    ) {
       setDistanciaEstimada(null);
       return;
     }
@@ -1593,24 +1600,18 @@ ${v.origen || ''} → ${v.destino || ''}`,
           ? `${baseClienteNombre} · ${pasajeroAutorizado.trim()}`
           : baseClienteNombre;
 
-      // Si la dirección se escribió sin elegir una sugerencia, buscamos sus coordenadas:
-      // la app del chofer las necesita para detectar sola la llegada al origen.
-      const resolverCoords = async (direccion: string, actuales: { lat: number; lon: number } | null) => {
-        if (actuales) return actuales;
-        try {
-          const r = await coordinadorDashboardService.geocode(direccion);
-          const primera = Array.isArray(r.data) ? r.data[0] : null;
-          const lat = Number(primera?.lat);
-          const lon = Number(primera?.lon);
-          return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
-        } catch {
-          return null;
-        }
-      };
-      const [coordsOrigenFinal, coordsDestinoFinal] = await Promise.all([
-        resolverCoords(tripData.origen, origenCoords),
-        resolverCoords(tripData.destino, destinoCoords),
-      ]);
+      if (!isOrigenSelected || !origenCoords || !Number.isFinite(origenCoords.lat) || !Number.isFinite(origenCoords.lon)) {
+        toast.error('Seleccioná el origen desde la lista de sugerencias para ubicarlo correctamente.');
+        setCreandoViaje(false);
+        return;
+      }
+      if (!isDestinoSelected || !destinoCoords || !Number.isFinite(destinoCoords.lat) || !Number.isFinite(destinoCoords.lon)) {
+        toast.error('Seleccioná el destino desde la lista de sugerencias para ubicarlo correctamente.');
+        setCreandoViaje(false);
+        return;
+      }
+      const coordsOrigenFinal = origenCoords;
+      const coordsDestinoFinal = destinoCoords;
 
       const payload = {
         origen: tripData.origen,
@@ -2201,8 +2202,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
     const origenTrim = expressData.origen?.trim();
     const destinoTrim = expressData.destino?.trim();
 
-    if (!origenTrim || origenTrim.length < 3) return;
-    if (!destinoTrim || destinoTrim.length < 3) return;
+    if (!origenTrim || origenTrim.length < 3 || !isExpressOrigenSelected) return;
+    if (!destinoTrim || destinoTrim.length < 3 || !isExpressDestinoSelected) return;
 
     setCalculandoPrecioExpress(true);
     try {
@@ -2249,8 +2250,16 @@ ${v.origen || ''} → ${v.destino || ''}`,
     const origenTrim = expressData.origen?.trim();
     const destinoTrim = expressData.destino?.trim();
 
-    if (!origenTrim || origenTrim.length < 3 || !destinoTrim || destinoTrim.length < 3 || destinoTrim.toLowerCase() === 'a convenir') {
-      if (!destinoTrim || destinoTrim.toLowerCase() === 'a convenir') {
+    if (
+      !origenTrim ||
+      origenTrim.length < 3 ||
+      !isExpressOrigenSelected ||
+      !destinoTrim ||
+      destinoTrim.length < 3 ||
+      !isExpressDestinoSelected ||
+      destinoTrim.toLowerCase() === 'a convenir'
+    ) {
+      if (!destinoTrim || destinoTrim.toLowerCase() === 'a convenir' || !isExpressDestinoSelected || !isExpressOrigenSelected) {
         setDistanciaExpressEstimada(null);
       }
       return;
@@ -2284,6 +2293,15 @@ ${v.origen || ''} → ${v.destino || ''}`,
     if (e) e.preventDefault();
     if (!expressData.telefono.trim() || !expressData.origen.trim()) {
       toast.error('Teléfono y origen son obligatorios');
+      return;
+    }
+    if (!isExpressOrigenSelected) {
+      toast.error('Seleccioná la dirección de origen desde la lista de sugerencias.');
+      return;
+    }
+    const destinoExpressTrim = expressData.destino.trim();
+    if (destinoExpressTrim && destinoExpressTrim.toLowerCase() !== 'a convenir' && !isExpressDestinoSelected) {
+      toast.error('Seleccioná la dirección de destino desde la lista de sugerencias o dejala vacía ("A convenir").');
       return;
     }
 

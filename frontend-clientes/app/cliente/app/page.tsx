@@ -1603,12 +1603,28 @@ export default function ClienteApp() {
         }
       } catch {}
     }
-    const item = { display_name: r.direccion, lat: String(lat ?? ''), lon: String(lon ?? '') };
+    const latNum = typeof lat === 'number' ? lat : parseFloat(String(lat ?? ''));
+    const lonNum = typeof lon === 'number' ? lon : parseFloat(String(lon ?? ''));
+    if (!Number.isFinite(latNum) || !Number.isFinite(lonNum)) {
+      if (campo === 'origen') {
+        setOrigen(r.direccion);
+        setIsOrigenSelected(false);
+        setOrigenCoords(null);
+        setEditandoOrigen(true);
+      } else {
+        setDestino(r.direccion);
+        setIsDestinoSelected(false);
+        setDestinoCoords(null);
+      }
+      setPresupuesto(null);
+      toast.error('No pudimos ubicar esa dirección reciente. Elegí una opción de la lista o marcala en el mapa.');
+      return;
+    }
+    const item = { display_name: r.direccion, lat: String(latNum), lon: String(lonNum) };
     if (campo === 'origen') {
       handleSelectOrigen(item);
     } else {
       handleSelectDestino(item);
-      if (lat === null || lon === null) setDestinoCoords(null);
     }
   };
 
@@ -1638,12 +1654,17 @@ export default function ClienteApp() {
   };
 
   const handleSelectDestino = (s: any) => {
+    const lat = parseFloat(s.lat);
+    const lon = parseFloat(s.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      setIsDestinoSelected(false);
+      setDestinoCoords(null);
+      toast.error('No pudimos obtener las coordenadas de esa dirección. Elegí otra de la lista o marcala en el mapa.');
+      return;
+    }
     setIsDestinoSelected(true);
     setDestino(s.display_name);
-    setDestinoCoords({
-      lat: parseFloat(s.lat),
-      lon: parseFloat(s.lon)
-    });
+    setDestinoCoords({ lat, lon });
     setDestinoSuggestions([]);
     setPresupuesto(null);
   };
@@ -1995,6 +2016,22 @@ export default function ClienteApp() {
       toast.error('Ingresá el origen y el destino del viaje');
       return;
     }
+    if (!isOrigenSelected || !origenCoords || !Number.isFinite(origenCoords.lat) || !Number.isFinite(origenCoords.lon)) {
+      toast.error('Seleccioná el origen de la lista de sugerencias o marcalo en el mapa.');
+      setEditandoOrigen(true);
+      return;
+    }
+    if (!isDestinoSelected || !destinoCoords || !Number.isFinite(destinoCoords.lat) || !Number.isFinite(destinoCoords.lon)) {
+      toast.error('Seleccioná el destino de la lista de sugerencias o marcalo en el mapa.');
+      return;
+    }
+    const paradaSinConfirmar = paradas.find(
+      (p) => p.direccion.trim().length > 0 && (!p.isSelected || !Number.isFinite(p.lat) || !Number.isFinite(p.lon))
+    );
+    if (paradaSinConfirmar) {
+      toast.error('Seleccioná cada parada intermedia de la lista de sugerencias.');
+      return;
+    }
     if (!validarAlturasParaViaje()) return;
 
     if (tipoServicio !== 'VIAJE' && !detalleEncargo.trim()) {
@@ -2105,6 +2142,20 @@ export default function ClienteApp() {
 
   const pedirAuto = async () => {
     if (!origen || !destino || !presupuesto) return;
+    if (
+      !isOrigenSelected ||
+      !origenCoords ||
+      !Number.isFinite(origenCoords.lat) ||
+      !Number.isFinite(origenCoords.lon) ||
+      !isDestinoSelected ||
+      !destinoCoords ||
+      !Number.isFinite(destinoCoords.lat) ||
+      !Number.isFinite(destinoCoords.lon)
+    ) {
+      toast.error('Confirmá el origen y el destino desde la lista de sugerencias o el mapa antes de pedir.');
+      setPresupuesto(null);
+      return;
+    }
     if (!validarAlturasParaViaje()) return;
 
     if (!estadoAgencia.abierta) {
@@ -3131,14 +3182,20 @@ export default function ClienteApp() {
                 </div>
               )}
 
-              {/* Botón explícito para cotizar (útil si el pasajero escribió la dirección sin tocar la lista) */}
-              {origen.trim().length >= 3 && destino.trim().length >= 3 && (
+              {/* Botón explícito para cotizar: exige direcciones seleccionadas de la lista, GPS o mapa */}
+              {origen.trim().length >= 3 && destino.trim().length >= 3 && (() => {
+                const direccionesConfirmadas =
+                  isOrigenSelected &&
+                  Boolean(origenCoords && Number.isFinite(origenCoords.lat) && Number.isFinite(origenCoords.lon)) &&
+                  isDestinoSelected &&
+                  Boolean(destinoCoords && Number.isFinite(destinoCoords.lat) && Number.isFinite(destinoCoords.lon));
+                return (
                 <div className="pt-1">
                   <button
                     type="button"
                     onClick={() => calcularPrecio()}
-                    disabled={isCalculando}
-                    className="w-full py-3 px-4 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-primary-500/20 active:scale-95 transition-all"
+                    disabled={isCalculando || !direccionesConfirmadas}
+                    className="w-full py-3 px-4 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-primary-500/20 active:scale-95 transition-all"
                   >
                     {isCalculando ? (
                       <>
@@ -3153,13 +3210,14 @@ export default function ClienteApp() {
                       </>
                     )}
                   </button>
-                  {(!isOrigenSelected || !isDestinoSelected) && (
-                    <p className="text-xs text-center text-slate-400 dark:text-slate-500 mt-1.5">
-                      Para más precisión, elegí la dirección de la lista.
+                  {!direccionesConfirmadas && (
+                    <p className="text-xs text-center font-semibold text-amber-700 dark:text-amber-400 mt-1.5">
+                      Elegí origen y destino de la lista o marcalos en el mapa para calcular el precio exacto.
                     </p>
                   )}
                 </div>
-              )}
+                );
+              })()}
 
 
             </div>

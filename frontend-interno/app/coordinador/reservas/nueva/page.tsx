@@ -135,6 +135,15 @@ export default function NuevaReserva() {
       return;
     }
 
+    if (!isOrigenSelected) {
+      toast.error('Seleccioná la dirección de origen desde la lista de sugerencias.');
+      return;
+    }
+    if (!isDestinoSelected) {
+      toast.error('Seleccioná la dirección de destino desde la lista de sugerencias.');
+      return;
+    }
+
     setIsLoading(true);
 
     try {

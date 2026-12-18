@@ -414,8 +414,16 @@ export default function NuevaReserva() {
   };
 
   const handleSelectOrigen = (item: any) => {
+    const lat = parseFloat(item.lat);
+    const lon = parseFloat(item.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      setIsOrigenSelected(false);
+      setOrigenCoords(null);
+      toast.error('No pudimos obtener las coordenadas del origen. Elegí otra opción de la lista.');
+      return;
+    }
     setFormData(prev => ({ ...prev, origen: item.display_name }));
-    setOrigenCoords({ lat: parseFloat(item.lat), lon: parseFloat(item.lon) });
+    setOrigenCoords({ lat, lon });
     setIsOrigenSelected(true);
     setOrigenSuggestions([]);
     setCotizacionReserva(null);
@@ -434,19 +442,41 @@ export default function NuevaReserva() {
         }
       } catch {}
     }
-    const item = { display_name: r.direccion, lat: String(lat ?? ''), lon: String(lon ?? '') };
+    const latNum = typeof lat === 'number' ? lat : parseFloat(String(lat ?? ''));
+    const lonNum = typeof lon === 'number' ? lon : parseFloat(String(lon ?? ''));
+    if (!Number.isFinite(latNum) || !Number.isFinite(lonNum)) {
+      if (campo === 'origen') {
+        setFormData(prev => ({ ...prev, origen: r.direccion }));
+        setIsOrigenSelected(false);
+        setOrigenCoords(null);
+      } else {
+        setFormData(prev => ({ ...prev, destino: r.direccion }));
+        setIsDestinoSelected(false);
+        setDestinoCoords(null);
+      }
+      setCotizacionReserva(null);
+      toast.error('No pudimos ubicar esa dirección reciente. Elegí una opción de la lista.');
+      return;
+    }
+    const item = { display_name: r.direccion, lat: String(latNum), lon: String(lonNum) };
     if (campo === 'origen') {
       handleSelectOrigen(item);
-      if (lat === null || lon === null) setOrigenCoords(null);
     } else {
       handleSelectDestino(item);
-      if (lat === null || lon === null) setDestinoCoords(null);
     }
   };
 
   const handleSelectDestino = (item: any) => {
+    const lat = parseFloat(item.lat);
+    const lon = parseFloat(item.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      setIsDestinoSelected(false);
+      setDestinoCoords(null);
+      toast.error('No pudimos obtener las coordenadas del destino. Elegí otra opción de la lista.');
+      return;
+    }
     setFormData(prev => ({ ...prev, destino: item.display_name }));
-    setDestinoCoords({ lat: parseFloat(item.lat), lon: parseFloat(item.lon) });
+    setDestinoCoords({ lat, lon });
     setIsDestinoSelected(true);
     setDestinoSuggestions([]);
     setCotizacionReserva(null);
@@ -457,6 +487,14 @@ export default function NuevaReserva() {
       if (!silencioso) {
         toast.error('Ingresá el origen y el destino');
       }
+      return false;
+    }
+    if (!isOrigenSelected || !origenCoords || !Number.isFinite(origenCoords.lat) || !Number.isFinite(origenCoords.lon)) {
+      if (!silencioso) toast.error('Seleccioná el origen desde la lista de sugerencias.');
+      return false;
+    }
+    if (!isDestinoSelected || !destinoCoords || !Number.isFinite(destinoCoords.lat) || !Number.isFinite(destinoCoords.lon)) {
+      if (!silencioso) toast.error('Seleccioná el destino desde la lista de sugerencias.');
       return false;
     }
     if (!tieneAlturaDireccion(formData.origen, origenCoords)) {
@@ -706,27 +744,39 @@ export default function NuevaReserva() {
       } catch {}
     }
     setCotizacionReserva(null);
+    const coordsValidas = Boolean(coords && Number.isFinite(coords.lat) && Number.isFinite(coords.lon));
     if (enOrigen) {
       setFormData((prev) => ({ ...prev, origen: dir.direccion }));
-      setOrigenCoords(coords);
-      setIsOrigenSelected(true);
+      setOrigenCoords(coordsValidas ? coords : null);
+      setIsOrigenSelected(coordsValidas);
       setOrigenSuggestions([]);
     } else {
       setFormData((prev) => ({ ...prev, destino: dir.direccion }));
-      setDestinoCoords(coords);
-      setIsDestinoSelected(true);
+      setDestinoCoords(coordsValidas ? coords : null);
+      setIsDestinoSelected(coordsValidas);
       setDestinoSuggestions([]);
+    }
+    if (!coordsValidas) {
+      toast.error('No pudimos ubicar esa dirección guardada. Elegí una opción de la lista.');
     }
   };
 
   // ---- Validación por paso ----
   const validarRecorrido = (): boolean => {
     if (!formData.origen.trim()) return void toast.error('Ingresá desde dónde salís'), false;
+    if (!isOrigenSelected || !origenCoords || !Number.isFinite(origenCoords.lat) || !Number.isFinite(origenCoords.lon)) {
+      toast.error('Seleccioná el origen desde la lista de sugerencias.');
+      return false;
+    }
     if (!tieneAlturaDireccion(formData.origen, origenCoords)) {
       toast.error('El origen debe incluir la altura (calle y número)');
       return false;
     }
     if (!formData.destino.trim()) return void toast.error('Ingresá a dónde vas'), false;
+    if (!isDestinoSelected || !destinoCoords || !Number.isFinite(destinoCoords.lat) || !Number.isFinite(destinoCoords.lon)) {
+      toast.error('Seleccioná el destino desde la lista de sugerencias.');
+      return false;
+    }
     if (!tieneAlturaDireccion(formData.destino, destinoCoords)) {
       toast.error('El destino debe incluir la altura (calle y número)');
       return false;
@@ -1193,16 +1243,31 @@ export default function NuevaReserva() {
               {/* Cotización de ruta y flujo >= 20 km */}
               {formData.origen.trim().length >= 3 && formData.destino.trim().length >= 3 && (
                 <div className="space-y-3">
-                  {!cotizacionReserva && !isCalculandoCotizacion && (
-                    <button
-                      type="button"
-                      onClick={() => calcularCotizacionReserva(false)}
-                      className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
-                    >
-                      <Search className="h-4 w-4 text-primary-600 dark:text-primary-400" />
-                      <span>Ver precio estimado</span>
-                    </button>
-                  )}
+                  {!cotizacionReserva && !isCalculandoCotizacion && (() => {
+                    const direccionesConfirmadas =
+                      isOrigenSelected &&
+                      Boolean(origenCoords && Number.isFinite(origenCoords.lat) && Number.isFinite(origenCoords.lon)) &&
+                      isDestinoSelected &&
+                      Boolean(destinoCoords && Number.isFinite(destinoCoords.lat) && Number.isFinite(destinoCoords.lon));
+                    return (
+                    <div className="space-y-1.5">
+                      <button
+                        type="button"
+                        onClick={() => calcularCotizacionReserva(false)}
+                        disabled={!direccionesConfirmadas}
+                        className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-slate-800 dark:hover:bg-slate-700 border border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
+                      >
+                        <Search className="h-4 w-4 text-primary-600 dark:text-primary-400" />
+                        <span>Ver precio estimado</span>
+                      </button>
+                      {!direccionesConfirmadas && (
+                        <p className="text-xs text-center font-semibold text-amber-700 dark:text-amber-400">
+                          Elegí origen y destino de la lista para calcular el precio exacto.
+                        </p>
+                      )}
+                    </div>
+                    );
+                  })()}
 
                   {isCalculandoCotizacion && (
                     <div className="p-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/60 flex items-center gap-3 text-xs text-gray-700 dark:text-slate-300">
@@ -1666,16 +1731,31 @@ export default function NuevaReserva() {
               {/* Cotización de ruta y flujo >= 20 km */}
               {formData.origen.trim().length >= 3 && formData.destino.trim().length >= 3 && (
                 <div className="space-y-3">
-                  {!cotizacionReserva && !isCalculandoCotizacion && (
-                    <button
-                      type="button"
-                      onClick={() => calcularCotizacionReserva(false)}
-                      className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
-                    >
-                      <Search className="h-4 w-4 text-primary-600 dark:text-primary-400" />
-                      <span>Ver precio estimado</span>
-                    </button>
-                  )}
+                  {!cotizacionReserva && !isCalculandoCotizacion && (() => {
+                    const direccionesConfirmadas =
+                      isOrigenSelected &&
+                      Boolean(origenCoords && Number.isFinite(origenCoords.lat) && Number.isFinite(origenCoords.lon)) &&
+                      isDestinoSelected &&
+                      Boolean(destinoCoords && Number.isFinite(destinoCoords.lat) && Number.isFinite(destinoCoords.lon));
+                    return (
+                    <div className="space-y-1.5">
+                      <button
+                        type="button"
+                        onClick={() => calcularCotizacionReserva(false)}
+                        disabled={!direccionesConfirmadas}
+                        className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-slate-800 dark:hover:bg-slate-700 border border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
+                      >
+                        <Search className="h-4 w-4 text-primary-600 dark:text-primary-400" />
+                        <span>Ver precio estimado</span>
+                      </button>
+                      {!direccionesConfirmadas && (
+                        <p className="text-xs text-center font-semibold text-amber-700 dark:text-amber-400">
+                          Elegí origen y destino de la lista para calcular el precio exacto.
+                        </p>
+                      )}
+                    </div>
+                    );
+                  })()}
 
                   {isCalculandoCotizacion && (
                     <div className="p-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/60 flex items-center gap-3 text-xs text-gray-700 dark:text-slate-300">

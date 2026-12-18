@@ -1267,14 +1267,26 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
     );
     const customTarifas = esTarifaEmpresa && clienteCobroEmpresa ? tarifasChofer(clienteCobroEmpresa) : undefined;
 
+    const latOriNum = latitudOrigen !== undefined && latitudOrigen !== null && latitudOrigen !== '' ? Number(latitudOrigen) : NaN;
+    const lonOriNum = longitudOrigen !== undefined && longitudOrigen !== null && longitudOrigen !== '' ? Number(longitudOrigen) : NaN;
+    const latDesNum = latitudDestino !== undefined && latitudDestino !== null && latitudDestino !== '' ? Number(latitudDestino) : NaN;
+    const lonDesNum = longitudDestino !== undefined && longitudDestino !== null && longitudDestino !== '' ? Number(longitudDestino) : NaN;
+
+    if (!Number.isFinite(latOriNum) || !Number.isFinite(lonOriNum) || !Number.isFinite(latDesNum) || !Number.isFinite(lonDesNum)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Seleccioná el origen y el destino desde la lista de sugerencias o marcalos en el mapa.'
+      });
+    }
+
     // Calcular precio considerando paradas intermedias y tarifas personalizadas
     const cotizacion = await calcularPrecioViaje(
       origen,
       destino,
-      latitudOrigen ? parseFloat(latitudOrigen) : undefined,
-      longitudOrigen ? parseFloat(longitudOrigen) : undefined,
-      latitudDestino ? parseFloat(latitudDestino) : undefined,
-      longitudDestino ? parseFloat(longitudDestino) : undefined,
+      latOriNum,
+      lonOriNum,
+      latDesNum,
+      lonDesNum,
       Array.isArray(paradas) ? paradas : undefined,
       customTarifas
     );
@@ -1785,13 +1797,25 @@ export const calcularPrecio = async (req: Request, res: Response) => {
       }
     }
 
+    const latOriNum = latitudOrigen !== undefined && latitudOrigen !== null && latitudOrigen !== '' ? Number(latitudOrigen) : NaN;
+    const lonOriNum = longitudOrigen !== undefined && longitudOrigen !== null && longitudOrigen !== '' ? Number(longitudOrigen) : NaN;
+    const latDesNum = latitudDestino !== undefined && latitudDestino !== null && latitudDestino !== '' ? Number(latitudDestino) : NaN;
+    const lonDesNum = longitudDestino !== undefined && longitudDestino !== null && longitudDestino !== '' ? Number(longitudDestino) : NaN;
+
+    if (!Number.isFinite(latOriNum) || !Number.isFinite(lonOriNum) || !Number.isFinite(latDesNum) || !Number.isFinite(lonDesNum)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Seleccioná el origen y el destino desde la lista de sugerencias o marcalos en el mapa para calcular el precio.'
+      });
+    }
+
     const cotizacion = await calcularPrecioViaje(
       origen,
       destino,
-      latitudOrigen ? parseFloat(latitudOrigen) : undefined,
-      longitudOrigen ? parseFloat(longitudOrigen) : undefined,
-      latitudDestino ? parseFloat(latitudDestino) : undefined,
-      longitudDestino ? parseFloat(longitudDestino) : undefined,
+      latOriNum,
+      lonOriNum,
+      latDesNum,
+      lonDesNum,
       Array.isArray(paradas) ? paradas : undefined,
       customTarifas
     );
@@ -2062,20 +2086,27 @@ export const crearReserva = async (req: AuthenticatedRequest, res: Response) => 
     try {
       const latO =
         latitudOrigen !== undefined && latitudOrigen !== null && latitudOrigen !== ''
-          ? parseFloat(String(latitudOrigen))
-          : undefined;
+          ? Number(latitudOrigen)
+          : NaN;
       const lonO =
         longitudOrigen !== undefined && longitudOrigen !== null && longitudOrigen !== ''
-          ? parseFloat(String(longitudOrigen))
-          : undefined;
+          ? Number(longitudOrigen)
+          : NaN;
       const latD =
         latitudDestino !== undefined && latitudDestino !== null && latitudDestino !== ''
-          ? parseFloat(String(latitudDestino))
-          : undefined;
+          ? Number(latitudDestino)
+          : NaN;
       const lonD =
         longitudDestino !== undefined && longitudDestino !== null && longitudDestino !== ''
-          ? parseFloat(String(longitudDestino))
-          : undefined;
+          ? Number(longitudDestino)
+          : NaN;
+
+      if (!Number.isFinite(latO) || !Number.isFinite(lonO) || !Number.isFinite(latD) || !Number.isFinite(lonD)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Seleccioná el origen y el destino desde la lista de sugerencias para programar la reserva.'
+        });
+      }
 
       const cotizacion = await calcularPrecioViaje(
         origen,

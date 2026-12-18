@@ -183,26 +183,20 @@ export default function NuevoViaje() {
       return;
     }
 
+    if (!isOrigenSelected || !origenCoords || !Number.isFinite(origenCoords.lat) || !Number.isFinite(origenCoords.lon)) {
+      toast.error('Seleccioná el origen desde la lista de sugerencias.');
+      return;
+    }
+    if (!isDestinoSelected || !destinoCoords || !Number.isFinite(destinoCoords.lat) || !Number.isFinite(destinoCoords.lon)) {
+      toast.error('Seleccioná el destino desde la lista de sugerencias.');
+      return;
+    }
+
     setIsLoading(true);
 
     try {
-      const resolverCoords = async (direccion: string, actuales: { lat: number; lon: number } | null) => {
-        if (actuales) return actuales;
-        try {
-          const r = await coordinadorDashboardService.geocode(direccion.trim());
-          const primera = Array.isArray(r.data) ? r.data[0] : null;
-          const lat = Number(primera?.lat);
-          const lon = Number(primera?.lon);
-          return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
-        } catch {
-          return null;
-        }
-      };
-
-      const [coordsOrigenFinal, coordsDestinoFinal] = await Promise.all([
-        resolverCoords(formData.direccionOrigen, origenCoords),
-        resolverCoords(formData.direccionDestino, destinoCoords),
-      ]);
+      const coordsOrigenFinal = origenCoords;
+      const coordsDestinoFinal = destinoCoords;
 
       const payload = {
         origen: formData.direccionOrigen,
