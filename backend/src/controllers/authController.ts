@@ -11,6 +11,8 @@ import { AuthenticatedRequest } from '../types';
 
 export const login = async (req: Request, res: Response) => {
   try {
+    const { ensurePropietariosSchema } = await import('./vehiculoController');
+    await ensurePropietariosSchema();
     const { email, password }: LoginRequest = req.body;
 
     // Buscar usuario

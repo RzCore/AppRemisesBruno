@@ -218,6 +218,9 @@ server.listen(Number(PORT), '0.0.0.0', () => {
   import('./controllers/radarController')
     .then(({ asegurarEstructuraRadares }) => asegurarEstructuraRadares())
     .catch((err) => console.error('Error asegurando estructura de radares:', err));
+  import('./controllers/vehiculoController')
+    .then(({ ensurePropietariosSchema }) => ensurePropietariosSchema())
+    .catch((err) => console.error('Error asegurando estructura de propietarios:', err));
 });
 
 export default app;
