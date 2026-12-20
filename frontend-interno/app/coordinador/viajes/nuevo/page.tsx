@@ -67,6 +67,67 @@ export default function NuevoViaje() {
   const [origenCoords, setOrigenCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [destinoCoords, setDestinoCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [focusedField, setFocusedField] = useState<'origen' | 'destino' | null>(null);
+  const [precio, setPrecio] = useState('');
+  const [calculandoPrecio, setCalculandoPrecio] = useState(false);
+  const [distanciaEstimada, setDistanciaEstimada] = useState<number | null>(null);
+
+  const calcularPrecioViaje = async (silencioso = false) => {
+    const origenTrim = formData.direccionOrigen.trim();
+    const destinoTrim = formData.direccionDestino.trim();
+    if (origenTrim.length < 3 || destinoTrim.length < 3) {
+      if (!silencioso) toast.error('Ingresá origen y destino para calcular la tarifa');
+      return;
+    }
+    setCalculandoPrecio(true);
+    try {
+      const res = await coordinadorDashboardService.calcularPrecio(origenTrim, destinoTrim, {
+        latOrigen: origenCoords?.lat,
+        lonOrigen: origenCoords?.lon,
+        latDestino: destinoCoords?.lat,
+        lonDestino: destinoCoords?.lon,
+        clienteId: clienteIdEncontrado || undefined,
+      });
+      if (res.success && res.data) {
+        const nuevoPrecio = res.data.precio ?? res.data.precioEstimado ?? res.data.precioSugerido;
+        if (nuevoPrecio !== undefined && nuevoPrecio !== null) {
+          setPrecio(String(nuevoPrecio));
+        }
+        if (res.data.distanciaKm !== undefined) {
+          setDistanciaEstimada(Number(res.data.distanciaKm));
+        }
+        if (res.data.coords?.origen && !origenCoords) {
+          setOrigenCoords(res.data.coords.origen);
+          setIsOrigenSelected(true);
+        }
+        if (res.data.coords?.destino && !destinoCoords) {
+          setDestinoCoords(res.data.coords.destino);
+          setIsDestinoSelected(true);
+        }
+      } else if (!silencioso) {
+        toast.error(res.message || 'No se pudo calcular la tarifa');
+      }
+    } catch {
+      if (!silencioso) toast.error('Error al calcular la tarifa');
+    } finally {
+      setCalculandoPrecio(false);
+    }
+  };
+
+  useEffect(() => {
+    const origenTrim = formData.direccionOrigen.trim();
+    const destinoTrim = formData.direccionDestino.trim();
+    const ambosSel = isOrigenSelected && isDestinoSelected;
+    const ambosEscritos = origenTrim.length >= 4 && destinoTrim.length >= 4;
+    if (origenTrim.length < 3 || destinoTrim.length < 3 || (!ambosSel && !ambosEscritos)) {
+      setDistanciaEstimada(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      calcularPrecioViaje(true);
+    }, ambosSel ? 300 : 600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData.direccionOrigen, formData.direccionDestino, isOrigenSelected, isDestinoSelected, origenCoords, destinoCoords, clienteIdEncontrado]);
 
   useEffect(() => {
     if (isOrigenSelected || !formData.direccionOrigen || formData.direccionOrigen.trim().length < 3) {
@@ -203,7 +264,7 @@ export default function NuevoViaje() {
         destino: formData.direccionDestino,
         origenDetallado: coordsOrigenFinal ? `${coordsOrigenFinal.lat},${coordsOrigenFinal.lon}` : undefined,
         destinoDetallado: coordsDestinoFinal ? `${coordsDestinoFinal.lat},${coordsDestinoFinal.lon}` : undefined,
-        precio: '0',
+        precio: precio || '0',
         fecha:
           formData.tipoViaje === 'inmediato'
             ? new Date().toISOString()
@@ -586,6 +647,35 @@ export default function NuevoViaje() {
                     <span className="text-sm">Personal</span>
                   </label>
                 </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-sm font-medium text-gray-700">
+                    Importe Estimado ($)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => calcularPrecioViaje(false)}
+                    disabled={calculandoPrecio || !formData.direccionOrigen.trim() || !formData.direccionDestino.trim()}
+                    className="text-xs text-blue-600 hover:text-blue-800 font-semibold underline disabled:opacity-40"
+                  >
+                    {calculandoPrecio ? 'Calculando...' : '⚡ Recalcular'}
+                  </button>
+                </div>
+                <input
+                  type="number"
+                  min="0"
+                  value={precio}
+                  onChange={(e) => setPrecio(e.target.value)}
+                  placeholder="Se calcula automáticamente al ingresar origen y destino..."
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg font-bold text-emerald-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                {distanciaEstimada !== null && (
+                  <p className="mt-1 text-xs text-emerald-700 font-medium">
+                    🛣️ Distancia estimada: {distanciaEstimada} km
+                  </p>
+                )}
               </div>
 
               <div>

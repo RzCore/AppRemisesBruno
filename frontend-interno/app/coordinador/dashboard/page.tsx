@@ -1379,18 +1379,54 @@ ${v.origen || ''} → ${v.destino || ''}`,
   }, [clientData.direccion, isDireccionSelected]);
 
   // Manejador de cálculo de precio automático cuando cambian origen o destino en Nuevo Viaje
+  const ejecutarCalculoPrecioNuevoViaje = async (silencioso = false) => {
+    const origenTrim = tripData.origen?.trim() || '';
+    const destinoTrim = tripData.destino?.trim() || '';
+    if (origenTrim.length < 3 || destinoTrim.length < 3) {
+      if (!silencioso) toast.error('Ingresá origen y destino para calcular la tarifa');
+      return;
+    }
+    setCalculandoPrecioNuevoViaje(true);
+    try {
+      const res = await coordinadorDashboardService.calcularPrecio(origenTrim, destinoTrim, {
+        latOrigen: origenCoords?.lat,
+        lonOrigen: origenCoords?.lon,
+        latDestino: destinoCoords?.lat,
+        lonDestino: destinoCoords?.lon,
+        clienteId: clientData.id || undefined,
+      });
+      if (res.success && res.data) {
+        const nuevoPrecio = res.data.precio ?? res.data.precioEstimado ?? res.data.precioSugerido;
+        if (nuevoPrecio !== undefined && nuevoPrecio !== null) {
+          setTripData((prev) => ({ ...prev, precio: nuevoPrecio.toString() }));
+        }
+        if (res.data.distanciaKm !== undefined) {
+          setDistanciaEstimada(res.data.distanciaKm);
+        }
+        if (res.data.coords?.origen && !origenCoords) {
+          setOrigenCoords(res.data.coords.origen);
+        }
+        if (res.data.coords?.destino && !destinoCoords) {
+          setDestinoCoords(res.data.coords.destino);
+        }
+      } else if (!silencioso) {
+        toast.error(res.message || 'No se pudo calcular la tarifa');
+      }
+    } catch (err) {
+      console.error('Error calculando precio automático:', err);
+      if (!silencioso) toast.error('Error al calcular la tarifa');
+    } finally {
+      setCalculandoPrecioNuevoViaje(false);
+    }
+  };
+
   useEffect(() => {
     if (!isModalOpen) return;
     const origenTrim = tripData.origen?.trim() || '';
     const destinoTrim = tripData.destino?.trim() || '';
-    if (
-      origenTrim.length < 3 ||
-      destinoTrim.length < 3 ||
-      !isOrigenSelected ||
-      !origenCoords ||
-      !isDestinoSelected ||
-      !destinoCoords
-    ) {
+    const ambosSeleccionados = isOrigenSelected && isDestinoSelected;
+    const ambosEscritos = origenTrim.length >= 4 && destinoTrim.length >= 4;
+    if (origenTrim.length < 3 || destinoTrim.length < 3 || (!ambosSeleccionados && !ambosEscritos)) {
       setDistanciaEstimada(null);
       return;
     }
@@ -1414,19 +1450,25 @@ ${v.origen || ''} → ${v.destino || ''}`,
           if (res.data.distanciaKm !== undefined) {
             setDistanciaEstimada(res.data.distanciaKm);
           }
+          if (res.data.coords?.origen && !origenCoords) {
+            setOrigenCoords(res.data.coords.origen);
+          }
+          if (res.data.coords?.destino && !destinoCoords) {
+            setDestinoCoords(res.data.coords.destino);
+          }
         }
       } catch (err) {
         console.error('Error calculando precio automático:', err);
       } finally {
         if (!cancelled) setCalculandoPrecioNuevoViaje(false);
       }
-    }, 450);
+    }, ambosSeleccionados ? 300 : 600);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [isModalOpen, tripData.origen, tripData.destino, origenCoords, destinoCoords, clientData.id]);
+  }, [isModalOpen, tripData.origen, tripData.destino, isOrigenSelected, isDestinoSelected, origenCoords, destinoCoords, clientData.id]);
 
   const handleLogout = async () => {
     try {
@@ -2202,8 +2244,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
     const origenTrim = expressData.origen?.trim();
     const destinoTrim = expressData.destino?.trim();
 
-    if (!origenTrim || origenTrim.length < 3 || !isExpressOrigenSelected) return;
-    if (!destinoTrim || destinoTrim.length < 3 || !isExpressDestinoSelected) return;
+    if (!origenTrim || origenTrim.length < 3) return;
+    if (!destinoTrim || destinoTrim.length < 3 || destinoTrim.toLowerCase() === 'a convenir') return;
 
     setCalculandoPrecioExpress(true);
     try {
@@ -2249,17 +2291,18 @@ ${v.origen || ''} → ${v.destino || ''}`,
     if (!isExpressModalOpen) return;
     const origenTrim = expressData.origen?.trim();
     const destinoTrim = expressData.destino?.trim();
+    const ambosSeleccionados = isExpressOrigenSelected && isExpressDestinoSelected;
+    const ambosEscritos = Boolean(origenTrim && origenTrim.length >= 4 && destinoTrim && destinoTrim.length >= 4);
 
     if (
       !origenTrim ||
       origenTrim.length < 3 ||
-      !isExpressOrigenSelected ||
       !destinoTrim ||
       destinoTrim.length < 3 ||
-      !isExpressDestinoSelected ||
-      destinoTrim.toLowerCase() === 'a convenir'
+      destinoTrim.toLowerCase() === 'a convenir' ||
+      (!ambosSeleccionados && !ambosEscritos)
     ) {
-      if (!destinoTrim || destinoTrim.toLowerCase() === 'a convenir' || !isExpressDestinoSelected || !isExpressOrigenSelected) {
+      if (!destinoTrim || destinoTrim.toLowerCase() === 'a convenir') {
         setDistanciaExpressEstimada(null);
       }
       return;
@@ -2267,10 +2310,10 @@ ${v.origen || ''} → ${v.destino || ''}`,
 
     const timer = setTimeout(() => {
       ejecutarCalculoPrecioExpress();
-    }, 450);
+    }, ambosSeleccionados ? 300 : 600);
 
     return () => clearTimeout(timer);
-  }, [expressData.origen, expressData.destino, expressData.artEmpresaId, expressData.esViajeLocal, expressData.cobrarDesdeBase, expressOrigenCoords, expressDestinoCoords, isExpressModalOpen]);
+  }, [expressData.origen, expressData.destino, isExpressOrigenSelected, isExpressDestinoSelected, expressData.artEmpresaId, expressData.esViajeLocal, expressData.cobrarDesdeBase, expressOrigenCoords, expressDestinoCoords, isExpressModalOpen]);
 
   const seleccionarClientePredictivo = (c: any) => {
     setSelectedPredictiveClient(c);
@@ -3512,6 +3555,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
         creandoCliente={creandoCliente}
         handleCrearCliente={handleCrearCliente}
         calculandoPrecioNuevoViaje={calculandoPrecioNuevoViaje}
+        ejecutarCalculoPrecioNuevoViaje={() => ejecutarCalculoPrecioNuevoViaje(false)}
         distanciaEstimada={distanciaEstimada}
         choferesParaAsignar={choferesParaAsignar}
         opcionChofer={opcionChofer}

@@ -226,6 +226,12 @@ export default function DuenioNuevoViajeModal({
         const nuevo = res.data.precio ?? res.data.precioEstimado ?? res.data.precioSugerido;
         if (nuevo !== undefined && nuevo !== null) setPrecio(String(nuevo));
         if (res.data.distanciaKm !== undefined) setDistanciaKm(Number(res.data.distanciaKm));
+        if (res.data.coords?.origen && !origenCoords) {
+          setOrigenCoords(res.data.coords.origen);
+        }
+        if (res.data.coords?.destino && !destinoCoords) {
+          setDestinoCoords(res.data.coords.destino);
+        }
         const empresa = (res.data as any).precioEmpresaEstimado;
         setPrecioEmpresaEstimado(empresa !== undefined && empresa !== null ? Number(empresa) : null);
       } else if (!silencioso) {
@@ -236,13 +242,20 @@ export default function DuenioNuevoViajeModal({
     }
   };
 
-  // Recalcular automáticamente cuando se seleccionan ambas direcciones
+  // Recalcular automáticamente cuando se seleccionan o escriben ambas direcciones
   useEffect(() => {
-    if (open && origenSel && destinoSel && !precioEditadoManualRef.current) {
+    if (!open || precioEditadoManualRef.current) return;
+    const oTrim = origen.trim();
+    const dTrim = destino.trim();
+    const ambosSel = origenSel && destinoSel;
+    const ambosEscritos = oTrim.length >= 4 && dTrim.length >= 4;
+    if (oTrim.length < 3 || dTrim.length < 3 || (!ambosSel && !ambosEscritos)) return;
+    const timer = setTimeout(() => {
       calcularPrecio(true);
-    }
+    }, ambosSel ? 250 : 600);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [origenSel, destinoSel, origenCoords, destinoCoords, open, clienteId]);
+  }, [origen, destino, origenSel, destinoSel, origenCoords, destinoCoords, open, clienteId, activeRemiseriaId]);
 
   if (!open) return null;
 

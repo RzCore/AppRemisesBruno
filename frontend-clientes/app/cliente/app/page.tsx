@@ -2016,12 +2016,14 @@ export default function ClienteApp() {
       toast.error('Ingresá el origen y el destino del viaje');
       return;
     }
-    if (!isOrigenSelected || !origenCoords || !Number.isFinite(origenCoords.lat) || !Number.isFinite(origenCoords.lon)) {
+    const origenValidoSinCoords = origen.trim().length >= 4;
+    const destinoValidoSinCoords = destino.trim().length >= 4;
+    if ((!isOrigenSelected || !origenCoords || !Number.isFinite(origenCoords.lat) || !Number.isFinite(origenCoords.lon)) && !origenValidoSinCoords) {
       toast.error('Seleccioná el origen de la lista de sugerencias o marcalo en el mapa.');
       setEditandoOrigen(true);
       return;
     }
-    if (!isDestinoSelected || !destinoCoords || !Number.isFinite(destinoCoords.lat) || !Number.isFinite(destinoCoords.lon)) {
+    if ((!isDestinoSelected || !destinoCoords || !Number.isFinite(destinoCoords.lat) || !Number.isFinite(destinoCoords.lon)) && !destinoValidoSinCoords) {
       toast.error('Seleccioná el destino de la lista de sugerencias o marcalo en el mapa.');
       return;
     }
@@ -2123,7 +2125,7 @@ export default function ClienteApp() {
   // con coordenadas reales (nunca interrumpe al usuario mientras sigue escribiendo)
   useEffect(() => {
     if (estadoViaje !== 'IDLE' || !estadoAgencia.abierta) return;
-    if (!isOrigenSelected || !origenCoords || !isDestinoSelected || !destinoCoords) return;
+    if (!isOrigenSelected || !isDestinoSelected) return;
     if (!origenTieneUbicacion() || !tieneAlturaDireccion(destino, destinoCoords)) return;
     if (paradas.some((p) => p.direccion.trim().length > 0 && !paradaTieneUbicacion(p))) return;
     if (tipoServicio !== 'VIAJE' && !detalleEncargo.trim()) return;

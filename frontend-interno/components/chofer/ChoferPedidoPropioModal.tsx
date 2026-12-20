@@ -196,10 +196,11 @@ export default function ChoferPedidoPropioModal({
     origText = origen,
     destText = destino,
     origC = origenCoords,
-    destC = destinoCoords
+    destC = destinoCoords,
+    silencioso = false
   ) => {
     if (!origText.trim() || !destText.trim()) {
-      toast.error('Ingresá origen y destino para calcular la tarifa');
+      if (!silencioso) toast.error('Ingresá origen y destino para calcular la tarifa');
       return;
     }
     setCotizando(true);
@@ -218,24 +219,33 @@ export default function ChoferPedidoPropioModal({
           distancia: res.data.distanciaViaje ?? res.data.distancia,
           tiempoEstimado: res.data.tiempoEstimado,
         });
-      } else {
+      } else if (!silencioso) {
         toast.error(res.message || 'No se pudo calcular la tarifa automática');
       }
     } catch {
-      toast.error('Error al calcular tarifa');
+      if (!silencioso) toast.error('Error al calcular tarifa');
     } finally {
       setCotizando(false);
     }
   };
 
-  // Auto-cotizar cuando ambos puntos tienen coordenadas seleccionadas
+  // Auto-cotizar cuando ambos puntos tienen coordenadas o direcciones válidas
   useEffect(() => {
     if (!isOpen) return;
-    if (origenCoords && destinoCoords && origen.trim() && destino.trim()) {
-      handleCotizarTarifa(origen, destino, origenCoords, destinoCoords);
+    const oTrim = origen.trim();
+    const dTrim = destino.trim();
+    const tieneCoords = Boolean(origenCoords && destinoCoords);
+    const ambosSel = origenSelected && destinoSelected;
+    const ambosEscritos = oTrim.length >= 5 && dTrim.length >= 5;
+    if (oTrim.length < 3 || dTrim.length < 3 || (!tieneCoords && !ambosSel && !ambosEscritos)) {
+      return;
     }
+    const timer = setTimeout(() => {
+      handleCotizarTarifa(origen, destino, origenCoords, destinoCoords, !tieneCoords && !ambosSel);
+    }, tieneCoords || ambosSel ? 250 : 650);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [origenCoords?.lat, origenCoords?.lon, destinoCoords?.lat, destinoCoords?.lon]);
+  }, [origen, destino, origenSelected, destinoSelected, origenCoords?.lat, origenCoords?.lon, destinoCoords?.lat, destinoCoords?.lon, isOpen]);
 
   const resetForm = () => {
     setClienteNombre('');

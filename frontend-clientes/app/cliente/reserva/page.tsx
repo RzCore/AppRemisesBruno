@@ -489,11 +489,13 @@ export default function NuevaReserva() {
       }
       return false;
     }
-    if (!isOrigenSelected || !origenCoords || !Number.isFinite(origenCoords.lat) || !Number.isFinite(origenCoords.lon)) {
+    const origenValidoSinCoords = formData.origen.trim().length >= 4;
+    const destinoValidoSinCoords = formData.destino.trim().length >= 4;
+    if ((!isOrigenSelected || !origenCoords || !Number.isFinite(origenCoords.lat) || !Number.isFinite(origenCoords.lon)) && !origenValidoSinCoords) {
       if (!silencioso) toast.error('Seleccioná el origen desde la lista de sugerencias.');
       return false;
     }
-    if (!isDestinoSelected || !destinoCoords || !Number.isFinite(destinoCoords.lat) || !Number.isFinite(destinoCoords.lon)) {
+    if ((!isDestinoSelected || !destinoCoords || !Number.isFinite(destinoCoords.lat) || !Number.isFinite(destinoCoords.lon)) && !destinoValidoSinCoords) {
       if (!silencioso) toast.error('Seleccioná el destino desde la lista de sugerencias.');
       return false;
     }

@@ -2243,20 +2243,58 @@ export const coordinatorDashboardController = {
         clienteId = cliente.id;
       }
 
+      const kmFacturableExpress = parseFloat(req.body.distanciaKm) || 0;
+      let kmCalculadoExpress = kmFacturableExpress;
       let precioFinal = parseFloat(precio) || 0;
-      if (precioFinal <= 0 && clienteId && !artEmpresaId) {
-        const clienteCC = await prisma.cliente.findUnique({ where: { id: clienteId }, select: SELECT_TARIFA_EMPRESA });
-        if (clienteCC && aplicaTarifaEmpresa(clienteCC)) {
-          // Lo que gana el chofer (tarifa especial del chofer o lista normal), nunca lo pactado con la empresa
-          const tarifaChofer = tarifasChofer(clienteCC);
-          const bBandera = tarifaChofer?.bajadaBandera || scope.remiseria.bajadaBandera || 3500;
-          const vKm = tarifaChofer?.valorKm || scope.remiseria.valorKm || 1300;
-          const kmEst = parseFloat(req.body.distanciaKm) || 1.0;
-          let pEst = bBandera;
-          if (kmEst > 1) {
-            pEst += (kmEst - 1) * vKm;
+
+      if (precioFinal <= 0 && !artEmpresaId) {
+        const destinoLimpio = (destino || '').trim();
+        if (kmCalculadoExpress <= 0 && origen && destinoLimpio && destinoLimpio.toLowerCase() !== 'a convenir') {
+          try {
+            const [geoO, geoD] = await Promise.all([
+              geocodeAddressInternal(origen.trim()),
+              geocodeAddressInternal(destinoLimpio),
+            ]);
+            if (geoO && geoD) {
+              const rutaKm = await calcularDistanciaRutaKm(geoO.lat, geoO.lon, geoD.lat, geoD.lon);
+              if (Number.isFinite(rutaKm) && rutaKm > 0) {
+                kmCalculadoExpress = Math.round(rutaKm * 100) / 100;
+              }
+            }
+          } catch {}
+        }
+
+        const kmParaCalculo = kmCalculadoExpress > 0 ? kmCalculadoExpress : 1.0;
+
+        if (clienteId) {
+          const clienteCC = await prisma.cliente.findUnique({ where: { id: clienteId }, select: SELECT_TARIFA_EMPRESA });
+          if (clienteCC && aplicaTarifaEmpresa(clienteCC)) {
+            // Lo que gana el chofer (tarifa especial del chofer o lista normal), nunca lo pactado con la empresa
+            const tarifaChofer = tarifasChofer(clienteCC);
+            const bBandera = tarifaChofer?.bajadaBandera || scope.remiseria.bajadaBandera || 3500;
+            const vKm = tarifaChofer?.valorKm || scope.remiseria.valorKm || 1300;
+            const { precio: pEst } = calcularPrecioTarifaNormal({
+              distanciaFacturableKm: kmParaCalculo,
+              bajadaBandera: bBandera,
+              valorKm: vKm,
+              valorKmRuta: scope.remiseria.valorKmRuta,
+              esTarifaPersonalizada: true,
+            });
+            precioFinal = Math.max(bBandera, pEst);
           }
-          precioFinal = Math.round(pEst / 50) * 50;
+        }
+
+        if (precioFinal <= 0) {
+          const bajada = Number(scope.remiseria.bajadaBandera) || 3500;
+          const vKm = Number(scope.remiseria.valorKm) || 1300;
+          const vKmRuta = scope.remiseria.valorKmRuta ?? Math.round(vKm * 0.75);
+          const { precio: pNormal } = calcularPrecioTarifaNormal({
+            distanciaFacturableKm: kmParaCalculo,
+            bajadaBandera: bajada,
+            valorKm: vKm,
+            valorKmRuta: vKmRuta,
+          });
+          precioFinal = Math.max(bajada, pNormal);
         }
       }
       if (precioFinal <= 0) {
@@ -2272,7 +2310,6 @@ export const coordinatorDashboardController = {
       // - Si es viaje local (esViajeLocal === true): tarifa fija precioTramo (indistinta la distancia)
       // - Si NO es local (esViajeLocal === false): distanciaFacturable * valorKm (sin sumar tramo local)
       const esViajeLocalArt = req.body.esViajeLocal === true;
-      const kmFacturableExpress = parseFloat(req.body.distanciaKm) || 0;
       let precioArtCalculado: number | null = null;
       if (artEmpresaId) {
         const art = await prisma.artEmpresa.findUnique({ where: { id: artEmpresaId } });

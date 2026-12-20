@@ -98,6 +98,7 @@ interface NuevoViajeReservaModalProps {
   creandoCliente: boolean;
   handleCrearCliente: (e: FormEvent) => void;
   calculandoPrecioNuevoViaje: boolean;
+  ejecutarCalculoPrecioNuevoViaje?: () => void;
   distanciaEstimada: number | null;
   choferesParaAsignar: any[];
   opcionChofer: (c: any) => { prefijo: string; estadoTexto: string; style?: CSSProperties };
@@ -164,6 +165,7 @@ export default function NuevoViajeReservaModal({
   creandoCliente,
   handleCrearCliente,
   calculandoPrecioNuevoViaje,
+  ejecutarCalculoPrecioNuevoViaje,
   distanciaEstimada,
   choferesParaAsignar,
   opcionChofer,
@@ -850,14 +852,27 @@ export default function NuevoViajeReservaModal({
               {modalMode === 'viaje' ? (
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-0.5 flex items-center justify-between">
-                      <span>Precio Estimado ($)</span>
-                      {calculandoPrecioNuevoViaje && (
-                        <span className="inline-flex items-center text-[11px] text-blue-600 font-semibold">
-                          <Loader2 className="w-3 h-3 animate-spin mr-1" /> Calculando...
-                        </span>
+                    <div className="flex items-center justify-between mb-0.5">
+                      <label className="block text-xs font-medium text-gray-700 flex items-center gap-2">
+                        <span>Precio Estimado ($)</span>
+                        {calculandoPrecioNuevoViaje && (
+                          <span className="inline-flex items-center text-[11px] text-blue-600 font-semibold">
+                            <Loader2 className="w-3 h-3 animate-spin mr-1" /> Calculando...
+                          </span>
+                        )}
+                      </label>
+                      {ejecutarCalculoPrecioNuevoViaje && (
+                        <button
+                          type="button"
+                          onClick={ejecutarCalculoPrecioNuevoViaje}
+                          disabled={calculandoPrecioNuevoViaje || !tripData.origen.trim() || !tripData.destino.trim()}
+                          className="text-[11px] text-blue-700 hover:text-blue-900 font-bold underline cursor-pointer disabled:opacity-40"
+                          title="Recalcular tarifa con el origen y destino actuales"
+                        >
+                          {calculandoPrecioNuevoViaje ? 'Calculando...' : '⚡ Recalcular'}
+                        </button>
                       )}
-                    </label>
+                    </div>
                     <input
                       type="number"
                       min="0"
