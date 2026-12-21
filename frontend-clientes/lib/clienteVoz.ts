@@ -2,6 +2,16 @@
 
 const STORAGE_VOZ_LLEGADA_KEY = 'cliente_voz_llegada_enabled';
 
+function obtenerPluginClienteAppInfo(): any | null {
+  if (typeof window === 'undefined') return null;
+  const cap = (window as any).Capacitor;
+  if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform()) return null;
+  return (
+    cap.Plugins?.ClienteAppInfo ||
+    (typeof cap.registerPlugin === 'function' ? cap.registerPlugin('ClienteAppInfo') : null)
+  );
+}
+
 export function getVozClienteHabilitada(): boolean {
   if (typeof window === 'undefined') return true;
   try {
@@ -22,10 +32,21 @@ export function setVozClienteHabilitada(enabled: boolean): void {
 }
 
 /**
- * Lee en voz alta un aviso para el pasajero usando Web Speech API (es-AR).
+ * Lee en voz alta un aviso para el pasajero usando el TTS nativo de Android (ClienteAppInfo.hablar)
+ * o Web Speech API (es-AR) como respaldo en navegador.
  */
-export function hablarTextoCliente(texto: string): boolean {
+export async function hablarTextoCliente(texto: string): Promise<boolean> {
   if (typeof window === 'undefined' || !texto.trim()) return false;
+
+  const plugin = obtenerPluginClienteAppInfo();
+  if (plugin && typeof plugin.hablar === 'function') {
+    try {
+      const res = await plugin.hablar({ texto });
+      if (res?.ok) return true;
+    } catch {
+      // Continuar al fallback web
+    }
+  }
 
   if ('speechSynthesis' in window) {
     try {

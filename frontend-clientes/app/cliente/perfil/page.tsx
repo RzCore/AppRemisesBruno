@@ -1972,8 +1972,8 @@ export default function ClientePerfilPage() {
           {vozLlegada && (
             <button
               type="button"
-              onClick={() => {
-                const ok = hablarTextoCliente('Tu remís de Remises Bruno ya está en la puerta.');
+              onClick={async () => {
+                const ok = await hablarTextoCliente('Tu remís de Remises Bruno ya está en la puerta.');
                 if (!ok) toast.error('Tu navegador o dispositivo no soporta lectura por voz');
               }}
               className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1"
