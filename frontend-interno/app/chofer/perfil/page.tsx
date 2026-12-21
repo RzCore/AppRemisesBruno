@@ -505,6 +505,58 @@ export default function ChoferPerfilPage() {
       {/* Pantalla Activa (WakeLock) */}
       <ChoferWakeLockControl />
 
+      {/* Lectura por Voz (viajes entrantes y mensajes de la central) */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 space-y-3 transition-colors">
+        <div className="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-2.5">
+          <div className="flex items-center gap-2">
+            <Volume2 className="w-4 h-4 text-sky-500 dark:text-sky-400" />
+            <h3 className="text-sm font-bold text-gray-800 dark:text-slate-100">
+              Lectura por Voz
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              hablarTextoChofer('Lectura por voz activa. Nuevo viaje disponible.')
+            }
+            className="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 text-[11px] font-bold border border-sky-200 dark:border-sky-800"
+          >
+            Probar voz
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-gray-800 dark:text-slate-100">
+              Leer viajes entrantes y mensajes de la central
+            </p>
+            <p className="text-[11px] text-gray-500 dark:text-slate-400 leading-snug mt-0.5">
+              Desactivalo si preferís escuchar solo el timbre de aviso sin voz.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={vozViajes}
+            onClick={() => {
+              const next = !vozViajes;
+              setVozViajes(next);
+              setVozViajesHabilitada(next);
+              toast.success(next ? 'Lectura por voz activada' : 'Lectura por voz desactivada');
+            }}
+            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+              vozViajes ? 'bg-emerald-600' : 'bg-gray-300 dark:bg-slate-700'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow transition ${
+                vozViajes ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+      </div>
+
       {/* Aviso de Radares (solo visible si el admin lo habilitó) */}
       {radaresHabilitados && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 space-y-3 transition-colors">
@@ -766,52 +818,6 @@ export default function ChoferPerfilPage() {
               }`}
             />
           </button>
-        </div>
-
-        {/* Lectura por Voz (viajes entrantes y mensajes de la central) */}
-        <div className="pt-2 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5 min-w-0">
-            <Volume2 className="w-4 h-4 text-sky-500 dark:text-sky-400 shrink-0 mt-0.5" />
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-gray-800 dark:text-slate-100">
-                Lectura por Voz (Viajes y Central)
-              </p>
-              <p className="text-[11px] text-gray-500 dark:text-slate-400 leading-snug">
-                Lee en voz alta los viajes entrantes y mensajes de coordinación para no mirar la pantalla.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() =>
-                hablarTextoChofer('Lectura por voz activa. Nuevo viaje disponible.')
-              }
-              className="px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 text-[11px] font-bold border border-sky-200 dark:border-sky-800"
-            >
-              Probar
-            </button>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={vozViajes}
-              onClick={() => {
-                const next = !vozViajes;
-                setVozViajes(next);
-                setVozViajesHabilitada(next);
-                toast.success(next ? 'Lectura por voz activada' : 'Lectura por voz desactivada');
-              }}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                vozViajes ? 'bg-emerald-600' : 'bg-gray-300 dark:bg-slate-700'
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
-                  vozViajes ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
-          </div>
         </div>
       </div>
 
