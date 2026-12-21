@@ -396,26 +396,15 @@ export default function ClientePerfilPage() {
 
   const onSubmit = async (data: ProfileFormData) => {
     const cleanEmail = (data.email || '').trim().toLowerCase();
-    const cleanFechaNac = (data.fechaNacimiento || '').trim();
 
     if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       toast.error('Ingresá un correo electrónico válido');
       return;
     }
 
-    const cleanNombre = soloLetras(data.nombre).trim();
-    const cleanApellido = soloLetras(data.apellido).trim();
     const cleanTelefono = soloNumeros(data.telefono).slice(0, 15);
     const cleanDireccion = data.direccion.trim();
 
-    if (cleanNombre.length < 2 || !SOLO_LETRAS_REGEX.test(cleanNombre)) {
-      toast.error('El nombre solo puede contener letras');
-      return;
-    }
-    if (cleanApellido.length < 2 || !SOLO_LETRAS_REGEX.test(cleanApellido)) {
-      toast.error('El apellido solo puede contener letras');
-      return;
-    }
     if (cleanTelefono.length < 8) {
       toast.error('Ingresá un teléfono válido (al menos 8 dígitos numéricos)');
       return;
@@ -426,11 +415,8 @@ export default function ClientePerfilPage() {
     }
 
     const payload: any = {
-      nombre: cleanNombre,
-      apellido: cleanApellido,
       telefono: cleanTelefono,
       direccion: cleanDireccion,
-      genero: data.genero,
     };
 
     if (cleanEmail) {
@@ -442,9 +428,6 @@ export default function ClientePerfilPage() {
         return;
       }
       payload.pinActual = pinCambioEmail;
-    }
-    if (cleanFechaNac) {
-      payload.fechaNacimiento = cleanFechaNac;
     }
 
     setIsLoading(true);
@@ -1272,7 +1255,7 @@ export default function ClientePerfilPage() {
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-5">
-            {/* Nombre y Apellido */}
+            {/* Nombre y Apellido (datos fijos del DNI) */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1.5">
@@ -1280,30 +1263,13 @@ export default function ClientePerfilPage() {
                 </label>
                 <div className="relative">
                   <input
-                    {...register('nombre', {
-                      required: 'El nombre es requerido',
-                      minLength: { value: 2, message: 'El nombre debe tener al menos 2 letras' },
-                      pattern: { value: SOLO_LETRAS_REGEX, message: 'El nombre solo puede contener letras' },
-                      onChange: (e) => {
-                        const clean = soloLetras(e.target.value);
-                        e.target.value = clean;
-                        setValue('nombre', clean, { shouldValidate: true });
-                      },
-                    })}
+                    {...register('nombre')}
                     type="text"
-                    maxLength={50}
-                    disabled={!isEditing}
-                    className={`w-full pl-9 pr-3 py-2.5 border rounded-xl text-xs font-medium focus:ring-2 focus:ring-primary-500 transition-colors ${
-                      !isEditing
-                        ? 'bg-gray-50 dark:bg-slate-800/60 text-gray-600 dark:text-slate-400 border-gray-200 dark:border-slate-700'
-                        : 'bg-white dark:bg-slate-800 text-gray-900 dark:text-white border-gray-300 dark:border-slate-600'
-                    }`}
+                    disabled
+                    className="w-full pl-9 pr-3 py-2.5 border border-gray-200 dark:border-slate-700 rounded-xl bg-gray-50 dark:bg-slate-800/60 text-gray-500 dark:text-slate-400 text-xs font-medium"
                   />
                   <User className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
                 </div>
-                {errors.nombre && (
-                  <p className="mt-1 text-xs text-red-600">{errors.nombre.message}</p>
-                )}
               </div>
 
               <div>
@@ -1312,30 +1278,13 @@ export default function ClientePerfilPage() {
                 </label>
                 <div className="relative">
                   <input
-                    {...register('apellido', {
-                      required: 'El apellido es requerido',
-                      minLength: { value: 2, message: 'El apellido debe tener al menos 2 letras' },
-                      pattern: { value: SOLO_LETRAS_REGEX, message: 'El apellido solo puede contener letras' },
-                      onChange: (e) => {
-                        const clean = soloLetras(e.target.value);
-                        e.target.value = clean;
-                        setValue('apellido', clean, { shouldValidate: true });
-                      },
-                    })}
+                    {...register('apellido')}
                     type="text"
-                    maxLength={50}
-                    disabled={!isEditing}
-                    className={`w-full pl-9 pr-3 py-2.5 border rounded-xl text-xs font-medium focus:ring-2 focus:ring-primary-500 transition-colors ${
-                      !isEditing
-                        ? 'bg-gray-50 dark:bg-slate-800/60 text-gray-600 dark:text-slate-400 border-gray-200 dark:border-slate-700'
-                        : 'bg-white dark:bg-slate-800 text-gray-900 dark:text-white border-gray-300 dark:border-slate-600'
-                    }`}
+                    disabled
+                    className="w-full pl-9 pr-3 py-2.5 border border-gray-200 dark:border-slate-700 rounded-xl bg-gray-50 dark:bg-slate-800/60 text-gray-500 dark:text-slate-400 text-xs font-medium"
                   />
                   <User className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
                 </div>
-                {errors.apellido && (
-                  <p className="mt-1 text-xs text-red-600">{errors.apellido.message}</p>
-                )}
               </div>
             </div>
 
@@ -1514,61 +1463,32 @@ export default function ClientePerfilPage() {
                 <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1.5">
                   Fecha de Nacimiento
                 </label>
-                {isEditing ? (
-                  <>
-                    <div className="relative">
-                      <input
-                        {...register('fechaNacimiento')}
-                        type="date"
-                        max={new Date().toISOString().split('T')[0]}
-                        className="w-full pl-9 pr-3 py-2.5 border rounded-xl text-xs font-medium bg-white dark:bg-slate-800 text-gray-900 dark:text-white border-gray-300 dark:border-slate-600 focus:ring-2 focus:ring-primary-500 transition-colors"
-                      />
-                      <Calendar className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-                    </div>
-                    {errors.fechaNacimiento && (
-                      <p className="mt-1 text-xs text-red-600">{errors.fechaNacimiento.message}</p>
-                    )}
-                  </>
-                ) : (
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={formatDisplayDateUTC(user.cliente.fechaNacimiento)}
-                      disabled
-                      className="w-full pl-9 pr-3 py-2.5 border border-gray-200 dark:border-slate-700 rounded-xl bg-gray-50 dark:bg-slate-800/60 text-gray-600 dark:text-slate-400 text-xs font-medium"
-                    />
-                    <Calendar className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-                  </div>
-                )}
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={formatDisplayDateUTC(user.cliente.fechaNacimiento)}
+                    disabled
+                    className="w-full pl-9 pr-3 py-2.5 border border-gray-200 dark:border-slate-700 rounded-xl bg-gray-50 dark:bg-slate-800/60 text-gray-500 dark:text-slate-400 text-xs font-medium"
+                  />
+                  <Calendar className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                </div>
               </div>
             </div>
 
-            {/* Género */}
+            {/* Género (dato fijo del DNI) */}
             <div>
               <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1.5">
                 Género
               </label>
-              {isEditing ? (
-                <select
-                  {...register('genero')}
-                  className="w-full px-3 py-2.5 border border-gray-300 dark:border-slate-600 rounded-xl text-xs font-medium bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
-                >
-                  <option value="">Seleccionar</option>
-                  <option value="M">Masculino</option>
-                  <option value="F">Femenino</option>
-                  <option value="O">Otro</option>
-                </select>
-              ) : (
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={getGeneroText(user.cliente.genero)}
-                    disabled
-                    className="w-full pl-9 pr-3 py-2.5 border border-gray-200 dark:border-slate-700 rounded-xl bg-gray-50 dark:bg-slate-800/60 text-gray-500 dark:text-slate-400 text-xs font-medium"
-                  />
-                  <User className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-                </div>
-              )}
+              <div className="relative">
+                <input
+                  type="text"
+                  value={getGeneroText(user.cliente.genero)}
+                  disabled
+                  className="w-full pl-9 pr-3 py-2.5 border border-gray-200 dark:border-slate-700 rounded-xl bg-gray-50 dark:bg-slate-800/60 text-gray-500 dark:text-slate-400 text-xs font-medium"
+                />
+                <User className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+              </div>
             </div>
 
             {/* Botones de acción al editar */}

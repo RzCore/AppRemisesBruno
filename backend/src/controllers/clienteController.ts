@@ -362,13 +362,9 @@ export const updateClienteProfile = async (req: AuthenticatedRequest, res: Respo
   try {
     const userId = req.user?.id;
     const {
-      nombre,
-      apellido,
       telefono,
       email,
-      fechaNacimiento,
       direccion,
-      genero,
       preferenciaSexoChofer,
       fotoUrl,
       direccionesFrecuentes
@@ -393,28 +389,6 @@ export const updateClienteProfile = async (req: AuthenticatedRequest, res: Respo
     }
 
     const updateData: any = {};
-    if (nombre !== undefined) {
-      const cleanNombre = String(nombre).trim();
-      if (cleanNombre.length < 2 || !SOLO_LETRAS_REGEX.test(cleanNombre)) {
-        return res.status(400).json({
-          success: false,
-          error: 'El nombre solo puede contener letras',
-          message: 'El nombre solo puede contener letras'
-        });
-      }
-      updateData.nombre = cleanNombre;
-    }
-    if (apellido !== undefined) {
-      const cleanApellido = String(apellido).trim();
-      if (cleanApellido.length < 2 || !SOLO_LETRAS_REGEX.test(cleanApellido)) {
-        return res.status(400).json({
-          success: false,
-          error: 'El apellido solo puede contener letras',
-          message: 'El apellido solo puede contener letras'
-        });
-      }
-      updateData.apellido = cleanApellido;
-    }
     if (telefono !== undefined) {
       const cleanTel = String(telefono).replace(/\D/g, '');
       if (!/^\d{8,15}$/.test(cleanTel)) {
@@ -475,25 +449,7 @@ export const updateClienteProfile = async (req: AuthenticatedRequest, res: Respo
       }
     }
 
-    if (fechaNacimiento !== undefined && String(fechaNacimiento).trim() !== '') {
-      const rawFecha = String(fechaNacimiento).trim();
-      const matchIso = rawFecha.match(/^(\d{4})-(\d{2})-(\d{2})/);
-      const parsedDate = matchIso
-        ? new Date(`${matchIso[1]}-${matchIso[2]}-${matchIso[3]}T12:00:00.000Z`)
-        : new Date(rawFecha);
-
-      if (isNaN(parsedDate.getTime()) || parsedDate.getUTCFullYear() < 1900 || parsedDate > new Date()) {
-        return res.status(400).json({
-          success: false,
-          error: 'Ingresá una fecha de nacimiento válida',
-          message: 'Ingresá una fecha de nacimiento válida'
-        });
-      }
-      updateData.fechaNacimiento = parsedDate;
-    }
-
     if (direccion !== undefined) updateData.direccion = String(direccion).trim();
-    if (genero !== undefined) updateData.genero = genero;
     if (preferenciaSexoChofer !== undefined) {
       updateData.preferenciaSexoChofer = normalizarPreferenciaSexo(preferenciaSexoChofer);
     }
