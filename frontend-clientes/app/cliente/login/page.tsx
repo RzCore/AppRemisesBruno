@@ -6,7 +6,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { clienteAuthService } from '@/lib/api';
 import LogoBruno from '@/components/LogoBruno';
 import ThemeToggle from '@/components/ThemeToggle';
-import InstallAppButton from '@/components/InstallAppButton';
 import { TELEFONOS_FIJOS, WHATSAPP_REMISERIA } from '@/lib/constants/telefonos';
 import { toast } from 'react-hot-toast';
 import { ArrowRight, ArrowLeft, Sparkles, Mail, RotateCcw, MessageCircle, Phone, Eye, EyeOff, CheckCircle2, Fingerprint, ScanFace } from 'lucide-react';
@@ -881,10 +880,6 @@ export default function ClienteLoginPage() {
             <AyudaRemiseria dni={dni} />
           </div>
         )}
-
-        <div className="pt-2 flex justify-center">
-          <InstallAppButton />
-        </div>
 
         <p className="pt-3 text-center text-xs text-slate-400 dark:text-slate-500">
           Al usar la app aceptás los{' '}

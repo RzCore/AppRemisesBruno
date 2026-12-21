@@ -207,6 +207,14 @@ export default function ClientePerfilPage() {
     };
   }, []);
 
+  useEffect(() => {
+    const onPopState = () => {
+      setVista('perfil');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   // Huella / Face ID / biometría WebAuthn o nativa (Android)
   const [soportaHuella, setSoportaHuella] = useState(false);
   const [soportaBiometriaNativa, setSoportaBiometriaNativa] = useState(false);
@@ -972,14 +980,6 @@ export default function ClientePerfilPage() {
   }
 
   const fotoActual = user.cliente.fotoUrl;
-
-  useEffect(() => {
-    const onPopState = () => {
-      setVista('perfil');
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
 
   const abrirSubVista = (sub: 'configuracion' | 'sobre') => {
     if (typeof window !== 'undefined' && vista === 'perfil') {
