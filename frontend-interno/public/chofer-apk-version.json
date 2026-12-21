@@ -1,6 +1,6 @@
 {
-  "version": "1.0.6",
-  "build": 7,
+  "version": "1.0.7",
+  "build": 8,
   "url": "https://app-remises-bruno-ygl2.vercel.app/apk/RemisesBrunoChoferes.apk",
-  "notas": "Corrección de modo claro y límite de zoom de texto"
+  "notas": "Nuevo logo verde de Remises Bruno e ícono/splash actualizados"
 }

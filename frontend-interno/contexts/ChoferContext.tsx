@@ -1871,7 +1871,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('geolocation' in navigator)) return;
-    if (!user || user.rol !== 'CHOFER') return;
+    if (!user || user.rol !== 'CHOFER' || !isActive || isRastreoNativoDisponible()) return;
 
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
@@ -1899,7 +1899,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => {
       navigator.geolocation.clearWatch(watchId);
     };
-  }, [user?.id, user?.rol, procesarCoordenadaGps]);
+  }, [user?.id, user?.rol, isActive, procesarCoordenadaGps]);
 
   // APK 1.0.4+: rastreo con servicio nativo propio. Envía la ubicación al servidor aunque
   // el chofer cierre la app, y se apaga al desconectarse.
