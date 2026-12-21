@@ -14,6 +14,63 @@ export function middleware(request: NextRequest) {
   const hostname = host.split(':')[0];
   const pathname = url.pathname;
 
+  // Extraer subdominio
+  let subdomain = '';
+  if (hostname.endsWith('.brunoremises.com.ar')) {
+    subdomain = hostname.replace('.brunoremises.com.ar', '');
+  } else if (hostname.endsWith('.localhost')) {
+    subdomain = hostname.replace('.localhost', '');
+  } else {
+    const parts = hostname.split('.');
+    if (parts.length >= 3 && parts[0] !== 'www') {
+      subdomain = parts[0];
+    }
+  }
+
+  // Servir manifest e íconos PWA/Apple/Favicon según portal (dueño=violeta, chofer=verde)
+  const referer = request.headers.get('referer')?.toLowerCase() || '';
+  const esPortalDuenio =
+    subdomain === 'admin' ||
+    subdomain === 'duenio' ||
+    referer.includes('/duenio') ||
+    referer.includes('/admin');
+  const esPortalChofer =
+    !esPortalDuenio &&
+    (subdomain === 'choferes' || subdomain === 'chofer' || referer.includes('/chofer'));
+
+  if (pathname === '/manifest.json') {
+    if (esPortalDuenio) {
+      url.pathname = '/manifest-duenio.json';
+      return NextResponse.rewrite(url);
+    }
+    if (esPortalChofer) {
+      url.pathname = '/manifest-chofer.json';
+      return NextResponse.rewrite(url);
+    }
+  }
+
+  if (pathname === '/apple-touch-icon.png') {
+    if (esPortalDuenio) {
+      url.pathname = '/apple-touch-icon-duenio.png';
+      return NextResponse.rewrite(url);
+    }
+    if (esPortalChofer) {
+      url.pathname = '/apple-touch-icon-chofer.png';
+      return NextResponse.rewrite(url);
+    }
+  }
+
+  if (pathname === '/Logo-Bruno.svg') {
+    if (esPortalDuenio) {
+      url.pathname = '/Logo-Bruno-duenio.svg';
+      return NextResponse.rewrite(url);
+    }
+    if (esPortalChofer) {
+      url.pathname = '/Logo-Bruno-chofer.svg';
+      return NextResponse.rewrite(url);
+    }
+  }
+
   // 1. Omitir recursos estáticos, _next, api interna, favicon, imágenes
   if (
     pathname.startsWith('/_next') ||
@@ -38,19 +95,6 @@ export function middleware(request: NextRequest) {
 
   if (isAuthRoute) {
     return NextResponse.next();
-  }
-
-  // 4. Extraer subdominio
-  let subdomain = '';
-  if (hostname.endsWith('.brunoremises.com.ar')) {
-    subdomain = hostname.replace('.brunoremises.com.ar', '');
-  } else if (hostname.endsWith('.localhost')) {
-    subdomain = hostname.replace('.localhost', '');
-  } else {
-    const parts = hostname.split('.');
-    if (parts.length >= 3 && parts[0] !== 'www') {
-      subdomain = parts[0];
-    }
   }
 
   // --- SUBDOMINIO: CHOFERES (choferes.brunoremises.com.ar) ---
