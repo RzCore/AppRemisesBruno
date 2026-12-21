@@ -1025,7 +1025,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     body: esDuenio
                       ? 'Tocá para aceptar el viaje asignado por el dueño.'
                       : `Turno #${siguienteViaje.puestoTabla || 1} en la Tabla. Tocá para aceptar el viaje.`,
-                    icon: '/pwa-192x192.png',
+                    icon: '/pwa-chofer-192x192.png',
                     tag: `oferta-viaje-${siguienteViaje.id}`,
                   }
                 );

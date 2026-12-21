@@ -148,7 +148,7 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
       } min-h-screen bg-slate-50 dark:bg-[#060b16] text-slate-900 dark:text-slate-100 flex flex-col overflow-x-hidden transition-colors duration-200`}
     >
       <header className="fixed top-0 inset-x-0 z-40 bg-white/95 dark:bg-[#060b16]/95 backdrop-blur-md text-slate-900 dark:text-slate-100 px-3 py-2.5 flex justify-between items-center gap-2 border-b border-slate-200 dark:border-white/10 transition-colors">
-        <LogoBruno size={30} />
+        <LogoBruno size={30} variant="chofer" />
         {/* Contenedor dinámico para el estado en el navbar */}
         <div id="chofer-navbar-status" className="flex-1 min-w-0">
           {pathname !== '/chofer/app' && pathname !== '/app' && pathname !== '/' && (

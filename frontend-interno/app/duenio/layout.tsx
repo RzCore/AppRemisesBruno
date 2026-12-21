@@ -161,7 +161,7 @@ export default function DuenioLayout({
             {/* Sidebar Header */}
             <div className="h-20 flex items-center px-6 border-b border-slate-100 dark:border-slate-800 shrink-0">
               <Link href="/duenio/dashboard" className="flex items-center gap-3">
-                <LogoBruno size={40} />
+                <LogoBruno size={40} variant="duenio" />
                 <div className="flex flex-col">
                   <span className="font-bold text-lg text-slate-900 dark:text-slate-100 leading-tight">Remises Bruno</span>
                   <span className="text-xs text-primary-600 dark:text-primary-400 font-medium">Panel de Dueño</span>
@@ -226,7 +226,7 @@ export default function DuenioLayout({
             <div className="flex items-center gap-2 min-w-0">
               {/* Mobile Brand / App Identity */}
               <div className="flex items-center gap-2 lg:hidden">
-                <LogoBruno size={32} />
+                <LogoBruno size={32} variant="duenio" />
                 <div className="flex flex-col">
                   <span className="font-bold text-sm text-slate-900 dark:text-slate-100 leading-tight">Remises Bruno</span>
                   <span className="text-[10px] text-primary-600 dark:text-primary-400 font-semibold uppercase tracking-wider">Dueño</span>

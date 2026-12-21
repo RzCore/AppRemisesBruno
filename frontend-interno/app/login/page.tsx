@@ -148,7 +148,16 @@ export default function InternoLoginPage() {
         <div className="card p-6 sm:p-8 shadow-2xl">
           <div className="text-center mb-6">
             <div className="flex justify-center mb-4">
-              <LogoBruno size={84} />
+              <LogoBruno
+                size={84}
+                variant={
+                  portalDetectado === 'CHOFER' || (portalDetectado === null && modoLogin === 'CHOFER')
+                    ? 'chofer'
+                    : portalDetectado === 'ADMIN'
+                      ? 'duenio'
+                      : 'default'
+                }
+              />
             </div>
             <h1 className="text-2xl font-bold text-gray-900">Remises Bruno</h1>
             <p className="text-sm text-gray-600 mt-1">

@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     'mobile-web-app-capable': 'yes',
   },
   icons: {
-    icon: '/LogoBruno.jpg',
+    icon: '/Logo-Bruno.svg',
     apple: '/apple-touch-icon.png',
   },
 }

@@ -6,19 +6,19 @@ interface LogoBrunoProps {
 }
 
 /**
- * Renderiza el logo oficial de Remises Bruno (/LogoBruno.jpg)
- * recortado en círculo perfecto (ocultando el fondo cuadrado gris de las esquinas).
+ * Renderiza el logo oficial de Remises Bruno (/Logo-Bruno.svg)
+ * en color rojo con letras blancas.
  */
 export default function LogoBruno({ size = 40, className = '' }: LogoBrunoProps) {
   return (
     <div
       style={{ width: size, height: size }}
-      className={`relative rounded-full overflow-hidden shrink-0 shadow-md ring-2 ring-white/20 bg-[#9b080d] inline-flex items-center justify-center select-none ${className}`}
+      className={`relative rounded-full overflow-hidden shrink-0 shadow-md ring-2 ring-white/20 inline-flex items-center justify-center select-none ${className}`}
     >
       <img
-        src="/LogoBruno.jpg"
+        src="/Logo-Bruno.svg"
         alt="Remises Bruno Logo"
-        className="w-full h-full object-cover scale-[1.05]"
+        className="w-full h-full object-contain"
         draggable={false}
       />
     </div>
