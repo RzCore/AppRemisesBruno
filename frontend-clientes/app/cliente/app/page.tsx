@@ -2618,15 +2618,21 @@ export default function ClienteApp() {
                     </button>
                   ))}
                   {recientes.slice(0, 2).map((rec, idx) => {
-                    const etiqueta = rec.texto.split(',')[0]?.trim() || rec.texto;
+                    const textoReciente = String(rec?.direccion || (rec as any)?.texto || '').trim();
+                    if (!textoReciente) return null;
+                    const etiqueta = textoReciente.split(',')[0]?.trim() || textoReciente;
                     return (
                       <button
                         key={`quick-rec-${idx}`}
                         type="button"
                         onClick={() => {
-                          setDestino(rec.texto);
+                          setDestino(textoReciente);
                           setIsDestinoSelected(true);
-                          setDestinoCoords({ lat: rec.lat, lon: rec.lon });
+                          setDestinoCoords(
+                            rec.lat != null && rec.lon != null
+                              ? { lat: rec.lat, lon: rec.lon }
+                              : null
+                          );
                           setDestinoSuggestions([]);
                           setPresupuesto(null);
                           toast.success(`Destino: ${etiqueta}`);
