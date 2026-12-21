@@ -66,9 +66,10 @@ import { getVozClienteHabilitada, setVozClienteHabilitada, hablarTextoCliente } 
 import {
   verificarSaludDispositivoCliente,
   solicitarPermisoGpsCliente,
+  solicitarPermisoNotificacionesCliente,
+  abrirAjustesAppCliente,
   type SaludDispositivoCliente,
 } from '@/lib/clientePermisos';
-import { subscribeToPushNotifications } from '@/lib/pushNotifications';
 import ReportarProblema from '@/components/ReportarProblema';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -2099,7 +2100,7 @@ export default function ClientePerfilPage() {
                       onClick={async () => {
                         setActivandoNotif(true);
                         try {
-                          const res = await subscribeToPushNotifications();
+                          const res = await solicitarPermisoNotificacionesCliente();
                           if (res.success) toast.success('Notificaciones activadas');
                           else toast.error(res.message || 'No se pudieron activar las notificaciones');
                         } catch {
@@ -2119,9 +2120,20 @@ export default function ClientePerfilPage() {
           </div>
 
           {saludDispositivo && saludDispositivo.advertencias.length > 0 && (
-            <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 rounded-xl px-3 py-2">
-              Si bloqueaste un permiso sin querer, podés habilitarlo desde Ajustes → Aplicaciones → Remises Bruno → Permisos.
-            </p>
+            <div className="flex items-center justify-between gap-2 text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 rounded-xl px-3 py-2">
+              <p className="min-w-0">
+                Si bloqueaste un permiso sin querer, podés habilitarlo desde Ajustes → Aplicaciones → Remises Bruno → Permisos.
+              </p>
+              {saludDispositivo.esAppNativa && (
+                <button
+                  type="button"
+                  onClick={() => abrirAjustesAppCliente()}
+                  className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold text-[11px] hover:bg-amber-700 shrink-0"
+                >
+                  Abrir Ajustes
+                </button>
+              )}
+            </div>
           )}
         </div>
 

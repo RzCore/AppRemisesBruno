@@ -1,5 +1,7 @@
 'use client';
 
+import { subscribeToPushNotifications } from '@/lib/pushNotifications';
+
 /**
  * Normaliza un teléfono argentino para enlaces wa.me.
  */
@@ -28,6 +30,17 @@ export interface SaludDispositivoCliente {
   gpsEstado: 'granted' | 'prompt' | 'denied' | 'unknown';
   notificacionesEstado: 'granted' | 'default' | 'denied' | 'unknown';
   advertencias: string[];
+  esAppNativa: boolean;
+}
+
+function getClienteAppInfoPlugin(): any | null {
+  if (typeof window === 'undefined') return null;
+  const cap = (window as any).Capacitor;
+  if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform()) return null;
+  return (
+    cap.Plugins?.ClienteAppInfo ||
+    (typeof cap.registerPlugin === 'function' ? cap.registerPlugin('ClienteAppInfo') : null)
+  );
 }
 
 export async function verificarSaludDispositivoCliente(): Promise<SaludDispositivoCliente> {
@@ -37,8 +50,31 @@ export async function verificarSaludDispositivoCliente(): Promise<SaludDispositi
     advertencias.push('Sin conexión a internet');
   }
 
+  const plugin = getClienteAppInfoPlugin();
+  const esAppNativa = Boolean(plugin);
+
   let gpsEstado: SaludDispositivoCliente['gpsEstado'] = 'unknown';
-  if (typeof navigator !== 'undefined' && 'permissions' in navigator) {
+  let notificacionesEstado: SaludDispositivoCliente['notificacionesEstado'] = 'unknown';
+
+  if (plugin && typeof plugin.estadoPermisos === 'function') {
+    try {
+      const res = await plugin.estadoPermisos();
+      if (res?.gps === 'granted' || res?.gps === 'prompt' || res?.gps === 'denied') {
+        gpsEstado = res.gps;
+      }
+      if (
+        res?.notificaciones === 'granted' ||
+        res?.notificaciones === 'default' ||
+        res?.notificaciones === 'denied'
+      ) {
+        notificacionesEstado = res.notificaciones;
+      }
+    } catch {
+      // Fallback a APIs web
+    }
+  }
+
+  if (gpsEstado === 'unknown' && typeof navigator !== 'undefined' && 'permissions' in navigator) {
     try {
       const status = await navigator.permissions.query({ name: 'geolocation' as PermissionName });
       gpsEstado = status.state;
@@ -50,8 +86,7 @@ export async function verificarSaludDispositivoCliente(): Promise<SaludDispositi
     advertencias.push('El permiso de ubicación (GPS) está bloqueado en el celular');
   }
 
-  let notificacionesEstado: SaludDispositivoCliente['notificacionesEstado'] = 'unknown';
-  if (typeof window !== 'undefined') {
+  if (notificacionesEstado === 'unknown' && typeof window !== 'undefined') {
     const cap = (window as any).Capacitor;
     const pushPlugin = cap?.Plugins?.PushNotifications;
     if (pushPlugin && typeof pushPlugin.checkPermissions === 'function') {
@@ -76,10 +111,22 @@ export async function verificarSaludDispositivoCliente(): Promise<SaludDispositi
     gpsEstado,
     notificacionesEstado,
     advertencias,
+    esAppNativa,
   };
 }
 
-export function solicitarPermisoGpsCliente(): Promise<'granted' | 'denied'> {
+export async function solicitarPermisoGpsCliente(): Promise<'granted' | 'denied'> {
+  const plugin = getClienteAppInfoPlugin();
+  if (plugin && typeof plugin.solicitarPermisoUbicacion === 'function') {
+    try {
+      const res = await plugin.solicitarPermisoUbicacion();
+      if (res?.gps === 'granted') return 'granted';
+      return 'denied';
+    } catch {
+      // Continuar al fallback web
+    }
+  }
+
   return new Promise((resolve) => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
       resolve('denied');
@@ -91,4 +138,41 @@ export function solicitarPermisoGpsCliente(): Promise<'granted' | 'denied'> {
       { enableHighAccuracy: true, timeout: 8000 }
     );
   });
+}
+
+export async function solicitarPermisoNotificacionesCliente(): Promise<{
+  success: boolean;
+  message?: string;
+}> {
+  const plugin = getClienteAppInfoPlugin();
+  if (plugin && typeof plugin.solicitarPermisoNotificaciones === 'function') {
+    try {
+      const res = await plugin.solicitarPermisoNotificaciones();
+      if (res?.notificaciones === 'granted') {
+        return { success: true };
+      }
+      return {
+        success: false,
+        message: 'Las notificaciones están bloqueadas. Podés habilitarlas en Ajustes del celular.',
+      };
+    } catch {
+      return {
+        success: false,
+        message: 'No se pudo solicitar el permiso de notificaciones.',
+      };
+    }
+  }
+
+  return subscribeToPushNotifications();
+}
+
+export async function abrirAjustesAppCliente(): Promise<void> {
+  const plugin = getClienteAppInfoPlugin();
+  if (plugin && typeof plugin.abrirAjustesApp === 'function') {
+    try {
+      await plugin.abrirAjustesApp();
+    } catch {
+      // Ignorar
+    }
+  }
 }
