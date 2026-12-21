@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppTracking } from '@/hooks/useAppTracking';
 import { choferService, coordinadorDashboardService } from '@/lib/api';
+import { compararPorNumeroChofer } from '@/lib/choferEstadoUtils';
 import { Chofer, Viaje, LiquidacionPendienteResumen } from '@/types';
 import {
   ArrowLeft,
@@ -81,7 +82,9 @@ export default function CierreCajaPage() {
       setLoadingChoferes(true);
       const response = await choferService.getAll();
       if (response.success && response.data) {
-        const activos = response.data.filter(c => c.estado !== 'DADO_DE_BAJA');
+        const activos = response.data
+          .filter(c => c.estado !== 'DADO_DE_BAJA')
+          .sort(compararPorNumeroChofer);
         setChoferes(activos);
       } else {
         toast.error('Error al cargar la lista de choferes');
