@@ -57,6 +57,7 @@ import SugerenciaTexto from '@/components/SugerenciaDireccion';
 import { memoriaSesion } from '@/lib/memoriaSesion';
 import ListaRecientes, { useDireccionesRecientes, type DireccionReciente } from '@/components/DireccionesRecientes';
 import { subscribeToPushNotifications } from '@/lib/pushNotifications';
+import { getVozClienteHabilitada, hablarTextoCliente } from '@/lib/clienteVoz';
 import {
   obtenerPosicionPrecisa,
   direccionDesdeCoords,
@@ -820,9 +821,23 @@ export default function ClienteApp() {
     previousEstadoRef.current = 'EN_CAMINO';
 
     reproducirAlertaLlegada();
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate([200, 100, 200]);
+      } catch {}
+    }
     const choferNombre = viajeTarget?.chofer?.nombre || activeViajeRef.current?.chofer?.nombre || 'El chofer';
     const vehiculo = viajeTarget?.vehiculo || viajeTarget?.chofer?.vehiculo || activeViajeRef.current?.vehiculo || activeViajeRef.current?.chofer?.vehiculo;
     const autoStr = vehiculo ? ` (${vehiculo.marca} ${vehiculo.modelo} - ${vehiculo.patente})` : '';
+
+    if (getVozClienteHabilitada()) {
+      const textoVoz = vehiculo
+        ? `Tu remís ya está en la puerta. Te espera ${choferNombre}, en ${vehiculo.marca} ${vehiculo.modelo}.`
+        : `Tu remís ya está en la puerta. Te espera ${choferNombre}.`;
+      setTimeout(() => {
+        hablarTextoCliente(textoVoz);
+      }, 650);
+    }
 
     setAvisoMovilModal({
       tipo: 'en_puerta',
@@ -2443,7 +2458,7 @@ export default function ClienteApp() {
   if (!user) return null;
 
   return (
-    <div className="relative flex flex-col min-h-[calc(100dvh-8rem)] pb-4 bg-gray-50 dark:bg-slate-950 transition-colors">
+    <div className="relative flex flex-col flex-1 pb-2 bg-gray-50 dark:bg-slate-950 transition-colors">
       
       {/* Carga inicial: se consulta si hay un viaje en curso antes de mostrar nada */}
       {cargandoViajeInicial && (
@@ -2523,8 +2538,8 @@ export default function ClienteApp() {
       {!cargandoViajeInicial && estadoViaje === 'IDLE' && estadoAgencia.abierta && (
         <div
           className={`relative z-0 w-full overflow-hidden transition-[height] duration-300 ${
-            presupuesto ? 'h-[20vh] min-h-[130px]' : 'h-[30vh] min-h-[170px]'
-          } max-h-[320px]`}
+            presupuesto ? 'h-[18vh] min-h-[120px]' : 'h-[22vh] min-h-[140px]'
+          } max-h-[240px]`}
         >
           <InicioMapa origen={origenCoords} destino={destinoCoords} />
           {/* Tocar el mapa abre la pantalla para mover el pin del punto de partida */}
@@ -2548,7 +2563,7 @@ export default function ClienteApp() {
 
       {/* CONTROLES SUPERIORES (Paso 1: Ingreso de dirección — solo se oculta cuando ya hay presupuesto válido) */}
       {!cargandoViajeInicial && estadoViaje === 'IDLE' && (!estadoAgencia.abierta || !presupuesto) && (
-        <div className={`relative z-20 p-4 pb-2 w-full max-w-lg mx-auto ${estadoAgencia.abierta ? '-mt-10' : ''}`}>
+        <div className={`relative z-20 px-4 pt-2 pb-1 w-full max-w-lg mx-auto ${estadoAgencia.abierta ? '-mt-8' : ''}`}>
           {/* Cargos pendientes (cancelación tardía / pasajero ausente) que se cobran en este viaje */}
           <AvisoDeudasPendientes className="mb-3.5 shadow-md" />
 
@@ -2587,7 +2602,45 @@ export default function ClienteApp() {
           {estadoAgencia.abierta && (
             <>
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-150 dark:border-slate-800 transition-colors">
-            <div className="p-4 space-y-3.5">
+            <div className="p-3.5 space-y-2.5">
+              {/* Accesos rápidos en 2 toques (cuando aún no eligió destino) */}
+              {!destino.trim() && (direccionesFrecuentesList.length > 0 || recientes.length > 0) && (
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                  {direccionesFrecuentesList.slice(0, 3).map((dir, idx) => (
+                    <button
+                      key={`quick-freq-${dir.id || idx}`}
+                      type="button"
+                      onClick={() => handleAplicarDireccionFrecuente(dir)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-primary-50 dark:bg-primary-950/40 border border-primary-200/80 dark:border-primary-800/50 text-primary-700 dark:text-primary-300 text-xs font-bold shrink-0 hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors active:scale-95"
+                    >
+                      {renderIconoDir(dir.icono)}
+                      <span>Ir a {dir.alias}</span>
+                    </button>
+                  ))}
+                  {recientes.slice(0, 2).map((rec, idx) => {
+                    const etiqueta = rec.texto.split(',')[0]?.trim() || rec.texto;
+                    return (
+                      <button
+                        key={`quick-rec-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          setDestino(rec.texto);
+                          setIsDestinoSelected(true);
+                          setDestinoCoords({ lat: rec.lat, lon: rec.lon });
+                          setDestinoSuggestions([]);
+                          setPresupuesto(null);
+                          toast.success(`Destino: ${etiqueta}`);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 text-xs font-semibold shrink-0 hover:border-primary-400 transition-colors active:scale-95 max-w-[180px]"
+                      >
+                        <Clock className="w-3 h-3 text-gray-400 shrink-0" />
+                        <span className="truncate">{etiqueta}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {/* Selector de tipo de servicio: Viaje / Envío / Mandado */}
               <div className="grid grid-cols-3 gap-1.5 p-1 bg-gray-100 dark:bg-slate-800 rounded-xl">
                 {([
@@ -4293,6 +4346,53 @@ export default function ClienteApp() {
             )}
             
             <div className="p-5 space-y-4">
+
+              {/* Timeline visual del estado del viaje */}
+              {(() => {
+                const pasoActual =
+                  estadoViaje === 'EN_CURSO'
+                    ? 3
+                    : estadoViaje === 'EN_CAMINO'
+                    ? 2
+                    : 1;
+                const pasos = ['Pedido', 'En camino', 'En puerta', 'En viaje'];
+                return (
+                  <div className="px-1">
+                    <div className="flex items-center justify-between gap-1">
+                      {pasos.map((label, idx) => {
+                        const completado = idx <= pasoActual;
+                        const activo = idx === pasoActual;
+                        return (
+                          <div key={label} className="flex-1 flex flex-col items-center gap-1">
+                            <div
+                              className={`h-1.5 w-full rounded-full transition-colors ${
+                                completado
+                                  ? idx === 2 && activo
+                                    ? 'bg-amber-500'
+                                    : 'bg-emerald-500'
+                                  : 'bg-gray-200 dark:bg-slate-800'
+                              }`}
+                            />
+                            <span
+                              className={`text-[10px] font-bold tracking-tight ${
+                                activo
+                                  ? idx === 2
+                                    ? 'text-amber-600 dark:text-amber-400'
+                                    : 'text-emerald-600 dark:text-emerald-400'
+                                  : completado
+                                  ? 'text-gray-700 dark:text-slate-300'
+                                  : 'text-gray-400 dark:text-slate-500'
+                              }`}
+                            >
+                              {label}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
               
               {/* Información del Chofer y Auto */}
               <div className="flex items-center gap-4">
@@ -4871,19 +4971,38 @@ export default function ClienteApp() {
             </div>
 
             {/* Botón WhatsApp */}
-            <a
-              href={`https://wa.me/?text=${encodeURIComponent(
-                `Hola! Te comparto el seguimiento en vivo de mi viaje en Remises Bruno: ${
-                  typeof window !== 'undefined' ? `${window.location.origin}/track/${activeViaje.trackingToken}` : ''
-                }`
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-md transition-colors"
-            >
-              <MessageSquare className="w-4 h-4" />
-              <span>Enviar directo por WhatsApp</span>
-            </a>
+            {(() => {
+              const autoShare = activeViaje.vehiculo || activeViaje.chofer?.vehiculo;
+              const choferShare = activeViaje.chofer
+                ? `${activeViaje.chofer.nombre} ${activeViaje.chofer.apellido || ''}`.trim()
+                : null;
+              const trackUrl =
+                typeof window !== 'undefined' ? `${window.location.origin}/track/${activeViaje.trackingToken}` : '';
+              const detallesAuto = [
+                choferShare ? `Chofer: ${choferShare}` : null,
+                autoShare ? `Auto: ${autoShare.marca} ${autoShare.modelo} (${autoShare.patente})` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ');
+              const msg = [
+                'Hola! Te comparto el seguimiento en vivo de mi viaje en Remises Bruno:',
+                detallesAuto || null,
+                trackUrl,
+              ]
+                .filter(Boolean)
+                .join('\n');
+              return (
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(msg)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-md transition-colors"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  <span>Enviar directo por WhatsApp</span>
+                </a>
+              );
+            })()}
           </div>
         </div>
       )}

@@ -10,7 +10,13 @@ import InstallAppButton from '@/components/InstallAppButton';
 import { TELEFONOS_FIJOS, WHATSAPP_REMISERIA } from '@/lib/constants/telefonos';
 import { toast } from 'react-hot-toast';
 import { ArrowRight, ArrowLeft, Sparkles, Mail, RotateCcw, MessageCircle, Phone, Eye, EyeOff, CheckCircle2, Fingerprint, ScanFace } from 'lucide-react';
-import { esDispositivoApple } from '@/lib/biometria';
+import {
+  esDispositivoApple,
+  esBiometriaNativaDisponible,
+  estadoBiometriaNativa,
+  autenticarBiometriaNativa,
+  quitarBiometriaNativa,
+} from '@/lib/biometria';
 import { tieneAlturaDireccion } from '@/lib/ubicacion';
 import DniBarcodeScanner from '@/components/DniBarcodeScanner';
 import type { DniEscaneado } from '@/lib/dniBarcodeParser';
@@ -243,6 +249,7 @@ export default function ClienteLoginPage() {
   const [nombreCuenta, setNombreCuenta] = useState('');
   const [tieneHuella, setTieneHuella] = useState(false);
   const [soportaHuella, setSoportaHuella] = useState(false);
+  const [tieneBiometriaNativa, setTieneBiometriaNativa] = useState(false);
   const [esApple, setEsApple] = useState(false);
   const [pin, setPin] = useState('');
 
@@ -283,6 +290,20 @@ export default function ClienteLoginPage() {
       .catch(() => setSoportaHuella(false));
   }, []);
 
+  const verificarBiometriaNativa = async (dniConsulta: string) => {
+    try {
+      const disponible = await esBiometriaNativaDisponible();
+      if (!disponible) {
+        setTieneBiometriaNativa(false);
+        return;
+      }
+      const estado = await estadoBiometriaNativa(dniConsulta);
+      setTieneBiometriaNativa(estado.activa);
+    } catch {
+      setTieneBiometriaNativa(false);
+    }
+  };
+
   // Si ya ingresó antes en este dispositivo, precargar su DNI para entrar directo con huella o PIN
   useEffect(() => {
     if (user || typeof window === 'undefined') return;
@@ -291,9 +312,11 @@ export default function ClienteLoginPage() {
 
     setDni(ultimoDni);
     setLoading(true);
-    clienteAuthService
-      .estadoCuenta(ultimoDni)
-      .then((res) => {
+    Promise.all([
+      clienteAuthService.estadoCuenta(ultimoDni),
+      verificarBiometriaNativa(ultimoDni),
+    ])
+      .then(([res]) => {
         if (!res.success) return;
         const estado = res.data?.estado;
         setNombreCuenta(res.data?.nombre || '');
@@ -368,7 +391,10 @@ export default function ClienteLoginPage() {
     }
     setLoading(true);
     try {
-      const res = await clienteAuthService.estadoCuenta(dni);
+      const [res] = await Promise.all([
+        clienteAuthService.estadoCuenta(dni),
+        verificarBiometriaNativa(dni),
+      ]);
       if (!res.success) {
         toast.error(res.message || 'No pudimos consultar tu DNI');
         return;
@@ -423,6 +449,17 @@ export default function ClienteLoginPage() {
     setLoading(true);
     const nombreBiometria = esApple ? 'Face ID' : 'huella';
     try {
+      if (tieneBiometriaNativa) {
+        const cred = await autenticarBiometriaNativa(dni);
+        if (!cred) return;
+        const res = await clienteAuthService.loginCliente(cred.dni, cred.pin);
+        if (ingresar(res, '¡Bienvenido!')) return;
+        await quitarBiometriaNativa(dni);
+        setTieneBiometriaNativa(false);
+        toast.error('Tu PIN cambió. Ingresá con tu PIN actual y volvé a activar la huella.');
+        return;
+      }
+
       const optRes = await clienteAuthService.webauthnLoginOpciones(dni);
       if (!optRes.success || !optRes.data) {
         toast.error(optRes.message || `No se pudo iniciar el ingreso con ${nombreBiometria}`);
@@ -434,8 +471,12 @@ export default function ClienteLoginPage() {
       if (ingresar(verRes, '¡Bienvenido!')) return;
       toast.error(verRes.message || `No pudimos verificar tu ${nombreBiometria}`);
     } catch (err: any) {
-      if (err?.name !== 'NotAllowedError') {
-        toast.error(`No se pudo verificar con ${nombreBiometria} (${err?.name || 'Error'}). Podés ingresar con tu PIN.`);
+      const msg = String(err?.message || '');
+      if (
+        err?.name !== 'NotAllowedError' &&
+        !/cancel|us[ea]r|pin/i.test(msg)
+      ) {
+        toast.error(`No se pudo verificar con ${nombreBiometria}. Podés ingresar con tu PIN.`);
       }
     } finally {
       setLoading(false);
@@ -637,7 +678,7 @@ export default function ClienteLoginPage() {
               </BotonPrincipal>
             </form>
 
-            {tieneHuella && soportaHuella && (
+            {((tieneHuella && soportaHuella) || tieneBiometriaNativa) && (
               <button
                 type="button"
                 onClick={handleHuellaLogin}

@@ -222,7 +222,7 @@ export default function MisViajesPage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-slate-100 pb-20 transition-colors">
+    <div className="flex-1 bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-slate-100 pb-4 transition-colors">
       {/* Header */}
       <div className="bg-white dark:bg-slate-900 shadow-sm border-b border-gray-200 dark:border-slate-800 sticky top-0 z-10 transition-colors">
         <div className="max-w-4xl mx-auto px-4 py-4 flex justify-between items-center">

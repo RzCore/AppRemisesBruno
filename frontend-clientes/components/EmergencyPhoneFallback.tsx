@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { PhoneCall, AlertTriangle, X } from 'lucide-react';
+import { PhoneCall, AlertTriangle, X, MessageCircle } from 'lucide-react';
 import LogoBruno from './LogoBruno';
-import { TELEFONOS_FIJOS, MENSAJE_TELEFONOS_FALLBACK } from '@/lib/constants/telefonos';
+import { TELEFONOS_FIJOS, MENSAJE_TELEFONOS_FALLBACK, WHATSAPP_REMISERIA } from '@/lib/constants/telefonos';
+import { buildWhatsAppUrl } from '@/lib/clientePermisos';
 
 export { TELEFONOS_FIJOS, MENSAJE_TELEFONOS_FALLBACK };
 
@@ -122,6 +123,37 @@ export default function EmergencyPhoneFallback() {
                 </span>
               </a>
             ))}
+
+            {(() => {
+              const waUrl = buildWhatsAppUrl(
+                WHATSAPP_REMISERIA,
+                isContactMode
+                  ? 'Hola Remises Bruno, les escribo desde la app.'
+                  : 'Hola Remises Bruno, tuve un inconveniente en la app y necesito pedir un remís.'
+              );
+              if (!waUrl) return null;
+              return (
+                <a
+                  href={waUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between w-full p-3.5 rounded-2xl bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 border border-teal-200 dark:border-teal-800/60 text-teal-800 dark:text-teal-200 transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0">
+                      <MessageCircle className="w-4 h-4" />
+                    </div>
+                    <div className="text-left">
+                      <span className="block text-xs font-bold">Escribir por WhatsApp</span>
+                      <span className="block text-[11px] text-teal-700 dark:text-teal-300">
+                        Atención por mensaje con la central
+                      </span>
+                    </div>
+                  </div>
+                  <span className="text-xs font-extrabold text-teal-700 dark:text-teal-300">Abrir →</span>
+                </a>
+              );
+            })()}
           </div>
 
           <p className="text-xs text-center text-gray-500 dark:text-slate-400">

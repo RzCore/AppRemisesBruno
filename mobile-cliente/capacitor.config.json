@@ -3,9 +3,11 @@
   "appName": "Remises Bruno",
   "webDir": "www",
   "server": {
-    "url": "https://www.brunoremises.com.ar",
+    "url": "https://clientes.brunoremises.com.ar",
     "cleartext": false,
     "allowNavigation": [
+      "clientes.brunoremises.com.ar",
+      "cliente.brunoremises.com.ar",
       "www.brunoremises.com.ar",
       "brunoremises.com.ar",
       "*.brunoremises.com.ar"

@@ -46,9 +46,29 @@ import {
   ScanFace,
   Settings,
   Smartphone,
+  Volume2,
+  BellRing,
+  Wifi,
+  RefreshCw,
+  Info,
+  PhoneCall,
 } from 'lucide-react';
-import { esDispositivoApple } from '@/lib/biometria';
+import {
+  esDispositivoApple,
+  estadoBiometriaNativa,
+  activarBiometriaNativa,
+  quitarBiometriaNativa,
+} from '@/lib/biometria';
+import LogoBruno from '@/components/LogoBruno';
+import { triggerEmergencyPhoneFallback } from '@/components/EmergencyPhoneFallback';
 import { obtenerVersionApp, type InfoVersionApp } from '@/lib/versionApp';
+import { getVozClienteHabilitada, setVozClienteHabilitada, hablarTextoCliente } from '@/lib/clienteVoz';
+import {
+  verificarSaludDispositivoCliente,
+  solicitarPermisoGpsCliente,
+  type SaludDispositivoCliente,
+} from '@/lib/clientePermisos';
+import { subscribeToPushNotifications } from '@/lib/pushNotifications';
 import ReportarProblema from '@/components/ReportarProblema';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -126,8 +146,8 @@ export default function ClientePerfilPage() {
   const router = useRouter();
   useAppTracking('CLIENTE_PROFILE_ACCESS');
 
-  // Vista principal del perfil vs sub-vista de configuración
-  const [vista, setVista] = useState<'perfil' | 'configuracion'>('perfil');
+  // Vista principal del perfil vs sub-vistas
+  const [vista, setVista] = useState<'perfil' | 'configuracion' | 'sobre'>('perfil');
 
   // Baja de la cuenta
   const [modalBaja, setModalBaja] = useState(false);
@@ -156,9 +176,26 @@ export default function ClientePerfilPage() {
   const [mostrarPin, setMostrarPin] = useState(false);
   const [guardandoPin, setGuardandoPin] = useState(false);
   const [versionApp, setVersionApp] = useState<InfoVersionApp | null>(null);
+  const [vozLlegada, setVozLlegada] = useState(true);
+  const [saludDispositivo, setSaludDispositivo] = useState<SaludDispositivoCliente | null>(null);
+  const [revisandoSalud, setRevisandoSalud] = useState(false);
+  const [activandoNotif, setActivandoNotif] = useState(false);
+  const [activandoGps, setActivandoGps] = useState(false);
+
+  const refrescarSaludDispositivo = async () => {
+    setRevisandoSalud(true);
+    try {
+      const s = await verificarSaludDispositivoCliente();
+      setSaludDispositivo(s);
+    } finally {
+      setRevisandoSalud(false);
+    }
+  };
 
   useEffect(() => {
     let activo = true;
+    setVozLlegada(getVozClienteHabilitada());
+    refrescarSaludDispositivo();
     obtenerVersionApp()
       .then((info) => {
         if (activo) setVersionApp(info);
@@ -169,8 +206,12 @@ export default function ClientePerfilPage() {
     };
   }, []);
 
-  // Huella / Face ID / biometría WebAuthn
+  // Huella / Face ID / biometría WebAuthn o nativa (Android)
   const [soportaHuella, setSoportaHuella] = useState(false);
+  const [soportaBiometriaNativa, setSoportaBiometriaNativa] = useState(false);
+  const [biometriaNativaActiva, setBiometriaNativaActiva] = useState(false);
+  const [modalPinHuella, setModalPinHuella] = useState(false);
+  const [pinParaHuella, setPinParaHuella] = useState('');
   const [esApple, setEsApple] = useState(false);
   const [credencialesHuella, setCredencialesHuella] = useState<Array<{ id: string; nombreDispositivo?: string; createdAt: string }>>([]);
   const [cargandoHuella, setCargandoHuella] = useState(false);
@@ -271,6 +312,18 @@ export default function ClientePerfilPage() {
           }
         })
         .catch(() => setSoportaHuella(false));
+
+      if (user.cliente?.dni) {
+        estadoBiometriaNativa(user.cliente.dni)
+          .then((est) => {
+            setSoportaBiometriaNativa(est.disponible);
+            setBiometriaNativaActiva(est.activa);
+          })
+          .catch(() => {
+            setSoportaBiometriaNativa(false);
+            setBiometriaNativaActiva(false);
+          });
+      }
     }
   }, [user, reset]);
 
@@ -494,6 +547,10 @@ export default function ClientePerfilPage() {
         setConfirmarPin('');
         setPinActual('');
         setMostrarPin(false);
+        if (biometriaNativaActiva && user?.cliente?.dni) {
+          await quitarBiometriaNativa(user.cliente.dni);
+          setBiometriaNativaActiva(false);
+        }
       } else {
         toast.error(res.message || 'Error al guardar tu PIN');
       }
@@ -505,6 +562,16 @@ export default function ClientePerfilPage() {
   };
 
   const handleActivarHuella = async () => {
+    if (soportaBiometriaNativa) {
+      if (tienePinPersonalizado === false) {
+        toast.error('Primero configurá tu PIN de ingreso arriba para poder activar la huella.');
+        return;
+      }
+      setPinParaHuella('');
+      setModalPinHuella(true);
+      return;
+    }
+
     setCargandoHuella(true);
     const nombreBiometria = esApple ? 'Face ID' : 'huella';
     try {
@@ -543,6 +610,52 @@ export default function ClientePerfilPage() {
       } else {
         toast.error(`No se pudo registrar ${nombreBiometria} (${err?.name || 'Error'}: ${err?.message || 'reintentá'})`);
       }
+    } finally {
+      setCargandoHuella(false);
+    }
+  };
+
+  const handleConfirmarHuellaNativa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const dniCliente = user?.cliente?.dni;
+    const cleanPin = soloNumeros(pinParaHuella);
+    if (!dniCliente || cleanPin.length < 4) {
+      toast.error('Ingresá tu PIN actual (4 a 6 números)');
+      return;
+    }
+    setCargandoHuella(true);
+    try {
+      const loginRes = await clienteAuthService.loginCliente(dniCliente, cleanPin);
+      if (!loginRes.success) {
+        toast.error('El PIN ingresado no es correcto');
+        return;
+      }
+      const ok = await activarBiometriaNativa(dniCliente, cleanPin);
+      if (ok) {
+        setBiometriaNativaActiva(true);
+        setModalPinHuella(false);
+        setPinParaHuella('');
+        toast.success('¡Ingreso con huella activado en este celular!');
+      } else {
+        toast.error('No se pudo activar la huella');
+      }
+    } catch (err: any) {
+      const msg = String(err?.message || '');
+      if (!/cancel/i.test(msg)) {
+        toast.error(msg || 'No se pudo activar la huella');
+      }
+    } finally {
+      setCargandoHuella(false);
+    }
+  };
+
+  const handleQuitarHuellaNativa = async () => {
+    if (!user?.cliente?.dni) return;
+    setCargandoHuella(true);
+    try {
+      await quitarBiometriaNativa(user.cliente.dni);
+      setBiometriaNativaActiva(false);
+      toast.success('Huella desactivada en este celular');
     } finally {
       setCargandoHuella(false);
     }
@@ -859,14 +972,32 @@ export default function ClientePerfilPage() {
 
   const fotoActual = user.cliente.fotoUrl;
 
-  const abrirConfiguracion = () => {
-    setVista('configuracion');
+  useEffect(() => {
+    const onPopState = () => {
+      setVista('perfil');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const abrirSubVista = (sub: 'configuracion' | 'sobre') => {
+    if (typeof window !== 'undefined' && vista === 'perfil') {
+      window.history.pushState({ perfilVista: sub }, '');
+    }
+    setVista(sub);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
+  const abrirConfiguracion = () => abrirSubVista('configuracion');
+  const abrirSobreApp = () => abrirSubVista('sobre');
+
   const volverAPerfil = () => {
+    if (typeof window !== 'undefined' && window.history.state?.perfilVista) {
+      window.history.back();
+      return;
+    }
     setVista('perfil');
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -874,13 +1005,13 @@ export default function ClientePerfilPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-slate-100 transition-colors pb-24">
+    <div className="flex-1 bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-slate-100 transition-colors pb-8">
       {/* Header */}
       <div className="bg-white dark:bg-slate-900 shadow-2xs border-b border-gray-200 dark:border-slate-800 transition-colors sticky top-0 z-10">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between gap-3 py-4">
             <div className="flex items-center space-x-3">
-              {vista === 'configuracion' ? (
+              {vista !== 'perfil' ? (
                 <button
                   type="button"
                   onClick={volverAPerfil}
@@ -899,11 +1030,17 @@ export default function ClientePerfilPage() {
               )}
               <div>
                 <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-                  {vista === 'configuracion' ? 'Configuración' : 'Mi Perfil'}
+                  {vista === 'configuracion'
+                    ? 'Configuración'
+                    : vista === 'sobre'
+                    ? 'Sobre la app'
+                    : 'Mi Perfil'}
                 </h1>
                 <p className="text-xs text-gray-500 dark:text-slate-400">
                   {vista === 'configuracion'
                     ? 'Preferencias de viaje, seguridad, apariencia y cuenta'
+                    : vista === 'sobre'
+                    ? 'Información de la aplicación, versión y contacto'
                     : 'Gestiona tu foto, direcciones y datos personales'}
                 </p>
               </div>
@@ -1492,6 +1629,22 @@ export default function ClientePerfilPage() {
           </Link>
           <button
             type="button"
+            onClick={abrirSobreApp}
+            className="w-full flex items-center gap-3 p-4 text-left hover:bg-gray-50 dark:hover:bg-slate-800/60 transition-colors"
+          >
+            <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
+              <Info className="w-5 h-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-gray-900 dark:text-white">Sobre la app</p>
+              <p className="text-xs text-gray-500 dark:text-slate-400">
+                Versión instalada, información de Remises Bruno y privacidad
+              </p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-gray-400" />
+          </button>
+          <button
+            type="button"
             onClick={() => setReportandoProblema(true)}
             className="w-full flex items-center gap-3 p-4 text-left hover:bg-gray-50 dark:hover:bg-slate-800/60 transition-colors"
           >
@@ -1703,7 +1856,7 @@ export default function ClientePerfilPage() {
             </div>
           </form>
 
-          {soportaHuella && (
+          {(soportaHuella || soportaBiometriaNativa) && (
             <div className="pt-4 border-t border-gray-100 dark:border-slate-800 space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
@@ -1721,16 +1874,34 @@ export default function ClientePerfilPage() {
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleActivarHuella}
-                  disabled={cargandoHuella}
-                  className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition-colors disabled:opacity-50 shrink-0 flex items-center gap-1.5"
-                >
-                  {esApple ? <ScanFace className="w-3.5 h-3.5" /> : <Fingerprint className="w-3.5 h-3.5" />}
-                  <span>{cargandoHuella ? 'Activando...' : 'Activar en este celular'}</span>
-                </button>
+                {(!soportaBiometriaNativa || !biometriaNativaActiva) && (
+                  <button
+                    type="button"
+                    onClick={handleActivarHuella}
+                    disabled={cargandoHuella}
+                    className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition-colors disabled:opacity-50 shrink-0 flex items-center gap-1.5"
+                  >
+                    {esApple ? <ScanFace className="w-3.5 h-3.5" /> : <Fingerprint className="w-3.5 h-3.5" />}
+                    <span>{cargandoHuella ? 'Activando...' : 'Activar en este celular'}</span>
+                  </button>
+                )}
               </div>
+
+              {soportaBiometriaNativa && biometriaNativaActiva && (
+                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-xs">
+                  <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+                    Huella activada en este celular
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleQuitarHuellaNativa}
+                    disabled={cargandoHuella}
+                    className="text-red-600 dark:text-red-400 font-bold hover:underline"
+                  >
+                    Quitar
+                  </button>
+                </div>
+              )}
 
               {credencialesHuella.length > 0 && (
                 <div className="space-y-1.5">
@@ -1755,6 +1926,202 @@ export default function ClientePerfilPage() {
                 </div>
               )}
             </div>
+          )}
+        </div>
+
+        {/* TARJETA: AVISO POR VOZ AL LLEGAR EL MÓVIL */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 p-5 transition-colors space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 shrink-0">
+                <Volume2 className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-gray-900 dark:text-white">
+                  Aviso por voz al llegar
+                </h2>
+                <p className="text-xs text-gray-500 dark:text-slate-400">
+                  Te avisa en voz alta cuando el remís ya está en tu puerta
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={vozLlegada}
+              onClick={() => {
+                const next = !vozLlegada;
+                setVozLlegada(next);
+                setVozClienteHabilitada(next);
+                if (next) {
+                  hablarTextoCliente('Aviso por voz activado. Tu remís ya está en la puerta.');
+                }
+                toast.success(next ? 'Aviso por voz activado' : 'Aviso por voz desactivado');
+              }}
+              className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+                vozLlegada ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-slate-700'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ${
+                  vozLlegada ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+          {vozLlegada && (
+            <button
+              type="button"
+              onClick={() => {
+                const ok = hablarTextoCliente('Tu remís de Remises Bruno ya está en la puerta.');
+                if (!ok) toast.error('Tu navegador o dispositivo no soporta lectura por voz');
+              }}
+              className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1"
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+              Probar aviso de voz
+            </button>
+          )}
+        </div>
+
+        {/* TARJETA: PERMISOS DEL CELULAR (GPS Y NOTIFICACIONES) */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 p-5 transition-colors space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
+                <BellRing className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-gray-900 dark:text-white">
+                  Permisos del celular
+                </h2>
+                <p className="text-xs text-gray-500 dark:text-slate-400">
+                  Para ubicarte rápido y avisarte cuando llega el auto
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={refrescarSaludDispositivo}
+              disabled={revisandoSalud}
+              className="p-2 rounded-xl text-gray-500 hover:text-gray-800 dark:text-slate-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+              title="Volver a verificar"
+              aria-label="Volver a verificar permisos"
+            >
+              <RefreshCw className={`w-4 h-4 ${revisandoSalud ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            <div className="flex items-center justify-between sm:flex-col sm:items-start gap-1 p-2.5 rounded-xl bg-gray-50 dark:bg-slate-800/70 border border-gray-100 dark:border-slate-800">
+              <span className="flex items-center gap-1.5 font-semibold text-gray-700 dark:text-slate-300">
+                <Wifi className="w-3.5 h-3.5 text-gray-400" />
+                Internet
+              </span>
+              <span
+                className={`font-bold ${
+                  saludDispositivo?.online === false
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
+                {saludDispositivo?.online === false ? 'Sin conexión' : 'Conectado'}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between sm:flex-col sm:items-start gap-1 p-2.5 rounded-xl bg-gray-50 dark:bg-slate-800/70 border border-gray-100 dark:border-slate-800">
+              <span className="flex items-center gap-1.5 font-semibold text-gray-700 dark:text-slate-300">
+                <MapPin className="w-3.5 h-3.5 text-gray-400" />
+                Ubicación (GPS)
+              </span>
+              <div className="flex items-center gap-2">
+                <span
+                  className={`font-bold ${
+                    saludDispositivo?.gpsEstado === 'granted'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : saludDispositivo?.gpsEstado === 'denied'
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-amber-600 dark:text-amber-400'
+                  }`}
+                >
+                  {saludDispositivo?.gpsEstado === 'granted'
+                    ? 'Activo'
+                    : saludDispositivo?.gpsEstado === 'denied'
+                      ? 'Bloqueado'
+                      : 'Pendiente'}
+                </span>
+                {saludDispositivo?.gpsEstado !== 'granted' && saludDispositivo?.gpsEstado !== 'denied' && (
+                  <button
+                    type="button"
+                    disabled={activandoGps}
+                    onClick={async () => {
+                      setActivandoGps(true);
+                      const res = await solicitarPermisoGpsCliente();
+                      setActivandoGps(false);
+                      await refrescarSaludDispositivo();
+                      if (res === 'granted') toast.success('Ubicación activada');
+                      else toast.error('No se pudo activar la ubicación. Revisá los permisos del celular.');
+                    }}
+                    className="px-2 py-0.5 rounded-lg bg-primary-600 text-white font-bold text-[11px] hover:bg-primary-700 disabled:opacity-50"
+                  >
+                    {activandoGps ? '...' : 'Activar'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between sm:flex-col sm:items-start gap-1 p-2.5 rounded-xl bg-gray-50 dark:bg-slate-800/70 border border-gray-100 dark:border-slate-800">
+              <span className="flex items-center gap-1.5 font-semibold text-gray-700 dark:text-slate-300">
+                <BellRing className="w-3.5 h-3.5 text-gray-400" />
+                Notificaciones
+              </span>
+              <div className="flex items-center gap-2">
+                <span
+                  className={`font-bold ${
+                    saludDispositivo?.notificacionesEstado === 'granted'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : saludDispositivo?.notificacionesEstado === 'denied'
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-amber-600 dark:text-amber-400'
+                  }`}
+                >
+                  {saludDispositivo?.notificacionesEstado === 'granted'
+                    ? 'Activas'
+                    : saludDispositivo?.notificacionesEstado === 'denied'
+                      ? 'Bloqueadas'
+                      : 'Pendientes'}
+                </span>
+                {saludDispositivo?.notificacionesEstado !== 'granted' &&
+                  saludDispositivo?.notificacionesEstado !== 'denied' && (
+                    <button
+                      type="button"
+                      disabled={activandoNotif}
+                      onClick={async () => {
+                        setActivandoNotif(true);
+                        try {
+                          const res = await subscribeToPushNotifications();
+                          if (res.success) toast.success('Notificaciones activadas');
+                          else toast.error(res.message || 'No se pudieron activar las notificaciones');
+                        } catch {
+                          toast.error('No se pudieron activar las notificaciones');
+                        } finally {
+                          setActivandoNotif(false);
+                          await refrescarSaludDispositivo();
+                        }
+                      }}
+                      className="px-2 py-0.5 rounded-lg bg-primary-600 text-white font-bold text-[11px] hover:bg-primary-700 disabled:opacity-50"
+                    >
+                      {activandoNotif ? '...' : 'Activar'}
+                    </button>
+                  )}
+              </div>
+            </div>
+          </div>
+
+          {saludDispositivo && saludDispositivo.advertencias.length > 0 && (
+            <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 rounded-xl px-3 py-2">
+              Si bloqueaste un permiso sin querer, podés habilitarlo desde Ajustes → Aplicaciones → Remises Bruno → Permisos.
+            </p>
           )}
         </div>
 
@@ -1837,7 +2204,187 @@ export default function ClientePerfilPage() {
         </div>
           </>
         )}
+
+        {vista === 'sobre' && (
+          <>
+            {/* TARJETA PRINCIPAL: IDENTIDAD Y VERSIÓN */}
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 p-6 text-center space-y-4 transition-colors">
+              <div className="flex flex-col items-center gap-3">
+                <LogoBruno size={64} />
+                <div>
+                  <h2 className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
+                    Remises Bruno
+                  </h2>
+                  <p className="text-xs text-gray-500 dark:text-slate-400 mt-1 max-w-sm mx-auto leading-relaxed">
+                    Pedí tu remís en segundos, seguí el recorrido del móvil en tiempo real y viajá con total seguridad.
+                  </p>
+                </div>
+              </div>
+
+              {versionApp === null ? (
+                <p className="text-xs text-gray-400 dark:text-slate-500">Leyendo información de versión…</p>
+              ) : versionApp.tipo === 'app' ? (
+                <div className="grid grid-cols-2 gap-2.5 max-w-xs mx-auto pt-1">
+                  <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-3">
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold tracking-wide">
+                      Versión
+                    </p>
+                    <p className="text-base font-black text-slate-900 dark:text-white mt-0.5">
+                      {versionApp.version}
+                    </p>
+                  </div>
+                  <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-3">
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold tracking-wide">
+                      Compilación
+                    </p>
+                    <p className="text-base font-black text-slate-900 dark:text-white mt-0.5">
+                      {versionApp.build ?? '—'}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <Smartphone className="w-3.5 h-3.5" />
+                  <span>Versión web (navegador)</span>
+                </div>
+              )}
+            </div>
+
+            {/* TARJETA: CONTACTO Y CENTRAL */}
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 p-5 space-y-3 transition-colors">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-primary-400">
+                  <PhoneCall className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900 dark:text-white">Atención y Central</h3>
+                  <p className="text-xs text-gray-500 dark:text-slate-400">
+                    ¿Necesitás hablar con la central o tenés dudas sobre un viaje?
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => triggerEmergencyPhoneFallback({ mode: 'contact' })}
+                className="w-full py-2.5 px-4 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold transition-colors flex items-center justify-center gap-2"
+              >
+                <PhoneCall className="w-4 h-4" />
+                <span>Ver teléfonos de la central</span>
+              </button>
+            </div>
+
+            {/* TARJETA: LEGALES */}
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-gray-200 dark:border-slate-800 divide-y divide-gray-100 dark:divide-slate-800 transition-colors">
+              <Link
+                href="/cliente/terminos"
+                className="flex items-center gap-3 p-4 hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-t-2xl transition-colors"
+              >
+                <div className="p-2 rounded-xl bg-primary-50 dark:bg-slate-800 text-primary-600 dark:text-primary-400">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-gray-900 dark:text-white">Términos y Condiciones</p>
+                  <p className="text-xs text-gray-500 dark:text-slate-400">
+                    Reglas de uso del servicio y responsabilidades
+                  </p>
+                </div>
+                <ChevronRight className="w-4 h-4 text-gray-400" />
+              </Link>
+              <Link
+                href="/privacidad"
+                className="flex items-center gap-3 p-4 hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-b-2xl transition-colors"
+              >
+                <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-gray-900 dark:text-white">Política de Privacidad</p>
+                  <p className="text-xs text-gray-500 dark:text-slate-400">
+                    Cómo protegemos tus datos y ubicación
+                  </p>
+                </div>
+                <ChevronRight className="w-4 h-4 text-gray-400" />
+              </Link>
+            </div>
+
+            <p className="text-center text-xs text-gray-400 dark:text-slate-500 pt-1">
+              © {new Date().getFullYear()} Remises Bruno · Todos los derechos reservados
+            </p>
+          </>
+        )}
       </div>
+
+      {/* MODAL: CONFIRMAR PIN PARA ACTIVAR HUELLA EN LA APP */}
+      {modalPinHuella && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+          <form
+            onSubmit={handleConfirmarHuellaNativa}
+            className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl border border-gray-100 dark:border-slate-800"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Fingerprint className="w-5 h-5 text-emerald-600 shrink-0" />
+                <h3 className="text-base font-black text-gray-900 dark:text-white">Activar ingreso con huella</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (cargandoHuella) return;
+                  setModalPinHuella(false);
+                  setPinParaHuella('');
+                }}
+                className="p-1 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800"
+                aria-label="Cerrar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-gray-600 dark:text-slate-300 leading-relaxed">
+              Ingresá tu PIN actual para vincular tu huella de forma segura en este celular.
+            </p>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">
+                Tu PIN actual
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                autoFocus
+                value={pinParaHuella}
+                onChange={(e) => setPinParaHuella(soloNumeros(e.target.value).slice(0, 6))}
+                placeholder="4 a 6 números"
+                className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={cargandoHuella}
+                onClick={() => {
+                  setModalPinHuella(false);
+                  setPinParaHuella('');
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={cargandoHuella || pinParaHuella.length < 4}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50 flex items-center gap-1.5"
+              >
+                {cargandoHuella && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Continuar</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* MODAL: BAJA DE LA CUENTA */}
       {modalBaja && (
