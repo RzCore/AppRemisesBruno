@@ -19,12 +19,13 @@ export default function ChoferIncomingTripModal() {
   const ultimoViajeHabladoRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!alertaViaje?.viajeId) {
+    const tripId = alertaViaje?.id || alertaViaje?.viajeId || null;
+    if (!tripId) {
       ultimoViajeHabladoRef.current = null;
       return;
     }
-    if (ultimoViajeHabladoRef.current === alertaViaje.viajeId) return;
-    ultimoViajeHabladoRef.current = alertaViaje.viajeId;
+    if (ultimoViajeHabladoRef.current === tripId) return;
+    ultimoViajeHabladoRef.current = tripId;
 
     if (!getVozViajesHabilitada()) return;
 
@@ -49,7 +50,11 @@ export default function ChoferIncomingTripModal() {
     if (alertaViaje.conSillaRuedas) partes.push('Con silla de ruedas.');
     if (alertaViaje.conBaul) partes.push('Requiere baúl.');
 
-    hablarTextoChofer(partes.join(' '));
+    const timer = setTimeout(() => {
+      hablarTextoChofer(partes.join(' '));
+    }, 350);
+
+    return () => clearTimeout(timer);
   }, [alertaViaje]);
 
   if (!alertaViaje && !modalConfirmarRechazoOpen) return null;
