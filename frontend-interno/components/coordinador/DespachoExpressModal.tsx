@@ -633,7 +633,9 @@ export default function DespachoExpressModal({
               className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm bg-white"
             >
               <option value="">Dejar en cola sin asignar (Automático)</option>
-              {choferesParaAsignar.map((c) => {
+              {choferesParaAsignar
+                .filter((c) => Boolean(c.isOnline) && c.estadoOperativo !== 'desconectado')
+                .map((c) => {
                 const op = opcionChofer(c);
                 return (
                   <option key={c.id} value={c.id} style={op.style}>

@@ -688,7 +688,10 @@ export default function NuevoViaje() {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
                 >
                   <option value="">Asignación automática del sistema</option>
-                  {[...choferesDisponibles].sort(compararPorNumeroChofer).map((c) => {
+                  {[...choferesDisponibles]
+                    .filter((c) => c.isOnline !== false)
+                    .sort(compararPorNumeroChofer)
+                    .map((c) => {
                     const info = infoEstadoChofer(estadoOperativoChofer(c.id, choferesDisponibles));
                     return (
                       <option key={c.id} value={c.id} style={info.style}>

@@ -473,6 +473,24 @@ export async function procesarReservasProgramadas() {
           .catch(() => {});
       }
 
+      // 4c. Notificación push al chofer preasignado (suena aunque esté desconectado o con la app cerrada)
+      if (choferAsignadoId && nuevoViaje) {
+        pushNotificationService
+          .enviarAChofer(choferAsignadoId, {
+            title: `📅 Reserva de las ${reserva.horaInicio} hs`,
+            body: `${reserva.clienteNombre || 'Pasajero'} · ${reserva.origen} → ${reserva.destino}`,
+            url: '/chofer/app',
+            tag: `reserva-chofer-${reserva.id}`,
+            requireInteraction: true,
+            data: {
+              tipo: 'RESERVA_CHOFER',
+              viajeId: nuevoViaje.id,
+              reservaId: reserva.id,
+            },
+          })
+          .catch(() => {});
+      }
+
       // 5. Notificar en tiempo real a la central y a los choferes conectados
       if (io) {
         for (const vCreado of viajesCreados) {
