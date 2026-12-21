@@ -35,6 +35,8 @@
   html {
     font-family: system-ui, sans-serif;
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 }
 
@@ -98,6 +100,12 @@
 /* ==========================================================
    Estilos de Modo Oscuro para Choferes, Clientes y Dueño
    ========================================================== */
+
+.chofer-module,
+.cliente-module {
+  overflow-x: hidden;
+  overflow-wrap: break-word;
+}
 
 .dark .chofer-module,
 .dark .cliente-module,
@@ -814,6 +822,26 @@ body:has(.chofer-module)::-webkit-scrollbar,
 .dark .duenio-module::-webkit-scrollbar-track,
 .dark .duenio-module *::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* Modo Letra Extra Clara (Alto Contraste) opcional para choferes */
+.chofer-module.chofer-extra-clara .chofer-texto-clave {
+  font-size: 0.98rem !important;
+  line-height: 1.35 !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.01em;
+}
+
+.chofer-module.chofer-extra-clara .chofer-monto-clave {
+  font-size: 1rem !important;
+  font-weight: 900 !important;
+  padding-top: 0.9rem !important;
+  padding-bottom: 0.9rem !important;
+}
+
+.chofer-module.chofer-extra-clara p,
+.chofer-module.chofer-extra-clara span {
+  text-rendering: optimizeLegibility;
 }
 
 /* iOS: con la letra de los campos menor a 16px, Safari hace zoom al tocarlos */

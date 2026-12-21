@@ -32,6 +32,8 @@ import {
   Info,
   Smartphone,
   Radio,
+  Volume2,
+  Eye,
 } from 'lucide-react';
 import {
   detenerTonoRadar,
@@ -42,7 +44,23 @@ import {
 } from '@/hooks/useRadaresChofer';
 import toast from 'react-hot-toast';
 import { Vehiculo } from '@/types';
-import { obtenerVersionApp, type InfoVersionApp } from '@/lib/versionApp';
+import {
+  obtenerVersionApp,
+  verificarActualizacionApk,
+  type InfoVersionApp,
+  type EstadoActualizacionApk,
+} from '@/lib/versionApp';
+import {
+  getVozViajesHabilitada,
+  setVozViajesHabilitada,
+  hablarTextoChofer,
+} from '@/lib/choferVoz';
+import {
+  getLetraExtraClara,
+  setLetraExtraClara,
+  verificarSaludDispositivoChofer,
+  type SaludDispositivoChofer,
+} from '@/lib/choferPermisos';
 import { evaluarDocumentacionClient, getDocumentoBadgeClasses } from '@/lib/documentacionUtils';
 
 let perfilResumenCache: { choferId?: string; resumen: any } | null = null;
@@ -103,11 +121,30 @@ export default function ChoferPerfilPage() {
 
   // Sección "Sobre la app": versión de la APK instalada
   const [versionApp, setVersionApp] = useState<InfoVersionApp | null>(null);
+  const [actualizacionApk, setActualizacionApk] = useState<EstadoActualizacionApk | null>(null);
+  const [vozViajes, setVozViajes] = useState<boolean>(true);
+  const [letraExtraClara, setLetraExtraClaraState] = useState<boolean>(false);
+  const [saludDispositivo, setSaludDispositivo] = useState<SaludDispositivoChofer | null>(null);
+  const [chequeandoSalud, setChequeandoSalud] = useState(false);
+
+  useEffect(() => {
+    setVozViajes(getVozViajesHabilitada());
+    setLetraExtraClaraState(getLetraExtraClara());
+    verificarSaludDispositivoChofer()
+      .then(setSaludDispositivo)
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     let activo = true;
     obtenerVersionApp()
       .then((info) => {
         if (activo) setVersionApp(info);
+      })
+      .catch(() => {});
+    verificarActualizacionApk()
+      .then((estado) => {
+        if (activo) setActualizacionApk(estado);
       })
       .catch(() => {});
     return () => {
@@ -695,6 +732,169 @@ export default function ChoferPerfilPage() {
           Podés usar la app en modo oscuro para descansar la vista en viajes nocturnos, o adaptarla a la configuración de tu teléfono.
         </p>
         <ThemeToggle variant="inline" />
+
+        {/* Letra Extra Clara (Alto Contraste) */}
+        <div className="pt-2 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <Eye className="w-4 h-4 text-primary-500 dark:text-primary-400 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-gray-800 dark:text-slate-100">
+                Letra Extra Clara (Alto Contraste)
+              </p>
+              <p className="text-[11px] text-gray-500 dark:text-slate-400 leading-snug">
+                Agranda y resalta direcciones y montos a cobrar sin desbordar los botones.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={letraExtraClara}
+            onClick={() => {
+              const next = !letraExtraClara;
+              setLetraExtraClaraState(next);
+              setLetraExtraClara(next);
+              toast.success(next ? 'Letra Extra Clara activada' : 'Letra estándar restaurada');
+            }}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+              letraExtraClara ? 'bg-emerald-600' : 'bg-gray-300 dark:bg-slate-700'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                letraExtraClara ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* Lectura por Voz (viajes entrantes y mensajes de la central) */}
+        <div className="pt-2 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <Volume2 className="w-4 h-4 text-sky-500 dark:text-sky-400 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-gray-800 dark:text-slate-100">
+                Lectura por Voz (Viajes y Central)
+              </p>
+              <p className="text-[11px] text-gray-500 dark:text-slate-400 leading-snug">
+                Lee en voz alta los viajes entrantes y mensajes de coordinación para no mirar la pantalla.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                hablarTextoChofer('Lectura por voz activa. Nuevo viaje disponible.')
+              }
+              className="px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 text-[11px] font-bold border border-sky-200 dark:border-sky-800"
+            >
+              Probar
+            </button>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={vozViajes}
+              onClick={() => {
+                const next = !vozViajes;
+                setVozViajes(next);
+                setVozViajesHabilitada(next);
+                toast.success(next ? 'Lectura por voz activada' : 'Lectura por voz desactivada');
+              }}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                vozViajes ? 'bg-emerald-600' : 'bg-gray-300 dark:bg-slate-700'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                  vozViajes ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Salud del celular (GPS, Notificaciones, Red) */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 space-y-3 transition-colors">
+        <div className="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-2.5">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
+            <h4 className="font-semibold text-xs text-gray-700 dark:text-slate-300 uppercase tracking-wider">
+              Estado del Celular y Permisos
+            </h4>
+          </div>
+          <button
+            type="button"
+            disabled={chequeandoSalud}
+            onClick={async () => {
+              setChequeandoSalud(true);
+              try {
+                const res = await verificarSaludDispositivoChofer();
+                setSaludDispositivo(res);
+                if (res.advertencias.length === 0) {
+                  toast.success('GPS, notificaciones e internet están listos');
+                } else {
+                  toast.error(res.advertencias[0]);
+                }
+              } finally {
+                setChequeandoSalud(false);
+              }
+            }}
+            className="text-[11px] font-bold text-primary-600 dark:text-primary-400 hover:underline"
+          >
+            {chequeandoSalud ? 'Verificando...' : 'Verificar'}
+          </button>
+        </div>
+
+        {saludDispositivo && (
+          <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
+            <div className="rounded-xl p-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+              <p className="text-slate-500 dark:text-slate-400 font-semibold">GPS</p>
+              <p
+                className={`font-bold mt-0.5 ${
+                  saludDispositivo.gpsEstado === 'denied'
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
+                {saludDispositivo.gpsEstado === 'denied'
+                  ? 'Bloqueado'
+                  : saludDispositivo.gpsEstado === 'granted'
+                  ? 'Activo'
+                  : 'Listo'}
+              </p>
+            </div>
+            <div className="rounded-xl p-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+              <p className="text-slate-500 dark:text-slate-400 font-semibold">Avisos</p>
+              <p
+                className={`font-bold mt-0.5 ${
+                  saludDispositivo.notificacionesEstado === 'denied'
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
+                {saludDispositivo.notificacionesEstado === 'denied'
+                  ? 'Bloqueados'
+                  : saludDispositivo.notificacionesEstado === 'granted'
+                  ? 'Activos'
+                  : 'Pendiente'}
+              </p>
+            </div>
+            <div className="rounded-xl p-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+              <p className="text-slate-500 dark:text-slate-400 font-semibold">Red</p>
+              <p
+                className={`font-bold mt-0.5 ${
+                  saludDispositivo.online
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {saludDispositivo.online ? 'En línea' : 'Sin red'}
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Información del Vehículo y Botón de Cambio de Unidad */}
@@ -1082,6 +1282,25 @@ export default function ChoferPerfilPage() {
               <p className="text-[10px] text-slate-600 dark:text-slate-400 uppercase font-semibold">Compilación</p>
               <p className="text-base font-black text-slate-900 dark:text-white">{versionApp.build ?? '—'}</p>
             </div>
+          </div>
+        )}
+
+        {actualizacionApk?.hayActualizacion && (
+          <div className="text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-xl p-3 flex items-center justify-between gap-2">
+            <div>
+              <p className="font-bold">Nueva versión disponible: v{actualizacionApk.versionDisponible}</p>
+              {actualizacionApk.notas && <p className="text-[11px] mt-0.5">{actualizacionApk.notas}</p>}
+            </div>
+            {actualizacionApk.urlDescarga && (
+              <a
+                href={actualizacionApk.urlDescarga}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold shrink-0"
+              >
+                Descargar
+              </a>
+            )}
           </div>
         )}
 

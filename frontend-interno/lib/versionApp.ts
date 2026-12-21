@@ -57,3 +57,70 @@ export async function obtenerVersionApp(): Promise<InfoVersionApp> {
 
   return { tipo: 'apk', version: '1.0.2', build: null, exacta: false };
 }
+
+export interface EstadoActualizacionApk {
+  hayActualizacion: boolean;
+  versionActual: string | null;
+  versionDisponible: string | null;
+  urlDescarga: string | null;
+  notas: string | null;
+}
+
+export function compararVersiones(a: string, b: string): number {
+  const pa = a.split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = b.split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+export async function verificarActualizacionApk(): Promise<EstadoActualizacionApk> {
+  try {
+    const actual = await obtenerVersionApp();
+    if (actual.tipo !== 'apk') {
+      return {
+        hayActualizacion: false,
+        versionActual: null,
+        versionDisponible: null,
+        urlDescarga: null,
+        notas: null,
+      };
+    }
+
+    const res = await fetch('/chofer-apk-version.json', { cache: 'no-store' });
+    if (!res.ok) {
+      return {
+        hayActualizacion: false,
+        versionActual: actual.version,
+        versionDisponible: null,
+        urlDescarga: null,
+        notas: null,
+      };
+    }
+
+    const data = await res.json();
+    const versionDisponible = data?.version ? String(data.version) : null;
+    const hayActualizacion = Boolean(
+      versionDisponible && compararVersiones(versionDisponible, actual.version) > 0
+    );
+
+    return {
+      hayActualizacion,
+      versionActual: actual.version,
+      versionDisponible,
+      urlDescarga: data?.url ? String(data.url) : null,
+      notas: data?.notas ? String(data.notas) : null,
+    };
+  } catch {
+    return {
+      hayActualizacion: false,
+      versionActual: null,
+      versionDisponible: null,
+      urlDescarga: null,
+      notas: null,
+    };
+  }
+}

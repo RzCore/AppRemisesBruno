@@ -50,12 +50,15 @@ import {
   Flame,
   Link2,
   Radio,
+  Wrench,
+  MessageCircle,
 } from 'lucide-react';
 import { useRadaresChofer } from '@/hooks/useRadaresChofer';
 import { choferService, coordinadorDashboardService, artEmpresaService } from '@/lib/api';
 import { choferExtraService } from '@/lib/choferApi';
 import { subscribeToPushNotifications } from '@/lib/pushNotifications';
 import { isNativeApp } from '@/lib/nativePush';
+import { buildWhatsAppUrl, verificarSaludDispositivoChofer } from '@/lib/choferPermisos';
 import ChoferPedidoPropioModal from '@/components/chofer/ChoferPedidoPropioModal';
 import ChoferViajesAsignados from '@/components/chofer/ChoferViajesAsignados';
 import ChoferCobrosEntreChoferes from '@/components/chofer/ChoferCobrosEntreChoferes';
@@ -211,6 +214,9 @@ export default function ChoferApp() {
   // Pausa temporal de turno (Almuerzo / Baño / Combustible)
   const [isPausaModalOpen, setIsPausaModalOpen] = useState(false);
   const [pausandoTurno, setPausandoTurno] = useState(false);
+  const [modalAveriaOpen, setModalAveriaOpen] = useState(false);
+  const [averiaMotivo, setAveriaMotivo] = useState('Pinchadura');
+  const [enviandoAveria, setEnviandoAveria] = useState(false);
 
   // Modal y selección de método de pago al finalizar viaje
   const [modalFinalizarViaje, setModalFinalizarViaje] = useState(false);
@@ -706,6 +712,13 @@ export default function ChoferApp() {
       ) {
         subscribeToPushNotifications().catch(() => {});
       }
+      verificarSaludDispositivoChofer()
+        .then((salud) => {
+          if (salud.advertencias.length > 0) {
+            toast.error(salud.advertencias.join(' · '), { duration: 6000, id: 'salud-dispositivo' });
+          }
+        })
+        .catch(() => {});
       await confirmarToggleStatus(undefined);
     } else {
       if (viajeActual) {
@@ -2484,13 +2497,35 @@ export default function ChoferApp() {
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   {clienteTelefonoActual && (
-                    <a
-                      href={`tel:${clienteTelefonoActual}`}
-                      className="px-2.5 py-1.5 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 rounded-lg text-xs font-bold flex items-center gap-1 hover:bg-emerald-200 transition-colors"
-                    >
-                      <Phone className="w-3.5 h-3.5" />
-                      <span>Llamar</span>
-                    </a>
+                    <>
+                      <a
+                        href={`tel:${clienteTelefonoActual}`}
+                        className="px-2.5 py-1.5 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 rounded-lg text-xs font-bold flex items-center gap-1 hover:bg-emerald-200 transition-colors"
+                      >
+                        <Phone className="w-3.5 h-3.5" />
+                        <span>Llamar</span>
+                      </a>
+                      {buildWhatsAppUrl(
+                        clienteTelefonoActual,
+                        'Hola, soy tu chofer de Remises Bruno.'
+                      ) && (
+                        <a
+                          href={
+                            buildWhatsAppUrl(
+                              clienteTelefonoActual,
+                              'Hola, soy tu chofer de Remises Bruno.'
+                            )!
+                          }
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2.5 py-1.5 bg-green-600 hover:bg-green-500 text-white rounded-lg text-xs font-bold flex items-center gap-1 transition-colors"
+                          title="Enviar WhatsApp al pasajero"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>WA</span>
+                        </a>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -2567,7 +2602,7 @@ export default function ChoferApp() {
                   >
                     <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
                     <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">Orig:</span>
-                    <span className="font-semibold text-gray-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                    <span className="font-semibold text-gray-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 chofer-texto-clave">
                       {viajeActual.origen}
                     </span>
                     {isSharedLocationText(viajeActual.origen, viajeActual.origenDetallado) && (
@@ -2584,7 +2619,7 @@ export default function ChoferApp() {
                   >
                     <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
                     <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">Dest:</span>
-                    <span className="font-semibold text-gray-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                    <span className="font-semibold text-gray-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 chofer-texto-clave">
                       {viajeActual.destino}
                     </span>
                     {isSharedLocationText(viajeActual.destino, viajeActual.destinoDetallado) && (
@@ -2919,7 +2954,7 @@ export default function ChoferApp() {
                 <button
                   onClick={abrirModalFinalizar}
                   disabled={actionLoading}
-                  className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl disabled:opacity-50 text-sm transition-colors cursor-pointer"
+                  className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl disabled:opacity-50 text-sm transition-colors cursor-pointer chofer-monto-clave"
                 >
                   {viajeActual.tipoServicio === 'ENVIO'
                     ? 'FINALIZAR ENVÍO'
@@ -2929,6 +2964,107 @@ export default function ChoferApp() {
                   (${Number(precioActual).toLocaleString('es-AR')})
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAveriaMotivo('Pinchadura');
+                  setModalAveriaOpen(true);
+                }}
+                disabled={actionLoading}
+                className="w-full py-2 px-3 rounded-xl border border-amber-300 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Wrench className="w-3.5 h-3.5 shrink-0" />
+                <span>Problema mecánico / Pedir reasignación</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Avería / Problema Mecánico en Viaje */}
+      {modalAveriaOpen && viajeActual && (
+        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl p-5 shadow-2xl border border-amber-200 dark:border-amber-800/60 space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <Wrench className="w-5 h-5 text-amber-500" />
+                <h3 className="font-bold text-gray-900 dark:text-white text-sm">
+                  Problema mecánico / Reasignar
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalAveriaOpen(false)}
+                disabled={enviandoAveria}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-white p-1 rounded-full"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-gray-600 dark:text-slate-300 leading-relaxed">
+              Se enviará un aviso urgente a coordinación con tu ubicación para que reasignen este viaje a otro móvil y se pausará tu turno.
+            </p>
+
+            <div className="grid grid-cols-2 gap-2">
+              {['Pinchadura', 'Falla mecánica', 'Sin batería / combustible', 'Otro inconveniente'].map(
+                (motivo) => (
+                  <button
+                    key={motivo}
+                    type="button"
+                    onClick={() => setAveriaMotivo(motivo)}
+                    className={`p-2.5 rounded-xl border text-xs font-bold text-left transition-colors ${
+                      averiaMotivo === motivo
+                        ? 'bg-amber-100 dark:bg-amber-950/60 border-amber-500 text-amber-900 dark:text-amber-200'
+                        : 'bg-gray-50 dark:bg-slate-800/60 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-300'
+                    }`}
+                  >
+                    {motivo}
+                  </button>
+                )
+              )}
+            </div>
+
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                disabled={enviandoAveria}
+                onClick={() => setModalAveriaOpen(false)}
+                className="flex-1 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 font-bold text-xs"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={enviandoAveria}
+                onClick={async () => {
+                  setEnviandoAveria(true);
+                  try {
+                    await choferService.enviarAlertaSos({
+                      viajeId: viajeActual.id,
+                      lat: latestCoords?.lat,
+                      lon: latestCoords?.lon,
+                      mensaje: `⚠️ AVERÍA EN VIAJE (${averiaMotivo}): El chofer solicita reasignación urgente del móvil.`,
+                      silenciosa: false,
+                    });
+                    choferService
+                      .togglePausa(true, `Avería: ${averiaMotivo}`, user?.chofer?.id)
+                      .catch(() => {});
+                    setModalAveriaOpen(false);
+                    toast.success('Aviso enviado a coordinación para reasignar el viaje.', {
+                      duration: 6000,
+                    });
+                  } catch {
+                    toast.error('No se pudo enviar el aviso. Llamá a la central.');
+                  } finally {
+                    setEnviandoAveria(false);
+                  }
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold text-xs transition-colors"
+              >
+                {enviandoAveria ? 'Enviando...' : 'Avisar y pedir móvil'}
+              </button>
             </div>
           </div>
         </div>

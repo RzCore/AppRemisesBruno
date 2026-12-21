@@ -6,6 +6,8 @@
   html {
     font-family: system-ui, sans-serif;
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 }
 
@@ -69,6 +71,12 @@
 /* ==========================================================
    Estilos de Modo Oscuro EXCLUSIVOS para Choferes y Clientes
    ========================================================== */
+
+.chofer-module,
+.cliente-module {
+  overflow-x: hidden;
+  overflow-wrap: break-word;
+}
 
 .dark .chofer-module,
 .dark .cliente-module {

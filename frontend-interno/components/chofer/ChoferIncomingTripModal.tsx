@@ -1,8 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AlertTriangle, Car } from 'lucide-react';
 import { useChofer } from '@/contexts/ChoferContext';
+import { getVozViajesHabilitada, hablarTextoChofer } from '@/lib/choferVoz';
 
 export default function ChoferIncomingTripModal() {
   const {
@@ -14,6 +15,42 @@ export default function ChoferIncomingTripModal() {
     aceptarViaje,
     rechazarViaje,
   } = useChofer();
+
+  const ultimoViajeHabladoRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!alertaViaje?.viajeId) {
+      ultimoViajeHabladoRef.current = null;
+      return;
+    }
+    if (ultimoViajeHabladoRef.current === alertaViaje.viajeId) return;
+    ultimoViajeHabladoRef.current = alertaViaje.viajeId;
+
+    if (!getVozViajesHabilitada()) return;
+
+    const partes: string[] = [];
+    if (alertaViaje.motivoOferta === 'ENCADENADO' || alertaViaje.esEncadenado) {
+      partes.push('Próximo viaje en cola.');
+    } else if (alertaViaje.asignadoPorRol === 'DUENIO') {
+      partes.push('Viaje asignado por el dueño.');
+    } else if (alertaViaje.esAsignacionDirecta) {
+      partes.push('Viaje asignado por coordinación.');
+    } else {
+      partes.push('Nuevo viaje disponible.');
+    }
+
+    if (alertaViaje.esAsignacionDirecta && alertaViaje.origen) {
+      partes.push(`Desde ${alertaViaje.origen}.`);
+      if (alertaViaje.destino) {
+        partes.push(`Hacia ${alertaViaje.destino}.`);
+      }
+    }
+    if (alertaViaje.conMascota) partes.push('Con mascota.');
+    if (alertaViaje.conSillaRuedas) partes.push('Con silla de ruedas.');
+    if (alertaViaje.conBaul) partes.push('Requiere baúl.');
+
+    hablarTextoChofer(partes.join(' '));
+  }, [alertaViaje]);
 
   if (!alertaViaje && !modalConfirmarRechazoOpen) return null;
 

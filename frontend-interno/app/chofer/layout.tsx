@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import LogoutButton from '@/components/LogoutButton';
@@ -29,6 +29,15 @@ import {
   Loader2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { getVozViajesHabilitada, hablarTextoChofer } from '@/lib/choferVoz';
+import {
+  EVENTO_ACCESIBILIDAD_CHOFER,
+  getLetraExtraClara,
+} from '@/lib/choferPermisos';
+import {
+  verificarActualizacionApk,
+  type EstadoActualizacionApk,
+} from '@/lib/versionApp';
 
 function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
@@ -46,6 +55,46 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
   const [refreshing, setRefreshing] = useState(false);
   const [respuestaTexto, setRespuestaTexto] = useState('');
   const [enviandoRespuesta, setEnviandoRespuesta] = useState(false);
+  const [letraExtraClara, setLetraExtraClaraState] = useState(false);
+  const [actualizacionApk, setActualizacionApk] = useState<EstadoActualizacionApk | null>(null);
+  const [bannerApkCerrado, setBannerApkCerrado] = useState(false);
+  const ultimoMensajeHabladoRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setLetraExtraClaraState(getLetraExtraClara());
+    const onCambio = (e: Event) => {
+      const detail = (e as CustomEvent<boolean>).detail;
+      if (typeof detail === 'boolean') {
+        setLetraExtraClaraState(detail);
+      } else {
+        setLetraExtraClaraState(getLetraExtraClara());
+      }
+    };
+    window.addEventListener(EVENTO_ACCESIBILIDAD_CHOFER, onCambio);
+    return () => window.removeEventListener(EVENTO_ACCESIBILIDAD_CHOFER, onCambio);
+  }, []);
+
+  useEffect(() => {
+    let activo = true;
+    verificarActualizacionApk()
+      .then((estado) => {
+        if (activo && estado.hayActualizacion) {
+          setActualizacionApk(estado);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!mensajeCentral?.id || !mensajeCentral?.mensaje) return;
+    if (ultimoMensajeHabladoRef.current === mensajeCentral.id) return;
+    ultimoMensajeHabladoRef.current = mensajeCentral.id;
+    if (!getVozViajesHabilitada()) return;
+    hablarTextoChofer(`Mensaje de la central: ${mensajeCentral.mensaje}`);
+  }, [mensajeCentral?.id, mensajeCentral?.mensaje]);
 
   const enviarRespuestaCentral = async (textoCustom?: string) => {
     const texto = (textoCustom ?? respuestaTexto).trim();
@@ -93,27 +142,31 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
   const remiseriaNombre = choferData?.remiseria?.nombreFantasia || 'Tu agencia de remises';
 
   return (
-    <div className="chofer-module dark min-h-screen bg-[#060b16] text-slate-100 flex flex-col overflow-x-hidden transition-colors duration-200">
-      <header className="fixed top-0 inset-x-0 z-40 bg-[#060b16]/95 backdrop-blur-md text-slate-100 px-3 py-2.5 flex justify-between items-center gap-2 border-b border-white/10 transition-colors">
+    <div
+      className={`chofer-module ${
+        letraExtraClara ? 'chofer-extra-clara' : ''
+      } min-h-screen bg-slate-50 dark:bg-[#060b16] text-slate-900 dark:text-slate-100 flex flex-col overflow-x-hidden transition-colors duration-200`}
+    >
+      <header className="fixed top-0 inset-x-0 z-40 bg-white/95 dark:bg-[#060b16]/95 backdrop-blur-md text-slate-900 dark:text-slate-100 px-3 py-2.5 flex justify-between items-center gap-2 border-b border-slate-200 dark:border-white/10 transition-colors">
         <LogoBruno size={30} />
         {/* Contenedor dinámico para el estado en el navbar */}
         <div id="chofer-navbar-status" className="flex-1 min-w-0">
           {pathname !== '/chofer/app' && pathname !== '/app' && pathname !== '/' && (
             <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-900 border border-white/10 min-w-0">
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-white/10 min-w-0">
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${
-                    isOnlineNavbar ? 'bg-emerald-400' : 'bg-slate-500'
+                    isOnlineNavbar ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-slate-400 dark:bg-slate-500'
                   }`}
                 />
-                <span className="text-xs font-semibold text-slate-100 truncate">
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
                   {viajeActual ? 'En viaje' : isOnlineNavbar ? 'En línea' : 'Fuera de línea'}
                 </span>
               </div>
               {viajeActual && (
                 <Link
                   href="/chofer/app"
-                  className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold shrink-0 transition-colors"
+                  className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold shrink-0 transition-colors"
                 >
                   Ir al viaje
                 </Link>
@@ -122,8 +175,12 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
           )}
         </div>
         <div className="flex items-center space-x-1 shrink-0">
-          <HelpGuideButton role="CHOFER" variant="header-dark" className="text-slate-400 hover:text-slate-100" />
-          <ThemeToggle monochrome className="text-slate-400" />
+          <HelpGuideButton
+            role="CHOFER"
+            variant="header-dark"
+            className="!text-slate-600 hover:!text-slate-900 hover:!bg-slate-100 dark:!text-slate-400 dark:hover:!text-slate-100 dark:hover:!bg-white/15"
+          />
+          <ThemeToggle className="text-slate-600 dark:text-slate-400" />
         </div>
       </header>
 
@@ -132,6 +189,45 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
           estadoChofer === 'ACTIVO' ? 'pb-24' : ''
         }`}
       >
+        {actualizacionApk?.hayActualizacion && !bannerApkCerrado && (
+          <div className="mx-3 mt-2 mb-1 px-3 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 flex items-center justify-between gap-2 shadow-sm">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                Nueva versión disponible (v{actualizacionApk.versionDisponible})
+              </p>
+              <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-snug">
+                {actualizacionApk.notas || 'Actualizá la app para tener las últimas mejoras.'}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {actualizacionApk.urlDescarga ? (
+                <a
+                  href={actualizacionApk.urlDescarga}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold transition-colors"
+                >
+                  Actualizar
+                </a>
+              ) : (
+                <Link
+                  href="/chofer/perfil"
+                  className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold transition-colors"
+                >
+                  Ver info
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={() => setBannerApkCerrado(true)}
+                className="p-1 text-amber-700 dark:text-amber-300 hover:bg-amber-200/50 dark:hover:bg-amber-900/50 rounded-lg text-xs font-bold"
+                aria-label="Cerrar aviso de actualización"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
         {loadingEstado ? (
           <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center">
             <div className="w-10 h-10 border-4 border-primary-200 dark:border-primary-900 border-t-primary-600 dark:border-t-primary-400 rounded-full animate-spin mb-4" />
