@@ -16,6 +16,14 @@
   .min-h-screen {
     min-height: 100dvh;
   }
+  .h-app-shell {
+    height: 100dvh;
+  }
+}
+@supports not (height: 100dvh) {
+  .h-app-shell {
+    height: 100vh;
+  }
 }
 
 @layer components {

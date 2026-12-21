@@ -98,8 +98,8 @@ export default function ClienteLayout({
 
   return (
     <ThemeModuleProvider>
-      <div className="cliente-module min-h-screen bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-slate-100 flex flex-col transition-colors duration-200">
-        <header className="bg-white/95 dark:bg-slate-900/95 backdrop-blur px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] shadow-sm sticky top-0 z-30 flex justify-between items-center border-b border-gray-100 dark:border-slate-800 transition-colors">
+      <div className="cliente-module h-app-shell overflow-hidden bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-slate-100 flex flex-col transition-colors duration-200">
+        <header className="bg-white/95 dark:bg-slate-900/95 backdrop-blur px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] shadow-sm shrink-0 z-30 flex justify-between items-center border-b border-gray-100 dark:border-slate-800 transition-colors">
           <div className="flex items-center gap-2.5">
             <LogoBruno size={34} />
             <h1 className="text-lg font-extrabold text-gray-900 dark:text-slate-100 tracking-tight">
@@ -155,12 +155,12 @@ export default function ClienteLayout({
           </div>
         )}
 
-        <main className="flex-1 flex flex-col">
+        <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col">
           {children}
         </main>
 
         <nav
-          className="bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-gray-200 dark:border-slate-800 sticky bottom-0 z-20 shadow-lg transition-colors"
+          className="bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-gray-200 dark:border-slate-800 shrink-0 z-20 shadow-lg transition-colors"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
           <div className="flex justify-around items-center h-16">
