@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../types';
 import { prisma } from '../lib/prisma';
+import { getIO } from '../lib/socket';
 import radaresOsmSeed from '../data/radaresOsmSeed.json';
 import estacionesGnc from '../data/estacionesGncArgentina.json';
 import peajesArgentina from '../data/peajesArgentina.json';
@@ -44,6 +45,30 @@ export async function asegurarEstructuraRadares(): Promise<void> {
   await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "radares_activo_idx" ON "radares"("activo");`);
   await prisma.$executeRawUnsafe(
     `CREATE INDEX IF NOT EXISTS "radares_latitud_longitud_idx" ON "radares"("latitud", "longitud");`
+  );
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS "radar_alertas" (
+      "id" TEXT NOT NULL,
+      "choferId" TEXT NOT NULL,
+      "radarId" TEXT,
+      "radarNombre" TEXT NOT NULL,
+      "radarRuta" TEXT,
+      "velocidadMaxima" INTEGER,
+      "distanciaMetros" INTEGER NOT NULL,
+      "modoAlerta" TEXT NOT NULL DEFAULT 'ambos',
+      "latitudChofer" DOUBLE PRECISION NOT NULL,
+      "longitudChofer" DOUBLE PRECISION NOT NULL,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT "radar_alertas_pkey" PRIMARY KEY ("id"),
+      CONSTRAINT "radar_alertas_choferId_fkey" FOREIGN KEY ("choferId") REFERENCES "choferes"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+      CONSTRAINT "radar_alertas_radarId_fkey" FOREIGN KEY ("radarId") REFERENCES "radares"("id") ON DELETE SET NULL ON UPDATE CASCADE
+    );
+  `);
+  await prisma.$executeRawUnsafe(
+    `CREATE INDEX IF NOT EXISTS "radar_alertas_choferId_createdAt_idx" ON "radar_alertas"("choferId", "createdAt");`
+  );
+  await prisma.$executeRawUnsafe(
+    `CREATE INDEX IF NOT EXISTS "radar_alertas_createdAt_idx" ON "radar_alertas"("createdAt");`
   );
   estructuraRadaresVerificada = true;
 
@@ -430,6 +455,181 @@ export const radarController = {
   },
 
   // ===== CHOFER =====
+
+  async listarAlertasAdmin(req: AuthenticatedRequest, res: Response) {
+    try {
+      await asegurarEstructuraRadares();
+      const q = String(req.query.q || '').trim().toLowerCase();
+      const choferId = String(req.query.choferId || '').trim();
+      const limite = Math.min(Math.max(parseInt(String(req.query.limite || '150'), 10) || 150, 1), 500);
+
+      const alertas = await prisma.radarAlerta.findMany({
+        where: choferId ? { choferId } : undefined,
+        orderBy: { createdAt: 'desc' },
+        take: q ? 500 : limite,
+        include: {
+          chofer: {
+            select: {
+              id: true,
+              numeroChofer: true,
+              nombre: true,
+              apellido: true,
+              telefono: true,
+              isOnline: true,
+              remiseria: { select: { id: true, nombreFantasia: true } },
+            },
+          },
+          radar: {
+            select: {
+              id: true,
+              provincia: true,
+              sentido: true,
+              latitud: true,
+              longitud: true,
+            },
+          },
+        },
+      });
+
+      const filtradas = q
+        ? alertas
+            .filter((a) =>
+              `${a.chofer.nombre} ${a.chofer.apellido} ${a.chofer.numeroChofer} ${a.chofer.remiseria?.nombreFantasia || ''} ${a.radarNombre} ${a.radarRuta || ''} ${a.radar?.provincia || ''}`
+                .toLowerCase()
+                .includes(q)
+            )
+            .slice(0, limite)
+        : alertas;
+
+      return res.json({ success: true, data: filtradas });
+    } catch (error) {
+      console.error('Error listando alertas de radares:', error);
+      return res.status(500).json({ success: false, message: 'No pudimos cargar el registro de alertas' });
+    }
+  },
+
+  async registrarAlertaChofer(req: AuthenticatedRequest, res: Response) {
+    try {
+      await asegurarEstructuraRadares();
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ success: false, message: 'No autenticado' });
+
+      const chofer = await prisma.chofer.findUnique({
+        where: { userId },
+        select: {
+          id: true,
+          numeroChofer: true,
+          nombre: true,
+          apellido: true,
+          telefono: true,
+          isOnline: true,
+          alertaRadaresActiva: true,
+          remiseria: { select: { id: true, nombreFantasia: true } },
+        },
+      });
+
+      if (!chofer || !chofer.alertaRadaresActiva) {
+        return res.json({ success: true, data: { registrado: false } });
+      }
+
+      const radarIdRaw = req.body?.radarId ? String(req.body.radarId).trim() : null;
+      const distanciaMetros = Math.max(0, Math.round(Number(req.body?.distanciaMetros) || 0));
+      const latitudChofer = Number(req.body?.latitudChofer);
+      const longitudChofer = Number(req.body?.longitudChofer);
+      const modoRaw = String(req.body?.modoAlerta || 'ambos').toLowerCase();
+      const modoAlerta = ['ambos', 'voz', 'sonido', 'silencio'].includes(modoRaw) ? modoRaw : 'ambos';
+
+      if (!Number.isFinite(latitudChofer) || !Number.isFinite(longitudChofer)) {
+        return res.status(400).json({ success: false, message: 'Coordenadas inválidas' });
+      }
+
+      const radarDb = radarIdRaw
+        ? await prisma.radar.findUnique({
+            where: { id: radarIdRaw },
+            select: {
+              id: true,
+              nombre: true,
+              ruta: true,
+              velocidadMaxima: true,
+              provincia: true,
+              sentido: true,
+              latitud: true,
+              longitud: true,
+            },
+          })
+        : null;
+
+      const radarNombre = (radarDb?.nombre || String(req.body?.radarNombre || 'Radar')).slice(0, 120);
+      const radarRuta = (radarDb?.ruta ?? (req.body?.radarRuta ? String(req.body.radarRuta) : null))?.slice(0, 140) || null;
+      const velocidadMaxima =
+        radarDb?.velocidadMaxima ??
+        (typeof req.body?.velocidadMaxima === 'number' && Number.isFinite(req.body.velocidadMaxima)
+          ? Math.round(req.body.velocidadMaxima)
+          : null);
+
+      // Evitar duplicados si el mismo chofer reporta el mismo radar dentro de los últimos 60s
+      if (radarDb?.id) {
+        const reciente = await prisma.radarAlerta.findFirst({
+          where: {
+            choferId: chofer.id,
+            radarId: radarDb.id,
+            createdAt: { gte: new Date(Date.now() - 60_000) },
+          },
+          select: { id: true },
+        });
+        if (reciente) {
+          return res.json({ success: true, data: { registrado: false, duplicado: true } });
+        }
+      }
+
+      const creada = await prisma.radarAlerta.create({
+        data: {
+          choferId: chofer.id,
+          radarId: radarDb?.id || null,
+          radarNombre,
+          radarRuta,
+          velocidadMaxima,
+          distanciaMetros,
+          modoAlerta,
+          latitudChofer,
+          longitudChofer,
+        },
+      });
+
+      const payload = {
+        ...creada,
+        chofer: {
+          id: chofer.id,
+          numeroChofer: chofer.numeroChofer,
+          nombre: chofer.nombre,
+          apellido: chofer.apellido,
+          telefono: chofer.telefono,
+          isOnline: chofer.isOnline,
+          remiseria: chofer.remiseria,
+        },
+        radar: radarDb
+          ? {
+              id: radarDb.id,
+              provincia: radarDb.provincia,
+              sentido: radarDb.sentido,
+              latitud: radarDb.latitud,
+              longitud: radarDb.longitud,
+            }
+          : null,
+      };
+
+      try {
+        getIO().to('admin_radares').emit('radar_alerta_disparada', payload);
+      } catch {
+        // Socket.io no inicializado
+      }
+
+      return res.status(201).json({ success: true, data: { registrado: true, alerta: payload } });
+    } catch (error) {
+      console.error('Error registrando alerta de radar:', error);
+      return res.status(500).json({ success: false, message: 'No pudimos registrar la alerta' });
+    }
+  },
 
   async getRadaresChofer(req: AuthenticatedRequest, res: Response) {
     try {

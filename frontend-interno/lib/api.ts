@@ -3593,6 +3593,37 @@ export const radarService = {
     }
   },
 
+  listarAlertasAdmin: async (params?: {
+    q?: string;
+    choferId?: string;
+    limite?: number;
+  }): Promise<ApiResponse<any[]>> => {
+    try {
+      const response = await api.get('/radares/admin/alertas', { params });
+      return handleApiResponse<any[]>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al cargar registro de alertas' };
+    }
+  },
+
+  registrarAlertaChofer: async (payload: {
+    radarId: string;
+    radarNombre: string;
+    radarRuta?: string | null;
+    velocidadMaxima?: number | null;
+    distanciaMetros: number;
+    modoAlerta: string;
+    latitudChofer: number;
+    longitudChofer: number;
+  }): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post('/radares/chofer/alerta', payload);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al registrar alerta' };
+    }
+  },
+
   toggleChofer: async (id: string, alertaRadaresActiva: boolean): Promise<ApiResponse<any>> => {
     try {
       const response = await api.patch(`/radares/admin/choferes/${id}`, { alertaRadaresActiva });

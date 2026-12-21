@@ -339,6 +339,9 @@ model Chofer {
   // Relación 1:N con CalificacionViaje
   calificaciones CalificacionViaje[]
 
+  // Relación 1:N con RadarAlerta
+  radarAlertas RadarAlerta[]
+
   // Relación 1:N con Notificaciones Push
   pushSubscriptions PushSubscription[]
   fcmTokens         FcmToken[]
@@ -1275,7 +1278,30 @@ model Radar {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  alertas         RadarAlerta[]
+
   @@index([activo])
   @@index([latitud, longitud])
   @@map("radares")
+}
+
+// Registro de alertas de radar disparadas a choferes habilitados
+model RadarAlerta {
+  id              String   @id @default(cuid())
+  choferId        String
+  chofer          Chofer   @relation(fields: [choferId], references: [id], onDelete: Cascade)
+  radarId         String?
+  radar           Radar?   @relation(fields: [radarId], references: [id], onDelete: SetNull)
+  radarNombre     String
+  radarRuta       String?
+  velocidadMaxima Int?
+  distanciaMetros Int
+  modoAlerta      String   @default("ambos")
+  latitudChofer   Float
+  longitudChofer  Float
+  createdAt       DateTime @default(now())
+
+  @@index([choferId, createdAt])
+  @@index([createdAt])
+  @@map("radar_alertas")
 }

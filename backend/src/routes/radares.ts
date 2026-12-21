@@ -8,11 +8,13 @@ router.use(authenticateToken);
 
 // Ruta para el chofer (solo devuelve radares si tiene alertaRadaresActiva = true)
 router.get('/chofer', requireRoles('CHOFER'), radarController.getRadaresChofer);
+router.post('/chofer/alerta', requireRoles('CHOFER'), radarController.registrarAlertaChofer);
 router.get('/mapa', requireRoles('COORDINADOR', 'DUENIO', 'ADMIN'), radarController.listarRadaresMapa);
 router.get('/gnc-cercanos', requireRoles('CHOFER', 'COORDINADOR', 'DUENIO', 'ADMIN'), radarController.getGncCercanos);
 router.get('/peajes-ruta', requireRoles('CHOFER', 'COORDINADOR', 'DUENIO', 'ADMIN'), radarController.getPeajesEnRuta);
 
 // Rutas exclusivas del panel Admin
+router.get('/admin/alertas', requireAdmin, radarController.listarAlertasAdmin);
 router.get('/admin/choferes', requireAdmin, radarController.listarChoferes);
 router.patch('/admin/choferes/:id', requireAdmin, radarController.toggleChofer);
 router.get('/admin', requireAdmin, radarController.listarRadares);

@@ -217,17 +217,30 @@ export function useRadaresChofer(latestCoords: { lat: number; lon: number } | nu
 
     setRadarCercano(mejor);
 
-    if (mejor.distanciaM <= RADIO_ALERTA_M && modo !== 'silencio') {
+    if (mejor.distanciaM <= RADIO_ALERTA_M) {
       const ahora = Date.now();
       const ultimo = ultimoAvisoRef.current.get(mejor.radar.id) || 0;
       if (ahora - ultimo >= COOLDOWN_RADAR_MS) {
         ultimoAvisoRef.current.set(mejor.radar.id, ahora);
-        if (modo === 'sonido' || modo === 'ambos') {
-          reproducirTonoRadar(modo === 'sonido');
+        if (modo !== 'silencio') {
+          if (modo === 'sonido' || modo === 'ambos') {
+            reproducirTonoRadar(modo === 'sonido');
+          }
+          if (modo === 'voz' || modo === 'ambos') {
+            reproducirVozRadar(mejor.distanciaM, mejor.radar.velocidadMaxima);
+          }
         }
-        if (modo === 'voz' || modo === 'ambos') {
-          reproducirVozRadar(mejor.distanciaM, mejor.radar.velocidadMaxima);
-        }
+        // Reportar al backend en segundo plano para registro automático en el panel Admin
+        void radarService.registrarAlertaChofer({
+          radarId: mejor.radar.id,
+          radarNombre: mejor.radar.nombre,
+          radarRuta: mejor.radar.ruta ?? null,
+          velocidadMaxima: mejor.radar.velocidadMaxima ?? null,
+          distanciaMetros: Math.round(mejor.distanciaM),
+          modoAlerta: modo,
+          latitudChofer: latestCoords.lat,
+          longitudChofer: latestCoords.lon,
+        });
       }
     }
   }, [habilitado, radares, latestCoords, modo]);

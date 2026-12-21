@@ -415,6 +415,11 @@ export const initSocket = (server: HttpServer): Server => {
       }
     });
 
+    // Sala para monitoreo en vivo de alertas de radares en el panel Admin
+    socket.on('join_admin_radares', () => {
+      socket.join('admin_radares');
+    });
+
     // Registrar sesión activa del chofer para detectar cierres inesperados en turno/viaje
     socket.on(
       'registrar_chofer_sesion',

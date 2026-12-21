@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import {
+  Activity,
   ArrowLeft,
+  BellRing,
   Check,
   Download,
   ExternalLink,
@@ -12,12 +14,14 @@ import {
   MapPin,
   Plus,
   Radio,
+  RefreshCw,
   Search,
   Trash2,
   Users,
 } from 'lucide-react';
+import { io, type Socket } from 'socket.io-client';
 import ProtectedRoute from '@/components/ProtectedRoute';
-import { radarService } from '@/lib/api';
+import { getSocketUrl, radarService } from '@/lib/api';
 import {
   detenerTonoRadar,
   reproducirTonoRadar,
@@ -50,8 +54,45 @@ interface RadarItem {
   activo: boolean;
 }
 
+interface RadarAlertaItem {
+  id: string;
+  choferId: string;
+  radarId?: string | null;
+  radarNombre: string;
+  radarRuta?: string | null;
+  velocidadMaxima?: number | null;
+  distanciaMetros: number;
+  modoAlerta: string;
+  latitudChofer: number;
+  longitudChofer: number;
+  createdAt: string;
+  chofer: {
+    id: string;
+    numeroChofer: string;
+    nombre: string;
+    apellido: string;
+    telefono: string;
+    isOnline: boolean;
+    remiseria?: { id: string; nombreFantasia: string };
+  };
+  radar?: {
+    id: string;
+    provincia?: string | null;
+    sentido?: string | null;
+    latitud: number;
+    longitud: number;
+  } | null;
+}
+
+const MODO_ALERTA_LABELS: Record<string, string> = {
+  ambos: 'Voz + Sonido',
+  voz: 'Solo Voz',
+  sonido: 'Solo Sonido',
+  silencio: 'Silencio (cartel)',
+};
+
 export default function AdminRadaresPage() {
-  const [tab, setTab] = useState<'choferes' | 'radares'>('choferes');
+  const [tab, setTab] = useState<'choferes' | 'radares' | 'alertas'>('choferes');
 
   // Choferes
   const [choferes, setChoferes] = useState<ChoferRadar[]>([]);
@@ -65,6 +106,13 @@ export default function AdminRadaresPage() {
   const [busquedaRadar, setBusquedaRadar] = useState('');
   const [filtroProvincia, setFiltroProvincia] = useState('');
   const [importando, setImportando] = useState(false);
+
+  // Alertas disparadas en vivo
+  const [alertas, setAlertas] = useState<RadarAlertaItem[]>([]);
+  const [cargandoAlertas, setCargandoAlertas] = useState(true);
+  const [busquedaAlerta, setBusquedaAlerta] = useState('');
+  const [filtroChoferAlerta, setFiltroChoferAlerta] = useState('');
+  const [socketConectado, setSocketConectado] = useState(false);
 
   // Alta manual
   const [mostrarForm, setMostrarForm] = useState(false);
@@ -110,9 +158,60 @@ export default function AdminRadaresPage() {
     setCargandoRadares(false);
   };
 
+  const cargarAlertas = async (silencioso = false) => {
+    if (!silencioso) setCargandoAlertas(true);
+    const res = await radarService.listarAlertasAdmin({ limite: 200 });
+    if (res.success && Array.isArray(res.data)) {
+      setAlertas(res.data);
+    } else if (!silencioso) {
+      toast.error(res.message || 'Error al cargar registro de alertas');
+    }
+    if (!silencioso) setCargandoAlertas(false);
+  };
+
   useEffect(() => {
     cargarChoferes();
     cargarRadares();
+    cargarAlertas();
+  }, []);
+
+  // Conexión automática en vivo vía Socket.IO + polling de respaldo
+  useEffect(() => {
+    let socket: Socket | null = null;
+    try {
+      socket = io(getSocketUrl(), {
+        transports: ['websocket', 'polling'],
+        withCredentials: true,
+      });
+
+      const joinSala = () => {
+        setSocketConectado(true);
+        socket?.emit('join_admin_radares');
+      };
+
+      socket.on('connect', joinSala);
+      socket.on('disconnect', () => setSocketConectado(false));
+      if (socket.connected) joinSala();
+
+      socket.on('radar_alerta_disparada', (nuevaAlerta: RadarAlertaItem) => {
+        if (!nuevaAlerta?.id) return;
+        setAlertas((prev) => {
+          if (prev.some((a) => a.id === nuevaAlerta.id)) return prev;
+          return [nuevaAlerta, ...prev].slice(0, 300);
+        });
+      });
+    } catch {
+      setSocketConectado(false);
+    }
+
+    const interval = setInterval(() => {
+      void cargarAlertas(true);
+    }, 30_000);
+
+    return () => {
+      clearInterval(interval);
+      if (socket) socket.disconnect();
+    };
   }, []);
 
   const handleToggleChofer = async (c: ChoferRadar) => {
@@ -240,6 +339,18 @@ export default function AdminRadaresPage() {
   }, [radares, busquedaRadar, filtroProvincia]);
 
   const activosCount = choferes.filter((c) => c.alertaRadaresActiva).length;
+
+  const alertasFiltradas = useMemo(() => {
+    const q = busquedaAlerta.trim().toLowerCase();
+    return alertas.filter((a) => {
+      if (filtroChoferAlerta && a.choferId !== filtroChoferAlerta) return false;
+      if (q) {
+        const texto = `${a.chofer?.nombre || ''} ${a.chofer?.apellido || ''} ${a.chofer?.numeroChofer || ''} ${a.chofer?.remiseria?.nombreFantasia || ''} ${a.radarNombre} ${a.radarRuta || ''} ${a.radar?.provincia || ''}`.toLowerCase();
+        if (!texto.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [alertas, busquedaAlerta, filtroChoferAlerta]);
 
   const dispararSimulacion = (modo: ModoAlertaRadar) => {
     detenerTonoRadar();
@@ -389,7 +500,7 @@ export default function AdminRadaresPage() {
           </div>
 
           {/* Tabs */}
-          <div className="flex gap-2 bg-white p-1.5 rounded-xl border border-gray-200 w-fit">
+          <div className="flex flex-wrap gap-2 bg-white p-1.5 rounded-xl border border-gray-200 w-fit">
             <button
               type="button"
               onClick={() => setTab('choferes')}
@@ -399,6 +510,16 @@ export default function AdminRadaresPage() {
             >
               <Users className="w-4 h-4" />
               <span>Choferes ({activosCount} activos)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('alertas')}
+              className={`px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors ${
+                tab === 'alertas' ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              <BellRing className="w-4 h-4" />
+              <span>Alertas disparadas ({alertas.length})</span>
             </button>
             <button
               type="button"
@@ -472,7 +593,152 @@ export default function AdminRadaresPage() {
             </div>
           )}
 
-          {/* TAB 2: CATALOGO DE RADARES */}
+          {/* TAB 2: ALERTAS DISPARADAS */}
+          {tab === 'alertas' && (
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-bold text-gray-900 text-sm sm:text-base flex items-center gap-2">
+                    <span>Registro automático de alertas</span>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                        socketConectado
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                      }`}
+                    >
+                      <Activity className="w-3 h-3" />
+                      {socketConectado ? 'En vivo' : 'Auto cada 30s'}
+                    </span>
+                  </h2>
+                  <p className="text-xs text-gray-500">
+                    Cada vez que a un chofer habilitado le salta un radar (dentro de 600 m), se registra automáticamente aquí.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => cargarAlertas(false)}
+                  className="px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Actualizar</span>
+                </button>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2 justify-between">
+                <div className="relative flex-1 max-w-sm">
+                  <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={busquedaAlerta}
+                    onChange={(e) => setBusquedaAlerta(e.target.value)}
+                    placeholder="Buscar por chofer, radar o ruta..."
+                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-300 text-sm"
+                  />
+                </div>
+                <select
+                  value={filtroChoferAlerta}
+                  onChange={(e) => setFiltroChoferAlerta(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-gray-300 text-sm"
+                >
+                  <option value="">Todos los choferes</option>
+                  {choferes
+                    .filter((c) => c.alertaRadaresActiva)
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre} {c.apellido} (#{c.numeroChofer})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              {cargandoAlertas ? (
+                <div className="py-10 text-center text-gray-500 text-sm">Cargando registro de alertas...</div>
+              ) : (
+                <div className="overflow-x-auto border border-gray-200 rounded-xl">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500">
+                        <th className="py-3 px-3 font-bold">Fecha / Hora</th>
+                        <th className="py-3 px-3 font-bold">Chofer</th>
+                        <th className="py-3 px-3 font-bold">Radar / Ruta</th>
+                        <th className="py-3 px-3 font-bold">Distancia</th>
+                        <th className="py-3 px-3 font-bold">Vel. Máx</th>
+                        <th className="py-3 px-3 font-bold">Modo</th>
+                        <th className="py-3 px-3 font-bold text-right">Mapa</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {alertasFiltradas.map((a) => (
+                        <tr key={a.id} className="hover:bg-gray-50/70">
+                          <td className="py-2.5 px-3 whitespace-nowrap text-xs text-gray-700 font-medium">
+                            {new Date(a.createdAt).toLocaleString('es-AR', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              year: '2-digit',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              second: '2-digit',
+                            })}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <p className="font-bold text-gray-900 text-xs sm:text-sm">
+                              {a.chofer?.nombre} {a.chofer?.apellido}{' '}
+                              <span className="text-xs font-normal text-gray-500">#{a.chofer?.numeroChofer}</span>
+                            </p>
+                            <p className="text-[11px] text-gray-500">
+                              {a.chofer?.remiseria?.nombreFantasia || 'Sin remisería'}
+                            </p>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <p className="font-semibold text-gray-900 text-xs sm:text-sm">{a.radarNombre}</p>
+                            <p className="text-[11px] text-gray-500">
+                              {[a.radarRuta, a.radar?.provincia].filter(Boolean).join(' · ') || 'Sin ruta'}
+                            </p>
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap text-xs font-bold text-gray-800">
+                            {a.distanciaMetros} m
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            {a.velocidadMaxima ? (
+                              <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-xs font-extrabold">
+                                {a.velocidadMaxima} km/h
+                              </span>
+                            ) : (
+                              <span className="text-xs text-gray-400">-</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-700 text-xs font-semibold">
+                              {MODO_ALERTA_LABELS[a.modoAlerta] || a.modoAlerta}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                            <a
+                              href={`https://www.google.com/maps/search/?api=1&query=${a.latitudChofer},${a.longitudChofer}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+                              title="Ver ubicación del chofer al momento de la alerta"
+                            >
+                              <ExternalLink className="w-4 h-4" />
+                            </a>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {alertasFiltradas.length === 0 && (
+                    <div className="p-8 text-center text-sm text-gray-400">
+                      Todavía no hay alertas de radar registradas con ese filtro.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: CATALOGO DE RADARES */}
           {tab === 'radares' && (
             <div className="space-y-4">
               <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 flex flex-wrap items-center justify-between gap-3">
