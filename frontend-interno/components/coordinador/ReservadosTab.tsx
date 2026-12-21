@@ -34,7 +34,7 @@ export default function ReservadosTab({
                 <th className="px-3 sm:px-4 py-3 min-w-[140px] lg:w-[22%]">Destino</th>
                 <th className="px-3 sm:px-4 py-3 w-28 lg:w-[12%]">Fecha</th>
                 <th className="px-3 sm:px-4 py-3 w-20 lg:w-[8%]">Hora</th>
-                <th className="px-3 sm:px-4 py-3 w-24 lg:w-[8%]">Tipo</th>
+                <th className="px-3 sm:px-4 py-3 w-24 lg:w-[8%]">Tipo / Chofer</th>
                 <th className="px-3 sm:px-4 py-3 w-28 lg:w-[10%] text-right">Acciones</th>
               </tr>
             </thead>
@@ -125,9 +125,20 @@ export default function ReservadosTab({
                           )}
                         </div>
                       ) : (
-                        <span className="inline-flex px-2 py-0.5 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">
-                          {reserva.tipo}
-                        </span>
+                        <div className="flex flex-col gap-1">
+                          <span className="inline-flex px-2 py-0.5 text-xs font-semibold rounded-full bg-blue-100 text-blue-800 w-fit">
+                            {reserva.tipo}
+                          </span>
+                          {reserva.chofer && (
+                            <span
+                              className="inline-flex items-center px-1.5 py-0.5 text-[11px] font-bold rounded bg-purple-50 text-purple-800 border border-purple-200 w-fit"
+                              title={reserva.chofer.telefono ? `Tel: ${reserva.chofer.telefono}` : undefined}
+                            >
+                              🚕 {reserva.chofer.numeroChofer ? `#${reserva.chofer.numeroChofer} · ` : ''}
+                              {reserva.chofer.nombre} {reserva.chofer.apellido || ''}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </td>
                     <td className="px-3 sm:px-4 py-3 text-right whitespace-nowrap">

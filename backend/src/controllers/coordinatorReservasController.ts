@@ -37,6 +37,7 @@ export const coordinatorReservasController = {
             chofer: {
               select: {
                 id: true,
+                numeroChofer: true,
                 nombre: true,
                 apellido: true,
                 telefono: true,
