@@ -4,10 +4,13 @@ import android.Manifest;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.DownloadListener;
 import android.webkit.WebSettings;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -33,6 +36,7 @@ public class MainActivity extends BridgeActivity {
         minimizarNotificacionGps();
         crearCanalViajes();
         limitarZoomTextoWebView();
+        configurarDescargasWebView();
 
         int darkBg = Color.parseColor("#060B16");
         getWindow().getDecorView().setBackgroundColor(darkBg);
@@ -77,6 +81,32 @@ public class MainActivity extends BridgeActivity {
             }
         } catch (Exception ignored) {
             // Ignorar si el WebView aún no está disponible
+        }
+    }
+
+    /**
+     * Permite que enlaces de descarga (como el .apk de actualización) se abran en el navegador
+     * del sistema para que Android gestione la descarga e instalación.
+     */
+    private void configurarDescargasWebView() {
+        try {
+            if (getBridge() == null || getBridge().getWebView() == null) return;
+            getBridge().getWebView().setDownloadListener(new DownloadListener() {
+                @Override
+                public void onDownloadStart(
+                        String url,
+                        String userAgent,
+                        String contentDisposition,
+                        String mimetype,
+                        long contentLength) {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                        startActivity(intent);
+                    } catch (Exception ignored) {
+                    }
+                }
+            });
+        } catch (Exception ignored) {
         }
     }
 

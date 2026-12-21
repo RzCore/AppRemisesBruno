@@ -1292,14 +1292,15 @@ export default function ChoferPerfilPage() {
               {actualizacionApk.notas && <p className="text-[11px] mt-0.5">{actualizacionApk.notas}</p>}
             </div>
             {actualizacionApk.urlDescarga && (
-              <a
-                href={actualizacionApk.urlDescarga}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold shrink-0"
+              <button
+                type="button"
+                onClick={() => {
+                  window.open(actualizacionApk.urlDescarga!, '_blank', 'noopener,noreferrer');
+                }}
+                className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold shrink-0 cursor-pointer"
               >
                 Descargar
-              </a>
+              </button>
             )}
           </div>
         )}

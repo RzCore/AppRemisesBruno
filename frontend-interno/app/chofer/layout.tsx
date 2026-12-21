@@ -201,14 +201,15 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               {actualizacionApk.urlDescarga ? (
-                <a
-                  href={actualizacionApk.urlDescarga}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold transition-colors"
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.open(actualizacionApk.urlDescarga!, '_blank', 'noopener,noreferrer');
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold transition-colors cursor-pointer"
                 >
                   Actualizar
-                </a>
+                </button>
               ) : (
                 <Link
                   href="/chofer/perfil"
