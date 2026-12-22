@@ -5,19 +5,23 @@ import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import {
   Activity,
+  AlertTriangle,
   ArrowLeft,
   BellRing,
   Check,
+  Copy,
   Download,
   ExternalLink,
   Loader2,
   MapPin,
+  MessageCircle,
   Plus,
   Radio,
   RefreshCw,
   Search,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
 import { io, type Socket } from 'socket.io-client';
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -38,7 +42,41 @@ interface ChoferRadar {
   telefono: string;
   isOnline: boolean;
   alertaRadaresActiva: boolean;
+  ultimaRevisionMultasAt?: string | null;
+  ultimaRevisionMultasEstado?: string | null;
+  ultimaRevisionMultasNota?: string | null;
+  vehiculo?: {
+    id: string;
+    patente: string;
+    marca: string;
+    modelo: string;
+  } | null;
   remiseria?: { id: string; nombreFantasia: string };
+}
+
+const URL_MULTAS_CABA =
+  'https://buenosaires.gob.ar/licenciasdeconducir/consulta-de-infracciones/?actas=transito';
+const URL_MULTAS_PBA = 'https://infraccionesba.gba.gob.ar/consulta-infraccion';
+
+function normalizarWhatsappDigits(tel?: string): string {
+  const digits = String(tel || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('549') && digits.length >= 12) return digits;
+  if (digits.startsWith('54') && digits.length >= 11) return `549${digits.slice(2)}`;
+  const sinCero = digits.startsWith('0') ? digits.slice(1) : digits;
+  const sin15 =
+    sinCero.length === 12 && sinCero.slice(4, 6) === '15'
+      ? `${sinCero.slice(0, 4)}${sinCero.slice(6)}`
+      : sinCero;
+  return `549${sin15}`;
+}
+
+function esRevisadoEsteMes(fechaIso?: string | null): boolean {
+  if (!fechaIso) return false;
+  const fecha = new Date(fechaIso);
+  if (Number.isNaN(fecha.getTime())) return false;
+  const ahora = new Date();
+  return fecha.getMonth() === ahora.getMonth() && fecha.getFullYear() === ahora.getFullYear();
 }
 
 interface RadarItem {
@@ -92,7 +130,7 @@ const MODO_ALERTA_LABELS: Record<string, string> = {
 };
 
 export default function AdminRadaresPage() {
-  const [tab, setTab] = useState<'choferes' | 'radares' | 'alertas'>('choferes');
+  const [tab, setTab] = useState<'choferes' | 'multas' | 'radares' | 'alertas'>('choferes');
 
   // Choferes
   const [choferes, setChoferes] = useState<ChoferRadar[]>([]);
@@ -113,6 +151,22 @@ export default function AdminRadaresPage() {
   const [busquedaAlerta, setBusquedaAlerta] = useState('');
   const [filtroChoferAlerta, setFiltroChoferAlerta] = useState('');
   const [socketConectado, setSocketConectado] = useState(false);
+
+  // Multas PBA / CABA (revisión mensual manual)
+  const [busquedaMultas, setBusquedaMultas] = useState('');
+  const [soloActivosMultas, setSoloActivosMultas] = useState(true);
+  const [filtroEstadoMultas, setFiltroEstadoMultas] = useState<
+    'todos' | 'pendientes' | 'revisados' | 'con_multas'
+  >('todos');
+  const [guardandoMultasId, setGuardandoMultasId] = useState<string | null>(null);
+  const [notaMultaModal, setNotaMultaModal] = useState<{
+    chofer: ChoferRadar;
+    nota: string;
+  } | null>(null);
+  const [whatsappModal, setWhatsappModal] = useState<{
+    chofer: ChoferRadar;
+    mensaje: string;
+  } | null>(null);
 
   // Alta manual
   const [mostrarForm, setMostrarForm] = useState(false);
@@ -340,6 +394,112 @@ export default function AdminRadaresPage() {
 
   const activosCount = choferes.filter((c) => c.alertaRadaresActiva).length;
 
+  const pendientesMultasCount = useMemo(
+    () =>
+      choferes.filter(
+        (c) => c.alertaRadaresActiva && !esRevisadoEsteMes(c.ultimaRevisionMultasAt)
+      ).length,
+    [choferes]
+  );
+
+  const choferesMultasFiltrados = useMemo(() => {
+    const q = busquedaMultas.trim().toLowerCase();
+    return choferes.filter((c) => {
+      if (soloActivosMultas && !c.alertaRadaresActiva) return false;
+      const revisadoMes = esRevisadoEsteMes(c.ultimaRevisionMultasAt);
+      if (filtroEstadoMultas === 'pendientes' && revisadoMes) return false;
+      if (filtroEstadoMultas === 'revisados' && !revisadoMes) return false;
+      if (filtroEstadoMultas === 'con_multas' && c.ultimaRevisionMultasEstado !== 'CON_MULTAS') {
+        return false;
+      }
+      if (q) {
+        const texto = `${c.nombre} ${c.apellido} ${c.dni} ${c.numeroChofer} ${
+          c.vehiculo?.patente || ''
+        } ${c.remiseria?.nombreFantasia || ''}`.toLowerCase();
+        if (!texto.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [choferes, soloActivosMultas, filtroEstadoMultas, busquedaMultas]);
+
+  const copiarDato = async (valor: string, etiqueta: string) => {
+    try {
+      await navigator.clipboard.writeText(valor);
+      toast.success(`${etiqueta} copiado: ${valor}`);
+    } catch {
+      toast.error(`No pudimos copiar ${etiqueta}`);
+    }
+  };
+
+  const abrirPortalMultas = async (url: string, portal: 'CABA' | 'PBA', c?: ChoferRadar) => {
+    if (c) {
+      const dato = c.vehiculo?.patente || c.dni;
+      const etiqueta = c.vehiculo?.patente ? 'Patente' : 'DNI';
+      try {
+        await navigator.clipboard.writeText(dato);
+        toast.success(`${etiqueta} ${dato} copiada — pegala en ${portal}`);
+      } catch {}
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const marcarRevisionMultas = async (
+    c: ChoferRadar,
+    estado: 'SIN_MULTAS' | 'CON_MULTAS' | null,
+    nota?: string | null
+  ) => {
+    setGuardandoMultasId(c.id);
+    const res = await radarService.registrarRevisionMultas(c.id, { estado, nota });
+    setGuardandoMultasId(null);
+    if (!res.success || !res.data) {
+      toast.error(res.message || 'No pudimos guardar la revisión');
+      return;
+    }
+    setChoferes((prev) =>
+      prev.map((item) =>
+        item.id === c.id
+          ? {
+              ...item,
+              ultimaRevisionMultasAt: res.data.ultimaRevisionMultasAt,
+              ultimaRevisionMultasEstado: res.data.ultimaRevisionMultasEstado,
+              ultimaRevisionMultasNota: res.data.ultimaRevisionMultasNota,
+            }
+          : item
+      )
+    );
+    if (estado === 'SIN_MULTAS') {
+      toast.success(`${c.nombre} ${c.apellido}: marcado sin multas este mes`);
+    } else if (estado === 'CON_MULTAS') {
+      toast.success(`${c.nombre} ${c.apellido}: multa registrada`);
+    } else {
+      toast.success('Revisión reiniciada');
+    }
+  };
+
+  const construirMensajeWhatsapp = (
+    c: ChoferRadar,
+    tipo: 'CON_MULTA' | 'SIN_MULTA',
+    notaOverride?: string | null
+  ) => {
+    const identificador = c.vehiculo?.patente
+      ? `tu vehículo patente ${c.vehiculo.patente}`
+      : `tu DNI ${c.dni}`;
+    if (tipo === 'CON_MULTA') {
+      const detalle = (notaOverride ?? c.ultimaRevisionMultasNota)?.trim();
+      return `Hola ${c.nombre}, realizamos la revisión mensual de multas (PBA / CABA) para ${identificador} y encontramos una infracción pendiente.${detalle ? ` Detalle: ${detalle}.` : ''} Por favor revisalo para regularizarla.`;
+    }
+    return `Hola ${c.nombre}, te confirmamos que en la revisión mensual de multas (PBA / CABA) para ${identificador} no registrás infracciones pendientes.`;
+  };
+
+  const abrirWhatsappMultas = (c: ChoferRadar, tipo?: 'CON_MULTA' | 'SIN_MULTA') => {
+    const modo =
+      tipo || (c.ultimaRevisionMultasEstado === 'CON_MULTAS' ? 'CON_MULTA' : 'SIN_MULTA');
+    setWhatsappModal({
+      chofer: c,
+      mensaje: construirMensajeWhatsapp(c, modo),
+    });
+  };
+
   const alertasFiltradas = useMemo(() => {
     const q = busquedaAlerta.trim().toLowerCase();
     return alertas.filter((a) => {
@@ -388,10 +548,10 @@ export default function AdminRadaresPage() {
               <div>
                 <h1 className="text-xl sm:text-2xl font-black text-gray-900 flex items-center gap-2">
                   <Radio className="w-6 h-6 text-rose-600" />
-                  Radares y Habilitación a Choferes
+                  Radares, Multas y Habilitación a Choferes
                 </h1>
                 <p className="text-xs sm:text-sm text-gray-500">
-                  Activá el servicio mensual por chofer y administrá los radares de Buenos Aires, CABA y Santa Fe.
+                  Activá el servicio mensual por chofer, revisá multas en PBA/CABA y administrá los radares.
                 </p>
               </div>
             </div>
@@ -513,6 +673,25 @@ export default function AdminRadaresPage() {
             </button>
             <button
               type="button"
+              onClick={() => setTab('multas')}
+              className={`px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors ${
+                tab === 'multas' ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              <AlertTriangle className="w-4 h-4" />
+              <span>Multas PBA / CABA</span>
+              {pendientesMultasCount > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[11px] font-extrabold ${
+                    tab === 'multas' ? 'bg-amber-400 text-gray-900' : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  {pendientesMultasCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => setTab('alertas')}
               className={`px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors ${
                 tab === 'alertas' ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'
@@ -587,6 +766,233 @@ export default function AdminRadaresPage() {
                   ))}
                   {choferesFiltrados.length === 0 && (
                     <div className="p-6 text-center text-sm text-gray-400">No hay choferes con ese filtro.</div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 1B: MULTAS PBA / CABA */}
+          {tab === 'multas' && (
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-bold text-gray-900 text-base flex items-center gap-2">
+                    <AlertTriangle className="w-5 h-5 text-amber-600" />
+                    <span>Control mensual de multas (PBA y CABA)</span>
+                  </h2>
+                  <p className="text-xs sm:text-sm text-gray-500">
+                    Consultá manualmente 1 vez al mes por Patente o DNI en los portales oficiales y notificá por WhatsApp a los choferes con servicio activo.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => abrirPortalMultas(URL_MULTAS_CABA, 'CABA')}
+                    className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Abrir Portal CABA</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => abrirPortalMultas(URL_MULTAS_PBA, 'PBA')}
+                    className="px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Abrir Portal PBA</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-gray-50 p-3 rounded-xl border border-gray-200">
+                <div className="relative flex-1 max-w-sm">
+                  <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={busquedaMultas}
+                    onChange={(e) => setBusquedaMultas(e.target.value)}
+                    placeholder="Buscar por chofer, patente, DNI o remisería..."
+                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-300 text-sm bg-white"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 bg-white px-3 py-2 rounded-xl border border-gray-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={soloActivosMultas}
+                      onChange={(e) => setSoloActivosMultas(e.target.checked)}
+                      className="rounded border-gray-300 text-emerald-600"
+                    />
+                    <span>Solo servicio activo ({activosCount})</span>
+                  </label>
+                  <select
+                    value={filtroEstadoMultas}
+                    onChange={(e) => setFiltroEstadoMultas(e.target.value as any)}
+                    className="px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold bg-white text-gray-700"
+                  >
+                    <option value="todos">Todos los estados</option>
+                    <option value="pendientes">Pendientes este mes</option>
+                    <option value="revisados">Revisados este mes</option>
+                    <option value="con_multas">Con multas registradas</option>
+                  </select>
+                </div>
+              </div>
+
+              {cargandoChoferes ? (
+                <div className="py-10 text-center text-gray-500 text-sm">Cargando choferes...</div>
+              ) : (
+                <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden">
+                  {choferesMultasFiltrados.map((c) => {
+                    const revisadoMes = esRevisadoEsteMes(c.ultimaRevisionMultasAt);
+                    const fechaRev = c.ultimaRevisionMultasAt
+                      ? new Date(c.ultimaRevisionMultasAt).toLocaleDateString('es-AR', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: '2-digit',
+                        })
+                      : null;
+                    const digitsWa = normalizarWhatsappDigits(c.telefono);
+
+                    return (
+                      <div
+                        key={c.id}
+                        className="p-4 bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                      >
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-bold text-sm text-gray-900">
+                              {c.nombre} {c.apellido}{' '}
+                              <span className="text-xs font-normal text-gray-500">
+                                #{c.numeroChofer}
+                              </span>
+                            </p>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                c.alertaRadaresActiva
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : 'bg-gray-100 text-gray-600'
+                              }`}
+                            >
+                              {c.alertaRadaresActiva ? 'Servicio Activo' : 'Inactivo'}
+                            </span>
+                            {revisadoMes ? (
+                              c.ultimaRevisionMultasEstado === 'CON_MULTAS' ? (
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                  Con multa ({fechaRev})
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  Sin multas ({fechaRev})
+                                </span>
+                              )
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                Pendiente este mes{fechaRev ? ` (últ: ${fechaRev})` : ''}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
+                            <span>{c.remiseria?.nombreFantasia || 'Sin remisería'}</span>
+                            <button
+                              type="button"
+                              onClick={() => copiarDato(c.dni, 'DNI')}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-100 hover:bg-gray-200 font-semibold text-gray-800"
+                              title="Copiar DNI"
+                            >
+                              <span>DNI {c.dni}</span>
+                              <Copy className="w-3 h-3 text-gray-500" />
+                            </button>
+                            {c.vehiculo?.patente ? (
+                              <button
+                                type="button"
+                                onClick={() => copiarDato(c.vehiculo!.patente, 'Patente')}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 font-bold text-indigo-800 border border-indigo-200"
+                                title="Copiar patente"
+                              >
+                                <span>
+                                  Patente {c.vehiculo.patente} ({c.vehiculo.marca}{' '}
+                                  {c.vehiculo.modelo})
+                                </span>
+                                <Copy className="w-3 h-3 text-indigo-600" />
+                              </button>
+                            ) : (
+                              <span className="text-gray-400 italic">Sin vehículo asignado</span>
+                            )}
+                          </div>
+
+                          {c.ultimaRevisionMultasNota && (
+                            <p className="text-xs text-rose-700 bg-rose-50 border border-rose-100 rounded-lg px-2.5 py-1 inline-block">
+                              Nota: {c.ultimaRevisionMultasNota}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => abrirPortalMultas(URL_MULTAS_CABA, 'CABA', c)}
+                            className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold inline-flex items-center gap-1"
+                            title="Copia patente/DNI y abre CABA"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>CABA</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => abrirPortalMultas(URL_MULTAS_PBA, 'PBA', c)}
+                            className="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs font-bold inline-flex items-center gap-1"
+                            title="Copia patente/DNI y abre PBA"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>PBA</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={guardandoMultasId === c.id}
+                            onClick={() => marcarRevisionMultas(c, 'SIN_MULTAS', null)}
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Sin multas</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={guardandoMultasId === c.id}
+                            onClick={() =>
+                              setNotaMultaModal({
+                                chofer: c,
+                                nota: c.ultimaRevisionMultasNota || '',
+                              })
+                            }
+                            className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold inline-flex items-center gap-1"
+                          >
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                            <span>Con multa</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!digitsWa}
+                            onClick={() => abrirWhatsappMultas(c)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 ${
+                              digitsWa
+                                ? 'bg-green-600 hover:bg-green-700 text-white'
+                                : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                            }`}
+                            title={digitsWa ? `Enviar WhatsApp a ${c.telefono}` : 'Sin teléfono válido'}
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>WhatsApp</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {choferesMultasFiltrados.length === 0 && (
+                    <div className="p-6 text-center text-sm text-gray-400">
+                      No hay choferes que coincidan con los filtros seleccionados.
+                    </div>
                   )}
                 </div>
               )}
@@ -928,6 +1334,155 @@ export default function AdminRadaresPage() {
                     )}
                   </div>
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* Modal registrar multa con nota */}
+          {notaMultaModal && (
+            <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-gray-900 text-base">
+                    Registrar multa · {notaMultaModal.chofer.nombre} {notaMultaModal.chofer.apellido}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setNotaMultaModal(null)}
+                    className="p-1 rounded-lg text-gray-400 hover:bg-gray-100"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <p className="text-xs text-gray-500">
+                  Anotá opcionalmente qué multa encontraste (ej: &ldquo;1 multa PBA Ruta 5 $45.000&rdquo; o &ldquo;CABA exceso velocidad&rdquo;) para incluirlo en el WhatsApp.
+                </p>
+                <textarea
+                  rows={3}
+                  value={notaMultaModal.nota}
+                  onChange={(e) =>
+                    setNotaMultaModal((prev) => (prev ? { ...prev, nota: e.target.value } : null))
+                  }
+                  placeholder="Detalle de la multa (opcional)..."
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 text-sm"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNotaMultaModal(null)}
+                    className="px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={guardandoMultasId === notaMultaModal.chofer.id}
+                    onClick={async () => {
+                      const { chofer, nota } = notaMultaModal;
+                      await marcarRevisionMultas(chofer, 'CON_MULTAS', nota);
+                      setNotaMultaModal(null);
+                      setWhatsappModal({
+                        chofer: { ...chofer, ultimaRevisionMultasNota: nota },
+                        mensaje: construirMensajeWhatsapp(chofer, 'CON_MULTA', nota),
+                      });
+                    }}
+                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+                  >
+                    Guardar y preparar WhatsApp
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Modal enviar WhatsApp por multas */}
+          {whatsappModal && (
+            <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-xl">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-gray-900 text-base flex items-center gap-2">
+                    <MessageCircle className="w-5 h-5 text-green-600" />
+                    <span>
+                      Notificar por WhatsApp · {whatsappModal.chofer.nombre}{' '}
+                      {whatsappModal.chofer.apellido}
+                    </span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setWhatsappModal(null)}
+                    className="p-1 rounded-lg text-gray-400 hover:bg-gray-100"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setWhatsappModal((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              mensaje: construirMensajeWhatsapp(prev.chofer, 'CON_MULTA'),
+                            }
+                          : null
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold"
+                  >
+                    Plantilla: Tiene multa
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setWhatsappModal((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              mensaje: construirMensajeWhatsapp(prev.chofer, 'SIN_MULTA'),
+                            }
+                          : null
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold"
+                  >
+                    Plantilla: Sin multas
+                  </button>
+                </div>
+
+                <textarea
+                  rows={4}
+                  value={whatsappModal.mensaje}
+                  onChange={(e) =>
+                    setWhatsappModal((prev) =>
+                      prev ? { ...prev, mensaje: e.target.value } : null
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 text-sm"
+                />
+
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setWhatsappModal(null)}
+                    className="px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold"
+                  >
+                    Cerrar
+                  </button>
+                  <a
+                    href={`https://wa.me/${normalizarWhatsappDigits(
+                      whatsappModal.chofer.telefono
+                    )}?text=${encodeURIComponent(whatsappModal.mensaje)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => setWhatsappModal(null)}
+                    className="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>Abrir WhatsApp</span>
+                  </a>
+                </div>
               </div>
             </div>
           )}

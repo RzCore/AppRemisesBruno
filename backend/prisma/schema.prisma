@@ -294,6 +294,9 @@ model Chofer {
   aceptaSillaRuedas Boolean @default(true)
   aceptaBaul       Boolean  @default(true)
   alertaRadaresActiva Boolean @default(false)
+  ultimaRevisionMultasAt DateTime?
+  ultimaRevisionMultasEstado String?
+  ultimaRevisionMultasNota String?
   comisionPorcentaje Float  @default(30.0)
   isOnline         Boolean  @default(false)
   fotoUrl          String?

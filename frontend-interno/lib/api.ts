@@ -3633,6 +3633,18 @@ export const radarService = {
     }
   },
 
+  registrarRevisionMultas: async (
+    id: string,
+    payload: { estado: 'SIN_MULTAS' | 'CON_MULTAS' | null; nota?: string | null }
+  ): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.patch(`/radares/admin/choferes/${id}/multas`, payload);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Error al registrar revisión de multas' };
+    }
+  },
+
   listarRadares: async (params?: { q?: string; provincia?: string; origen?: string }): Promise<ApiResponse<any[]>> => {
     try {
       const response = await api.get('/radares/admin', { params });

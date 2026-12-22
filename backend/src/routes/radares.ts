@@ -17,6 +17,7 @@ router.get('/peajes-ruta', requireRoles('CHOFER', 'COORDINADOR', 'DUENIO', 'ADMI
 router.get('/admin/alertas', requireAdmin, radarController.listarAlertasAdmin);
 router.get('/admin/choferes', requireAdmin, radarController.listarChoferes);
 router.patch('/admin/choferes/:id', requireAdmin, radarController.toggleChofer);
+router.patch('/admin/choferes/:id/multas', requireAdmin, radarController.registrarRevisionMultas);
 router.get('/admin', requireAdmin, radarController.listarRadares);
 router.post('/admin', requireAdmin, radarController.crearRadar);
 router.post('/admin/importar-osm', requireAdmin, radarController.importarDesdeOsm);

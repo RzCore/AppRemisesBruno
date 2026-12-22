@@ -23,6 +23,15 @@ export async function asegurarEstructuraRadares(): Promise<void> {
   await prisma.$executeRawUnsafe(
     `ALTER TABLE "choferes" ADD COLUMN IF NOT EXISTS "alertaRadaresActiva" BOOLEAN NOT NULL DEFAULT false;`
   );
+  await prisma.$executeRawUnsafe(
+    `ALTER TABLE "choferes" ADD COLUMN IF NOT EXISTS "ultimaRevisionMultasAt" TIMESTAMP(3);`
+  );
+  await prisma.$executeRawUnsafe(
+    `ALTER TABLE "choferes" ADD COLUMN IF NOT EXISTS "ultimaRevisionMultasEstado" TEXT;`
+  );
+  await prisma.$executeRawUnsafe(
+    `ALTER TABLE "choferes" ADD COLUMN IF NOT EXISTS "ultimaRevisionMultasNota" TEXT;`
+  );
   await prisma.$executeRawUnsafe(`
     CREATE TABLE IF NOT EXISTS "radares" (
       "id" TEXT NOT NULL,
@@ -224,13 +233,17 @@ export const radarController = {
           isOnline: true,
           estado: true,
           alertaRadaresActiva: true,
+          ultimaRevisionMultasAt: true,
+          ultimaRevisionMultasEstado: true,
+          ultimaRevisionMultasNota: true,
+          vehiculo: { select: { id: true, patente: true, marca: true, modelo: true } },
           remiseria: { select: { id: true, nombreFantasia: true } },
         },
       });
 
       const filtrados = q
         ? choferes.filter((c) =>
-            `${c.nombre} ${c.apellido} ${c.dni} ${c.numeroChofer} ${c.remiseria?.nombreFantasia || ''}`
+            `${c.nombre} ${c.apellido} ${c.dni} ${c.numeroChofer} ${c.vehiculo?.patente || ''} ${c.remiseria?.nombreFantasia || ''}`
               .toLowerCase()
               .includes(q)
           )
@@ -264,6 +277,41 @@ export const radarController = {
     } catch (error) {
       console.error('Error actualizando permiso de radares del chofer:', error);
       return res.status(500).json({ success: false, message: 'No pudimos actualizar el chofer' });
+    }
+  },
+
+  async registrarRevisionMultas(req: AuthenticatedRequest, res: Response) {
+    try {
+      await asegurarEstructuraRadares();
+      const { id } = req.params;
+      const estadoRaw = req.body?.estado;
+      const estado =
+        estadoRaw === 'SIN_MULTAS' || estadoRaw === 'CON_MULTAS' ? estadoRaw : null;
+      const notaRaw = req.body?.nota;
+      const nota =
+        notaRaw !== undefined && notaRaw !== null && String(notaRaw).trim() !== ''
+          ? String(notaRaw).trim().slice(0, 300)
+          : null;
+
+      const actualizado = await prisma.chofer.update({
+        where: { id },
+        data: {
+          ultimaRevisionMultasAt: estado ? new Date() : null,
+          ultimaRevisionMultasEstado: estado,
+          ultimaRevisionMultasNota: estado ? nota : null,
+        },
+        select: {
+          id: true,
+          ultimaRevisionMultasAt: true,
+          ultimaRevisionMultasEstado: true,
+          ultimaRevisionMultasNota: true,
+        },
+      });
+
+      return res.json({ success: true, data: actualizado });
+    } catch (error) {
+      console.error('Error registrando revisión de multas del chofer:', error);
+      return res.status(500).json({ success: false, message: 'No pudimos guardar la revisión de multas' });
     }
   },
 

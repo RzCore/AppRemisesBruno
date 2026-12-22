@@ -264,8 +264,8 @@ export default function AdminDashboard() {
             <div className="flex items-center">
               <Radio className="w-6 h-6 text-rose-600 mr-3" />
               <div>
-                <h3 className="font-medium text-gray-900">Radares y Choferes</h3>
-                <p className="text-sm text-gray-600">Habilitar alertas e importar OSM</p>
+                <h3 className="font-medium text-gray-900">Radares, Multas y Choferes</h3>
+                <p className="text-sm text-gray-600">Servicio mensual, multas PBA/CABA y OSM</p>
               </div>
             </div>
           </button>
