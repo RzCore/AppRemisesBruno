@@ -88,6 +88,10 @@ interface RadarItem {
   longitud: number;
   velocidadMaxima?: number | null;
   sentido?: string | null;
+  wayIds?: string[];
+  headings?: number[];
+  highwayType?: string | null;
+  osmId?: string | null;
   origen: string;
   activo: boolean;
 }
@@ -1281,12 +1285,17 @@ export default function AdminRadaresPage() {
                   <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden max-h-[540px] overflow-y-auto">
                     {radaresFiltrados.slice(0, 200).map((r) => (
                       <div key={r.id} className="p-3 flex items-center justify-between gap-2 bg-white">
-                        <div className="min-w-0">
+                        <div className="min-w-0 space-y-1">
                           <p className="font-bold text-sm text-gray-900 truncate">
                             {r.nombre}{' '}
                             {r.velocidadMaxima ? (
                               <span className="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-xs font-extrabold">
-                                Máx {r.velocidadMaxima}
+                                Máx {r.velocidadMaxima} km/h
+                              </span>
+                            ) : null}
+                            {r.highwayType ? (
+                              <span className="ml-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">
+                                {r.highwayType}
                               </span>
                             ) : null}
                           </p>
@@ -1298,6 +1307,36 @@ export default function AdminRadaresPage() {
                             <span>·</span>
                             <span className="px-1.5 py-0.2 rounded bg-gray-100 text-[10px] font-bold">
                               {r.origen}
+                            </span>
+                            {r.osmId ? (
+                              <>
+                                <span>·</span>
+                                <span className="font-mono text-[10px] text-gray-400">{r.osmId}</span>
+                              </>
+                            ) : null}
+                          </p>
+                          <p className="text-[11px] text-gray-500 flex items-center gap-1.5 flex-wrap">
+                            {Array.isArray(r.headings) && r.headings.length > 0 ? (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">
+                                Rumbo: {r.headings.map((h) => `${h}°`).join(' / ')}
+                              </span>
+                            ) : (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-medium">
+                                Bidireccional (sin rumbo)
+                              </span>
+                            )}
+                            {r.sentido ? (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
+                                Sentido OSM: {r.sentido}
+                              </span>
+                            ) : null}
+                            {Array.isArray(r.wayIds) && r.wayIds.length > 0 ? (
+                              <span className="font-mono text-[10px] text-gray-400">
+                                Ways: {r.wayIds.join(', ')}
+                              </span>
+                            ) : null}
+                            <span className="font-mono text-[10px] text-gray-400">
+                              ({r.latitud.toFixed(5)}, {r.longitud.toFixed(5)})
                             </span>
                           </p>
                         </div>

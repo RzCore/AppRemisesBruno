@@ -5,6 +5,12 @@ import { getIO } from '../lib/socket';
 import radaresOsmSeed from '../data/radaresOsmSeed.json';
 import estacionesGnc from '../data/estacionesGncArgentina.json';
 import peajesArgentina from '../data/peajesArgentina.json';
+import {
+  enriquecerRadaresOsm,
+  enriquecerHuerfanoConWaysCercanos,
+  OsmElement,
+  RadarEnriquecido,
+} from '../lib/radarOsmEnrichment';
 
 function distanciaKmSimple(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371;
@@ -50,6 +56,15 @@ export async function asegurarEstructuraRadares(): Promise<void> {
       CONSTRAINT "radares_pkey" PRIMARY KEY ("id")
     );
   `);
+  await prisma.$executeRawUnsafe(
+    `ALTER TABLE "radares" ADD COLUMN IF NOT EXISTS "wayIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];`
+  );
+  await prisma.$executeRawUnsafe(
+    `ALTER TABLE "radares" ADD COLUMN IF NOT EXISTS "headings" INTEGER[] NOT NULL DEFAULT ARRAY[]::INTEGER[];`
+  );
+  await prisma.$executeRawUnsafe(
+    `ALTER TABLE "radares" ADD COLUMN IF NOT EXISTS "highwayType" TEXT;`
+  );
   await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX IF NOT EXISTS "radares_osmId_key" ON "radares"("osmId");`);
   await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "radares_activo_idx" ON "radares"("activo");`);
   await prisma.$executeRawUnsafe(
@@ -93,6 +108,9 @@ export async function asegurarEstructuraRadares(): Promise<void> {
         longitud: Number(r.longitud),
         velocidadMaxima: typeof r.velocidadMaxima === 'number' ? r.velocidadMaxima : null,
         sentido: r.sentido ? String(r.sentido).slice(0, 60) : null,
+        wayIds: Array.isArray(r.wayIds) ? r.wayIds.map(String) : [],
+        headings: Array.isArray(r.headings) ? r.headings.filter((h: any) => typeof h === 'number') : [],
+        highwayType: r.highwayType ? String(r.highwayType) : null,
         origen: 'OSM',
       })),
       skipDuplicates: true,
@@ -123,8 +141,7 @@ function parsearVelocidadMaxima(raw: unknown): number | null {
   return v >= 10 && v <= 160 ? v : null;
 }
 
-async function consultarOverpassRadares(): Promise<any[]> {
-  const query = `[out:json][timeout:25];node["highway"="speed_camera"](${BBOX_BA_CABA_SF});out body;`;
+async function consultarOverpassQuery(query: string, timeoutMs = 25000): Promise<OsmElement[]> {
   let lastErr: unknown = null;
   for (const endpoint of OVERPASS_ENDPOINTS) {
     try {
@@ -134,7 +151,7 @@ async function consultarOverpassRadares(): Promise<any[]> {
           Accept: '*/*',
           'User-Agent': 'AppRemisesBruno/1.0',
         },
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!resp.ok) {
         lastErr = new Error(`Overpass ${endpoint} -> ${resp.status}`);
@@ -154,13 +171,84 @@ async function consultarOverpassRadares(): Promise<any[]> {
   throw lastErr || new Error('Overpass no disponible');
 }
 
-async function guardarElementosOsm(elements: any[]) {
+async function consultarOverpassRadares(): Promise<OsmElement[]> {
+  const query = [
+    '[out:json][timeout:45];',
+    `node["highway"="speed_camera"](${BBOX_BA_CABA_SF})->.cams;`,
+    'way(bn.cams)["highway"]->.roads;',
+    'rel(bn.cams)["type"="enforcement"]->.rels;',
+    'node(r.rels)->.relNodes;',
+    '(.cams; .roads; .rels; .relNodes;);',
+    'out geom;',
+  ].join('');
+  return consultarOverpassQuery(query, 45000);
+}
+
+async function enriquecerHuerfanosEnLotes(huerfanos: RadarEnriquecido[]): Promise<Map<string, RadarEnriquecido>> {
+  const resultado = new Map<string, RadarEnriquecido>();
+  const BATCH_SIZE = 25;
+
+  for (let i = 0; i < huerfanos.length; i += BATCH_SIZE) {
+    const lote = huerfanos.slice(i, i + BATCH_SIZE);
+    const unionParts = lote
+      .map((r) => `way(around:15,${r.latitud},${r.longitud})["highway"];`)
+      .join('');
+    const query = `[out:json][timeout:20];(${unionParts});out geom;`;
+
+    let ways: OsmElement[] = [];
+    for (let intento = 0; intento < 2; intento++) {
+      try {
+        ways = await consultarOverpassQuery(query, 20000);
+        break;
+      } catch {
+        if (intento === 0) {
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+      }
+    }
+
+    if (ways.length === 0) {
+      // Si la tanda falla o no hay vías, dejar esos radares con headings: [] sin abortar
+      continue;
+    }
+
+    for (const r of lote) {
+      resultado.set(r.osmId, enriquecerHuerfanoConWaysCercanos(r, ways));
+    }
+
+    if (i + BATCH_SIZE < huerfanos.length) {
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+
+  return resultado;
+}
+
+async function guardarElementosOsm(elements: any[], resolverHuerfanos = false) {
   await asegurarEstructuraRadares();
   const existentes = await prisma.radar.findMany({
     where: { osmId: { not: null } },
-    select: { osmId: true },
+    select: {
+      id: true,
+      osmId: true,
+      nombre: true,
+      ruta: true,
+      provincia: true,
+      velocidadMaxima: true,
+      sentido: true,
+    },
   });
-  const existentesSet = new Set(existentes.map((e) => e.osmId));
+  const existentesMap = new Map(existentes.map((e) => [e.osmId!, e]));
+
+  let enriquecidos = enriquecerRadaresOsm(elements as OsmElement[]);
+
+  if (resolverHuerfanos) {
+    const huerfanos = enriquecidos.filter((r) => r.wayIds.length === 0);
+    if (huerfanos.length > 0) {
+      const resueltos = await enriquecerHuerfanosEnLotes(huerfanos);
+      enriquecidos = enriquecidos.map((r) => resueltos.get(r.osmId) || r);
+    }
+  }
 
   const porProvincia: Record<string, number> = { 'Buenos Aires': 0, CABA: 0, 'Santa Fe': 0 };
   const nuevos: Array<{
@@ -172,33 +260,48 @@ async function guardarElementosOsm(elements: any[]) {
     longitud: number;
     velocidadMaxima: number | null;
     sentido: string | null;
+    wayIds: string[];
+    headings: number[];
+    highwayType: string | null;
     origen: string;
   }> = [];
 
-  for (const el of elements) {
-    if (typeof el?.lat !== 'number' || typeof el?.lon !== 'number' || !el?.id) continue;
-    const osmId = `node/${el.id}`;
-    const provincia = inferirProvincia(el.lat, el.lon);
-    porProvincia[provincia] = (porProvincia[provincia] || 0) + 1;
-    if (existentesSet.has(osmId)) continue;
-    existentesSet.add(osmId);
+  let actualizados = 0;
 
-    const tags = el.tags || {};
-    const velocidadMaxima = parsearVelocidadMaxima(tags.maxspeed);
-    const ruta = [tags.ref, tags.road, tags.street, tags['addr:street']].filter(Boolean).join(' · ') || null;
-    const nombre =
-      (tags.name && String(tags.name).trim()) ||
-      (ruta ? `Radar ${ruta}` : `Radar ${provincia}`);
+  for (const r of enriquecidos) {
+    const provincia = inferirProvincia(r.latitud, r.longitud);
+    porProvincia[provincia] = (porProvincia[provincia] || 0) + 1;
+
+    const existente = existentesMap.get(r.osmId);
+    if (existente) {
+      // Resguardar ediciones manuales: no pisar nombre, ruta ni provincia si ya existen.
+      // Actualizar velocidadMaxima y sentido solo cuando el nuevo parseo de OSM devuelva valor no nulo.
+      await prisma.radar.update({
+        where: { id: existente.id },
+        data: {
+          wayIds: r.wayIds,
+          headings: r.headings,
+          highwayType: r.highwayType,
+          ...(r.velocidadMaxima !== null ? { velocidadMaxima: r.velocidadMaxima } : {}),
+          ...(r.sentido !== null ? { sentido: r.sentido } : {}),
+        },
+      });
+      actualizados++;
+      continue;
+    }
 
     nuevos.push({
-      osmId,
-      nombre: nombre.slice(0, 120),
-      ruta: ruta ? ruta.slice(0, 140) : null,
+      osmId: r.osmId,
+      nombre: r.nombre === 'Radar' ? `Radar ${provincia}` : r.nombre,
+      ruta: r.ruta,
       provincia,
-      latitud: el.lat,
-      longitud: el.lon,
-      velocidadMaxima,
-      sentido: tags.direction ? String(tags.direction).slice(0, 60) : null,
+      latitud: r.latitud,
+      longitud: r.longitud,
+      velocidadMaxima: r.velocidadMaxima,
+      sentido: r.sentido,
+      wayIds: r.wayIds,
+      headings: r.headings,
+      highwayType: r.highwayType,
       origen: 'OSM',
     });
   }
@@ -208,7 +311,7 @@ async function guardarElementosOsm(elements: any[]) {
   }
 
   const total = await prisma.radar.count({ where: { activo: true } });
-  return { importados: nuevos.length, actualizados: 0, total, porProvincia };
+  return { importados: nuevos.length, actualizados, total, porProvincia };
 }
 
 export const radarController = {
@@ -357,6 +460,9 @@ export const radarController = {
           latitud: true,
           longitud: true,
           velocidadMaxima: true,
+          wayIds: true,
+          headings: true,
+          highwayType: true,
         },
         orderBy: [{ provincia: 'asc' }, { nombre: 'asc' }],
       });
@@ -444,7 +550,7 @@ export const radarController = {
   async importarDesdeOsm(req: AuthenticatedRequest, res: Response) {
     try {
       const elements = await consultarOverpassRadares();
-      const data = await guardarElementosOsm(elements);
+      const data = await guardarElementosOsm(elements, true);
       return res.json({ success: true, data });
     } catch {
       // Si Overpass público está caído/saturado, importamos desde el extracto offline de Geofabrik
@@ -452,15 +558,39 @@ export const radarController = {
         await asegurarEstructuraRadares();
         const existentes = await prisma.radar.findMany({
           where: { osmId: { not: null } },
-          select: { osmId: true },
+          select: { id: true, osmId: true },
         });
-        const existentesSet = new Set(existentes.map((e) => e.osmId));
+        const existentesMap = new Map(existentes.map((e) => [e.osmId!, e.id]));
         const porProvincia: Record<string, number> = { 'Buenos Aires': 0, CABA: 0, 'Santa Fe': 0 };
         const nuevos: any[] = [];
+        let actualizados = 0;
         for (const r of radaresOsmSeed as any[]) {
           if (r.provincia) porProvincia[r.provincia] = (porProvincia[r.provincia] || 0) + 1;
-          if (!r.osmId || existentesSet.has(r.osmId)) continue;
-          existentesSet.add(r.osmId);
+          if (!r.osmId) continue;
+          const wayIds = Array.isArray(r.wayIds) ? r.wayIds.map(String) : [];
+          const headings = Array.isArray(r.headings)
+            ? r.headings.filter((h: any) => typeof h === 'number')
+            : [];
+          const highwayType = r.highwayType ? String(r.highwayType) : null;
+          const velMax = typeof r.velocidadMaxima === 'number' ? r.velocidadMaxima : null;
+          const sentido = r.sentido ? String(r.sentido).slice(0, 60) : null;
+
+          const existenteId = existentesMap.get(r.osmId);
+          if (existenteId) {
+            await prisma.radar.update({
+              where: { id: existenteId },
+              data: {
+                wayIds,
+                headings,
+                highwayType,
+                ...(velMax !== null ? { velocidadMaxima: velMax } : {}),
+                ...(sentido !== null ? { sentido } : {}),
+              },
+            });
+            actualizados++;
+            continue;
+          }
+          existentesMap.set(r.osmId, 'pending');
           nuevos.push({
             osmId: r.osmId,
             nombre: String(r.nombre || 'Radar').slice(0, 120),
@@ -468,8 +598,11 @@ export const radarController = {
             provincia: r.provincia || null,
             latitud: Number(r.latitud),
             longitud: Number(r.longitud),
-            velocidadMaxima: typeof r.velocidadMaxima === 'number' ? r.velocidadMaxima : null,
-            sentido: r.sentido ? String(r.sentido).slice(0, 60) : null,
+            velocidadMaxima: velMax,
+            sentido,
+            wayIds,
+            headings,
+            highwayType,
             origen: 'OSM',
           });
         }
@@ -479,7 +612,7 @@ export const radarController = {
         const total = await prisma.radar.count({ where: { activo: true } });
         return res.json({
           success: true,
-          data: { importados: nuevos.length, actualizados: 0, total, porProvincia, fuente: 'geofabrik-seed' },
+          data: { importados: nuevos.length, actualizados, total, porProvincia, fuente: 'geofabrik-seed' },
         });
       } catch (seedErr) {
         console.error('Error importando radares desde seed Geofabrik:', seedErr);
@@ -703,6 +836,10 @@ export const radarController = {
           latitud: true,
           longitud: true,
           velocidadMaxima: true,
+          sentido: true,
+          wayIds: true,
+          headings: true,
+          highwayType: true,
         },
       });
 

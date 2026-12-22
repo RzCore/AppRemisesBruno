@@ -2,33 +2,27 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { radarService } from '@/lib/api';
+import {
+  actualizarVentanaVelocidad,
+  calcularBearing,
+  convertirMsAKmh,
+  distanciaMetros,
+  evaluarRadarEnVivo,
+  parsearHeadingValido,
+  RADAR_FILTER_CONFIG,
+  RadarFiltrable,
+  SpeedSample,
+} from '@/lib/radarFilter';
 
 export type ModoAlertaRadar = 'ambos' | 'voz' | 'sonido' | 'silencio';
 
-export interface RadarChofer {
-  id: string;
-  nombre: string;
-  ruta?: string | null;
-  latitud: number;
-  longitud: number;
-  velocidadMaxima?: number | null;
-}
+export type RadarChofer = RadarFiltrable;
 
 const STORAGE_MODO_KEY = 'chofer_radares_modo';
-const STORAGE_CACHE_KEY = 'chofer_radares_cache';
-const RADIO_ALERTA_M = 600;
-const RADIO_SALIDA_M = 720;
+const STORAGE_CACHE_KEY = 'chofer_radares_cache_v2';
+const RADIO_ALERTA_M = RADAR_FILTER_CONFIG.RADIO_ALERTA_M;
+const RADIO_SALIDA_M = RADAR_FILTER_CONFIG.RADIO_SALIDA_M;
 const COOLDOWN_RADAR_MS = 90_000;
-
-function distanciaMetros(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371000;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
 
 export let activeAudioCtx: AudioContext | null = null;
 
@@ -134,13 +128,23 @@ export async function reproducirVozRadar(
   }
 }
 
-export function useRadaresChofer(latestCoords: { lat: number; lon: number } | null) {
+export interface LatestCoordsRadarInput {
+  lat: number;
+  lon: number;
+  speedMs?: number | null;
+  heading?: number | null;
+}
+
+export function useRadaresChofer(latestCoords: LatestCoordsRadarInput | null) {
   const [habilitado, setHabilitado] = useState(false);
   const [radares, setRadares] = useState<RadarChofer[]>([]);
   const [radarCercano, setRadarCercano] = useState<{ radar: RadarChofer; distanciaM: number } | null>(null);
   const [modo, setModoState] = useState<ModoAlertaRadar>('ambos');
 
   const ultimoAvisoRef = useRef<Map<string, number>>(new Map());
+  const prevGeoRef = useRef<{ lat: number; lon: number; time: number } | null>(null);
+  const fallbackHeadingRef = useRef<number | null>(null);
+  const speedWindowRef = useRef<SpeedSample[]>([]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -202,11 +206,53 @@ export function useRadaresChofer(latestCoords: { lat: number; lon: number } | nu
       return;
     }
 
+    const ahoraMs = Date.now();
+    let headingResuelto = parsearHeadingValido(latestCoords.heading);
+    let velKmhResuelta = convertirMsAKmh(latestCoords.speedMs);
+
+    // Fallback por delta >= 15 m cuando falten datos nativos de heading o speed
+    const prev = prevGeoRef.current;
+    if (!prev || ahoraMs - prev.time > 60000) {
+      prevGeoRef.current = { lat: latestCoords.lat, lon: latestCoords.lon, time: ahoraMs };
+    } else {
+      const distDeltaM = distanciaMetros(prev.lat, prev.lon, latestCoords.lat, latestCoords.lon);
+      if (distDeltaM >= RADAR_FILTER_CONFIG.FALLBACK_MIN_DELTA_M) {
+        const dtSec = Math.max(0.5, (ahoraMs - prev.time) / 1000);
+        const calcBearing = calcularBearing(prev.lat, prev.lon, latestCoords.lat, latestCoords.lon);
+        const calcVelKmh = (distDeltaM / 1000 / dtSec) * 3600;
+        fallbackHeadingRef.current = calcBearing;
+        if (headingResuelto === null) {
+          headingResuelto = calcBearing;
+        }
+        if (velKmhResuelta === null && calcVelKmh <= 200) {
+          velKmhResuelta = calcVelKmh;
+        }
+        prevGeoRef.current = { lat: latestCoords.lat, lon: latestCoords.lon, time: ahoraMs };
+      } else if (headingResuelto === null) {
+        headingResuelto = fallbackHeadingRef.current;
+      }
+    }
+
+    const { ventana, promedioKmh } = actualizarVentanaVelocidad(
+      speedWindowRef.current,
+      velKmhResuelta,
+      ahoraMs
+    );
+    speedWindowRef.current = ventana;
+
     let mejor: { radar: RadarChofer; distanciaM: number } | null = null;
     for (const r of radares) {
-      const d = distanciaMetros(latestCoords.lat, latestCoords.lon, r.latitud, r.longitud);
-      if (d <= RADIO_SALIDA_M && (!mejor || d < mejor.distanciaM)) {
-        mejor = { radar: r, distanciaM: d };
+      const evalRes = evaluarRadarEnVivo({
+        radar: r,
+        autoLat: latestCoords.lat,
+        autoLon: latestCoords.lon,
+        autoHeading: headingResuelto,
+        autoVelocidadKmh: velKmhResuelta,
+        velocidadSostenidaKmh: promedioKmh,
+        radioSalidaM: RADIO_SALIDA_M,
+      });
+      if (evalRes.pasa && (!mejor || evalRes.distanciaM < mejor.distanciaM)) {
+        mejor = { radar: r, distanciaM: evalRes.distanciaM };
       }
     }
 

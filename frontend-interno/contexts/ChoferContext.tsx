@@ -137,7 +137,7 @@ interface ChoferContextValue {
   previousViajeIdRef: React.MutableRefObject<string | null>;
   choferIdRef: React.MutableRefObject<string | undefined>;
   lastCoordsRef: React.MutableRefObject<[number, number] | null>;
-  latestCoords: { lat: number; lon: number } | null;
+  latestCoords: { lat: number; lon: number; speedMs?: number | null; heading?: number | null } | null;
   pendingDeltaRef: React.MutableRefObject<{ con: number; sin: number }>;
   tripDistanceRef: React.MutableRefObject<{ con: number; sin: number }>;
   tripDistanceInterruptedRef: React.MutableRefObject<boolean>;
@@ -253,7 +253,12 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [avisoLlegandoEnviado, setAvisoLlegandoEnviado] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
-  const [latestCoords, setLatestCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [latestCoords, setLatestCoords] = useState<{
+    lat: number;
+    lon: number;
+    speedMs?: number | null;
+    heading?: number | null;
+  } | null>(null);
   const lastSpeedKmhRef = useRef<number | null>(null);
 
   // WakeLock preference (persisted in localStorage, defaults to true)
@@ -1650,9 +1655,15 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       lat: number,
       lon: number,
       accuracy?: number | null,
-      speedMsInput?: number | null
+      speedMsInput?: number | null,
+      headingDegInput?: number | null
     ) => {
-      setLatestCoords({ lat, lon });
+      setLatestCoords({
+        lat,
+        lon,
+        speedMs: speedMsInput ?? null,
+        heading: headingDegInput ?? null,
+      });
 
       const gpsPrecisionOdometro = accuracy == null || accuracy <= 65;
       const nowMs = Date.now();
@@ -1901,7 +1912,8 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           pos.coords.latitude,
           pos.coords.longitude,
           pos.coords.accuracy,
-          pos.coords.speed
+          pos.coords.speed,
+          pos.coords.heading
         );
       },
       (err) => {
@@ -1943,7 +1955,13 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     let dejarDeEscuchar = () => {};
     escucharUbicacionNativa((loc) => {
       if (Number.isFinite(loc.latitude) && Number.isFinite(loc.longitude)) {
-        procesarCoordenadaGps(loc.latitude, loc.longitude, loc.accuracy ?? null, loc.speed ?? null);
+        procesarCoordenadaGps(
+          loc.latitude,
+          loc.longitude,
+          loc.accuracy ?? null,
+          loc.speed ?? null,
+          (loc as any).heading ?? (loc as any).bearing ?? null
+        );
       }
     }).then((quitar) => {
       if (cancelado) quitar();
@@ -2030,7 +2048,8 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 location.latitude,
                 location.longitude,
                 location.accuracy ?? null,
-                location.speed ?? null
+                location.speed ?? null,
+                location.bearing ?? location.heading ?? null
               );
             }
           }

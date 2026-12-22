@@ -1275,6 +1275,9 @@ model Radar {
   longitud        Float
   velocidadMaxima Int?
   sentido         String?
+  wayIds          String[] @default([])
+  headings        Int[]    @default([])
+  highwayType     String?
   origen          String   @default("MANUAL") // OSM | MANUAL
   osmId           String?  @unique
   activo          Boolean  @default(true)
