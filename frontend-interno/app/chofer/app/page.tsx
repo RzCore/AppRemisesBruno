@@ -52,6 +52,8 @@ import {
   Radio,
   Wrench,
   MessageCircle,
+  Crosshair,
+  DollarSign,
 } from 'lucide-react';
 import { useRadaresChofer } from '@/hooks/useRadaresChofer';
 import { choferService, coordinadorDashboardService, artEmpresaService } from '@/lib/api';
@@ -75,6 +77,7 @@ const ChoferRouteMap = dynamic(() => import('@/components/ChoferRouteMap'), {
 export default function ChoferApp() {
   const { user } = useAuth();
   const {
+    choferData,
     isActive,
     setIsActiveState,
     estadoInicializado,
@@ -526,30 +529,231 @@ export default function ChoferApp() {
   const [ultimoDestinoCompletado, setUltimoDestinoCompletado] = useState<string | null>(null);
   const [modalViajeCalleOpen, setModalViajeCalleOpen] = useState(false);
   const [viajeCalleOrigen, setViajeCalleOrigen] = useState('');
+  const [viajeCalleOrigenCoords, setViajeCalleOrigenCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [viajeCalleOrigenSelected, setViajeCalleOrigenSelected] = useState(false);
+  const [viajeCalleOrigenSuggestions, setViajeCalleOrigenSuggestions] = useState<any[]>([]);
+  const [searchingViajeCalleOrigen, setSearchingViajeCalleOrigen] = useState(false);
+  const [capturingGpsViajeCalle, setCapturingGpsViajeCalle] = useState(false);
+
   const [viajeCalleDestino, setViajeCalleDestino] = useState('');
+  const [viajeCalleDestinoCoords, setViajeCalleDestinoCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [viajeCalleDestinoSelected, setViajeCalleDestinoSelected] = useState(false);
+  const [viajeCalleDestinoSuggestions, setViajeCalleDestinoSuggestions] = useState<any[]>([]);
+  const [searchingViajeCalleDestino, setSearchingViajeCalleDestino] = useState(false);
+
+  const [viajeCallePrecioEstimado, setViajeCallePrecioEstimado] = useState<number | null>(null);
+  const [viajeCalleCotizacionInfo, setViajeCalleCotizacionInfo] = useState<{
+    distancia?: number;
+    tiempoEstimado?: number;
+  } | null>(null);
+  const [cotizandoViajeCalle, setCotizandoViajeCalle] = useState(false);
+
   const [viajeCalleClienteNombre, setViajeCalleClienteNombre] = useState('Pasajero de Calle');
   const [viajeCallePinPasajero, setViajeCallePinPasajero] = useState('');
   const [viajeCalleModoApp, setViajeCalleModoApp] = useState(false);
   const [creandoViajeCalle, setCreandoViajeCalle] = useState(false);
 
+  const capturarUbicacionViajeCalle = useCallback((mostrarToast = false) => {
+    const aplicarCoords = async (lat: number, lon: number) => {
+      const placeholderGps = `Ubicación actual del auto (${lat.toFixed(5)}, ${lon.toFixed(5)})`;
+      setViajeCalleOrigen(placeholderGps);
+      setViajeCalleOrigenCoords({ lat, lon });
+      setViajeCalleOrigenSelected(true);
+      setViajeCalleOrigenSuggestions([]);
+      if (mostrarToast) toast.success('Ubicación actual del auto cargada como origen');
+
+      const direccionLegible = await coordinadorDashboardService.reverseGeocode(lat, lon);
+      if (direccionLegible) {
+        setViajeCalleOrigen((prev) => (prev === placeholderGps ? direccionLegible : prev));
+      }
+    };
+
+    if (lastCoordsRef.current) {
+      aplicarCoords(lastCoordsRef.current[0], lastCoordsRef.current[1]);
+      return;
+    }
+    if (latestCoords) {
+      aplicarCoords(latestCoords.lat, latestCoords.lon);
+      return;
+    }
+    if (typeof window !== 'undefined' && 'geolocation' in navigator) {
+      setCapturingGpsViajeCalle(true);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setCapturingGpsViajeCalle(false);
+          aplicarCoords(pos.coords.latitude, pos.coords.longitude);
+        },
+        () => {
+          setCapturingGpsViajeCalle(false);
+          if (mostrarToast) toast.error('No se pudo obtener la ubicación GPS actual');
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    } else if (mostrarToast) {
+      toast.error('GPS no disponible en este dispositivo');
+    }
+  }, [lastCoordsRef, latestCoords]);
+
+  // Al abrir el modal de Viaje de Calle, tomar automáticamente la ubicación actual del auto como origen
+  useEffect(() => {
+    if (modalViajeCalleOpen) {
+      capturarUbicacionViajeCalle(false);
+    }
+  }, [modalViajeCalleOpen, capturarUbicacionViajeCalle]);
+
+  // Autocompletado de Origen en Viaje de Calle
+  useEffect(() => {
+    if (!modalViajeCalleOpen || viajeCalleOrigenSelected || !viajeCalleOrigen || viajeCalleOrigen.trim().length < 3) {
+      setViajeCalleOrigenSuggestions([]);
+      setSearchingViajeCalleOrigen(false);
+      return;
+    }
+    setSearchingViajeCalleOrigen(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await coordinadorDashboardService.geocode(viajeCalleOrigen.trim());
+        if (res.success && Array.isArray(res.data)) {
+          setViajeCalleOrigenSuggestions(res.data);
+        } else {
+          setViajeCalleOrigenSuggestions([]);
+        }
+      } catch {
+        setViajeCalleOrigenSuggestions([]);
+      } finally {
+        setSearchingViajeCalleOrigen(false);
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [viajeCalleOrigen, viajeCalleOrigenSelected, modalViajeCalleOpen]);
+
+  // Autocompletado de Destino en Viaje de Calle
+  useEffect(() => {
+    if (!modalViajeCalleOpen || viajeCalleDestinoSelected || !viajeCalleDestino || viajeCalleDestino.trim().length < 3) {
+      setViajeCalleDestinoSuggestions([]);
+      setSearchingViajeCalleDestino(false);
+      return;
+    }
+    setSearchingViajeCalleDestino(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await coordinadorDashboardService.geocode(viajeCalleDestino.trim());
+        if (res.success && Array.isArray(res.data)) {
+          setViajeCalleDestinoSuggestions(res.data);
+        } else {
+          setViajeCalleDestinoSuggestions([]);
+        }
+      } catch {
+        setViajeCalleDestinoSuggestions([]);
+      } finally {
+        setSearchingViajeCalleDestino(false);
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [viajeCalleDestino, viajeCalleDestinoSelected, modalViajeCalleOpen]);
+
+  // Auto-cotizar importe estimado cuando hay origen y destino válido en Viaje de Calle
+  useEffect(() => {
+    if (!modalViajeCalleOpen) return;
+    const oTrim = viajeCalleOrigen.trim();
+    const dTrim = viajeCalleDestino.trim();
+    if (!dTrim || dTrim.length < 3 || !oTrim || oTrim.length < 3) {
+      setViajeCallePrecioEstimado(null);
+      setViajeCalleCotizacionInfo(null);
+      return;
+    }
+    const tieneCoords = Boolean(viajeCalleOrigenCoords && viajeCalleDestinoCoords);
+    if (!tieneCoords && !viajeCalleDestinoSelected && dTrim.length < 5) {
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setCotizandoViajeCalle(true);
+      try {
+        const res = await choferExtraService.calcularPrecioPedidoPropio({
+          origen: oTrim,
+          destino: dTrim,
+          latitudOrigen: viajeCalleOrigenCoords?.lat,
+          longitudOrigen: viajeCalleOrigenCoords?.lon,
+          latitudDestino: viajeCalleDestinoCoords?.lat,
+          longitudDestino: viajeCalleDestinoCoords?.lon,
+        });
+        if (res.success && res.data && Number(res.data.precioEstimado) > 0) {
+          setViajeCallePrecioEstimado(Math.round(Number(res.data.precioEstimado) / 100) * 100);
+          setViajeCalleCotizacionInfo({
+            distancia: res.data.distanciaViaje ?? res.data.distancia,
+            tiempoEstimado: res.data.tiempoEstimado,
+          });
+        }
+      } catch {
+        // Silencioso: si falla la cotización, el taxímetro igual corre por GPS
+      } finally {
+        setCotizandoViajeCalle(false);
+      }
+    }, tieneCoords || viajeCalleDestinoSelected ? 250 : 650);
+
+    return () => clearTimeout(timer);
+  }, [
+    modalViajeCalleOpen,
+    viajeCalleOrigen,
+    viajeCalleDestino,
+    viajeCalleOrigenSelected,
+    viajeCalleDestinoSelected,
+    viajeCalleOrigenCoords,
+    viajeCalleDestinoCoords,
+  ]);
+
   const handleIniciarViajeCalle = async (origenPrefijado?: string) => {
     const origenFinal = origenPrefijado || viajeCalleOrigen.trim() || 'Tomado en la calle / Parada';
+    const coordsOrigenActuales = origenPrefijado
+      ? lastCoordsRef.current
+        ? { lat: lastCoordsRef.current[0], lon: lastCoordsRef.current[1] }
+        : latestCoords
+      : viajeCalleOrigenCoords;
+
     setCreandoViajeCalle(true);
     try {
       const res = await choferService.crearViajeCalle({
         origen: origenFinal,
         destino: viajeCalleDestino.trim() || 'Destino a indicar (Taxímetro en vivo)',
+        origenDetallado: coordsOrigenActuales
+          ? JSON.stringify({ lat: coordsOrigenActuales.lat, lng: coordsOrigenActuales.lon })
+          : undefined,
+        destinoDetallado:
+          !origenPrefijado && viajeCalleDestinoCoords
+            ? JSON.stringify({ lat: viajeCalleDestinoCoords.lat, lng: viajeCalleDestinoCoords.lon })
+            : undefined,
         clienteNombre: viajeCalleClienteNombre.trim() || 'Pasajero de Calle',
         pinPasajero: viajeCalleModoApp ? viajeCallePinPasajero.trim() : undefined,
+        precioInicial:
+          !origenPrefijado && viajeCalleDestino.trim() && viajeCallePrecioEstimado
+            ? viajeCallePrecioEstimado
+            : undefined,
       });
 
       if (res.success && res.data) {
+        if (!isActive) {
+          setIsActiveState(true);
+        }
+        acceptedAtRef.current = Date.now();
         previousViajeIdRef.current = res.data.id;
+        viajeActualRef.current = res.data;
         tripDistanceRef.current = { con: 0, sin: 0 };
+        tripDistanceInterruptedRef.current = false;
         setViajeActual(res.data);
+        if (lastCoordsRef.current) {
+          emitirUbicacionGps(lastCoordsRef.current[0], lastCoordsRef.current[1], 'en_viaje');
+        }
         setModalViajeCalleOpen(false);
         setViajeCalleOrigen('');
+        setViajeCalleOrigenCoords(null);
+        setViajeCalleOrigenSelected(false);
+        setViajeCalleOrigenSuggestions([]);
         setViajeCalleDestino('');
+        setViajeCalleDestinoCoords(null);
+        setViajeCalleDestinoSelected(false);
+        setViajeCalleDestinoSuggestions([]);
+        setViajeCallePrecioEstimado(null);
+        setViajeCalleCotizacionInfo(null);
         setViajeCalleClienteNombre('Pasajero de Calle');
         setViajeCallePinPasajero('');
         setViajeCalleModoApp(false);
@@ -1389,9 +1593,11 @@ export default function ChoferApp() {
   const distEstimadaChofer = Number(
     viajeActual?.distanciaKm || viajeActual?.distancia || viajeActual?.distanciaKmConPasajero || 0
   );
-  const valorKmChofer = viajeActual?.remiseria?.valorKm || 1300;
-  const valorKmRutaChofer = viajeActual?.remiseria?.valorKmRuta || Math.round(valorKmChofer * 0.75);
-  const bajadaBanderaChofer = viajeActual?.remiseria?.bajadaBandera || 3500;
+  const valorKmChofer = viajeActual?.remiseria?.valorKm ?? choferData?.remiseria?.valorKm ?? 1300;
+  const valorKmRutaChofer =
+    viajeActual?.remiseria?.valorKmRuta ?? choferData?.remiseria?.valorKmRuta ?? Math.round(valorKmChofer * 0.75);
+  const bajadaBanderaChofer =
+    viajeActual?.remiseria?.bajadaBandera ?? choferData?.remiseria?.bajadaBandera ?? 3500;
   const precioGpsPuro =
     distGpsRealChofer >= 20
       ? distGpsRealChofer * valorKmRutaChofer
@@ -2238,7 +2444,15 @@ export default function ChoferApp() {
               type="button"
               onClick={() => {
                 setViajeCalleOrigen('');
+                setViajeCalleOrigenCoords(null);
+                setViajeCalleOrigenSelected(false);
+                setViajeCalleOrigenSuggestions([]);
                 setViajeCalleDestino('');
+                setViajeCalleDestinoCoords(null);
+                setViajeCalleDestinoSelected(false);
+                setViajeCalleDestinoSuggestions([]);
+                setViajeCallePrecioEstimado(null);
+                setViajeCalleCotizacionInfo(null);
                 setModalViajeCalleOpen(true);
               }}
               className="bg-slate-900 hover:bg-slate-800/90 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col items-center justify-center gap-2.5 text-center transition-colors active:scale-[0.98] cursor-pointer"
@@ -4077,30 +4291,109 @@ export default function ChoferApp() {
             </div>
 
             <div className="space-y-3">
-              <div>
-                <label className="text-[11px] font-bold text-gray-700 dark:text-slate-300 block mb-1">
-                  Lugar de Origen / Subida:
-                </label>
-                <input
-                  type="text"
-                  value={viajeCalleOrigen}
-                  onChange={(e) => setViajeCalleOrigen(e.target.value)}
-                  placeholder="Ej: Av. Ceballos 120 (o en blanco para GPS actual)"
-                  className="w-full p-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-xs text-gray-900 dark:text-white"
-                />
+              {/* Origen (se completa automáticamente con la ubicación del auto) */}
+              <div className="relative">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-bold text-gray-700 dark:text-slate-300 flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-emerald-500" />
+                    Lugar de Origen (donde está el auto):
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => capturarUbicacionViajeCalle(true)}
+                    disabled={capturingGpsViajeCalle}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                  >
+                    <Crosshair className="w-3 h-3" />
+                    {capturingGpsViajeCalle ? 'Ubicando...' : 'Mi ubicación actual'}
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={viajeCalleOrigen}
+                    onChange={(e) => {
+                      setViajeCalleOrigen(e.target.value);
+                      setViajeCalleOrigenSelected(false);
+                      setViajeCalleOrigenCoords(null);
+                    }}
+                    placeholder={capturingGpsViajeCalle ? 'Obteniendo ubicación del auto...' : 'Ej: Av. Ceballos 120'}
+                    className="w-full p-2.5 pr-8 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-xs text-gray-900 dark:text-white"
+                  />
+                  {searchingViajeCalleOrigen && (
+                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+                  )}
+                  {viajeCalleOrigenCoords && !searchingViajeCalleOrigen && (
+                    <Check className="w-4 h-4 text-emerald-500 absolute right-2.5 top-1/2 -translate-y-1/2" />
+                  )}
+                </div>
+                {viajeCalleOrigenSuggestions.length > 0 && (
+                  <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-40 overflow-y-auto divide-y divide-gray-100 dark:divide-slate-800">
+                    {viajeCalleOrigenSuggestions.map((sug, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          setViajeCalleOrigen(sug.display_name);
+                          setViajeCalleOrigenCoords({ lat: parseFloat(sug.lat), lon: parseFloat(sug.lon) });
+                          setViajeCalleOrigenSelected(true);
+                          setViajeCalleOrigenSuggestions([]);
+                        }}
+                        className="w-full text-left p-2.5 text-xs hover:bg-emerald-50/50 dark:hover:bg-slate-800 truncate cursor-pointer"
+                      >
+                        {sug.display_name}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <div>
-                <label className="text-[11px] font-bold text-gray-700 dark:text-slate-300 block mb-1">
+              {/* Destino con Autocompletado de Direcciones */}
+              <div className="relative">
+                <label className="text-[11px] font-bold text-gray-700 dark:text-slate-300 flex items-center gap-1 mb-1">
+                  <Navigation className="w-3.5 h-3.5 text-rose-500" />
                   Destino (Opcional - Si no sabe, corre taxímetro):
                 </label>
-                <input
-                  type="text"
-                  value={viajeCalleDestino}
-                  onChange={(e) => setViajeCalleDestino(e.target.value)}
-                  placeholder="Ej: Estación de tren (o en blanco)"
-                  className="w-full p-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-xs text-gray-900 dark:text-white"
-                />
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={viajeCalleDestino}
+                    onChange={(e) => {
+                      setViajeCalleDestino(e.target.value);
+                      setViajeCalleDestinoSelected(false);
+                      setViajeCalleDestinoCoords(null);
+                      setViajeCallePrecioEstimado(null);
+                      setViajeCalleCotizacionInfo(null);
+                    }}
+                    placeholder="Ej: Estación de tren (o en blanco)"
+                    className="w-full p-2.5 pr-8 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-xs text-gray-900 dark:text-white"
+                  />
+                  {searchingViajeCalleDestino && (
+                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
+                  )}
+                  {viajeCalleDestinoCoords && !searchingViajeCalleDestino && (
+                    <Check className="w-4 h-4 text-emerald-500 absolute right-2.5 top-1/2 -translate-y-1/2" />
+                  )}
+                </div>
+                {viajeCalleDestinoSuggestions.length > 0 && (
+                  <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-40 overflow-y-auto divide-y divide-gray-100 dark:divide-slate-800">
+                    {viajeCalleDestinoSuggestions.map((sug, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          setViajeCalleDestino(sug.display_name);
+                          setViajeCalleDestinoCoords({ lat: parseFloat(sug.lat), lon: parseFloat(sug.lon) });
+                          setViajeCalleDestinoSelected(true);
+                          setViajeCalleDestinoSuggestions([]);
+                        }}
+                        className="w-full text-left p-2.5 text-xs hover:bg-rose-50/50 dark:hover:bg-slate-800 truncate cursor-pointer"
+                      >
+                        {sug.display_name}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {viajeCalleModoApp ? (
@@ -4133,13 +4426,40 @@ export default function ChoferApp() {
               )}
 
               <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800/40 text-xs text-emerald-800 dark:text-emerald-300 space-y-1">
-                <span className="font-bold flex items-center gap-1.5">
-                  <Car className="w-3.5 h-3.5" />
-                  Bajada de Bandera: ${bajadaBanderaChofer.toLocaleString('es-AR')}
-                </span>
-                <p className="text-[10px] text-emerald-700 dark:text-emerald-400">
-                  El taxímetro comenzará a tarifar los kilómetros recorridos en vivo a ${valorKmChofer}/km y la central registrará el viaje automáticamente.
-                </p>
+                {viajeCalleDestino.trim() && (cotizandoViajeCalle || viajeCallePrecioEstimado !== null) ? (
+                  <>
+                    <span className="font-bold flex items-center justify-between gap-1.5">
+                      <span className="flex items-center gap-1.5">
+                        <DollarSign className="w-3.5 h-3.5" />
+                        {cotizandoViajeCalle ? 'Calculando tarifa estimada...' : 'Tarifa Estimada del Viaje:'}
+                      </span>
+                      {!cotizandoViajeCalle && viajeCallePrecioEstimado !== null && (
+                        <span className="text-sm font-black text-emerald-700 dark:text-emerald-300">
+                          ${viajeCallePrecioEstimado.toLocaleString('es-AR')}
+                        </span>
+                      )}
+                    </span>
+                    {viajeCalleCotizacionInfo?.distancia !== undefined && (
+                      <p className="text-[10px] text-emerald-700 dark:text-emerald-400">
+                        Distancia estimada: ~{Number(viajeCalleCotizacionInfo.distancia).toFixed(1)} km
+                        {viajeCalleCotizacionInfo.tiempoEstimado
+                          ? ` • ~${viajeCalleCotizacionInfo.tiempoEstimado} min`
+                          : ''}
+                        {' '}• También corre el taxímetro GPS por si hay desvío.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span className="font-bold flex items-center gap-1.5">
+                      <Car className="w-3.5 h-3.5" />
+                      Bajada de Bandera: ${bajadaBanderaChofer.toLocaleString('es-AR')}
+                    </span>
+                    <p className="text-[10px] text-emerald-700 dark:text-emerald-400">
+                      El taxímetro comenzará a tarifar los kilómetros recorridos en vivo a ${valorKmChofer}/km y la central registrará el viaje automáticamente.
+                    </p>
+                  </>
+                )}
               </div>
             </div>
 

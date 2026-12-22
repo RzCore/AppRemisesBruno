@@ -1837,6 +1837,32 @@ export const coordinadorDashboardService = {
     }
   },
 
+  reverseGeocode: async (lat: number, lon: number): Promise<string | null> => {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
+      const url = `https://photon.komoot.io/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&limit=1`;
+      const r = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      if (!r.ok) return null;
+      const json = await r.json();
+      const feat = Array.isArray(json?.features) ? json.features[0] : null;
+      if (!feat) return null;
+      const p = feat.properties || {};
+      const road = p.street || p.name || '';
+      const houseNumber = p.housenumber || '';
+      const city = p.city || p.town || p.locality || p.county || '';
+      const streetPart = [road, houseNumber].filter(Boolean).join(' ').trim();
+      const full = [streetPart, city].filter(Boolean).join(', ').trim();
+      return full || null;
+    } catch {
+      return null;
+    }
+  },
+
   buscarSugerencias: async (q: string, campo = 'general'): Promise<ApiResponse<any[]>> => {
     const texto = (q || '').trim();
     if (texto.length < 3) return { success: true, data: [] };

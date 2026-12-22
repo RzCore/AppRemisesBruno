@@ -282,6 +282,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const acceptedAtRef = useRef<number>(0);
 
   const lastCoordsRef = useRef<[number, number] | null>(null);
+  const lastOdometerCoordsRef = useRef<{ lat: number; lon: number; time: number } | null>(null);
   const pendingDeltaRef = useRef<{ con: number; sin: number }>({ con: 0, sin: 0 });
   const tripDistanceRef = useRef<{ con: number; sin: number }>({ con: 0, sin: 0 });
   const tripDistanceInterruptedRef = useRef<boolean>(false);
@@ -1653,37 +1654,57 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     ) => {
       setLatestCoords({ lat, lon });
 
-      if (lastCoordsRef.current && isActiveRef.current) {
-        const [prevLat, prevLon] = lastCoordsRef.current;
-        const deltaKm = calcularDistanciaKm(prevLat, prevLon, lat, lon);
+      const gpsPrecisionOdometro = accuracy == null || accuracy <= 65;
+      const nowMs = Date.now();
 
-        if (deltaKm >= 0.015 && deltaKm <= 2.5) {
-          const viaje = viajeActualRef.current;
-          const esConPasajero = viaje && viaje.estado === 'EN_CURSO';
+      if (isActiveRef.current && gpsPrecisionOdometro) {
+        const prevOdo = lastOdometerCoordsRef.current;
+        if (!prevOdo || nowMs - prevOdo.time > 60000) {
+          // Primer punto confiable o reanudación tras >60s sin señal: fijar ancla sin sumar salto
+          lastOdometerCoordsRef.current = { lat, lon, time: nowMs };
+        } else {
+          const deltaKm = calcularDistanciaKm(prevOdo.lat, prevOdo.lon, lat, lon);
+          const elapsedSec = Math.max(0.5, (nowMs - prevOdo.time) / 1000);
+          const impliedSpeedKmh = (deltaKm / elapsedSec) * 3600;
+          const estaQuietoSegunGps =
+            speedMsInput != null && Number.isFinite(speedMsInput) && speedMsInput >= 0 && speedMsInput < 0.7;
 
-          if (esConPasajero) {
-            setKmConPasajero((prev) => Number((prev + deltaKm).toFixed(2)));
-            pendingDeltaRef.current.con += deltaKm;
-            tripDistanceRef.current.con += deltaKm;
-            if (viaje?.id) {
-              try {
-                localStorage.setItem(
-                  `chofer_trip_dist_${viaje.id}`,
-                  JSON.stringify({
-                    con: tripDistanceRef.current.con,
-                    sin: tripDistanceRef.current.sin,
-                    interrupted: tripDistanceInterruptedRef.current,
-                  })
-                );
-              } catch {}
+          // Filtrar deriva estacionaria (<35m cuando velocidad GPS <2.5 km/h) y saltos irreales (>160 km/h o >2.5 km)
+          const esMovimientoReal =
+            deltaKm >= 0.02 &&
+            deltaKm <= 2.5 &&
+            impliedSpeedKmh <= 160 &&
+            !(estaQuietoSegunGps && deltaKm < 0.035);
+
+          if (esMovimientoReal) {
+            lastOdometerCoordsRef.current = { lat, lon, time: nowMs };
+            const viaje = viajeActualRef.current;
+            const esConPasajero = viaje && viaje.estado === 'EN_CURSO';
+
+            if (esConPasajero) {
+              setKmConPasajero((prev) => Number((prev + deltaKm).toFixed(2)));
+              pendingDeltaRef.current.con += deltaKm;
+              tripDistanceRef.current.con += deltaKm;
+              if (viaje?.id) {
+                try {
+                  localStorage.setItem(
+                    `chofer_trip_dist_${viaje.id}`,
+                    JSON.stringify({
+                      con: tripDistanceRef.current.con,
+                      sin: tripDistanceRef.current.sin,
+                      interrupted: tripDistanceInterruptedRef.current,
+                    })
+                  );
+                } catch {}
+              }
+            } else {
+              setKmSinPasajero((prev) => Number((prev + deltaKm).toFixed(2)));
+              pendingDeltaRef.current.sin += deltaKm;
+              tripDistanceRef.current.sin += deltaKm;
             }
-          } else {
-            setKmSinPasajero((prev) => Number((prev + deltaKm).toFixed(2)));
-            pendingDeltaRef.current.sin += deltaKm;
-            tripDistanceRef.current.sin += deltaKm;
-          }
 
-          setKmTotalConectado((prev) => Number((prev + deltaKm).toFixed(2)));
+            setKmTotalConectado((prev) => Number((prev + deltaKm).toFixed(2)));
+          }
         }
       }
 

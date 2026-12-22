@@ -5354,7 +5354,11 @@ export const choferController = {
       } = req.body;
 
       const bajadaBandera = Number(chofer.remiseria?.bajadaBandera || 3500);
-      const precioBase = precioInicial !== undefined ? Number(precioInicial) : bajadaBandera;
+      const precioInicialNum = precioInicial !== undefined ? Number(precioInicial) : NaN;
+      const precioBase =
+        Number.isFinite(precioInicialNum) && precioInicialNum > 0
+          ? Math.round(precioInicialNum / 100) * 100
+          : bajadaBandera;
 
       // Buscar si el cliente ingresó un PIN o teléfono registrado
       let clienteId: string | null = null;
