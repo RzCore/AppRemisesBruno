@@ -52,6 +52,7 @@ interface ReservaForm {
   conMascota: boolean;
   conSillaRuedas: boolean;
   conBaul: boolean;
+  conRetorno: boolean;
   cantidadPasajeros: number;
 }
 
@@ -112,6 +113,7 @@ export default function NuevaReserva() {
     conMascota: false,
     conSillaRuedas: false,
     conBaul: false,
+    conRetorno: false,
     cantidadPasajeros: 1
   });
 
@@ -482,7 +484,7 @@ export default function NuevaReserva() {
     setCotizacionReserva(null);
   };
 
-  const calcularCotizacionReserva = async (silencioso = false): Promise<boolean> => {
+  const calcularCotizacionReserva = async (silencioso = false, conRetornoOverride?: boolean): Promise<boolean> => {
     if (!formData.origen.trim() || !formData.destino.trim()) {
       if (!silencioso) {
         toast.error('Ingresá el origen y el destino');
@@ -532,7 +534,9 @@ export default function NuevaReserva() {
         resolvedDestino?.lat,
         resolvedDestino?.lon,
         undefined,
-        user?.cliente?.id
+        user?.cliente?.id,
+        undefined,
+        { conRetorno: conRetornoOverride ?? formData.conRetorno }
       );
 
       if (res.success && res.data) {
@@ -921,6 +925,7 @@ export default function NuevaReserva() {
         conMascota: formData.conMascota,
         conSillaRuedas: formData.conSillaRuedas,
         conBaul: formData.conBaul,
+        conRetorno: formData.conRetorno,
         cantidadPasajeros: formData.cantidadPasajeros,
         cotizacionId: cotizacionReserva?.cotizacionId || undefined,
       };
@@ -1632,10 +1637,23 @@ export default function NuevaReserva() {
                     type="button"
                     aria-pressed={formData.conBaul}
                     onClick={() => setFormData((prev) => ({ ...prev, conBaul: !prev.conBaul }))}
-                    className={`${opcionCls(formData.conBaul)} col-span-2 sm:col-span-1 py-3 px-3 text-sm font-bold flex items-center justify-center gap-2`}
+                    className={`${opcionCls(formData.conBaul)} py-3 px-3 text-sm font-bold flex items-center justify-center gap-2`}
                   >
                     <Briefcase className="w-4 h-4" />
                     <span>Con baúl</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={formData.conRetorno}
+                    onClick={() => {
+                      const next = !formData.conRetorno;
+                      setFormData((prev) => ({ ...prev, conRetorno: next }));
+                      calcularCotizacionReserva(true, next);
+                    }}
+                    className={`${opcionCls(formData.conRetorno)} col-span-2 sm:col-span-3 py-3 px-3 text-sm font-bold flex items-center justify-center gap-2`}
+                  >
+                    <span>🔄</span>
+                    <span>Con retorno (Ida y vuelta)</span>
                   </button>
                 </div>
               </div>

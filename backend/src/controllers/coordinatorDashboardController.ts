@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import { batchDispatchService } from '../services/batchDispatchService';
 import { checkAgenciaEstado } from '../services/agencyScheduleService';
 import { buscarLugaresChivilcoy } from '../lib/lugaresChivilcoy';
-import { calcularAjusteOrigenRemoto, calcularDistanciaRutaKm, calcularMinimoPorAnillo, calcularPrecioTarifaNormal, detectarPeajesEnRecorrido, DEFAULT_BASE_LAT, DEFAULT_BASE_LON, redondearKmArt, redondearPrecioMultiplo100, UMBRAL_LARGA_DISTANCIA_KM } from '../lib/pricingUtils';
+import { calcularAjusteOrigenRemoto, calcularDistanciaRutaKm, calcularMinimoPorAnillo, calcularPrecioTarifaNormal, detectarPeajesEnRecorrido, DEFAULT_BASE_LAT, DEFAULT_BASE_LON, redondearKmArt, redondearPrecioMultiplo100, UMBRAL_LARGA_DISTANCIA_KM, aplicarEtiquetaRetorno } from '../lib/pricingUtils';
 import { calcularVehiculosPorPasajeros } from '../lib/passengerUtils';
 import { calcularRutaAsfaltada } from '../lib/routingUtils';
 import { hasGoogleMapsKey, searchGooglePlaces } from '../lib/googleMapsUtils';
@@ -605,7 +605,8 @@ export const coordinatorDashboardController = {
         cantidadPasajeros: rawCantidadPasajeros,
         forzarBloqueo,
         distanciaKm: rawDistanciaKm,
-        distanciaKmConPasajero: rawDistanciaKmConPasajero
+        distanciaKmConPasajero: rawDistanciaKmConPasajero,
+        conRetorno
       } = req.body;
 
       if (!coordinadorId) {
@@ -839,7 +840,7 @@ export const coordinatorDashboardController = {
           origenDetallado,
           destinoDetallado,
           distanciaKmConPasajero: distanciaKmConPasajeroFinal,
-          observaciones,
+          observaciones: aplicarEtiquetaRetorno(observaciones, Boolean(conRetorno)),
           choferId: choferIdLimpio,
           vehiculoId: vehiculoIdFinal,
           artEmpresaId: artEmpresaId || null,
@@ -1073,7 +1074,7 @@ export const coordinatorDashboardController = {
   async calcularPrecio(req: AuthenticatedRequest, res: Response) {
     try {
       const coordinadorId = req.user?.id;
-      const { origen, destino, latOrigen, lonOrigen, latDestino, lonDestino, artEmpresaId, clienteId, esViajeLocal, cobrarDesdeBase } = req.body;
+      const { origen, destino, latOrigen, lonOrigen, latDestino, lonDestino, artEmpresaId, clienteId, esViajeLocal, cobrarDesdeBase, conRetorno } = req.body;
 
       if (!coordinadorId) {
         return res.status(401).json({
@@ -1202,18 +1203,21 @@ export const coordinatorDashboardController = {
       }
 
       // Si tenemos las coordenadas de origen y destino, calculamos por OSRM (con caché en memoria) o Haversine
+      const esConRetorno = Boolean(conRetorno);
       if (finalLatOrigen && finalLonOrigen && finalLatDestino && finalLonDestino) {
-        const routeKey = `${finalLatOrigen.toFixed(4)},${finalLonOrigen.toFixed(4)}->${finalLatDestino.toFixed(4)},${finalLonDestino.toFixed(4)}`;
+        const routeKey = `${finalLatOrigen.toFixed(4)},${finalLonOrigen.toFixed(4)}->${finalLatDestino.toFixed(4)},${finalLonDestino.toFixed(4)}${esConRetorno ? ':R' : ''}`;
         const cachedRoute = osrmDistanceCache.get(routeKey);
         if (cachedRoute && cachedRoute.expiresAt > Date.now()) {
           distanciaKm = cachedRoute.distanceKm;
           calculatedViaRoute = true;
         } else {
+          const waypoints = [
+            { lat: finalLatOrigen, lon: finalLonOrigen },
+            { lat: finalLatDestino, lon: finalLonDestino },
+            ...(esConRetorno ? [{ lat: finalLatOrigen, lon: finalLonOrigen }] : []),
+          ];
           const rutaAsf = await calcularRutaAsfaltada(
-            [
-              { lat: finalLatOrigen, lon: finalLonOrigen },
-              { lat: finalLatDestino, lon: finalLonDestino },
-            ],
+            waypoints,
             { includeGeometry: false, timeoutMs: 2500 }
           );
           if (rutaAsf && rutaAsf.distanciaKm >= 0) {
@@ -1232,7 +1236,7 @@ export const coordinatorDashboardController = {
 
         if (!calculatedViaRoute) {
           const distLineal = haversineDistanceKm(finalLatOrigen, finalLonOrigen, finalLatDestino, finalLonDestino);
-          distanciaKm = Math.round(distLineal * 1.3 * 10) / 10;
+          distanciaKm = Math.round(distLineal * 1.3 * (esConRetorno ? 2 : 1) * 10) / 10;
           calculatedViaRoute = true;
         }
       }
@@ -2136,7 +2140,8 @@ export const coordinatorDashboardController = {
         cantidadPasajeros: rawCantidadPasajeros,
         forzarBloqueo,
         distanciaKm: rawDistanciaKm,
-        distanciaKmConPasajero: rawDistanciaKmConPasajero
+        distanciaKmConPasajero: rawDistanciaKmConPasajero,
+        conRetorno
       } = req.body;
 
       const rawTelefono = telefono ?? req.body.clienteTelefono;

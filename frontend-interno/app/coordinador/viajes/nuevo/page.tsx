@@ -70,6 +70,7 @@ export default function NuevoViaje() {
   const [precio, setPrecio] = useState('');
   const [calculandoPrecio, setCalculandoPrecio] = useState(false);
   const [distanciaEstimada, setDistanciaEstimada] = useState<number | null>(null);
+  const [conRetorno, setConRetorno] = useState(false);
 
   const calcularPrecioViaje = async (silencioso = false) => {
     const origenTrim = formData.direccionOrigen.trim();
@@ -86,6 +87,7 @@ export default function NuevoViaje() {
         latDestino: destinoCoords?.lat,
         lonDestino: destinoCoords?.lon,
         clienteId: clienteIdEncontrado || undefined,
+        conRetorno,
       });
       if (res.success && res.data) {
         const nuevoPrecio = res.data.precio ?? res.data.precioEstimado ?? res.data.precioSugerido;
@@ -127,7 +129,7 @@ export default function NuevoViaje() {
     }, ambosSel ? 300 : 600);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData.direccionOrigen, formData.direccionDestino, isOrigenSelected, isDestinoSelected, origenCoords, destinoCoords, clienteIdEncontrado]);
+  }, [formData.direccionOrigen, formData.direccionDestino, isOrigenSelected, isDestinoSelected, origenCoords, destinoCoords, clienteIdEncontrado, conRetorno]);
 
   useEffect(() => {
     if (isOrigenSelected || !formData.direccionOrigen || formData.direccionOrigen.trim().length < 3) {
@@ -274,7 +276,8 @@ export default function NuevoViaje() {
         clienteId: clienteIdEncontrado || null,
         prioridad: formData.prioridad.toUpperCase(),
         observaciones: formData.observaciones,
-        choferId: formData.choferId || undefined
+        choferId: formData.choferId || undefined,
+        conRetorno,
       };
 
       let res = await coordinadorDashboardService.createViaje(payload);
@@ -648,6 +651,21 @@ export default function NuevoViaje() {
                   </label>
                 </div>
               </div>
+
+              <label className="flex items-center gap-2.5 p-3 rounded-lg border border-sky-200 bg-sky-50 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={conRetorno}
+                  onChange={(e) => setConRetorno(e.target.checked)}
+                  className="h-4 w-4 rounded border-sky-300 text-sky-600 focus:ring-sky-500"
+                />
+                <div>
+                  <span className="text-sm font-semibold text-sky-900">🔄 Con retorno (Ida y vuelta)</span>
+                  <span className="block text-xs text-sky-700">
+                    Calcula el recorrido completo de ida hasta el destino y regreso al origen.
+                  </span>
+                </div>
+              </label>
 
               <div>
                 <div className="flex items-center justify-between mb-2">

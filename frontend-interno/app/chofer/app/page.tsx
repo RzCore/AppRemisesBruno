@@ -554,6 +554,7 @@ export default function ChoferApp() {
   const [viajeCalleClienteNombre, setViajeCalleClienteNombre] = useState('Pasajero de Calle');
   const [viajeCallePinPasajero, setViajeCallePinPasajero] = useState('');
   const [viajeCalleModoApp, setViajeCalleModoApp] = useState(false);
+  const [viajeCalleConRetorno, setViajeCalleConRetorno] = useState(false);
   const [creandoViajeCalle, setCreandoViajeCalle] = useState(false);
 
   const capturarUbicacionViajeCalle = useCallback((mostrarToast = false) => {
@@ -679,6 +680,7 @@ export default function ChoferApp() {
           longitudOrigen: viajeCalleOrigenCoords?.lon,
           latitudDestino: viajeCalleDestinoCoords?.lat,
           longitudDestino: viajeCalleDestinoCoords?.lon,
+          conRetorno: viajeCalleConRetorno,
         });
         if (res.success && res.data && Number(res.data.precioEstimado) > 0) {
           setViajeCallePrecioEstimado(Math.round(Number(res.data.precioEstimado) / 100) * 100);
@@ -703,6 +705,7 @@ export default function ChoferApp() {
     viajeCalleDestinoSelected,
     viajeCalleOrigenCoords,
     viajeCalleDestinoCoords,
+    viajeCalleConRetorno,
   ]);
 
   const handleIniciarViajeCalle = async (origenPrefijado?: string) => {
@@ -731,6 +734,7 @@ export default function ChoferApp() {
           !origenPrefijado && viajeCalleDestino.trim() && viajeCallePrecioEstimado
             ? viajeCallePrecioEstimado
             : undefined,
+        conRetorno: !origenPrefijado ? viajeCalleConRetorno : false,
       });
 
       if (res.success && res.data) {
@@ -2469,6 +2473,7 @@ export default function ChoferApp() {
                 setViajeCalleDestinoSuggestions([]);
                 setViajeCallePrecioEstimado(null);
                 setViajeCalleCotizacionInfo(null);
+                setViajeCalleConRetorno(false);
                 setModalViajeCalleOpen(true);
               }}
               className="bg-slate-900 hover:bg-slate-800/90 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col items-center justify-center gap-2.5 text-center transition-colors active:scale-[0.98] cursor-pointer"
@@ -4453,6 +4458,21 @@ export default function ChoferApp() {
                   />
                 </div>
               )}
+
+              <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/50 cursor-pointer text-xs">
+                <input
+                  type="checkbox"
+                  checked={viajeCalleConRetorno}
+                  onChange={(e) => setViajeCalleConRetorno(e.target.checked)}
+                  className="w-4 h-4 rounded text-sky-600 focus:ring-sky-500"
+                />
+                <div>
+                  <p className="font-bold text-sky-900 dark:text-sky-200">Con retorno (Ida y vuelta)</p>
+                  <p className="text-[10px] text-sky-700 dark:text-sky-400">
+                    Si ingresaste destino, cotiza ida y vuelta al origen.
+                  </p>
+                </div>
+              </label>
 
               <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800/40 text-xs text-emerald-800 dark:text-emerald-300 space-y-1">
                 {viajeCalleDestino.trim() && (cotizandoViajeCalle || viajeCallePrecioEstimado !== null) ? (

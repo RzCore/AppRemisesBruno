@@ -466,6 +466,31 @@ export default function ArtNuevoViajeModal(props: Record<string, any>) {
                   </label>
                 )}
 
+                <label className="flex items-start gap-2 p-2.5 rounded-xl bg-sky-50/70 border border-sky-200 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(nuevoViajeArtForm.conRetorno)}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setNuevoViajeArtForm((prev: any) => ({ ...prev, conRetorno: checked }));
+                      if (nuevoViajeArtForm.origen.trim() && nuevoViajeArtForm.destino.trim()) {
+                        handleCalcularRutaNuevoViajeArt({
+                          cobrarDesdeBase: nuevoViajeArtForm.cobrarDesdeBase,
+                          esViajeLocal: nuevoViajeArtForm.esViajeLocal,
+                          conRetorno: checked,
+                        });
+                      }
+                    }}
+                    className="mt-0.5 rounded border-sky-300 text-sky-600 focus:ring-sky-500"
+                  />
+                  <span className="text-[11px] text-sky-900 leading-tight">
+                    <strong>🔄 Con retorno (Ida y vuelta)</strong>
+                    <span className="block text-[10px] text-sky-700">
+                      Incluye el regreso desde el destino hasta el origen al calcular la ruta.
+                    </span>
+                  </span>
+                </label>
+
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 mb-1">Distancia (km)</label>

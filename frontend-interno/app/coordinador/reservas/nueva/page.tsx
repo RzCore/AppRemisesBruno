@@ -38,6 +38,7 @@ interface ReservaFormData {
   conMascota: boolean;
   conSillaRuedas: boolean;
   conBaul: boolean;
+  conRetorno: boolean;
   metodoContacto: 'app' | 'telefono' | 'personal';
 }
 
@@ -60,6 +61,7 @@ export default function NuevaReserva() {
     conMascota: false,
     conSillaRuedas: false,
     conBaul: false,
+    conRetorno: false,
     metodoContacto: 'telefono'
   });
 
@@ -168,6 +170,7 @@ export default function NuevaReserva() {
         conMascota: formData.conMascota,
         conSillaRuedas: formData.conSillaRuedas,
         conBaul: formData.conBaul,
+        conRetorno: formData.conRetorno,
         observaciones: formData.observaciones.trim() || undefined,
       });
 
@@ -504,6 +507,15 @@ export default function NuevaReserva() {
                       className="h-4 w-4 rounded border-gray-300 text-sky-600 focus:ring-sky-500"
                     />
                     <span className="text-sm font-medium text-gray-800">🧳 Pasajero solicita con baúl</span>
+                  </label>
+                  <label className="flex items-center gap-2.5 p-3 rounded-lg border border-sky-200 bg-sky-50 cursor-pointer hover:bg-sky-100 sm:col-span-3">
+                    <input
+                      type="checkbox"
+                      checked={formData.conRetorno}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, conRetorno: e.target.checked }))}
+                      className="h-4 w-4 rounded border-sky-300 text-sky-600 focus:ring-sky-500"
+                    />
+                    <span className="text-sm font-semibold text-sky-900">🔄 Con retorno (Ida y vuelta)</span>
                   </label>
                 </div>
               </div>

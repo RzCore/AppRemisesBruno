@@ -4,6 +4,7 @@ import { AuthenticatedRequest } from '../types';
 import { resolveRemiseriaScope } from '../lib/remiseriaScope';
 import { verificarBloqueoMutuoDb } from '../lib/blockingUtils';
 import { calcularVehiculosPorPasajeros } from '../lib/passengerUtils';
+import { aplicarEtiquetaRetorno } from '../lib/pricingUtils';
 
 export const coordinatorReservasController = {
   async getViajesReservados(req: AuthenticatedRequest, res: Response) {
@@ -126,6 +127,7 @@ export const coordinatorReservasController = {
         conBaul,
         cantidadPasajeros: rawCantidadPasajeros,
         forzarBloqueo,
+        conRetorno,
       } = req.body;
 
       if (!coordinadorId) {
@@ -211,7 +213,7 @@ export const coordinatorReservasController = {
           conBaul: Boolean(conBaul),
           cantidadPasajeros: cantPasReserva,
           cantidadVehiculos: cantVehReserva,
-          observaciones,
+          observaciones: aplicarEtiquetaRetorno(observaciones, Boolean(conRetorno)),
           remiseriaId: scope.remiseriaId,
           estado: 'ACTIVA',
         },
@@ -268,6 +270,7 @@ export const coordinatorReservasController = {
         conBaul,
         cantidadPasajeros: rawCantidadPasajeros,
         forzarBloqueo,
+        conRetorno,
       } = req.body;
 
       if (!coordinadorId) {

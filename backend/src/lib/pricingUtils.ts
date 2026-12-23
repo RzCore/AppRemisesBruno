@@ -194,6 +194,17 @@ export function redondearPrecioMultiplo100(precio: number): number {
 }
 
 /**
+ * Normaliza y aplica/quita la etiqueta `[Con retorno]` en `observaciones` de viajes y reservas.
+ */
+export function aplicarEtiquetaRetorno(observaciones?: string | null, conRetorno?: boolean): string | null {
+  const limpia = String(observaciones || '').replace(/\[Con retorno\]\s*/gi, '').trim();
+  if (conRetorno) {
+    return limpia ? `[Con retorno] ${limpia}` : '[Con retorno]';
+  }
+  return limpia || null;
+}
+
+/**
  * Redondea kilómetros de viajes ART:
  * - Fracción > 0.5 redondea hacia arriba (ej: 183.7 -> 184)
  * - Fracción <= 0.5 redondea hacia abajo (ej: 183.5 -> 183)

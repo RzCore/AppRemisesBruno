@@ -100,6 +100,7 @@ export default function DuenioNuevoViajeModal({
   const [fecha, setFecha] = useState(() => new Date().toISOString().split('T')[0]);
   const [hora, setHora] = useState(() => new Date().toTimeString().slice(0, 5));
   const [choferId, setChoferId] = useState('');
+  const [conRetorno, setConRetorno] = useState(false);
   const [observaciones, setObservaciones] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [bloqueoWarning, setBloqueoWarning] = useState<string | null>(null);
@@ -181,6 +182,7 @@ export default function DuenioNuevoViajeModal({
     setFecha(new Date().toISOString().split('T')[0]);
     setHora(new Date().toTimeString().slice(0, 5));
     setChoferId('');
+    setConRetorno(false);
     setObservaciones('');
     setBloqueoWarning(null);
     precioEditadoManualRef.current = false;
@@ -221,6 +223,7 @@ export default function DuenioNuevoViajeModal({
         lonDestino: destinoCoords?.lon,
         clienteId: clienteId || undefined,
         remiseriaId: activeRemiseriaId,
+        conRetorno,
       });
       if (res.success && res.data) {
         const nuevo = res.data.precio ?? res.data.precioEstimado ?? res.data.precioSugerido;
@@ -255,7 +258,7 @@ export default function DuenioNuevoViajeModal({
     }, ambosSel ? 250 : 600);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [origen, destino, origenSel, destinoSel, origenCoords, destinoCoords, open, clienteId, activeRemiseriaId]);
+  }, [origen, destino, origenSel, destinoSel, origenCoords, destinoCoords, open, clienteId, activeRemiseriaId, conRetorno]);
 
   if (!open) return null;
 
@@ -313,6 +316,7 @@ export default function DuenioNuevoViajeModal({
         origenDetallado: origenCoords ? `${origenCoords.lat},${origenCoords.lon}` : undefined,
         destinoDetallado: destinoCoords ? `${destinoCoords.lat},${destinoCoords.lon}` : undefined,
         distanciaKm: distanciaKm ?? undefined,
+        conRetorno,
       });
 
       if (res.success) {
@@ -861,6 +865,25 @@ export default function DuenioNuevoViajeModal({
               />
             </div>
           )}
+
+          {/* Con retorno */}
+          <label className="flex items-center gap-2.5 p-3 rounded-xl bg-sky-50/70 border border-sky-200 cursor-pointer text-xs">
+            <input
+              type="checkbox"
+              checked={conRetorno}
+              onChange={(e) => {
+                precioEditadoManualRef.current = false;
+                setConRetorno(e.target.checked);
+              }}
+              className="w-4 h-4 rounded text-sky-600 focus:ring-sky-500"
+            />
+            <div>
+              <p className="font-bold text-sky-900">🔄 Con retorno (Ida y vuelta)</p>
+              <p className="text-[10px] text-sky-700">
+                Calcula el recorrido completo de ida hasta el destino y regreso al origen.
+              </p>
+            </div>
+          </label>
 
           {/* Tarifa y Método de Pago */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

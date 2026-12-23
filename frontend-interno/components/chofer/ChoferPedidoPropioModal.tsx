@@ -51,6 +51,7 @@ const toArgentinaYMD = (dateStr: string): string => {
 const stripReservaPrefix = (obs?: string | null): string =>
   String(obs || '')
     .replace(/^\[(Viaje de la central|Reserva propia chofer)\]\s*/i, '')
+    .replace(/\[Con retorno\]\s*/gi, '')
     .trim();
 
 const getDefaultReservaTime = (): string => {
@@ -109,6 +110,7 @@ export default function ChoferPedidoPropioModal({
   const [yaAbordo, setYaAbordo] = useState(false);
   // Viaje que pasó la central por teléfono (ej. corte de luz): queda como viaje de la remisería
   const [deLaCentral, setDeLaCentral] = useState(false);
+  const [conRetorno, setConRetorno] = useState(false);
   const [observaciones, setObservaciones] = useState('');
 
   // Campos de reserva propia
@@ -134,6 +136,7 @@ export default function ChoferPedidoPropioModal({
       const esCentral = Boolean(editingReserva.observaciones?.startsWith('[Viaje de la central]'));
       setModo('RESERVA');
       setDeLaCentral(esCentral);
+      setConRetorno(/\[Con retorno\]/i.test(editingReserva.observaciones || ''));
       setClienteNombre(editingReserva.clienteNombre || '');
       setClienteTelefono(editingReserva.clienteTelefono || '');
       setOrigen(editingReserva.origen || '');
@@ -250,7 +253,8 @@ export default function ChoferPedidoPropioModal({
     destText = destino,
     origC = origenCoords,
     destC = destinoCoords,
-    silencioso = false
+    silencioso = false,
+    retornoFlag = conRetorno
   ) => {
     if (!origText.trim() || !destText.trim()) {
       if (!silencioso) toast.error('Ingresá origen y destino para calcular la tarifa');
@@ -265,6 +269,7 @@ export default function ChoferPedidoPropioModal({
         longitudOrigen: origC?.lon,
         latitudDestino: destC?.lat,
         longitudDestino: destC?.lon,
+        conRetorno: retornoFlag,
       });
       if (res.success && res.data) {
         setPrecioInput(String(Math.round(res.data.precioEstimado || 0)));
@@ -294,11 +299,11 @@ export default function ChoferPedidoPropioModal({
       return;
     }
     const timer = setTimeout(() => {
-      handleCotizarTarifa(origen, destino, origenCoords, destinoCoords, !tieneCoords && !ambosSel);
+      handleCotizarTarifa(origen, destino, origenCoords, destinoCoords, !tieneCoords && !ambosSel, conRetorno);
     }, tieneCoords || ambosSel ? 250 : 650);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [origen, destino, origenSelected, destinoSelected, origenCoords?.lat, origenCoords?.lon, destinoCoords?.lat, destinoCoords?.lon, isOpen]);
+  }, [origen, destino, origenSelected, destinoSelected, origenCoords?.lat, origenCoords?.lon, destinoCoords?.lat, destinoCoords?.lon, conRetorno, isOpen]);
 
   const resetForm = () => {
     setClienteNombre('');
@@ -316,6 +321,7 @@ export default function ChoferPedidoPropioModal({
     setMetodoPago('EFECTIVO');
     setYaAbordo(false);
     setDeLaCentral(false);
+    setConRetorno(false);
     setObservaciones('');
   };
 
@@ -355,6 +361,7 @@ export default function ChoferPedidoPropioModal({
           observaciones: observaciones.trim() || undefined,
           yaAbordo,
           deLaCentral,
+          conRetorno,
         });
 
         if (res.success && res.data) {
@@ -409,6 +416,7 @@ export default function ChoferPedidoPropioModal({
           clienteTelefono: clienteTelefono.trim() || undefined,
           observaciones: observaciones.trim() || undefined,
           deLaCentral,
+          conRetorno,
           origenDetallado: origenCoords
             ? JSON.stringify({ lat: origenCoords.lat, lng: origenCoords.lon })
             : undefined,
@@ -700,6 +708,25 @@ export default function ChoferPedidoPropioModal({
               </div>
             )}
           </div>
+
+          {/* Con retorno (Ida y vuelta) */}
+          <label className="flex items-center gap-2.5 p-3 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/50 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={conRetorno}
+              onChange={(e) => {
+                setConRetorno(e.target.checked);
+                setRouteDirty(true);
+              }}
+              className="w-4 h-4 rounded text-sky-600 focus:ring-sky-500"
+            />
+            <div>
+              <p className="font-bold text-sky-900 dark:text-sky-200">Con retorno (Ida y vuelta)</p>
+              <p className="text-[10px] text-sky-700 dark:text-sky-400">
+                Calcula el recorrido completo de ida hasta el destino y regreso al origen.
+              </p>
+            </div>
+          </label>
 
           {/* Precio + Cotización automática */}
           <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 space-y-2">

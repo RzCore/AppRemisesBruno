@@ -9,7 +9,7 @@ import { AuthenticatedRequest } from '../types';
 import { checkAgenciaEstado } from '../services/agencyScheduleService';
 import { searchNominatimCached } from './coordinatorDashboardController';
 import { esCumpleaniosCliente, whatsappBotService } from '../services/whatsappBotService';
-import { calcularAjusteOrigenRemoto, calcularMinimoPorAnillo, calcularPrecioTarifaNormal, detectarPeajesEnRecorrido, UMBRAL_LARGA_DISTANCIA_KM } from '../lib/pricingUtils';
+import { calcularAjusteOrigenRemoto, calcularMinimoPorAnillo, calcularPrecioTarifaNormal, detectarPeajesEnRecorrido, UMBRAL_LARGA_DISTANCIA_KM, aplicarEtiquetaRetorno } from '../lib/pricingUtils';
 import { normalizarTelefonoBloqueo } from '../lib/blockingUtils';
 import { calcularVehiculosPorPasajeros } from '../lib/passengerUtils';
 import { calcularRutaAsfaltada } from '../lib/routingUtils';
@@ -1086,7 +1086,8 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       destinatarioNombre: rawDestinatarioNombre,
       destinatarioTelefono: rawDestinatarioTelefono,
       montoCompraEstimado: rawMontoCompraEstimado,
-      mandadoPagoCompra: rawMandadoPagoCompra
+      mandadoPagoCompra: rawMandadoPagoCompra,
+      conRetorno
     } = req.body;
 
     if (!origen || !destino) {
@@ -1236,6 +1237,7 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
     }
 
     // Calcular precio considerando paradas intermedias y tarifas personalizadas
+    const conRetornoFinal = Boolean(conRetorno);
     const cotizacion = await calcularPrecioViaje(
       origen,
       destino,
@@ -1244,7 +1246,8 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
       latDesNum,
       lonDesNum,
       Array.isArray(paradas) ? paradas : undefined,
-      customTarifas
+      customTarifas,
+      conRetornoFinal
     );
 
     const esLargaDistancia =
@@ -1521,7 +1524,8 @@ export const solicitarViaje = async (req: AuthenticatedRequest, res: Response) =
             destinatarioNombre: destinatarioNombreFinal,
             destinatarioTelefono: destinatarioTelefonoFinal,
             montoCompraEstimado: montoCompraEstimadoFinal,
-            mandadoPagoCompra: mandadoPagoCompraFinal
+            mandadoPagoCompra: mandadoPagoCompraFinal,
+            ...(conRetornoFinal ? { observaciones: aplicarEtiquetaRetorno(null, true) } : {}),
           },
           include: viajeInclude
         });
@@ -1666,6 +1670,7 @@ export const calcularPrecio = async (req: Request, res: Response) => {
       destinatarioTelefono,
       montoCompraEstimado,
       mandadoPagoCompra,
+      conRetorno,
     } = req.body;
 
     if (!origen || !destino) {
@@ -1773,7 +1778,8 @@ export const calcularPrecio = async (req: Request, res: Response) => {
       latDesNum,
       lonDesNum,
       Array.isArray(paradas) ? paradas : undefined,
-      customTarifas
+      customTarifas,
+      Boolean(conRetorno)
     );
 
     const esLargaDistancia =
@@ -1944,7 +1950,8 @@ export const crearReserva = async (req: AuthenticatedRequest, res: Response) => 
       conSillaRuedas,
       conBaul,
       cantidadPasajeros: rawCantidadPasajeros,
-      cotizacionId
+      cotizacionId,
+      conRetorno
     } = req.body;
 
     if (!origen || !destino || !fechaInicio || !horaInicio || !tipoReserva) {
@@ -2064,6 +2071,7 @@ export const crearReserva = async (req: AuthenticatedRequest, res: Response) => 
         });
       }
 
+      const conRetornoFinal = Boolean(conRetorno);
       const cotizacion = await calcularPrecioViaje(
         origen,
         destino,
@@ -2072,7 +2080,8 @@ export const crearReserva = async (req: AuthenticatedRequest, res: Response) => 
         latD,
         lonD,
         undefined,
-        customTarifas
+        customTarifas,
+        conRetornoFinal
       );
 
       const esLargaDistancia =
@@ -2170,7 +2179,7 @@ export const crearReserva = async (req: AuthenticatedRequest, res: Response) => 
         cantidadPasajeros,
         cantidadVehiculos,
         precioEstimado: precioEstimadoReserva,
-        observaciones,
+        observaciones: aplicarEtiquetaRetorno(observaciones, Boolean(conRetorno)),
         clienteId,
         remiseriaId: remiseria.id
       }
@@ -2974,7 +2983,8 @@ export async function calcularPrecioViaje(
   latitudDestino?: number,
   longitudDestino?: number,
   paradas?: Array<{ direccion?: string; lat?: number; lon?: number }>,
-  customTarifas?: { bajadaBandera?: number; valorKm?: number }
+  customTarifas?: { bajadaBandera?: number; valorKm?: number },
+  conRetorno = false
 ): Promise<{
   precio: number;
   distanciaKm: number;
@@ -3058,6 +3068,9 @@ export async function calcularPrecioViaje(
   }
 
   puntosValidos.push({ lat: latDes, lon: lonDes });
+  if (conRetorno) {
+    puntosValidos.push({ lat: latOri, lon: lonOri });
+  }
 
   if (puntosValidos.length >= 2) {
     const coordsQuery = puntosValidos.map((pt) => `${pt.lon.toFixed(4)},${pt.lat.toFixed(4)}`).join(';');
@@ -3120,7 +3133,7 @@ export async function calcularPrecioViaje(
     : [];
   const cantidadParadas = paradasValidas.length;
   if (calculatedViaRoute && cantidadParadas > 0) {
-    const paradasConCoords = puntosValidos.length - 2;
+    const paradasConCoords = puntosValidos.length - 2 - (conRetorno ? 1 : 0);
     const paradasSinCoords = Math.max(0, cantidadParadas - Math.max(0, paradasConCoords));
     if (paradasSinCoords > 0) {
       distanciaKm += paradasSinCoords * 2.0;

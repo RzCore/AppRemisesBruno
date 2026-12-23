@@ -486,7 +486,7 @@ export default function ArtPage() {
     }
   };
 
-  const handleCalcularRutaNuevoViajeArt = async (override?: { esViajeLocal?: boolean; cobrarDesdeBase?: boolean; artEmpresaId?: string }) => {
+  const handleCalcularRutaNuevoViajeArt = async (override?: { esViajeLocal?: boolean; cobrarDesdeBase?: boolean; artEmpresaId?: string; conRetorno?: boolean }) => {
     const origenTrim = nuevoViajeArtForm.origen.trim();
     const destinoTrim = nuevoViajeArtForm.destino.trim();
     const artId = override?.artEmpresaId ?? nuevoViajeArtForm.artEmpresaId;
@@ -511,7 +511,8 @@ export default function ArtPage() {
         lonDestino: artDestinoCoords?.lon,
         artEmpresaId: artId || undefined,
         esViajeLocal: esLocal,
-        cobrarDesdeBase: !esLocal ? desdeBase : false
+        cobrarDesdeBase: !esLocal ? desdeBase : false,
+        conRetorno: override?.conRetorno ?? Boolean((nuevoViajeArtForm as any).conRetorno)
       });
 
       if (res.success && res.data) {

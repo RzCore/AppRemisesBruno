@@ -349,7 +349,8 @@ export default function CoordinadorDashboard() {
     prioridad: 'NORMAL' as 'BAJA' | 'NORMAL' | 'ALTA' | 'URGENTE',
     choferId: '',
     artEmpresaId: '',
-    numeroSiniestro: ''
+    numeroSiniestro: '',
+    conRetorno: false
   });
 
   const [creandoViaje, setCreandoViaje] = useState(false);
@@ -1394,6 +1395,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
         latDestino: destinoCoords?.lat,
         lonDestino: destinoCoords?.lon,
         clienteId: clientData.id || undefined,
+        conRetorno: Boolean((tripData as any).conRetorno),
       });
       if (res.success && res.data) {
         const nuevoPrecio = res.data.precio ?? res.data.precioEstimado ?? res.data.precioSugerido;
@@ -1441,6 +1443,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
           latDestino: destinoCoords?.lat,
           lonDestino: destinoCoords?.lon,
           clienteId: clientData.id || undefined,
+          conRetorno: Boolean((tripData as any).conRetorno),
         });
         if (!cancelled && res.success && res.data) {
           const nuevoPrecio = res.data.precio ?? res.data.precioEstimado ?? res.data.precioSugerido;
@@ -1468,7 +1471,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [isModalOpen, tripData.origen, tripData.destino, isOrigenSelected, isDestinoSelected, origenCoords, destinoCoords, clientData.id]);
+  }, [isModalOpen, tripData.origen, tripData.destino, isOrigenSelected, isDestinoSelected, origenCoords, destinoCoords, clientData.id, (tripData as any).conRetorno]);
 
   const handleLogout = async () => {
     try {
@@ -1672,7 +1675,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
         origenDetallado: coordsOrigenFinal ? `${coordsOrigenFinal.lat},${coordsOrigenFinal.lon}` : undefined,
         destinoDetallado: coordsDestinoFinal ? `${coordsDestinoFinal.lat},${coordsDestinoFinal.lon}` : undefined,
         distanciaKm: distanciaEstimada ?? undefined,
-        observaciones: tripData.observaciones
+        observaciones: tripData.observaciones,
+        conRetorno: Boolean((tripData as any).conRetorno),
       };
 
       let res = await coordinadorDashboardService.createViaje(payload);
@@ -1706,7 +1710,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
           prioridad: 'NORMAL',
           choferId: '',
           artEmpresaId: '',
-          numeroSiniestro: ''
+          numeroSiniestro: '',
+          conRetorno: false
         });
         setOrigenCoords(null);
         setDestinoCoords(null);
@@ -1771,6 +1776,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
         diasSemana: reservaData.tipo === 'PERIODICA' ? reservaData.diasSemana : undefined,
         tipo: reservaData.tipo,
         observaciones: tripData.observaciones || undefined,
+        conRetorno: Boolean((tripData as any).conRetorno),
       };
 
       let res = editingReservaId
@@ -1808,7 +1814,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
           prioridad: 'NORMAL',
           choferId: '',
           artEmpresaId: '',
-          numeroSiniestro: ''
+          numeroSiniestro: '',
+          conRetorno: false
         });
         setReservaData({
           tipo: 'UNICA',

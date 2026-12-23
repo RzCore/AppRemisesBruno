@@ -179,6 +179,7 @@ export interface ChoferCalcularPrecioPayload {
   longitudOrigen?: number;
   latitudDestino?: number;
   longitudDestino?: number;
+  conRetorno?: boolean;
 }
 
 export interface ChoferCalcularPrecioResponse {
@@ -201,6 +202,7 @@ export interface PedidoPropioPayload {
   yaAbordo?: boolean;
   /** Viaje que la central le pasó por teléfono (ej. corte de luz): es de la remisería, no propio. */
   deLaCentral?: boolean;
+  conRetorno?: boolean;
 }
 
 export interface ReservaPropiaPayload {
@@ -215,4 +217,5 @@ export interface ReservaPropiaPayload {
   origenDetallado?: string;
   destinoDetallado?: string;
   precioEstimado?: number | null;
+  conRetorno?: boolean;
 }

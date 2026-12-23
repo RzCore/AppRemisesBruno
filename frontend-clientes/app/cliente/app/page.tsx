@@ -300,6 +300,7 @@ export default function ClienteApp() {
   const tieneCuentaCorrientePersonal = Boolean(user?.cliente?.cuentaCorrienteHabilitada);
   const [preferenciaSexoChofer, setPreferenciaSexoChofer] = useState<'INDISTINTO' | 'FEMENINO' | 'MASCULINO'>('INDISTINTO');
   const [conMascota, setConMascota] = useState(false);
+  const [conRetorno, setConRetorno] = useState(false);
   const [conSillaRuedas, setConSillaRuedas] = useState(false);
   const [conBaul, setConBaul] = useState(false);
   const [cantidadPasajeros, setCantidadPasajeros] = useState<number>(1);
@@ -2022,7 +2023,7 @@ export default function ClienteApp() {
 
   const calcularPrecio = async (
     metodoPagoParam?: 'EFECTIVO' | 'TRANSFERENCIA' | 'CUENTA_CORRIENTE',
-    opciones?: { soloImporte?: boolean }
+    opciones?: { soloImporte?: boolean; conRetornoOverride?: boolean }
   ) => {
     if (opciones?.soloImporte && presupuesto?.requiereCotizacionCoordinador) {
       return;
@@ -2095,7 +2096,10 @@ export default function ClienteApp() {
         paradasPayload.length > 0 ? paradasPayload : undefined,
         user?.cliente?.id,
         metodoActual,
-        buildExtrasCalculo()
+        {
+          ...buildExtrasCalculo(),
+          conRetorno: opciones?.conRetornoOverride ?? conRetorno,
+        }
       );
 
       // Si el usuario cambió de método de nuevo, ignorar la respuesta vieja
@@ -2235,6 +2239,7 @@ export default function ClienteApp() {
         conMascota: tipoServicioPedido === 'VIAJE' ? conMascota : false,
         conSillaRuedas: tipoServicioPedido === 'VIAJE' ? conSillaRuedas : false,
         conBaul: tipoServicioPedido === 'VIAJE' ? conBaul : false,
+        conRetorno: tipoServicioPedido === 'VIAJE' ? conRetorno : false,
         cantidadPasajeros: tipoServicioPedido === 'VIAJE' ? cantidadPasajeros : 1,
         cotizacionId: presupuesto.cotizacionId || undefined,
         tipoServicio: tipoServicioPedido,
@@ -3949,6 +3954,24 @@ export default function ClienteApp() {
                       >
                         <span>🐾</span>
                         <span>Viajo con mascota</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !conRetorno;
+                          setConRetorno(next);
+                          if (presupuesto) {
+                            calcularPrecio(undefined, { conRetornoOverride: next });
+                          }
+                        }}
+                        className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                          conRetorno
+                            ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 text-amber-800 dark:text-amber-200 ring-1 ring-amber-300'
+                            : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        <span>🔄</span>
+                        <span>Con retorno</span>
                       </button>
                       <button
                         type="button"

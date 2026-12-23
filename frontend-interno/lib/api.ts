@@ -1129,6 +1129,7 @@ export const choferService = {
     clienteTelefono?: string;
     pinPasajero?: string;
     precioInicial?: number;
+    conRetorno?: boolean;
   }): Promise<ApiResponse<any>> => {
     try {
       const response = await api.post('/choferes/viaje-calle', data);
@@ -1758,6 +1759,7 @@ export const coordinadorDashboardService = {
       esViajeLocal?: boolean;
       cobrarDesdeBase?: boolean;
       remiseriaId?: string;
+      conRetorno?: boolean;
     }
   ): Promise<ApiResponse<any>> => {
     try {
@@ -1772,7 +1774,8 @@ export const coordinadorDashboardService = {
         clienteId: coords?.clienteId,
         esViajeLocal: coords?.esViajeLocal,
         cobrarDesdeBase: coords?.cobrarDesdeBase,
-        remiseriaId: coords?.remiseriaId
+        remiseriaId: coords?.remiseriaId,
+        conRetorno: coords?.conRetorno
       });
       return handleApiResponse<any>(response);
     } catch (error: any) {

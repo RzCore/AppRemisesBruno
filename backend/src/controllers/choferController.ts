@@ -17,7 +17,7 @@ import { DeudaCancelacionError } from '../services/deudaCancelacionService';
 import { esViajeProgramado, formatearFechaHoraArgentina, limiteViajeVigente } from '../lib/viajesAsignados';
 import { SELECT_TARIFA_EMPRESA, costoEsperaEmpresa, precioEmpresaParaDistancia } from '../lib/tarifaEmpresa';
 import { registrarDireccionConfirmada } from '../services/direccionesConfirmadasService';
-import { UMBRAL_LARGA_DISTANCIA_KM, calcularPrecioTarifaNormal } from '../lib/pricingUtils';
+import { UMBRAL_LARGA_DISTANCIA_KM, calcularPrecioTarifaNormal, aplicarEtiquetaRetorno } from '../lib/pricingUtils';
 import { calcularBaseLiquidacionViaje } from './liquidacionController';
 import { choferTurnosFinanzasController } from './choferTurnosFinanzasController';
 import { choferHeartbeatMap } from '../lib/choferHeartbeat';
@@ -5351,6 +5351,7 @@ export const choferController = {
         clienteTelefono,
         pinPasajero,
         precioInicial,
+        conRetorno,
       } = req.body;
 
       const bajadaBandera = Number(chofer.remiseria?.bajadaBandera || 3500);
@@ -5404,6 +5405,7 @@ export const choferController = {
           esViajeCalle: true,
           distanciaKmConPasajero: 0.0,
           distanciaKmSinPasajero: 0.0,
+          ...(conRetorno ? { observaciones: aplicarEtiquetaRetorno(null, true) } : {}),
         },
         include: {
           chofer: true,
@@ -5746,7 +5748,7 @@ export const choferController = {
           message: 'Acceso denegado: solo los choferes pueden usar este calculador.',
         });
       }
-      const { origen, destino, latitudOrigen, longitudOrigen, latitudDestino, longitudDestino } = req.body || {};
+      const { origen, destino, latitudOrigen, longitudOrigen, latitudDestino, longitudDestino, conRetorno } = req.body || {};
       if (!origen || !destino) {
         return res.status(400).json({
           success: false,
@@ -5762,7 +5764,10 @@ export const choferController = {
           latitudOrigen !== undefined ? parseFloat(latitudOrigen) : undefined,
           longitudOrigen !== undefined ? parseFloat(longitudOrigen) : undefined,
           latitudDestino !== undefined ? parseFloat(latitudDestino) : undefined,
-          longitudDestino !== undefined ? parseFloat(longitudDestino) : undefined
+          longitudDestino !== undefined ? parseFloat(longitudDestino) : undefined,
+          undefined,
+          undefined,
+          Boolean(conRetorno)
         );
 
         return res.json({
@@ -5834,6 +5839,7 @@ export const choferController = {
         observaciones,
         yaAbordo,
         deLaCentral,
+        conRetorno,
       } = req.body || {};
       // Viaje que la central le pasó al chofer por teléfono (ej. corte de luz): es de la remisería, no del chofer
       const esDeLaCentral = deLaCentral === true;
@@ -5874,7 +5880,7 @@ export const choferController = {
           };
           const { lat: latO, lon: lonO } = parseDetCoords(origenDetallado);
           const { lat: latD, lon: lonD } = parseDetCoords(destinoDetallado);
-          const cot = await calcularPrecioViaje(String(origen).trim(), destinoStr, latO, lonO, latD, lonD);
+          const cot = await calcularPrecioViaje(String(origen).trim(), destinoStr, latO, lonO, latD, lonD, undefined, undefined, Boolean(conRetorno));
           if (cot.precio > 0) precioFinal = cot.precio;
           distanciaKm = cot.distanciaKm || 0;
         } catch {
@@ -5885,9 +5891,10 @@ export const choferController = {
       const estadoInicial = Boolean(yaAbordo) ? 'EN_CURSO' : 'ACEPTADO';
       const metodoPagoFinal = metodoPago === 'TRANSFERENCIA' ? 'TRANSFERENCIA' : 'EFECTIVO';
       const notaBase = esDeLaCentral ? NOTA_VIAJE_CENTRAL : '[Pedido propio chofer]';
-      const obsFinal = observaciones && String(observaciones).trim()
+      const obsConNota = observaciones && String(observaciones).trim()
         ? `${notaBase} ${String(observaciones).trim()}`
         : notaBase;
+      const obsFinal = aplicarEtiquetaRetorno(obsConNota, Boolean(conRetorno));
 
       const nuevoViaje = await prisma.viaje.create({
         data: {
@@ -6007,6 +6014,7 @@ export const choferController = {
         observaciones,
         precioEstimado,
         deLaCentral,
+        conRetorno,
       } = req.body || {};
       const esDeLaCentral = deLaCentral === true;
 
@@ -6027,9 +6035,10 @@ export const choferController = {
       }
 
       const notaReserva = esDeLaCentral ? NOTA_VIAJE_CENTRAL : '[Reserva propia chofer]';
-      const obsFinal = observaciones && String(observaciones).trim()
+      const obsConNota = observaciones && String(observaciones).trim()
         ? `${notaReserva} ${String(observaciones).trim()}`
         : notaReserva;
+      const obsFinal = aplicarEtiquetaRetorno(obsConNota, Boolean(conRetorno));
 
       const reserva = await prisma.reserva.create({
         data: {
@@ -6100,6 +6109,7 @@ export const choferController = {
         observaciones,
         precioEstimado,
         deLaCentral,
+        conRetorno,
       } = req.body || {};
 
       const origenFinal = origen !== undefined ? String(origen).trim() : reserva.origen;
@@ -6135,11 +6145,18 @@ export const choferController = {
         observaciones !== undefined
           ? String(observaciones || '')
               .replace(/^\[(Viaje de la central|Reserva propia chofer)\]\s*/i, '')
+              .replace(/\[Con retorno\]\s*/gi, '')
               .trim()
           : (reserva.observaciones || '')
               .replace(/^\[(Viaje de la central|Reserva propia chofer)\]\s*/i, '')
+              .replace(/\[Con retorno\]\s*/gi, '')
               .trim();
-      const obsFinal = obsLimpia ? `${notaReserva} ${obsLimpia}` : notaReserva;
+      const conRetornoFinal =
+        typeof conRetorno === 'boolean'
+          ? conRetorno
+          : /\[Con retorno\]/i.test(reserva.observaciones || '');
+      const obsBase = obsLimpia ? `${notaReserva} ${obsLimpia}` : notaReserva;
+      const obsFinal = aplicarEtiquetaRetorno(obsBase, conRetornoFinal);
 
       const clienteNombreFinal =
         clienteNombre !== undefined
