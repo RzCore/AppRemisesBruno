@@ -3815,6 +3815,40 @@ export const radarService = {
       return { success: false, message: error.response?.data?.message || 'Error al buscar estaciones de GNC' };
     }
   },
+
+  getServiciosCercanos: async (
+    lat: number,
+    lon: number,
+    tipo: 'gnc' | 'gomeria' | 'auxilio' = 'gnc',
+    limite = 6
+  ): Promise<
+    ApiResponse<
+      Array<{
+        osmId: string;
+        tipo: 'gnc' | 'gomeria' | 'auxilio';
+        nombre: string;
+        marca?: string | null;
+        direccion?: string | null;
+        telefono?: string | null;
+        horario?: string | null;
+        latitud: number;
+        longitud: number;
+        distanciaKm: number;
+      }>
+    >
+  > => {
+    try {
+      const response = await api.get('/radares/servicios-cercanos', {
+        params: { lat, lon, tipo, limite },
+      });
+      return handleApiResponse(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Error al buscar servicios cercanos',
+      };
+    }
+  },
 };
 
 export default api;

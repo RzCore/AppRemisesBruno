@@ -11,6 +11,7 @@ router.get('/chofer', requireRoles('CHOFER'), radarController.getRadaresChofer);
 router.post('/chofer/alerta', requireRoles('CHOFER'), radarController.registrarAlertaChofer);
 router.get('/mapa', requireRoles('COORDINADOR', 'DUENIO', 'ADMIN'), radarController.listarRadaresMapa);
 router.get('/gnc-cercanos', requireRoles('CHOFER', 'COORDINADOR', 'DUENIO', 'ADMIN'), radarController.getGncCercanos);
+router.get('/servicios-cercanos', requireRoles('CHOFER', 'COORDINADOR', 'DUENIO', 'ADMIN'), radarController.getServiciosCercanos);
 router.get('/peajes-ruta', requireRoles('CHOFER', 'COORDINADOR', 'DUENIO', 'ADMIN'), radarController.getPeajesEnRuta);
 
 // Rutas exclusivas del panel Admin

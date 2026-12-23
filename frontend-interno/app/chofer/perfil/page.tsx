@@ -34,7 +34,11 @@ import {
   Radio,
   Volume2,
   Eye,
+  Wrench,
+  Phone,
 } from 'lucide-react';
+import { openExternalNavigationUrl } from '@/lib/mapsLinkUtils';
+import { isNativeApp } from '@/lib/nativePush';
 import {
   detenerTonoRadar,
   reproducirTonoRadar,
@@ -68,11 +72,27 @@ let perfilResumenCache: { choferId?: string; resumen: any } | null = null;
 export default function ChoferPerfilPage() {
   const { user, updateUser, logout } = useAuth();
   const { choferData, disconnectSocketAndCleanup, sincronizarEstado, isActive, kmConPasajero, kmSinPasajero, kmTotalConectado, latestCoords } = useChofer();
-  const [gncLista, setGncLista] = useState<Array<{ osmId: string; nombre: string; direccion?: string | null; latitud: number; longitud: number; distanciaKm: number }>>([]);
-  const [buscandoGnc, setBuscandoGnc] = useState(false);
+  const [servicioTipo, setServicioTipo] = useState<'gnc' | 'gomeria' | 'auxilio'>('gnc');
+  const [serviciosLista, setServiciosLista] = useState<
+    Array<{
+      osmId: string;
+      tipo: 'gnc' | 'gomeria' | 'auxilio';
+      nombre: string;
+      direccion?: string | null;
+      telefono?: string | null;
+      horario?: string | null;
+      latitud: number;
+      longitud: number;
+      distanciaKm: number;
+    }>
+  >([]);
+  const [buscandoServicios, setBuscandoServicios] = useState(false);
+  const [serviciosBuscadoUnaVez, setServiciosBuscadoUnaVez] = useState(false);
 
-  const buscarGncCercanos = async () => {
-    setBuscandoGnc(true);
+  const buscarServiciosCercanos = async (tipoOverride?: 'gnc' | 'gomeria' | 'auxilio') => {
+    const tipoObjetivo = tipoOverride || servicioTipo;
+    if (tipoOverride) setServicioTipo(tipoOverride);
+    setBuscandoServicios(true);
     let coords = latestCoords;
     if (!coords && typeof window !== 'undefined' && 'geolocation' in navigator) {
       coords = await new Promise<{ lat: number; lon: number } | null>((resolve) => {
@@ -84,17 +104,18 @@ export default function ChoferPerfilPage() {
       });
     }
     if (!coords) {
-      setBuscandoGnc(false);
-      toast.error('Activá el GPS para buscar GNC cercanos');
+      setBuscandoServicios(false);
+      toast.error('Activá el GPS para buscar servicios cercanos');
       return;
     }
-    const res = await radarService.getGncCercanos(coords.lat, coords.lon, 6);
-    setBuscandoGnc(false);
+    const res = await radarService.getServiciosCercanos(coords.lat, coords.lon, tipoObjetivo, 6);
+    setBuscandoServicios(false);
+    setServiciosBuscadoUnaVez(true);
     if (!res.success || !res.data) {
-      toast.error(res.message || 'No pudimos buscar estaciones');
+      toast.error(res.message || 'No pudimos buscar lugares cercanos');
       return;
     }
-    setGncLista(res.data);
+    setServiciosLista(res.data);
   };
   const {
     habilitado: radaresHabilitados,
@@ -611,53 +632,107 @@ export default function ChoferPerfilPage() {
         </div>
       )}
 
-      {/* Estaciones de GNC cercanas (útil en viajes largos) */}
+      {/* Asistencia en ruta: GNC, Gomerías y Auxilios cercanos */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 space-y-3 transition-colors">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Fuel className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            {servicioTipo === 'gnc' ? (
+              <Fuel className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <Wrench className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+            )}
             <div>
-              <h3 className="text-sm font-bold text-gray-800 dark:text-slate-100">Estaciones de GNC</h3>
-              <p className="text-[11px] text-gray-500 dark:text-slate-400">Buscá las más cercanas en ruta</p>
+              <h3 className="text-sm font-bold text-gray-800 dark:text-slate-100">
+                Asistencia en Ruta
+              </h3>
+              <p className="text-[11px] text-gray-500 dark:text-slate-400">
+                GNC, gomerías y auxilios más cercanos
+              </p>
             </div>
           </div>
           <button
             type="button"
-            disabled={buscandoGnc}
-            onClick={buscarGncCercanos}
+            disabled={buscandoServicios}
+            onClick={() => buscarServiciosCercanos()}
             className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50"
           >
-            {buscandoGnc ? 'Buscando...' : 'Buscar GNC'}
+            {buscandoServicios ? 'Buscando...' : 'Buscar'}
           </button>
         </div>
 
-        {gncLista.length > 0 && (
+        <div className="grid grid-cols-3 gap-1.5 bg-gray-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+          {(
+            [
+              { id: 'gnc', label: '⛽ GNC' },
+              { id: 'gomeria', label: '🛞 Gomerías' },
+              { id: 'auxilio', label: '🚨 Auxilios' },
+            ] as const
+          ).map((op) => (
+            <button
+              key={op.id}
+              type="button"
+              disabled={buscandoServicios}
+              onClick={() => buscarServiciosCercanos(op.id)}
+              className={`py-2 rounded-lg transition-all cursor-pointer ${
+                servicioTipo === op.id
+                  ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-xs'
+                  : 'text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white'
+              }`}
+            >
+              {op.label}
+            </button>
+          ))}
+        </div>
+
+        {serviciosLista.length > 0 ? (
           <div className="divide-y divide-gray-100 dark:divide-slate-800 border border-gray-100 dark:border-slate-800 rounded-xl overflow-hidden">
-            {gncLista.map((g) => (
-              <div key={g.osmId} className="p-2.5 flex items-center justify-between gap-2 bg-gray-50/50 dark:bg-slate-800/40">
+            {serviciosLista.map((s) => (
+              <div key={s.osmId} className="p-2.5 flex items-center justify-between gap-2 bg-gray-50/50 dark:bg-slate-800/40">
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-gray-900 dark:text-slate-100 truncate">
-                    {g.nombre}{' '}
+                    {s.nombre}{' '}
                     <span className="text-emerald-600 dark:text-emerald-400 font-extrabold">
-                      · {g.distanciaKm} km
+                      · {s.distanciaKm} km
                     </span>
                   </p>
-                  {g.direccion && (
-                    <p className="text-[11px] text-gray-500 dark:text-slate-400 truncate">{g.direccion}</p>
+                  {s.direccion && (
+                    <p className="text-[11px] text-gray-500 dark:text-slate-400 truncate">{s.direccion}</p>
+                  )}
+                  {s.horario && (
+                    <p className="text-[10px] text-gray-400 dark:text-slate-500 truncate">Horario: {s.horario}</p>
                   )}
                 </div>
-                <a
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${g.latitud},${g.longitud}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-2.5 py-1 rounded-lg bg-primary-600 text-white text-[11px] font-bold shrink-0"
-                >
-                  Ir
-                </a>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {s.telefono && (
+                    <a
+                      href={`tel:${s.telefono.replace(/\s+/g, '')}`}
+                      className="px-2 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold inline-flex items-center gap-1"
+                    >
+                      <Phone className="w-3 h-3" />
+                      <span>Llamar</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openExternalNavigationUrl(
+                        `https://www.google.com/maps/dir/?api=1&destination=${s.latitud},${s.longitud}&travelmode=driving`,
+                        isNativeApp()
+                      )
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-primary-600 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    Ir
+                  </button>
+                </div>
               </div>
             ))}
           </div>
-        )}
+        ) : serviciosBuscadoUnaVez && !buscandoServicios ? (
+          <p className="text-[11px] text-gray-500 dark:text-slate-400 text-center py-2">
+            No se encontraron {servicioTipo === 'gnc' ? 'estaciones de GNC' : servicioTipo === 'gomeria' ? 'gomerías' : 'auxilios / talleres'} cargados en un radio de 25 km.
+          </p>
+        ) : null}
       </div>
 
       {/* Preferencias de Viajes Especiales: Mascotas y Silla de Ruedas */}

@@ -23,6 +23,8 @@ function distanciaKmSimple(lat1: number, lon1: number, lat2: number, lon2: numbe
 }
 
 let estructuraRadaresVerificada = false;
+const serviciosCercanosCache = new Map<string, { ts: number; items: any[] }>();
+const SERVICIOS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 export async function asegurarEstructuraRadares(): Promise<void> {
   if (estructuraRadaresVerificada) return;
@@ -886,6 +888,98 @@ export const radarController = {
       }))
       .sort((a, b) => a.distanciaKm - b.distanciaKm)
       .slice(0, limite);
+    return res.json({ success: true, data: ordenadas });
+  },
+
+  async getServiciosCercanos(req: AuthenticatedRequest, res: Response) {
+    const lat = parseFloat(String(req.query.lat || ''));
+    const lon = parseFloat(String(req.query.lon || ''));
+    const tipoRaw = String(req.query.tipo || 'gnc').trim().toLowerCase();
+    const tipo: 'gnc' | 'gomeria' | 'auxilio' =
+      tipoRaw === 'gomeria' ? 'gomeria' : tipoRaw === 'auxilio' ? 'auxilio' : 'gnc';
+    const limite = Math.min(Math.max(parseInt(String(req.query.limite || '6'), 10) || 6, 1), 20);
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      return res.status(400).json({ success: false, message: 'Coordenadas inválidas' });
+    }
+
+    if (tipo === 'gnc') {
+      const ordenadas = (estacionesGnc as any[])
+        .map((e) => ({
+          ...e,
+          tipo: 'gnc',
+          distanciaKm: Math.round(distanciaKmSimple(lat, lon, e.latitud, e.longitud) * 10) / 10,
+        }))
+        .sort((a, b) => a.distanciaKm - b.distanciaKm)
+        .slice(0, limite);
+      return res.json({ success: true, data: ordenadas });
+    }
+
+    const cacheKey = `${tipo}:${lat.toFixed(2)}:${lon.toFixed(2)}`;
+    const cached = serviciosCercanosCache.get(cacheKey);
+    let baseItems: any[] | null =
+      cached && Date.now() - cached.ts < SERVICIOS_CACHE_TTL_MS ? cached.items : null;
+
+    if (!baseItems) {
+      const filtros =
+        tipo === 'gomeria'
+          ? `nwr["shop"="tyres"](around:25000,${lat},${lon});nwr["craft"="tyre_repair"](around:25000,${lat},${lon});nwr["name"~"gomer[ií]a|neum[aá]tico",i](around:25000,${lat},${lon});`
+          : `nwr["shop"="car_repair"](around:25000,${lat},${lon});nwr["emergency"="roadside_assistance"](around:25000,${lat},${lon});nwr["service"="towing"](around:25000,${lat},${lon});nwr["name"~"auxilio|gr[uú]a|remolque",i](around:25000,${lat},${lon});`;
+      const query = `[out:json][timeout:12];(${filtros});out center tags;`;
+
+      try {
+        const elements = await consultarOverpassQuery(query, 12000);
+        const vistos = new Set<string>();
+        baseItems = [];
+        for (const el of elements as any[]) {
+          const osmId = `${el.type}/${el.id}`;
+          if (vistos.has(osmId)) continue;
+          const elLat = Number(el.lat ?? el.center?.lat);
+          const elLon = Number(el.lon ?? el.center?.lon);
+          if (!Number.isFinite(elLat) || !Number.isFinite(elLon)) continue;
+          vistos.add(osmId);
+          const tags = el.tags || {};
+          const direccion =
+            [tags['addr:street'], tags['addr:housenumber'], tags['addr:city']]
+              .filter(Boolean)
+              .join(' ')
+              .trim() || null;
+          const telefono =
+            String(tags.phone || tags['contact:phone'] || tags['contact:mobile'] || '').trim() || null;
+          const horario = String(tags.opening_hours || '').trim() || null;
+          const nombre =
+            String(tags.name || tags.brand || tags.operator || '').trim() ||
+            (tipo === 'gomeria' ? 'Gomería' : 'Auxilio / Taller mecánico');
+
+          baseItems.push({
+            osmId,
+            tipo,
+            nombre,
+            direccion,
+            telefono,
+            horario,
+            latitud: elLat,
+            longitud: elLon,
+          });
+        }
+        serviciosCercanosCache.set(cacheKey, { ts: Date.now(), items: baseItems });
+      } catch (err) {
+        console.warn(`Overpass no disponible para ${tipo}:`, err);
+        return res.status(503).json({
+          success: false,
+          message: `No pudimos consultar ${tipo === 'gomeria' ? 'gomerías' : 'auxilios'} en este momento. Probá nuevamente en unos segundos.`,
+        });
+      }
+    }
+
+    const ordenadas = baseItems
+      .map((item) => ({
+        ...item,
+        distanciaKm: Math.round(distanciaKmSimple(lat, lon, item.latitud, item.longitud) * 10) / 10,
+      }))
+      .sort((a, b) => a.distanciaKm - b.distanciaKm)
+      .slice(0, limite);
+
     return res.json({ success: true, data: ordenadas });
   },
 
