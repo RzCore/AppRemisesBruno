@@ -297,8 +297,33 @@ export function enriquecerRadaresOsm(elements: OsmElement[]): RadarEnriquecido[]
       }
     }
 
-    const velocidadMaxima = parsearVelocidadMaxima(tags.maxspeed);
-    const ruta = [tags.ref, tags.road, tags.street, tags['addr:street']].filter(Boolean).join(' · ') || null;
+    let velocidadMaxima = parsearVelocidadMaxima(tags.maxspeed);
+    if (velocidadMaxima === null) {
+      for (const w of ways) {
+        const wt = w.tags || {};
+        velocidadMaxima =
+          parsearVelocidadMaxima(wt.maxspeed) ??
+          parsearVelocidadMaxima(wt['maxspeed:forward']) ??
+          parsearVelocidadMaxima(wt['maxspeed:backward']);
+        if (velocidadMaxima !== null) break;
+      }
+    }
+
+    let ruta = [tags.ref, tags.road, tags.street, tags['addr:street']].filter(Boolean).join(' · ') || null;
+    if (!ruta) {
+      for (const w of ways) {
+        const wt = w.tags || {};
+        const partes: string[] = [];
+        if (wt.ref) partes.push(String(wt.ref).trim());
+        if (wt.name && String(wt.name).trim() !== String(wt.ref || '').trim()) {
+          partes.push(String(wt.name).trim());
+        }
+        if (partes.length > 0) {
+          ruta = partes.join(' · ');
+          break;
+        }
+      }
+    }
     const nombre = (tags.name && String(tags.name).trim()) || (ruta ? `Radar ${ruta}` : 'Radar');
 
     resultados.push({

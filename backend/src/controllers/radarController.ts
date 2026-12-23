@@ -118,6 +118,10 @@ export async function asegurarEstructuraRadares(): Promise<void> {
   }
 }
 
+function esNombreGenericoRadar(nombre?: string | null): boolean {
+  return !nombre || /^Radar(\s+(CABA|Buenos Aires|Santa Fe))?$/i.test(nombre.trim());
+}
+
 const BBOX_BA_CABA_SF = '-41.05,-63.40,-27.95,-56.65';
 
 function inferirProvincia(lat: number, lon: number): string {
@@ -284,6 +288,10 @@ async function guardarElementosOsm(elements: any[], resolverHuerfanos = false) {
           highwayType: r.highwayType,
           ...(r.velocidadMaxima !== null ? { velocidadMaxima: r.velocidadMaxima } : {}),
           ...(r.sentido !== null ? { sentido: r.sentido } : {}),
+          ...(!existente.ruta && r.ruta ? { ruta: r.ruta } : {}),
+          ...(esNombreGenericoRadar(existente.nombre) && r.nombre && !esNombreGenericoRadar(r.nombre)
+            ? { nombre: r.nombre }
+            : {}),
         },
       });
       actualizados++;
@@ -558,9 +566,9 @@ export const radarController = {
         await asegurarEstructuraRadares();
         const existentes = await prisma.radar.findMany({
           where: { osmId: { not: null } },
-          select: { id: true, osmId: true },
+          select: { id: true, osmId: true, nombre: true, ruta: true },
         });
-        const existentesMap = new Map(existentes.map((e) => [e.osmId!, e.id]));
+        const existentesMap = new Map(existentes.map((e) => [e.osmId!, e]));
         const porProvincia: Record<string, number> = { 'Buenos Aires': 0, CABA: 0, 'Santa Fe': 0 };
         const nuevos: any[] = [];
         let actualizados = 0;
@@ -574,27 +582,35 @@ export const radarController = {
           const highwayType = r.highwayType ? String(r.highwayType) : null;
           const velMax = typeof r.velocidadMaxima === 'number' ? r.velocidadMaxima : null;
           const sentido = r.sentido ? String(r.sentido).slice(0, 60) : null;
+          const rutaSeed = r.ruta ? String(r.ruta).slice(0, 140) : null;
+          const nombreSeed = r.nombre ? String(r.nombre).slice(0, 120) : null;
 
-          const existenteId = existentesMap.get(r.osmId);
-          if (existenteId) {
+          const existente = existentesMap.get(r.osmId);
+          if (existente) {
             await prisma.radar.update({
-              where: { id: existenteId },
+              where: { id: existente.id },
               data: {
                 wayIds,
                 headings,
                 highwayType,
                 ...(velMax !== null ? { velocidadMaxima: velMax } : {}),
                 ...(sentido !== null ? { sentido } : {}),
+                ...(!existente.ruta && rutaSeed ? { ruta: rutaSeed } : {}),
+                ...(esNombreGenericoRadar(existente.nombre) &&
+                nombreSeed &&
+                !esNombreGenericoRadar(nombreSeed)
+                  ? { nombre: nombreSeed }
+                  : {}),
               },
             });
             actualizados++;
             continue;
           }
-          existentesMap.set(r.osmId, 'pending');
+          existentesMap.set(r.osmId, { id: 'pending', osmId: r.osmId, nombre: nombreSeed || 'Radar', ruta: rutaSeed });
           nuevos.push({
             osmId: r.osmId,
-            nombre: String(r.nombre || 'Radar').slice(0, 120),
-            ruta: r.ruta ? String(r.ruta).slice(0, 140) : null,
+            nombre: nombreSeed || 'Radar',
+            ruta: rutaSeed,
             provincia: r.provincia || null,
             latitud: Number(r.latitud),
             longitud: Number(r.longitud),
