@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma';
 import { getIO } from '../lib/socket';
 import radaresOsmSeed from '../data/radaresOsmSeed.json';
 import estacionesGnc from '../data/estacionesGncArgentina.json';
+import serviciosRuta from '../data/serviciosRutaArgentina.json';
 import peajesArgentina from '../data/peajesArgentina.json';
 import {
   enriquecerRadaresOsm,
@@ -921,14 +922,28 @@ export const radarController = {
       cached && Date.now() - cached.ts < SERVICIOS_CACHE_TTL_MS ? cached.items : null;
 
     if (!baseItems) {
+      const delSeed = (serviciosRuta as any[])
+        .filter((s) => s.tipo === tipo)
+        .map((s) => ({
+          ...s,
+          distanciaKm: Math.round(distanciaKmSimple(lat, lon, s.latitud, s.longitud) * 10) / 10,
+        }))
+        .sort((a, b) => a.distanciaKm - b.distanciaKm);
+
+      const cercanosSeed = delSeed.filter((s) => s.distanciaKm <= 80);
+      if (cercanosSeed.length > 0) {
+        return res.json({ success: true, data: cercanosSeed.slice(0, limite) });
+      }
+
+      // Fallback a Overpass en vivo solo si la zona no tiene datos en el seed local
       const filtros =
         tipo === 'gomeria'
-          ? `nwr["shop"="tyres"](around:25000,${lat},${lon});nwr["craft"="tyre_repair"](around:25000,${lat},${lon});nwr["name"~"gomer[ií]a|neum[aá]tico",i](around:25000,${lat},${lon});`
-          : `nwr["shop"="car_repair"](around:25000,${lat},${lon});nwr["emergency"="roadside_assistance"](around:25000,${lat},${lon});nwr["service"="towing"](around:25000,${lat},${lon});nwr["name"~"auxilio|gr[uú]a|remolque",i](around:25000,${lat},${lon});`;
-      const query = `[out:json][timeout:12];(${filtros});out center tags;`;
+          ? `nwr["shop"="tyres"](around:25000,${lat},${lon});nwr["craft"="tyre_repair"](around:25000,${lat},${lon});`
+          : `nwr["shop"="car_repair"](around:25000,${lat},${lon});nwr["emergency"="roadside_assistance"](around:25000,${lat},${lon});nwr["service"="towing"](around:25000,${lat},${lon});`;
+      const query = `[out:json][timeout:10];(${filtros});out center tags;`;
 
       try {
-        const elements = await consultarOverpassQuery(query, 12000);
+        const elements = await consultarOverpassQuery(query, 10000);
         const vistos = new Set<string>();
         baseItems = [];
         for (const el of elements as any[]) {
@@ -964,11 +979,8 @@ export const radarController = {
         }
         serviciosCercanosCache.set(cacheKey, { ts: Date.now(), items: baseItems });
       } catch (err) {
-        console.warn(`Overpass no disponible para ${tipo}:`, err);
-        return res.status(503).json({
-          success: false,
-          message: `No pudimos consultar ${tipo === 'gomeria' ? 'gomerías' : 'auxilios'} en este momento. Probá nuevamente en unos segundos.`,
-        });
+        console.warn(`Overpass no disponible para ${tipo}, devolviendo los más cercanos del seed:`, err);
+        return res.json({ success: true, data: delSeed.slice(0, limite) });
       }
     }
 
