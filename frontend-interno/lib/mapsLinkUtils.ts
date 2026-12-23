@@ -145,7 +145,7 @@ export function buildGoogleMapsRouteWithStopUrl(
   destDetallado?: string | null
 ): string {
   const rawDest = (destText || '').trim();
-  if (!rawDest || /^a\s+indicar\s+por\s+el\s+pasajero$/i.test(rawDest)) {
+  if (!rawDest || /indicar\s+por\s+el\s+pasajero|a\s+convenir/i.test(rawDest)) {
     return buildGoogleMapsUrl(waypointText, waypointDetallado, 'dir');
   }
 
@@ -157,4 +157,23 @@ export function buildGoogleMapsRouteWithStopUrl(
   }
 
   return `https://www.google.com/maps/dir/?api=1&waypoints=${encodeURIComponent(stopQuery)}&destination=${encodeURIComponent(destQuery)}&travelmode=driving`;
+}
+
+/**
+ * Abre una URL externa de navegación (Google Maps / Waze):
+ * - En APK Capacitor (`isNative`), usa `window.location.href` para que `shouldOverrideUrlLoading`
+ *   dispare el Intent nativo de Android sin ser bloqueado por `window.open(..., '_blank')`.
+ * - En navegador web, intenta `window.open(..., '_blank')` con fallback a `window.location.href`
+ *   si el bloqueador de popups lo impide.
+ */
+export function openExternalNavigationUrl(url: string, isNative = false): void {
+  if (typeof window === 'undefined' || !url) return;
+  if (isNative) {
+    window.location.href = url;
+    return;
+  }
+  const win = window.open(url, '_blank', 'noopener,noreferrer');
+  if (!win) {
+    window.location.href = url;
+  }
 }

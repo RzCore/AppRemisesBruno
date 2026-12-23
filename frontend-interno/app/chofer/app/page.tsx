@@ -10,6 +10,7 @@ import {
   buildGoogleMapsRouteWithStopUrl,
   buildGoogleMapsUrl,
   isSharedLocationText,
+  openExternalNavigationUrl,
   resolveNavigationTarget,
 } from '@/lib/mapsLinkUtils';
 import {
@@ -413,10 +414,9 @@ export default function ChoferApp() {
     if (app === 'google') {
       if (!tipoObjetivo && yendoABuscar) {
         if (esMandadoRetiroDinero) {
-          window.open(
+          openExternalNavigationUrl(
             buildGoogleMapsUrl(viajeActual.destino, viajeActual.destinoDetallado, 'dir'),
-            '_blank',
-            'noopener,noreferrer'
+            isNativeApp()
           );
           return;
         }
@@ -426,13 +426,13 @@ export default function ChoferApp() {
           viajeActual.destino,
           viajeActual.destinoDetallado
         );
-        window.open(urlCompleta, '_blank', 'noopener,noreferrer');
+        openExternalNavigationUrl(urlCompleta, isNativeApp());
         return;
       }
       const esOrigen = tipoObjetivo ? tipoObjetivo === 'origen' : esMandadoRetiroDinero ? !yendoABuscar : yendoABuscar;
       const dir = esOrigen ? viajeActual.origen : viajeActual.destino;
       const det = esOrigen ? viajeActual.origenDetallado : viajeActual.destinoDetallado;
-      window.open(buildGoogleMapsUrl(dir, det, 'dir'), '_blank', 'noopener,noreferrer');
+      openExternalNavigationUrl(buildGoogleMapsUrl(dir, det, 'dir'), isNativeApp());
       return;
     }
 
@@ -440,7 +440,10 @@ export default function ChoferApp() {
     const direccionObjetivo = esBuscarPasajero ? viajeActual.origen : viajeActual.destino;
     const detalleObjetivo = esBuscarPasajero ? viajeActual.origenDetallado : viajeActual.destinoDetallado;
     const destinoParam = resolveNavigationTarget(direccionObjetivo, detalleObjetivo);
-    window.open(`https://waze.com/ul?q=${encodeURIComponent(destinoParam)}&navigate=yes`, '_blank', 'noopener,noreferrer');
+    openExternalNavigationUrl(
+      `https://waze.com/ul?q=${encodeURIComponent(destinoParam)}&navigate=yes`,
+      isNativeApp()
+    );
   };
 
   // 4. Arqueo y Cierre de Turno del Chofer
@@ -3011,6 +3014,13 @@ export default function ChoferApp() {
                         href={buildGoogleMapsUrl(viajeActual.origen, viajeActual.origenDetallado, 'dir')}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          openExternalNavigationUrl(
+                            buildGoogleMapsUrl(viajeActual.origen, viajeActual.origenDetallado, 'dir'),
+                            isNativeApp()
+                          );
+                        }}
                         className="text-xs font-semibold text-blue-700 dark:text-blue-300 hover:underline inline-flex items-center gap-1.5"
                       >
                         <span>{viajeActual.origen}</span>
