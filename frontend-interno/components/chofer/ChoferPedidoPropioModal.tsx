@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Banknote,
   Calendar,
@@ -118,6 +118,15 @@ export default function ChoferPedidoPropioModal({
   const [submitting, setSubmitting] = useState(false);
   const [capturingGps, setCapturingGps] = useState(false);
   const [routeDirty, setRouteDirty] = useState(true);
+  const origenFieldRef = useRef<HTMLDivElement | null>(null);
+  const destinoFieldRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollFieldIntoView = (el: HTMLElement | null) => {
+    if (!el) return;
+    const run = () => el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    run();
+    setTimeout(run, 260);
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -442,8 +451,8 @@ export default function ChoferPedidoPropioModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
-      <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 animate-in fade-in">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-5 pb-10 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-2xl space-y-4 max-h-[calc(100dvh-1rem)] sm:max-h-[92dvh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
@@ -582,7 +591,7 @@ export default function ChoferPedidoPropioModal({
           </div>
 
           {/* Origen con GPS y Autocompletado */}
-          <div className="relative">
+          <div ref={origenFieldRef} className="relative scroll-mt-3">
             <div className="flex items-center justify-between mb-1">
               <label className="text-[11px] font-bold text-gray-700 dark:text-slate-300 flex items-center gap-1">
                 <MapPin className="w-3.5 h-3.5 text-emerald-500" />
@@ -603,6 +612,7 @@ export default function ChoferPedidoPropioModal({
                 type="text"
                 required
                 value={origen}
+                onFocus={() => scrollFieldIntoView(origenFieldRef.current)}
                 onChange={(e) => {
                   setOrigen(e.target.value);
                   setOrigenSelected(false);
@@ -620,7 +630,7 @@ export default function ChoferPedidoPropioModal({
               )}
             </div>
             {origenSuggestions.length > 0 && (
-              <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-40 overflow-y-auto divide-y divide-gray-100 dark:divide-slate-800">
+              <div className="mt-1.5 bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 rounded-xl shadow-lg max-h-44 overflow-y-auto divide-y divide-gray-100 dark:divide-slate-800">
                 {origenSuggestions.map((sug, idx) => (
                   <button
                     key={idx}
@@ -641,7 +651,7 @@ export default function ChoferPedidoPropioModal({
           </div>
 
           {/* Destino con Autocompletado */}
-          <div className="relative">
+          <div ref={destinoFieldRef} className="relative scroll-mt-3">
             <label className="text-[11px] font-bold text-gray-700 dark:text-slate-300 flex items-center gap-1 mb-1">
               <Navigation className="w-3.5 h-3.5 text-rose-500" />
               {modo === 'INMEDIATO'
@@ -653,6 +663,7 @@ export default function ChoferPedidoPropioModal({
                 type="text"
                 required={modo === 'RESERVA'}
                 value={destino}
+                onFocus={() => scrollFieldIntoView(destinoFieldRef.current)}
                 onChange={(e) => {
                   setDestino(e.target.value);
                   setDestinoSelected(false);
@@ -670,7 +681,7 @@ export default function ChoferPedidoPropioModal({
               )}
             </div>
             {destinoSuggestions.length > 0 && (
-              <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-40 overflow-y-auto divide-y divide-gray-100 dark:divide-slate-800">
+              <div className="mt-1.5 bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800/60 rounded-xl shadow-lg max-h-44 overflow-y-auto divide-y divide-gray-100 dark:divide-slate-800">
                 {destinoSuggestions.map((sug, idx) => (
                   <button
                     key={idx}
