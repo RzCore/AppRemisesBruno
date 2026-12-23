@@ -214,5 +214,5 @@ export interface ReservaPropiaPayload {
   observaciones?: string;
   origenDetallado?: string;
   destinoDetallado?: string;
-  precioEstimado?: number;
+  precioEstimado?: number | null;
 }

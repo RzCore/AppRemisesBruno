@@ -151,6 +151,21 @@ export const choferExtraService = {
     }
   },
 
+  actualizarReservaPropia: async (
+    id: string,
+    data: ReservaPropiaPayload
+  ): Promise<ApiResponse<ReservaPropiaItem>> => {
+    try {
+      const response = await api.patch(`/choferes/reservas-propias/${id}`, data);
+      return handleApiResponse<ReservaPropiaItem>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.response?.data?.error || 'Error al actualizar reserva propia',
+      };
+    }
+  },
+
   iniciarReservaPropia: async (id: string): Promise<ApiResponse<any>> => {
     try {
       const response = await api.post(`/choferes/reservas-propias/${id}/iniciar`);

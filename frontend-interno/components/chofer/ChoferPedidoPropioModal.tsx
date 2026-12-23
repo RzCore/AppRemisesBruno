@@ -20,11 +20,13 @@ import toast from 'react-hot-toast';
 import { coordinadorDashboardService } from '@/lib/api';
 import { choferExtraService } from '@/lib/choferApi';
 import { useChofer } from '@/contexts/ChoferContext';
+import { ReservaPropiaItem } from '@/types/chofer';
 
 interface ChoferPedidoPropioModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialMode?: 'INMEDIATO' | 'RESERVA';
+  editingReserva?: ReservaPropiaItem | null;
 }
 
 const getTodayLocalYMD = (): string => {
@@ -34,6 +36,22 @@ const getTodayLocalYMD = (): string => {
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 };
+
+const toArgentinaYMD = (dateStr: string): string => {
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return getTodayLocalYMD();
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+};
+
+const stripReservaPrefix = (obs?: string | null): string =>
+  String(obs || '')
+    .replace(/^\[(Viaje de la central|Reserva propia chofer)\]\s*/i, '')
+    .trim();
 
 const getDefaultReservaTime = (): string => {
   const now = new Date(Date.now() + 30 * 60 * 1000);
@@ -46,6 +64,7 @@ export default function ChoferPedidoPropioModal({
   isOpen,
   onClose,
   initialMode = 'INMEDIATO',
+  editingReserva = null,
 }: ChoferPedidoPropioModalProps) {
   const {
     viajeActual,
@@ -98,14 +117,38 @@ export default function ChoferPedidoPropioModal({
 
   const [submitting, setSubmitting] = useState(false);
   const [capturingGps, setCapturingGps] = useState(false);
+  const [routeDirty, setRouteDirty] = useState(true);
 
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return;
+    if (editingReserva) {
+      const esCentral = Boolean(editingReserva.observaciones?.startsWith('[Viaje de la central]'));
+      setModo('RESERVA');
+      setDeLaCentral(esCentral);
+      setClienteNombre(editingReserva.clienteNombre || '');
+      setClienteTelefono(editingReserva.clienteTelefono || '');
+      setOrigen(editingReserva.origen || '');
+      setOrigenCoords(null);
+      setOrigenSelected(true);
+      setOrigenSuggestions([]);
+      setDestino(editingReserva.destino || '');
+      setDestinoCoords(null);
+      setDestinoSelected(true);
+      setDestinoSuggestions([]);
+      setPrecioInput(editingReserva.precioEstimado ? String(editingReserva.precioEstimado) : '');
+      setCotizacionInfo(null);
+      setObservaciones(stripReservaPrefix(editingReserva.observaciones));
+      setFechaInicio(toArgentinaYMD(editingReserva.fechaInicio));
+      setHoraInicio(editingReserva.horaInicio || getDefaultReservaTime());
+      setRouteDirty(false);
+    } else {
+      resetForm();
       setModo(initialMode);
       setFechaInicio(getTodayLocalYMD());
       setHoraInicio(getDefaultReservaTime());
+      setRouteDirty(true);
     }
-  }, [isOpen, initialMode]);
+  }, [isOpen, initialMode, editingReserva]);
 
   // Autocompletado de Origen
   useEffect(() => {
@@ -163,6 +206,7 @@ export default function ChoferPedidoPropioModal({
       setOrigenCoords({ lat, lon });
       setOrigenSelected(true);
       setOrigenSuggestions([]);
+      setRouteDirty(true);
       toast.success('Ubicación GPS cargada como origen');
     };
 
@@ -231,7 +275,7 @@ export default function ChoferPedidoPropioModal({
 
   // Auto-cotizar cuando ambos puntos tienen coordenadas o direcciones válidas
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !routeDirty) return;
     const oTrim = origen.trim();
     const dTrim = destino.trim();
     const tieneCoords = Boolean(origenCoords && destinoCoords);
@@ -347,7 +391,7 @@ export default function ChoferPedidoPropioModal({
       setSubmitting(true);
       try {
         const precioNum = precioInput.trim() ? parseFloat(precioInput) : undefined;
-        const res = await choferExtraService.crearReservaPropia({
+        const payload = {
           origen: origen.trim(),
           destino: destino.trim(),
           fechaInicio,
@@ -363,18 +407,31 @@ export default function ChoferPedidoPropioModal({
             ? JSON.stringify({ lat: destinoCoords.lat, lng: destinoCoords.lon })
             : undefined,
           precioEstimado:
-            precioNum && !isNaN(precioNum) && precioNum > 0 ? precioNum : undefined,
-        });
+            precioNum && !isNaN(precioNum) && precioNum > 0
+              ? precioNum
+              : editingReserva
+              ? null
+              : undefined,
+        };
+
+        const res = editingReserva
+          ? await choferExtraService.actualizarReservaPropia(editingReserva.id, payload)
+          : await choferExtraService.crearReservaPropia(payload);
 
         if (res.success) {
           toast.success(
-            `📅 Reserva propia agendada para el ${fechaInicio} a las ${horaInicio} hs`
+            editingReserva
+              ? '✏️ Reserva propia actualizada correctamente'
+              : `📅 Reserva propia agendada para el ${fechaInicio} a las ${horaInicio} hs`
           );
           resetForm();
           onClose();
           await sincronizarEstado();
         } else {
-          toast.error(res.message || 'No se pudo agendar la reserva');
+          toast.error(
+            res.message ||
+              (editingReserva ? 'No se pudo actualizar la reserva' : 'No se pudo agendar la reserva')
+          );
         }
       } finally {
         setSubmitting(false);
@@ -394,10 +451,12 @@ export default function ChoferPedidoPropioModal({
             </div>
             <div>
               <h3 className="font-extrabold text-base text-gray-900 dark:text-white">
-                Cargar Pedido Propio
+                {editingReserva ? 'Editar Reserva Propia' : 'Cargar Pedido Propio'}
               </h3>
               <p className="text-xs text-gray-400 dark:text-slate-400">
-                Viaje inmediato o reserva programada
+                {editingReserva
+                  ? 'Modificá fecha, hora, recorrido o datos del pasajero'
+                  : 'Viaje inmediato o reserva programada'}
               </p>
             </div>
           </div>
@@ -410,33 +469,35 @@ export default function ChoferPedidoPropioModal({
           </button>
         </div>
 
-        {/* Tabs: Para el momento vs Reserva propia */}
-        <div className="grid grid-cols-2 gap-1.5 bg-gray-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => setModo('INMEDIATO')}
-            className={`py-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              modo === 'INMEDIATO'
-                ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-xs'
-                : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white'
-            }`}
-          >
-            <Car className="w-3.5 h-3.5" />
-            <span>Para el momento</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setModo('RESERVA')}
-            className={`py-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              modo === 'RESERVA'
-                ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white'
-            }`}
-          >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>Reserva propia</span>
-          </button>
-        </div>
+        {/* Tabs: Para el momento vs Reserva propia (oculto en modo edición) */}
+        {!editingReserva && (
+          <div className="grid grid-cols-2 gap-1.5 bg-gray-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setModo('INMEDIATO')}
+              className={`py-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                modo === 'INMEDIATO'
+                  ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-xs'
+                  : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white'
+              }`}
+            >
+              <Car className="w-3.5 h-3.5" />
+              <span>Para el momento</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setModo('RESERVA')}
+              className={`py-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                modo === 'RESERVA'
+                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                  : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white'
+              }`}
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>Reserva propia</span>
+            </button>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           {/* Fecha y Hora solo en modo Reserva */}
@@ -546,6 +607,7 @@ export default function ChoferPedidoPropioModal({
                   setOrigen(e.target.value);
                   setOrigenSelected(false);
                   setOrigenCoords(null);
+                  setRouteDirty(true);
                 }}
                 placeholder="Ej: Av. Mitre 250"
                 className="w-full p-2.5 pr-8 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-xs text-gray-900 dark:text-white"
@@ -595,6 +657,7 @@ export default function ChoferPedidoPropioModal({
                   setDestino(e.target.value);
                   setDestinoSelected(false);
                   setDestinoCoords(null);
+                  setRouteDirty(true);
                 }}
                 placeholder="Ej: Estación de tren"
                 className="w-full p-2.5 pr-8 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-xs text-gray-900 dark:text-white"
@@ -758,6 +821,8 @@ export default function ChoferPedidoPropioModal({
                 ? 'Guardando...'
                 : modo === 'INMEDIATO'
                 ? 'Cargar Pedido Ahora'
+                : editingReserva
+                ? 'Guardar Cambios'
                 : 'Agendar Reserva Propia'}
             </button>
           </div>

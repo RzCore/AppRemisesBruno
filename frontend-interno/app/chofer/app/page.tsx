@@ -54,7 +54,9 @@ import {
   MessageCircle,
   Crosshair,
   DollarSign,
+  Pencil,
 } from 'lucide-react';
+import { ReservaPropiaItem } from '@/types/chofer';
 import { useRadaresChofer } from '@/hooks/useRadaresChofer';
 import { choferService, coordinadorDashboardService, artEmpresaService } from '@/lib/api';
 import { choferExtraService } from '@/lib/choferApi';
@@ -202,6 +204,7 @@ export default function ChoferApp() {
   // Modal de Pedidos Propios / Reservas Propias
   const [modalPedidoPropioOpen, setModalPedidoPropioOpen] = useState(false);
   const [pedidoPropioInitialMode, setPedidoPropioInitialMode] = useState<'INMEDIATO' | 'RESERVA'>('INMEDIATO');
+  const [editingReservaPropia, setEditingReservaPropia] = useState<ReservaPropiaItem | null>(null);
   const [reservaPropiaActionId, setReservaPropiaActionId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -2120,6 +2123,19 @@ export default function ChoferApp() {
                       <button
                         type="button"
                         disabled={reservaPropiaActionId === r.id}
+                        onClick={() => {
+                          setEditingReservaPropia(r);
+                          setPedidoPropioInitialMode('RESERVA');
+                          setModalPedidoPropioOpen(true);
+                        }}
+                        className="py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 font-medium text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Editar</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={reservaPropiaActionId === r.id}
                         onClick={() => handleCancelarReservaPropia(r.id)}
                         className="py-2 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 border border-white/10 font-medium text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
                       >
@@ -2530,6 +2546,19 @@ export default function ChoferApp() {
                       >
                         <Play className="w-3.5 h-3.5" />
                         <span>Iniciar ahora</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={reservaPropiaActionId === r.id}
+                        onClick={() => {
+                          setEditingReservaPropia(r);
+                          setPedidoPropioInitialMode('RESERVA');
+                          setModalPedidoPropioOpen(true);
+                        }}
+                        className="py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 font-medium text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Editar</span>
                       </button>
                       <button
                         type="button"
@@ -5008,8 +5037,12 @@ export default function ChoferApp() {
       {/* Modal para Cargar Pedido Propio / Reserva Propia */}
       <ChoferPedidoPropioModal
         isOpen={modalPedidoPropioOpen}
-        onClose={() => setModalPedidoPropioOpen(false)}
+        onClose={() => {
+          setModalPedidoPropioOpen(false);
+          setEditingReservaPropia(null);
+        }}
         initialMode={pedidoPropioInitialMode}
+        editingReserva={editingReservaPropia}
       />
     </div>
   );

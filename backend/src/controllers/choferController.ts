@@ -6070,6 +6070,126 @@ export const choferController = {
     }
   },
 
+  async actualizarReservaPropia(req: AuthenticatedRequest, res: Response) {
+    try {
+      let choferId = req.user?.chofer?.id;
+      if (!choferId && req.user?.id) {
+        const ch = await prisma.chofer.findFirst({ where: { userId: req.user.id }, select: { id: true } });
+        choferId = ch?.id;
+      }
+      if (!choferId) {
+        return res.status(401).json({ success: false, message: 'Chofer no autenticado' });
+      }
+
+      const { id } = req.params;
+      const reserva = await prisma.reserva.findUnique({ where: { id } });
+      if (!reserva || reserva.choferId !== choferId || reserva.artEmpresaId !== null) {
+        return res.status(404).json({ success: false, message: 'Reserva propia no encontrada' });
+      }
+      if (reserva.estado !== 'ACTIVA') {
+        return res.status(400).json({ success: false, message: 'Solo se pueden modificar reservas activas' });
+      }
+
+      const {
+        origen,
+        destino,
+        fechaInicio,
+        horaInicio,
+        clienteNombre,
+        clienteTelefono,
+        observaciones,
+        precioEstimado,
+        deLaCentral,
+      } = req.body || {};
+
+      const origenFinal = origen !== undefined ? String(origen).trim() : reserva.origen;
+      const destinoFinal = destino !== undefined ? String(destino).trim() : reserva.destino;
+      const horaInicioFinal = horaInicio !== undefined ? String(horaInicio).trim() : reserva.horaInicio;
+
+      if (!origenFinal || !destinoFinal || !horaInicioFinal) {
+        return res.status(400).json({
+          success: false,
+          message: 'Origen, destino y hora son requeridos para la reserva.',
+        });
+      }
+
+      let fechaInicioDate = reserva.fechaInicio;
+      if (fechaInicio !== undefined) {
+        fechaInicioDate =
+          typeof fechaInicio === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(fechaInicio)
+            ? new Date(`${fechaInicio}T${horaInicioFinal || '12:00'}:00-03:00`)
+            : new Date(fechaInicio);
+
+        if (isNaN(fechaInicioDate.getTime())) {
+          return res.status(400).json({ success: false, message: 'Fecha de reserva inválida' });
+        }
+      }
+
+      const esDeLaCentral =
+        typeof deLaCentral === 'boolean'
+          ? deLaCentral
+          : Boolean(reserva.observaciones?.startsWith(NOTA_VIAJE_CENTRAL));
+
+      const notaReserva = esDeLaCentral ? NOTA_VIAJE_CENTRAL : '[Reserva propia chofer]';
+      const obsLimpia =
+        observaciones !== undefined
+          ? String(observaciones || '')
+              .replace(/^\[(Viaje de la central|Reserva propia chofer)\]\s*/i, '')
+              .trim()
+          : (reserva.observaciones || '')
+              .replace(/^\[(Viaje de la central|Reserva propia chofer)\]\s*/i, '')
+              .trim();
+      const obsFinal = obsLimpia ? `${notaReserva} ${obsLimpia}` : notaReserva;
+
+      const clienteNombreFinal =
+        clienteNombre !== undefined
+          ? String(clienteNombre).trim() || (esDeLaCentral ? 'Pasajero de la central' : 'Pasajero propio')
+          : reserva.clienteNombre;
+
+      const clienteTelefonoFinal =
+        clienteTelefono !== undefined ? String(clienteTelefono || '').trim() : reserva.clienteTelefono;
+
+      let precioEstimadoFinal = reserva.precioEstimado;
+      if (precioEstimado !== undefined) {
+        precioEstimadoFinal =
+          precioEstimado !== null &&
+          precioEstimado !== '' &&
+          !isNaN(Number(precioEstimado)) &&
+          Number(precioEstimado) > 0
+            ? Number(precioEstimado)
+            : null;
+      }
+
+      const actualizada = await prisma.reserva.update({
+        where: { id },
+        data: {
+          origen: origenFinal,
+          destino: destinoFinal,
+          fechaInicio: fechaInicioDate,
+          horaInicio: horaInicioFinal,
+          clienteNombre: clienteNombreFinal,
+          clienteTelefono: clienteTelefonoFinal,
+          precioEstimado: precioEstimadoFinal,
+          observaciones: obsFinal,
+        },
+      });
+
+      try {
+        const { getIO } = await import('../lib/socket');
+        getIO().to(reserva.remiseriaId).emit('reserva_actualizada', actualizada);
+      } catch {}
+
+      return res.json({
+        success: true,
+        data: actualizada,
+        message: 'Reserva propia actualizada correctamente.',
+      });
+    } catch (error) {
+      console.error('Error al actualizar reserva propia:', error);
+      return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    }
+  },
+
   async iniciarReservaPropia(req: AuthenticatedRequest, res: Response) {
     try {
       let choferId = req.user?.chofer?.id;

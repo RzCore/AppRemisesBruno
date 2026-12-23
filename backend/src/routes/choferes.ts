@@ -41,6 +41,7 @@ router.post('/sos', choferController.enviarAlertaSosChofer);
 router.post('/calcular-precio', requireRoles('CHOFER'), choferController.calcularPrecioChofer);
 router.post('/pedidos-propios', choferController.crearPedidoPropio);
 router.post('/reservas-propias', choferController.crearReservaPropia);
+router.patch('/reservas-propias/:id', choferController.actualizarReservaPropia);
 router.post('/reservas-propias/:id/iniciar', choferController.iniciarReservaPropia);
 router.patch('/reservas-propias/:id/cancelar', choferController.cancelarReservaPropia);
 
