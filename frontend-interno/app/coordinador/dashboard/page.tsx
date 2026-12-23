@@ -620,6 +620,8 @@ export default function CoordinadorDashboard() {
           vueltoEstimado: v.vueltoEstimado,
           distanciaKmConPasajero: v.distanciaKmConPasajero,
           distanciaKmSinPasajero: v.distanciaKmSinPasajero,
+          costoEspera: Number(v.costoEspera || 0),
+          tiempoEsperaSegundos: Number(v.tiempoEsperaSegundos || 0),
           artEmpresa: v.artEmpresa,
           artEmpresaId: v.artEmpresaId,
           numeroSiniestro: v.numeroSiniestro,

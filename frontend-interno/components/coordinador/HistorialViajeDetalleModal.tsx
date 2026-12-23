@@ -44,6 +44,20 @@ export default function HistorialViajeDetalleModal({
       : null;
 
   const esActivo = ['PENDIENTE', 'ACEPTADO', 'EN_CAMINO', 'EN_CURSO'].includes(viaje.estadoRaw || raw.estado);
+  const esCompletado = (viaje.estadoRaw || raw.estado) === 'COMPLETADO';
+  const costoEspera = Number(raw.costoEspera ?? viaje.costoEspera ?? 0) || 0;
+  const tiempoEsperaSegundos = Number(raw.tiempoEsperaSegundos ?? viaje.tiempoEsperaSegundos ?? 0) || 0;
+  const precioTotal = Number(viaje.precio ?? raw.precio ?? 0) || 0;
+  const tarifaSinEspera = costoEspera > 0 ? Math.max(0, precioTotal - costoEspera) : precioTotal;
+  const esperaMin = Math.floor(tiempoEsperaSegundos / 60);
+  const esperaSeg = tiempoEsperaSegundos % 60;
+  const esperaTiempoLabel =
+    tiempoEsperaSegundos > 0
+      ? esperaMin > 0
+        ? `${esperaMin} min${esperaSeg > 0 ? ` ${esperaSeg} s` : ''}`
+        : `${esperaSeg} s`
+      : 'Sin espera';
+  const distConPasajero = raw.distanciaKmConPasajero ?? viaje.distanciaKmConPasajero;
   const finEfectivo = finT ?? (esActivo ? ahoraMs : null);
   const duracionTotal = pedidoT && finEfectivo ? formatearDuracionMs(finEfectivo - pedidoT) : null;
 
@@ -176,6 +190,48 @@ export default function HistorialViajeDetalleModal({
               <span className="text-xs font-bold text-purple-900 block mt-1">{viaje.estado}</span>
             </div>
           </div>
+
+          {(esCompletado || costoEspera > 0 || tiempoEsperaSegundos > 0) && (
+            <div
+              className={`p-3 rounded-xl border grid grid-cols-3 gap-2 text-center ${
+                costoEspera > 0
+                  ? 'bg-amber-50 border-amber-200'
+                  : 'bg-slate-50 border-slate-200'
+              }`}
+            >
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-600 block">Tarifa Viaje</span>
+                <span className="text-xs font-bold text-slate-900 block mt-0.5">
+                  ${tarifaSinEspera.toLocaleString('es-AR')}
+                </span>
+                {distConPasajero !== undefined && distConPasajero !== null && Number(distConPasajero) > 0 && (
+                  <span className="text-[10px] text-slate-500 block">
+                    ({Number(distConPasajero).toFixed(2)} km)
+                  </span>
+                )}
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-600 block">Tiempo Espera</span>
+                <span className="text-xs font-bold text-slate-900 block mt-0.5">{esperaTiempoLabel}</span>
+              </div>
+              <div>
+                <span
+                  className={`text-[10px] uppercase font-bold block ${
+                    costoEspera > 0 ? 'text-amber-800' : 'text-slate-600'
+                  }`}
+                >
+                  Espera Cobrada
+                </span>
+                <span
+                  className={`text-sm font-black block mt-0.5 ${
+                    costoEspera > 0 ? 'text-amber-700' : 'text-slate-700'
+                  }`}
+                >
+                  ${costoEspera.toLocaleString('es-AR')}
+                </span>
+              </div>
+            </div>
+          )}
 
           {viaje.motivoCancelacion && (
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-900 space-y-1">
