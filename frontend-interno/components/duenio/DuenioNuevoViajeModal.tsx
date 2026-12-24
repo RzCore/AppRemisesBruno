@@ -824,6 +824,25 @@ export default function DuenioNuevoViajeModal({
             </div>
           </div>
 
+          {/* Con retorno */}
+          <label className="flex items-center gap-2.5 p-3 rounded-xl bg-sky-50/70 border border-sky-200 cursor-pointer text-xs">
+            <input
+              type="checkbox"
+              checked={conRetorno}
+              onChange={(e) => {
+                precioEditadoManualRef.current = false;
+                setConRetorno(e.target.checked);
+              }}
+              className="w-4 h-4 rounded text-sky-600 focus:ring-sky-500"
+            />
+            <div>
+              <p className="font-bold text-sky-900">🔄 Con retorno (Ida y vuelta)</p>
+              <p className="text-[10px] text-sky-700">
+                Calcula el recorrido completo de ida hasta el destino y regreso al origen.
+              </p>
+            </div>
+          </label>
+
           {/* Tipo y horario */}
           <div className="grid grid-cols-2 gap-2">
             <button
@@ -865,25 +884,6 @@ export default function DuenioNuevoViajeModal({
               />
             </div>
           )}
-
-          {/* Con retorno */}
-          <label className="flex items-center gap-2.5 p-3 rounded-xl bg-sky-50/70 border border-sky-200 cursor-pointer text-xs">
-            <input
-              type="checkbox"
-              checked={conRetorno}
-              onChange={(e) => {
-                precioEditadoManualRef.current = false;
-                setConRetorno(e.target.checked);
-              }}
-              className="w-4 h-4 rounded text-sky-600 focus:ring-sky-500"
-            />
-            <div>
-              <p className="font-bold text-sky-900">🔄 Con retorno (Ida y vuelta)</p>
-              <p className="text-[10px] text-sky-700">
-                Calcula el recorrido completo de ida hasta el destino y regreso al origen.
-              </p>
-            </div>
-          </label>
 
           {/* Tarifa y Método de Pago */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

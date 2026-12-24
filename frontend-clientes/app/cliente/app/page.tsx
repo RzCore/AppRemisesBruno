@@ -3248,6 +3248,37 @@ export default function ClienteApp() {
                 </div>
               )}
 
+              {/* Opción Con retorno visible donde se cargan las direcciones */}
+              {tipoServicio === 'VIAJE' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !conRetorno;
+                    setConRetorno(next);
+                    if (presupuesto) {
+                      calcularPrecio(undefined, { conRetornoOverride: next });
+                    }
+                  }}
+                  className={`w-full py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-between gap-2 ${
+                    conRetorno
+                      ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-500 text-sky-900 dark:text-sky-200 ring-1 ring-sky-300'
+                      : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <span>🔄</span>
+                    <span>Con retorno (Ida y vuelta)</span>
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    conRetorno
+                      ? 'bg-sky-600 text-white'
+                      : 'bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-slate-400'
+                  }`}>
+                    {conRetorno ? 'Activado' : 'Opcional'}
+                  </span>
+                </button>
+              )}
+
               {/* Botón explícito para cotizar: exige direcciones seleccionadas de la lista, GPS o mapa */}
               {origen.trim().length >= 3 && destino.trim().length >= 3 && (() => {
                 const direccionesConfirmadas =
@@ -3954,24 +3985,6 @@ export default function ClienteApp() {
                       >
                         <span>🐾</span>
                         <span>Viajo con mascota</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = !conRetorno;
-                          setConRetorno(next);
-                          if (presupuesto) {
-                            calcularPrecio(undefined, { conRetornoOverride: next });
-                          }
-                        }}
-                        className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                          conRetorno
-                            ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 text-amber-800 dark:text-amber-200 ring-1 ring-amber-300'
-                            : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                        }`}
-                      >
-                        <span>🔄</span>
-                        <span>Con retorno</span>
                       </button>
                       <button
                         type="button"

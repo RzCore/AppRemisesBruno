@@ -1257,7 +1257,36 @@ export default function NuevaReserva() {
                       isDestinoSelected &&
                       Boolean(destinoCoords && Number.isFinite(destinoCoords.lat) && Number.isFinite(destinoCoords.lon));
                     return (
-                    <div className="space-y-1.5">
+                    <div className="space-y-2.5">
+                      <button
+                        type="button"
+                        aria-pressed={formData.conRetorno}
+                        onClick={() => {
+                          const next = !formData.conRetorno;
+                          setFormData((prev) => ({ ...prev, conRetorno: next }));
+                          if (direccionesConfirmadas || cotizacionReserva) {
+                            calcularCotizacionReserva(true, next);
+                          }
+                        }}
+                        className={`w-full py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 transition-all ${
+                          formData.conRetorno
+                            ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-500 text-sky-900 dark:text-sky-200 ring-1 ring-sky-300'
+                            : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span>🔄</span>
+                          <span>Con retorno (Ida y vuelta)</span>
+                        </span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          formData.conRetorno
+                            ? 'bg-sky-600 text-white'
+                            : 'bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-slate-400'
+                        }`}>
+                          {formData.conRetorno ? 'Activado' : 'Opcional'}
+                        </span>
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => calcularCotizacionReserva(false)}
@@ -1642,19 +1671,6 @@ export default function NuevaReserva() {
                     <Briefcase className="w-4 h-4" />
                     <span>Con baúl</span>
                   </button>
-                  <button
-                    type="button"
-                    aria-pressed={formData.conRetorno}
-                    onClick={() => {
-                      const next = !formData.conRetorno;
-                      setFormData((prev) => ({ ...prev, conRetorno: next }));
-                      calcularCotizacionReserva(true, next);
-                    }}
-                    className={`${opcionCls(formData.conRetorno)} col-span-2 sm:col-span-3 py-3 px-3 text-sm font-bold flex items-center justify-center gap-2`}
-                  >
-                    <span>🔄</span>
-                    <span>Con retorno (Ida y vuelta)</span>
-                  </button>
                 </div>
               </div>
 
@@ -1758,7 +1774,36 @@ export default function NuevaReserva() {
                       isDestinoSelected &&
                       Boolean(destinoCoords && Number.isFinite(destinoCoords.lat) && Number.isFinite(destinoCoords.lon));
                     return (
-                    <div className="space-y-1.5">
+                    <div className="space-y-2.5">
+                      <button
+                        type="button"
+                        aria-pressed={formData.conRetorno}
+                        onClick={() => {
+                          const next = !formData.conRetorno;
+                          setFormData((prev) => ({ ...prev, conRetorno: next }));
+                          if (direccionesConfirmadas || cotizacionReserva) {
+                            calcularCotizacionReserva(true, next);
+                          }
+                        }}
+                        className={`w-full py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 transition-all ${
+                          formData.conRetorno
+                            ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-500 text-sky-900 dark:text-sky-200 ring-1 ring-sky-300'
+                            : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span>🔄</span>
+                          <span>Con retorno (Ida y vuelta)</span>
+                        </span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          formData.conRetorno
+                            ? 'bg-sky-600 text-white'
+                            : 'bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-slate-400'
+                        }`}>
+                          {formData.conRetorno ? 'Activado' : 'Opcional'}
+                        </span>
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => calcularCotizacionReserva(false)}

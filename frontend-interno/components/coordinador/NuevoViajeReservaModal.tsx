@@ -800,6 +800,23 @@ export default function NuevoViajeReservaModal({
                 </div>
               </div>
 
+              <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-sky-50/70 border border-sky-200 cursor-pointer text-xs">
+                <input
+                  type="checkbox"
+                  checked={Boolean((tripData as any).conRetorno)}
+                  onChange={(e) => {
+                    setTripData((prev: any) => ({ ...prev, conRetorno: e.target.checked }));
+                  }}
+                  className="h-4 w-4 rounded border-sky-300 text-sky-600 focus:ring-sky-500"
+                />
+                <div>
+                  <span className="font-bold text-sky-900">🔄 Con retorno (Ida y vuelta)</span>
+                  <span className="block text-[10px] text-sky-700">
+                    Cotiza el recorrido completo hasta el destino y regreso al origen.
+                  </span>
+                </div>
+              </label>
+
               <div className="flex justify-between items-center pt-2 border-t border-gray-100">
                 <button
                   type="button"
@@ -849,23 +866,6 @@ export default function NuevoViajeReservaModal({
                   🏁 <strong>Destino:</strong> {tripData.destino}
                 </p>
               </div>
-
-              <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-sky-50/70 border border-sky-200 cursor-pointer text-xs">
-                <input
-                  type="checkbox"
-                  checked={Boolean((tripData as any).conRetorno)}
-                  onChange={(e) => {
-                    setTripData((prev: any) => ({ ...prev, conRetorno: e.target.checked }));
-                  }}
-                  className="h-4 w-4 rounded border-sky-300 text-sky-600 focus:ring-sky-500"
-                />
-                <div>
-                  <span className="font-bold text-sky-900">🔄 Con retorno (Ida y vuelta)</span>
-                  <span className="block text-[10px] text-sky-700">
-                    Cotiza el recorrido completo hasta el destino y regreso al origen.
-                  </span>
-                </div>
-              </label>
 
               {modalMode === 'viaje' ? (
                 <div className="space-y-3">

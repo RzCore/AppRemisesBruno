@@ -374,6 +374,21 @@ export default function NuevaReserva() {
                   </div>
                 </div>
               </div>
+
+              <label className="flex items-center gap-2.5 p-3 rounded-lg border border-sky-200 bg-sky-50 cursor-pointer hover:bg-sky-100 mt-4">
+                <input
+                  type="checkbox"
+                  checked={formData.conRetorno}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, conRetorno: e.target.checked }))}
+                  className="h-4 w-4 rounded border-sky-300 text-sky-600 focus:ring-sky-500"
+                />
+                <div>
+                  <span className="text-sm font-semibold text-sky-900">🔄 Con retorno (Ida y vuelta)</span>
+                  <span className="block text-xs text-sky-700">
+                    Calcula el recorrido completo de ida hasta el destino y regreso al origen.
+                  </span>
+                </div>
+              </label>
             </div>
           </div>
 
@@ -507,15 +522,6 @@ export default function NuevaReserva() {
                       className="h-4 w-4 rounded border-gray-300 text-sky-600 focus:ring-sky-500"
                     />
                     <span className="text-sm font-medium text-gray-800">🧳 Pasajero solicita con baúl</span>
-                  </label>
-                  <label className="flex items-center gap-2.5 p-3 rounded-lg border border-sky-200 bg-sky-50 cursor-pointer hover:bg-sky-100 sm:col-span-3">
-                    <input
-                      type="checkbox"
-                      checked={formData.conRetorno}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, conRetorno: e.target.checked }))}
-                      className="h-4 w-4 rounded border-sky-300 text-sky-600 focus:ring-sky-500"
-                    />
-                    <span className="text-sm font-semibold text-sky-900">🔄 Con retorno (Ida y vuelta)</span>
                   </label>
                 </div>
               </div>

@@ -564,6 +564,21 @@ export default function NuevoViaje() {
                 </div>
               </div>
 
+              <label className="flex items-center gap-2.5 p-3 rounded-lg border border-sky-200 bg-sky-50 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={conRetorno}
+                  onChange={(e) => setConRetorno(e.target.checked)}
+                  className="h-4 w-4 rounded border-sky-300 text-sky-600 focus:ring-sky-500"
+                />
+                <div>
+                  <span className="text-sm font-semibold text-sky-900">🔄 Con retorno (Ida y vuelta)</span>
+                  <span className="block text-xs text-sky-700">
+                    Calcula el recorrido completo de ida hasta el destino y regreso al origen.
+                  </span>
+                </div>
+              </label>
+
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -651,21 +666,6 @@ export default function NuevoViaje() {
                   </label>
                 </div>
               </div>
-
-              <label className="flex items-center gap-2.5 p-3 rounded-lg border border-sky-200 bg-sky-50 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={conRetorno}
-                  onChange={(e) => setConRetorno(e.target.checked)}
-                  className="h-4 w-4 rounded border-sky-300 text-sky-600 focus:ring-sky-500"
-                />
-                <div>
-                  <span className="text-sm font-semibold text-sky-900">🔄 Con retorno (Ida y vuelta)</span>
-                  <span className="block text-xs text-sky-700">
-                    Calcula el recorrido completo de ida hasta el destino y regreso al origen.
-                  </span>
-                </div>
-              </label>
 
               <div>
                 <div className="flex items-center justify-between mb-2">
