@@ -9,7 +9,7 @@ import { AuthenticatedRequest } from '../types';
 import { checkAgenciaEstado } from '../services/agencyScheduleService';
 import { searchNominatimCached } from './coordinatorDashboardController';
 import { esCumpleaniosCliente, whatsappBotService } from '../services/whatsappBotService';
-import { calcularAjusteOrigenRemoto, calcularMinimoPorAnillo, calcularPrecioTarifaNormal, detectarPeajesEnRecorrido, UMBRAL_LARGA_DISTANCIA_KM, aplicarEtiquetaRetorno } from '../lib/pricingUtils';
+import { calcularAjusteOrigenRemoto, calcularMinimoPorAnillo, calcularPrecioTarifaNormal, detectarPeajesEnRecorrido, UMBRAL_LARGA_DISTANCIA_KM, aplicarEtiquetaRetorno, redondearPrecioMultiplo100, redondearPrecioMultiplo500 } from '../lib/pricingUtils';
 import { normalizarTelefonoBloqueo } from '../lib/blockingUtils';
 import { calcularVehiculosPorPasajeros } from '../lib/passengerUtils';
 import { calcularRutaAsfaltada } from '../lib/routingUtils';
@@ -2551,9 +2551,10 @@ export const agregarParadaEnCurso = async (req: AuthenticatedRequest, res: Respo
     );
 
     // El nuevo precio base debe reflejar el recorrido actualizado o sumar como mínimo la parada añadida
-    const costoParadaAdicional = Math.round((valorKm * 1.5) / 100) * 100;
+    const redondear = viaje.artEmpresaId ? redondearPrecioMultiplo100 : redondearPrecioMultiplo500;
+    const costoParadaAdicional = redondear(valorKm * 1.5);
     const nuevoPrecioBase = Math.max(cotizacion.precio, precioBaseAnterior + costoParadaAdicional);
-    const precioFinal = Math.round((nuevoPrecioBase + (viaje.costoEspera || 0)) / 100) * 100;
+    const precioFinal = redondear(nuevoPrecioBase + (viaje.costoEspera || 0));
 
     const updatedViaje = await prisma.viaje.update({
       where: { id },
@@ -3164,9 +3165,11 @@ export async function calcularPrecioViaje(
   });
   let precioEstimado = precioBaseCalculado;
 
+  const redondear = customTarifas ? redondearPrecioMultiplo100 : redondearPrecioMultiplo500;
+
   // Cada parada intermedia suma recargo por parada (detención/espera corta y desvío mínimo)
   if (cantidadParadas > 0) {
-    const recargoParada = Math.round((valorKmAplicado * 1.5) / 100) * 100;
+    const recargoParada = redondear(valorKmAplicado * 1.5);
     precioEstimado += cantidadParadas * recargoParada;
   }
 
@@ -3187,8 +3190,8 @@ export async function calcularPrecioViaje(
     precioEstimado = minimoAnillo.precioMinimo;
   }
 
-  // Redondear siempre en múltiplos de 100
-  precioEstimado = Math.round(precioEstimado / 100) * 100;
+  // Redondear en múltiplos de 500 para tarifa normal (o 100 si es personalizada)
+  precioEstimado = redondear(precioEstimado);
 
   const tienePeajes = detectarPeajesEnRecorrido({
     rutaTienePeajes,

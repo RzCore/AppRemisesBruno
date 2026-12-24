@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   redondearPrecioMultiplo100,
+  redondearPrecioMultiplo500,
+  calcularPrecioTarifaNormal,
   redondearKmArt,
   calcularDistanciaHaversineKm,
 } from '../src/lib/pricingUtils';
@@ -20,6 +22,40 @@ test('redondearPrecioMultiplo100 redondea viajes normales al múltiplo de 100 m�
   assert.equal(redondearPrecioMultiplo100(0), 0);
   assert.equal(redondearPrecioMultiplo100(-500), 0);
   assert.equal(redondearPrecioMultiplo100(Number.NaN), 0);
+});
+
+test('redondearPrecioMultiplo500 redondea viajes normales a múltiplos de 500 y 1000', () => {
+  assert.equal(redondearPrecioMultiplo500(3500), 3500);
+  assert.equal(redondearPrecioMultiplo500(3749), 3500);
+  assert.equal(redondearPrecioMultiplo500(3750), 4000);
+  assert.equal(redondearPrecioMultiplo500(4200), 4000);
+  assert.equal(redondearPrecioMultiplo500(4300), 4500);
+  assert.equal(redondearPrecioMultiplo500(0), 0);
+  assert.equal(redondearPrecioMultiplo500(-500), 0);
+});
+
+test('calcularPrecioTarifaNormal aplica tabla por cuadras de Remisería Bruno y >100 cuadras x1300', () => {
+  const base = { bajadaBandera: 3500, valorKm: 1300, valorKmRuta: 900 };
+  assert.equal(calcularPrecioTarifaNormal({ ...base, distanciaFacturableKm: 0.5 }).precio, 3500);
+  assert.equal(calcularPrecioTarifaNormal({ ...base, distanciaFacturableKm: 1.0 }).precio, 3500);
+  assert.equal(calcularPrecioTarifaNormal({ ...base, distanciaFacturableKm: 1.01 }).precio, 4000);
+  assert.equal(calcularPrecioTarifaNormal({ ...base, distanciaFacturableKm: 1.5 }).precio, 4000);
+  assert.equal(calcularPrecioTarifaNormal({ ...base, distanciaFacturableKm: 1.51 }).precio, 5000);
+  assert.equal(calcularPrecioTarifaNormal({ ...base, distanciaFacturableKm: 2.0 }).precio, 5000);
+  assert.equal(calcularPrecioTarifaNormal({ ...base, distanciaFacturableKm: 2.01 }).precio, 5500);
+  assert.equal(calcularPrecioTarifaNormal({ ...base, distanciaFacturableKm: 2.5 }).precio, 5500);
+  assert.equal(calcularPrecioTarifaNormal({ ...base, distanciaFacturableKm: 9.6 }).precio, 13000);
+  assert.equal(calcularPrecioTarifaNormal({ ...base, distanciaFacturableKm: 10.0 }).precio, 13000);
+  // > 100 cuadras: cuadras hacia arriba * 1300/km, redondeado a 500
+  assert.equal(calcularPrecioTarifaNormal({ ...base, distanciaFacturableKm: 10.2 }).precio, 13500);
+  assert.equal(calcularPrecioTarifaNormal({ ...base, distanciaFacturableKm: 11.0 }).precio, 14500);
+  // >= 20 km: tarifa ruta redondeada a 500
+  assert.equal(calcularPrecioTarifaNormal({ ...base, distanciaFacturableKm: 20.0 }).precio, 18000);
+  // Tarifa personalizada (ART/CC): respeta fórmula original redondeada a 100
+  assert.equal(
+    calcularPrecioTarifaNormal({ ...base, distanciaFacturableKm: 1.5, esTarifaPersonalizada: true }).precio,
+    4200
+  );
 });
 
 test('redondearKmArt redondea > 0.5 hacia arriba y <= 0.5 hacia abajo', () => {

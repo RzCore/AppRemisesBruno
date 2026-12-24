@@ -17,7 +17,7 @@ import { DeudaCancelacionError } from '../services/deudaCancelacionService';
 import { esViajeProgramado, formatearFechaHoraArgentina, limiteViajeVigente } from '../lib/viajesAsignados';
 import { SELECT_TARIFA_EMPRESA, costoEsperaEmpresa, precioEmpresaParaDistancia } from '../lib/tarifaEmpresa';
 import { registrarDireccionConfirmada } from '../services/direccionesConfirmadasService';
-import { UMBRAL_LARGA_DISTANCIA_KM, calcularPrecioTarifaNormal, aplicarEtiquetaRetorno } from '../lib/pricingUtils';
+import { UMBRAL_LARGA_DISTANCIA_KM, calcularPrecioTarifaNormal, aplicarEtiquetaRetorno, redondearPrecioMultiplo100, redondearPrecioMultiplo500 } from '../lib/pricingUtils';
 import { calcularBaseLiquidacionViaje } from './liquidacionController';
 import { choferTurnosFinanzasController } from './choferTurnosFinanzasController';
 import { choferHeartbeatMap } from '../lib/choferHeartbeat';
@@ -3308,12 +3308,13 @@ export const choferController = {
       const distCon = distanciaKmConPasajero !== undefined ? parseFloat(distanciaKmConPasajero) : undefined;
       const distSin = distanciaKmSinPasajero !== undefined ? parseFloat(distanciaKmSinPasajero) : undefined;
 
+      const redondearViaje = viaje.artEmpresaId ? redondearPrecioMultiplo100 : redondearPrecioMultiplo500;
       const updateData: any = { estado };
       const precioFinalNum =
         req.body.precioFinal !== undefined &&
         !isNaN(Number(req.body.precioFinal)) &&
         Number(req.body.precioFinal) > 0
-          ? Math.round(Number(req.body.precioFinal) / 100) * 100
+          ? redondearViaje(Number(req.body.precioFinal))
           : undefined;
       const distConFinal = resolverDistanciaConPasajeroAlFinalizar({
         distanciaExistente: viaje.distanciaKmConPasajero,
@@ -3395,8 +3396,8 @@ export const choferController = {
         const valorHora = remiseriaObj?.valorHoraEspera || 12000;
         const delta = Math.max(0, Math.round((new Date().getTime() - new Date(viaje.inicioEsperaActual).getTime()) / 1000));
         const totalSegundos = (viaje.tiempoEsperaSegundos || 0) + delta;
-        // Siempre redondear en múltiplos de 100
-        const costoEspera = Math.round(((totalSegundos / 3600) * valorHora) / 100) * 100;
+        // Siempre redondear en múltiplos de 500 para tarifa normal (100 para ART)
+        const costoEspera = redondearViaje((totalSegundos / 3600) * valorHora);
         const precioBase = updateData.precio !== undefined 
           ? updateData.precio 
           : Number(viaje.precio) - (Number(viaje.costoEspera) || 0);
@@ -3823,9 +3824,10 @@ export const choferController = {
       const distSin = distanciaKmSinPasajero !== undefined ? parseFloat(distanciaKmSinPasajero) : NaN;
 
       // Importe que quedó sin cobrar (mismo cálculo que al finalizar: tarifa recalculada + espera)
+      const redondearImpago = viaje.artEmpresaId ? redondearPrecioMultiplo100 : redondearPrecioMultiplo500;
       let precio =
         precioFinal !== undefined && !isNaN(Number(precioFinal)) && Number(precioFinal) > 0
-          ? Math.round(Number(precioFinal) / 100) * 100
+          ? redondearImpago(Number(precioFinal))
           : Number(viaje.precio);
       const updateData: any = {
         estado: 'IMPAGO',
@@ -3848,7 +3850,7 @@ export const choferController = {
         const valorHora = remiseriaObj?.valorHoraEspera || 12000;
         const delta = Math.max(0, Math.round((Date.now() - new Date(viaje.inicioEsperaActual).getTime()) / 1000));
         const totalSegundos = (viaje.tiempoEsperaSegundos || 0) + delta;
-        const costoEspera = Math.round(((totalSegundos / 3600) * valorHora) / 100) * 100;
+        const costoEspera = redondearImpago((totalSegundos / 3600) * valorHora);
         const precioBase =
           precioFinal !== undefined && !isNaN(Number(precioFinal)) && Number(precioFinal) > 0
             ? precio
@@ -4181,9 +4183,10 @@ export const choferController = {
         paradasActuales
       );
 
-      const costoParadaAdicional = Math.round((valorKm * 1.5) / 100) * 100;
+      const redondearParada = viaje.artEmpresaId ? redondearPrecioMultiplo100 : redondearPrecioMultiplo500;
+      const costoParadaAdicional = redondearParada(valorKm * 1.5);
       const nuevoPrecioBase = Math.max(cotizacion.precio, precioBaseAnterior + costoParadaAdicional);
-      const precioFinal = Math.round((nuevoPrecioBase + (viaje.costoEspera || 0)) / 100) * 100;
+      const precioFinal = redondearParada(nuevoPrecioBase + (viaje.costoEspera || 0));
 
       const updatedViaje = await prisma.viaje.update({
         where: { id: viajeId },
@@ -4275,8 +4278,9 @@ export const choferController = {
         inicioEsperaActual = null;
       }
 
-      // Redondear siempre en múltiplos de 100
-      const costoEspera = Math.round(((nuevoTiempoEspera / 3600) * valorHoraEspera) / 100) * 100;
+      // Redondear siempre en múltiplos de 500 para tarifa normal (100 para ART)
+      const redondearEspera = viaje.artEmpresaId ? redondearPrecioMultiplo100 : redondearPrecioMultiplo500;
+      const costoEspera = redondearEspera((nuevoTiempoEspera / 3600) * valorHoraEspera);
       const precioBase = Number(viaje.precio) - (Number(viaje.costoEspera) || 0);
       const precioTotal = precioBase + costoEspera;
 
@@ -5358,7 +5362,7 @@ export const choferController = {
       const precioInicialNum = precioInicial !== undefined ? Number(precioInicial) : NaN;
       const precioBase =
         Number.isFinite(precioInicialNum) && precioInicialNum > 0
-          ? Math.round(precioInicialNum / 100) * 100
+          ? redondearPrecioMultiplo500(precioInicialNum)
           : bajadaBandera;
 
       // Buscar si el cliente ingresó un PIN o teléfono registrado
@@ -5853,7 +5857,7 @@ export const choferController = {
       const bajadaBandera = Number(chofer.remiseria?.bajadaBandera || 3500);
       let precioFinal =
         precio !== undefined && precio !== null && !isNaN(Number(precio)) && Number(precio) > 0
-          ? Math.round(Number(precio) / 100) * 100
+          ? redondearPrecioMultiplo500(Number(precio))
           : bajadaBandera;
       let distanciaKm = 0;
 

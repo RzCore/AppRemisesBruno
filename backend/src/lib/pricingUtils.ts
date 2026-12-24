@@ -84,7 +84,7 @@ export function calcularMinimoPorAnillo(params: {
   if (distBaseAOrigenKm >= r3 && pct3 > 0) {
     return {
       anillo: 3,
-      precioMinimo: redondearPrecioMultiplo100(bajadaBandera * (1 + pct3 / 100)),
+      precioMinimo: redondearPrecioMultiplo500(bajadaBandera * (1 + pct3 / 100)),
       distBaseAOrigenKm,
     };
   }
@@ -92,7 +92,7 @@ export function calcularMinimoPorAnillo(params: {
   if (distBaseAOrigenKm >= r2 && pct2 > 0) {
     return {
       anillo: 2,
-      precioMinimo: redondearPrecioMultiplo100(bajadaBandera * (1 + pct2 / 100)),
+      precioMinimo: redondearPrecioMultiplo500(bajadaBandera * (1 + pct2 / 100)),
       distBaseAOrigenKm,
     };
   }
@@ -101,10 +101,15 @@ export function calcularMinimoPorAnillo(params: {
 }
 
 /**
- * Calcula el precio de un viaje normal aplicando:
- * - < 20 km (urbano): bajadaBandera + (km - 1) * valorKm
- * - >= 20 km (ruta / larga distancia, si NO es tarifa personalizada): km * valorKmRuta (sin bajada de bandera)
- * Redondeado siempre a múltiplos de $100.
+ * Calcula el precio de un viaje normal aplicando la tabla por cuadras de Remisería Bruno:
+ * - Si es tarifa personalizada (ej. cliente CC con contrato): bajadaBandera + (km - 1) * valorKm (redondeado a $100)
+ * - >= 20 km (ruta / larga distancia): km * valorKmRuta (redondeado a $500)
+ * - <= 100 cuadras (<= 10 km, redondeando cuadras hacia arriba):
+ *   - 1 a 10 cuadras: bajadaBandera ($3.500)
+ *   - 11 a 15 cuadras: bajadaBandera + $500 ($4.000)
+ *   - 16 a 20 cuadras: bajadaBandera + $1.500 ($5.000)
+ *   - 21 a 100 cuadras: +$500 cada 5 cuadras (hasta $13.000 en 96-100 cuadras)
+ * - > 100 cuadras (> 10 km y < 20 km): (cuadras / 10) * valorKm ($1.300/km), redondeado a $500
  */
 export function calcularPrecioTarifaNormal(params: {
   distanciaFacturableKm: number;
@@ -121,24 +126,49 @@ export function calcularPrecioTarifaNormal(params: {
     esTarifaPersonalizada = false,
   } = params;
 
-  if (!esTarifaPersonalizada && distanciaFacturableKm >= UMBRAL_KM_RUTA) {
+  if (esTarifaPersonalizada) {
+    let precio = bajadaBandera;
+    if (distanciaFacturableKm > 1) {
+      precio += (distanciaFacturableKm - 1) * valorKm;
+    }
+    return {
+      precio: redondearPrecioMultiplo100(precio),
+      esTarifaRuta: false,
+      valorKmAplicado: valorKm,
+    };
+  }
+
+  if (distanciaFacturableKm >= UMBRAL_KM_RUTA) {
     const kmRuta =
       typeof valorKmRuta === 'number' && valorKmRuta > 0
         ? valorKmRuta
         : Math.round(valorKm * 0.75);
     return {
-      precio: redondearPrecioMultiplo100(distanciaFacturableKm * kmRuta),
+      precio: redondearPrecioMultiplo500(distanciaFacturableKm * kmRuta),
       esTarifaRuta: true,
       valorKmAplicado: kmRuta,
     };
   }
 
-  let precio = bajadaBandera;
-  if (distanciaFacturableKm > 1) {
-    precio += (distanciaFacturableKm - 1) * valorKm;
+  // Convertir km a cuadras (1 cuadra = 100 m), siempre redondeando al entero hacia arriba
+  const cuadras = Math.max(1, Math.ceil(Number((distanciaFacturableKm * 10).toFixed(4))));
+
+  let precio: number;
+  if (cuadras <= 10) {
+    precio = bajadaBandera;
+  } else if (cuadras <= 15) {
+    precio = bajadaBandera + 500;
+  } else if (cuadras <= 20) {
+    precio = bajadaBandera + 1500;
+  } else if (cuadras <= 100) {
+    const tramos5Desde20 = Math.ceil((cuadras - 20) / 5);
+    precio = bajadaBandera + 1500 + tramos5Desde20 * 500;
+  } else {
+    precio = (cuadras / 10) * valorKm;
   }
+
   return {
-    precio: redondearPrecioMultiplo100(precio),
+    precio: redondearPrecioMultiplo500(precio),
     esTarifaRuta: false,
     valorKmAplicado: valorKm,
   };
@@ -186,11 +216,20 @@ export function detectarPeajesEnRecorrido(params: {
 }
 
 /**
- * Redondea el importe de un viaje normal al múltiplo de 100 más cercano (ej: 10450 -> 10500).
+ * Redondea el importe al múltiplo de 100 más cercano (ej: 10450 -> 10500).
+ * Usado en tarifas personalizadas / contratos.
  */
 export function redondearPrecioMultiplo100(precio: number): number {
   if (!isFinite(precio) || precio <= 0) return 0;
   return Math.round(precio / 100) * 100;
+}
+
+/**
+ * Redondea el importe de un viaje normal al múltiplo de 500 más cercano (incluye múltiplos de 500 y 1000).
+ */
+export function redondearPrecioMultiplo500(precio: number): number {
+  if (!isFinite(precio) || precio <= 0) return 0;
+  return Math.round(precio / 500) * 500;
 }
 
 /**

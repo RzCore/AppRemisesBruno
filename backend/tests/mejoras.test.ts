@@ -1178,7 +1178,7 @@ test('R2 crearPedidoPropio crea viajes INMEDIATO (ACEPTADO o EN_CURSO con yaAbor
         assert.equal(resAceptado.getStatus(), 201);
         assert.equal(createdPayloads[0].estado, 'ACEPTADO');
         assert.equal(createdPayloads[0].asignadoPorRol, 'CHOFER');
-        assert.equal(createdPayloads[0].precio, 4200);
+        assert.equal(createdPayloads[0].precio, 4000);
 
         // 2. yaAbordo = true -> EN_CURSO
         const resEnCurso = createMockRes();
