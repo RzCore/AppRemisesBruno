@@ -2538,8 +2538,10 @@ ${v.origen || ''} → ${v.destino || ''}`,
     }
 
     if (!searchTerm.trim()) return filtered;
-    const term = searchTerm.toLowerCase();
+    const term = searchTerm.trim().toLowerCase();
+    const idTerm = term.replace(/^#+/, '');
     return filtered.filter((item: any) => {
+      const id = (item.id || '').toLowerCase();
       const cliente = (item.cliente || '').toLowerCase();
       const telefono = (item.telefono || '').toLowerCase();
       const origen = (item.origen || '').toLowerCase();
@@ -2547,6 +2549,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
       const chofer = (typeof item.chofer === 'string' ? item.chofer : `${item.chofer?.nombre || item.nombre || ''} ${item.chofer?.apellido || item.apellido || ''}`).toLowerCase();
       const vehiculo = (typeof item.vehiculo === 'string' ? item.vehiculo : (item.vehiculo?.patente ? `${item.vehiculo.patente} ${item.vehiculo.marca} ${item.vehiculo.modelo}` : '')).toLowerCase();
       return (
+        (Boolean(idTerm) && id.includes(idTerm)) ||
         cliente.includes(term) ||
         telefono.includes(term) ||
         origen.includes(term) ||
@@ -2589,7 +2592,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
     }
 
     if (searchTerm.trim()) {
-      const term = searchTerm.toLowerCase();
+      const term = searchTerm.trim().toLowerCase();
+      const idTerm = term.replace(/^#+/, '');
       filtered = filtered.filter((item: any) => {
         const cliente = (item.cliente || '').toLowerCase();
         const telefono = (item.telefono || '').toLowerCase();
@@ -2609,7 +2613,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
           vehiculo.includes(term) ||
           motivo.includes(term) ||
           canceladoPor.includes(term) ||
-          id.includes(term)
+          (Boolean(idTerm) && id.includes(idTerm))
         );
       });
     }
@@ -3193,7 +3197,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
                   <input
                     type="text"
-                    placeholder="Buscar por cliente, teléfono, chofer, dirección..."
+                    placeholder="Buscar por código (#...), cliente, teléfono, chofer, dirección..."
                     className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
