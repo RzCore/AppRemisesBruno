@@ -22,8 +22,12 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // 2. Enlace público de seguimiento en tiempo real y política de privacidad
-  if (pathname.startsWith('/track/') || pathname === '/privacidad') {
+  // 2. Enlace público de seguimiento en tiempo real, privacidad y baja de cuenta
+  if (
+    pathname.startsWith('/track/') ||
+    pathname === '/privacidad' ||
+    pathname === '/eliminar-cuenta'
+  ) {
     return NextResponse.next();
   }
 
