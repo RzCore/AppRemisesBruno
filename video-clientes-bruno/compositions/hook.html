@@ -1,0 +1,183 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #0f172a;
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+      overflow: hidden;
+    }
+    .hook-band {
+      position: absolute;
+      left: 72px;
+      right: 72px;
+      top: 210px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 56px;
+    }
+    .hook-title {
+      font-size: 72px;
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      text-align: center;
+      color: #f8fafc;
+    }
+    .hook-accent {
+      color: #34d399;
+    }
+    .chat-card {
+      width: 880px;
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 36px;
+      padding: 40px;
+      box-shadow: 0 32px 64px -16px rgba(2, 6, 23, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+    .chat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 30px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+    .chat-bubble {
+      background: #065f46;
+      border-radius: 28px 28px 8px 28px;
+      padding: 32px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      align-self: flex-end;
+      width: 88%;
+    }
+    .chat-audio-row {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+    }
+    .play-dot {
+      width: 56px;
+      height: 56px;
+      border-radius: 999px;
+      background: #34d399;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .play-tri {
+      width: 0;
+      height: 0;
+      margin-left: 6px;
+      border-top: 12px solid transparent;
+      border-bottom: 12px solid transparent;
+      border-left: 20px solid #064e3b;
+    }
+    .bars {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+    }
+    .bar {
+      width: 8px;
+      border-radius: 4px;
+      background: #a7f3d0;
+    }
+    .chat-text {
+      font-size: 34px;
+      font-weight: 600;
+      color: #ecfdf5;
+    }
+    .chat-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 28px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .chat-status {
+      color: #f87171;
+      font-weight: 700;
+    }
+  </style>
+
+  <div id="root" data-composition-id="hook" data-width="1080" data-height="1920">
+    <div class="hook-band">
+      <h1 id="hook-title" class="clip hook-title" data-start="0" data-duration="4.2">
+        ¿Todavía mandás <span class="hook-accent">audios</span> para pedir remís?
+      </h1>
+
+      <div id="hook-chat" class="clip chat-card" data-start="0" data-duration="4.2">
+        <div class="chat-header">
+          <span>Chat · Remisería</span>
+          <span>19:42</span>
+        </div>
+
+        <div class="chat-bubble">
+          <div class="chat-audio-row">
+            <div class="play-dot"><div class="play-tri"></div></div>
+            <div class="bars">
+              <div class="bar" style="height: 24px"></div>
+              <div class="bar" style="height: 44px"></div>
+              <div class="bar" style="height: 30px"></div>
+              <div class="bar" style="height: 52px"></div>
+              <div class="bar" style="height: 36px"></div>
+              <div class="bar" style="height: 48px"></div>
+              <div class="bar" style="height: 22px"></div>
+              <div class="bar" style="height: 42px"></div>
+              <div class="bar" style="height: 28px"></div>
+              <div class="bar" style="height: 50px"></div>
+              <div class="bar" style="height: 32px"></div>
+              <div class="bar" style="height: 20px"></div>
+            </div>
+          </div>
+          <div class="chat-text">“¿Hay algún móvil libre cerca?”</div>
+        </div>
+
+        <div id="hook-wait" class="clip chat-meta" data-start="1.1" data-duration="3.1">
+          <span class="chat-status">Sin respuesta · 19:47</span>
+          <span>Visto</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Pulso en las barras del audio para que la escena arranque viva
+    tl.fromTo(
+      ".bar",
+      { scaleY: 0.55 },
+      { scaleY: 1.15, duration: 0.28, stagger: 0.04, yoyo: true, repeat: 5, ease: "sine.inOut" },
+      0.1
+    );
+    tl.fromTo(
+      "#hook-wait",
+      { opacity: 0, scale: 0.92 },
+      { opacity: 1, scale: 1, duration: 0.26, ease: "back.out(1.4)" },
+      1.1
+    );
+    tl.fromTo(
+      "#hook-chat",
+      { x: 0, opacity: 1 },
+      { x: -1200, opacity: 0, duration: 0.34, ease: "power3.in" },
+      3.82
+    );
+    tl.fromTo(
+      "#hook-title",
+      { opacity: 1, y: 0 },
+      { opacity: 0, y: -36, duration: 0.28, ease: "power2.in" },
+      3.86
+    );
+    window.__timelines["hook"] = tl;
+  </script>
+</template>

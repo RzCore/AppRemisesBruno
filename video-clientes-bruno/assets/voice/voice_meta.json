@@ -1,0 +1,32 @@
+[
+  {
+    "id": "hook",
+    "file": "assets/voice/hook.mp3",
+    "bytes": 43776,
+    "estSec": 3.65
+  },
+  {
+    "id": "reveal",
+    "file": "assets/voice/reveal.mp3",
+    "bytes": 61632,
+    "estSec": 5.14
+  },
+  {
+    "id": "pedir",
+    "file": "assets/voice/pedir.mp3",
+    "bytes": 57312,
+    "estSec": 4.78
+  },
+  {
+    "id": "reservar",
+    "file": "assets/voice/reservar.mp3",
+    "bytes": 61632,
+    "estSec": 5.14
+  },
+  {
+    "id": "cierre",
+    "file": "assets/voice/cierre.mp3",
+    "bytes": 71136,
+    "estSec": 5.93
+  }
+]

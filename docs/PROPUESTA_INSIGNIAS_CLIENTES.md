@@ -164,4 +164,4 @@ Para impulsar la descarga y el uso real de la nueva app (y al mismo tiempo alime
 ### Por qué le conviene al Dueño
 1. **No regala margen por adelantado:** Los 5 viajes mínimos de cada participante amortizan con creces el costo del TV.
 2. **Construye hábito y base verificada:** Al terminar los 2 meses, la remisería queda con clientes acostumbrados a pedir por la app (bajando la carga telefónica de la base) y validados por DNI.
-3. **Puente directo al sistema de Insignias:** Quien completó 5 viajes en la promo ya alcanza automáticamente el nivel **Plata** en el programa de fidelidad, enganchándolo para seguir viajando después del sorteo.
+3. **Puente directo al sistema de Insignias:** Quien completó 5 viajes en la promo ya alcanza automáticamente el nivel **Plata** en el programa de fidelidad, enganchándolo para seguir viajando después del sorteo.Hace 

@@ -1,0 +1,6 @@
+{"id":"bgm_001","type":"bgm","path":"assets/bgm/track.mp3","source":"search","description":"modern upbeat tech minimal clean pulse","duration":54,"provenance":{"provider":"heygen","prompt":"modern upbeat tech minimal clean pulse"}}
+{"id":"sfx_001","type":"sfx","path":"assets/sfx/message-notification.mp3","source":"search","description":"message notification","duration":1.1,"provenance":{"provider":"openverse.audio","prompt":"message notification"}}
+{"id":"sfx_002","type":"sfx","path":"assets/sfx/clean-whoosh.mp3","source":"search","description":"clean whoosh","duration":0.9,"provenance":{"provider":"openverse.audio","prompt":"clean whoosh"}}
+{"id":"sfx_003","type":"sfx","path":"assets/sfx/ui-click.mp3","source":"search","description":"ui click","duration":0.6,"provenance":{"provider":"openverse.audio","prompt":"ui click"}}
+{"id":"sfx_004","type":"sfx","path":"assets/sfx/soft-whoosh.mp3","source":"search","description":"soft whoosh","duration":1,"provenance":{"provider":"openverse.audio","prompt":"soft whoosh"}}
+{"id":"sfx_005","type":"sfx","path":"assets/sfx/ui-pop.mp3","source":"search","description":"ui pop","duration":0.1,"provenance":{"provider":"openverse.audio","prompt":"ui pop"}}

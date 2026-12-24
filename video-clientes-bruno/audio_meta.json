@@ -1,0 +1,78 @@
+{
+  "tts_provider": "heygen",
+  "voice_id": "31001ed1e3e54c79a88458cb03ca123a",
+  "bgm": {
+    "path": "assets/bgm/track.mp3",
+    "volume": 0.9,
+    "query": "modern upbeat tech minimal clean pulse",
+    "mode": "retrieve",
+    "duration_s": 54
+  },
+  "bgm_pending": false,
+  "bgm_provider": "heygen",
+  "bgm_pid": null,
+  "bgm_log": null,
+  "bgm_mode": "retrieve",
+  "bgm_target_duration_s": null,
+  "bgm_seed_duration_s": null,
+  "bgm_loop_count": null,
+  "voices": [],
+  "sfx": [
+    {
+      "id": "hook",
+      "name": "message notification",
+      "file": "assets/sfx/message-notification.mp3",
+      "source": "openverse",
+      "duration_s": 1.132,
+      "license": "by",
+      "credit": "\"Sci Fi Message Notification 7.wav\" by F.M.Audio is licensed under CC BY 4.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/4.0/.",
+      "offset_s": 0,
+      "volume": 0.35
+    },
+    {
+      "id": "reveal",
+      "name": "clean whoosh",
+      "file": "assets/sfx/clean-whoosh.mp3",
+      "source": "openverse",
+      "duration_s": 0.917,
+      "license": "cc0",
+      "credit": "\"Clean fast Swoosh.aiff\" by Danjocross is marked with CC0 1.0. To view the terms, visit https://creativecommons.org/publicdomain/zero/1.0/.",
+      "offset_s": 0,
+      "volume": 0.35
+    },
+    {
+      "id": "pedir",
+      "name": "ui click",
+      "file": "assets/sfx/ui-click.mp3",
+      "source": "openverse",
+      "duration_s": 0.599,
+      "license": "cc0",
+      "credit": "\"UI click\" by Ranner is marked with CC0 1.0. To view the terms, visit https://creativecommons.org/publicdomain/zero/1.0/.",
+      "offset_s": 0,
+      "volume": 0.35
+    },
+    {
+      "id": "reservar",
+      "name": "soft whoosh",
+      "file": "assets/sfx/soft-whoosh.mp3",
+      "source": "openverse",
+      "duration_s": 0.952,
+      "license": "cc0",
+      "credit": "\"digital_whoosh_soft.wav\" by ludvique is marked with CC0 1.0. To view the terms, visit https://creativecommons.org/publicdomain/zero/1.0/.",
+      "offset_s": 0,
+      "volume": 0.35
+    },
+    {
+      "id": "cierre",
+      "name": "ui pop",
+      "file": "assets/sfx/ui-pop.mp3",
+      "source": "openverse",
+      "duration_s": 0.123,
+      "license": "cc0",
+      "credit": "\"UI Button Click\" by benzix2 is marked with CC0 1.0. To view the terms, visit https://creativecommons.org/publicdomain/zero/1.0/.",
+      "offset_s": 0,
+      "volume": 0.35
+    }
+  ],
+  "total_duration_s": 0
+}

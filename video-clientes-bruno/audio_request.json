@@ -1,0 +1,35 @@
+{
+  "lang": "es",
+  "speed": 1.05,
+  "lines": [
+    {
+      "id": "hook",
+      "text": "¿Seguís mandando audios o llamando para ver si hay un remís libre?",
+      "sfx": ["message notification"]
+    },
+    {
+      "id": "reveal",
+      "text": "Con la app de Remises Bruno, pedís tu viaje en segundos desde el celular.",
+      "sfx": ["clean whoosh"]
+    },
+    {
+      "id": "pedir",
+      "text": "Elegís tu origen, cargás el destino y ves las opciones de viaje, envío o mandado.",
+      "sfx": ["ui click"]
+    },
+    {
+      "id": "reservar",
+      "text": "También podés programar una reserva para más tarde y ver los móviles disponibles en el mapa.",
+      "sfx": ["soft whoosh"]
+    },
+    {
+      "id": "cierre",
+      "text": "Todo tu historial en un solo lugar. Remises Bruno: pedí tu remís, sin vueltas.",
+      "sfx": ["ui pop"]
+    }
+  ],
+  "bgm": {
+    "mode": "retrieve",
+    "query": "modern upbeat tech minimal clean pulse"
+  }
+}

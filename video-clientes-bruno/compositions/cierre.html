@@ -1,0 +1,166 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      color: #0f172a;
+      overflow: hidden;
+    }
+    .cierre-title-wrap {
+      position: absolute;
+      left: 72px;
+      right: 72px;
+      top: 184px;
+      text-align: center;
+    }
+    .cierre-title {
+      font-size: 68px;
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      color: #0f172a;
+    }
+    .cierre-accent {
+      color: #059669;
+    }
+    .phone-frame {
+      position: absolute;
+      left: 325px;
+      top: 380px;
+      width: 430px;
+      height: 920px;
+      border-radius: 48px;
+      background: #0f172a;
+      padding: 12px;
+      box-shadow: 0 32px 64px -16px rgba(15, 23, 42, 0.28);
+    }
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      border-radius: 38px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+    .phone-screen img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+    }
+    .end-card {
+      position: absolute;
+      inset: 0;
+      background: #059669;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 420px;
+      gap: 44px;
+      color: #ffffff;
+      text-align: center;
+    }
+    .end-logo {
+      width: 220px;
+      height: 220px;
+      border-radius: 48px;
+      background: #ffffff;
+      padding: 24px;
+      box-shadow: 0 28px 56px -14px rgba(2, 44, 34, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .end-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .end-claim {
+      font-size: 72px;
+      font-weight: 900;
+      line-height: 1.06;
+      letter-spacing: -0.03em;
+      max-width: 720px;
+    }
+    .end-cta {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 22px 36px;
+      border-radius: 24px;
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+  </style>
+
+  <div id="root" data-composition-id="cierre" data-width="1080" data-height="1920">
+    <div class="cierre-title-wrap">
+      <h2 id="cierre-title" class="clip cierre-title" data-start="0" data-duration="3.5">
+        Todo tu <span class="cierre-accent">historial</span> en un lugar
+      </h2>
+    </div>
+
+    <div id="cierre-phone" class="clip phone-frame" data-start="0" data-duration="3.5">
+      <div class="phone-screen">
+        <img src="assets/screens/screen-viajes.png" alt="Mis viajes y reservas" />
+      </div>
+    </div>
+
+    <div id="cierre-endcard" class="clip end-card" data-start="3.3" data-duration="4.4">
+      <div id="cierre-logo" class="clip end-logo" data-start="3.45" data-duration="4.25">
+        <img src="assets/Logo-Bruno.svg" alt="Remises Bruno" />
+      </div>
+      <div id="cierre-claim" class="clip end-claim" data-start="3.65" data-duration="4.05">
+        Pedí tu remís,<br />sin vueltas
+      </div>
+      <div id="cierre-cta" class="clip end-cta" data-start="3.9" data-duration="3.8" data-var-text="ctaUrl">
+        clientes.brunoremises.com.ar
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      "#cierre-title",
+      { opacity: 0, y: 20 },
+      { opacity: 1, y: 0, duration: 0.28, ease: "power4.out" },
+      0.04
+    );
+    tl.fromTo(
+      "#cierre-phone",
+      { scale: 1 },
+      { scale: 1.05, duration: 2.9, ease: "power1.out" },
+      0.25
+    );
+    tl.fromTo(
+      "#cierre-endcard",
+      { y: 1920 },
+      { y: 0, duration: 0.38, ease: "power4.out" },
+      3.3
+    );
+    tl.fromTo(
+      "#cierre-logo",
+      { scale: 0.78, opacity: 0 },
+      { scale: 1, opacity: 1, duration: 0.32, ease: "back.out(1.4)" },
+      3.48
+    );
+    tl.fromTo(
+      "#cierre-claim",
+      { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.3, ease: "power4.out" },
+      3.65
+    );
+    tl.fromTo(
+      "#cierre-cta",
+      { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.28, ease: "power4.out" },
+      3.9
+    );
+    window.__timelines["cierre"] = tl;
+  </script>
+</template>

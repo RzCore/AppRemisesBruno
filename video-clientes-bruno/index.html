@@ -1,0 +1,229 @@
+<!doctype html>
+<html
+  lang="es"
+  data-resolution="portrait"
+  data-composition-variables='[
+    {"id":"brandColor","type":"color","label":"Color marca","default":"#059669"},
+    {"id":"ctaUrl","type":"string","label":"URL clientes","default":"clientes.brunoremises.com.ar"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --brandColor: #059669;
+        --ground: #0f172a;
+        --ink: #0f172a;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: var(--ground);
+        font-family: 'Inter', sans-serif;
+      }
+      #root {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="28.5"
+      data-width="1080"
+      data-height="1920"
+    >
+      <div
+        id="hook"
+        class="clip"
+        data-composition-id="hook"
+        data-composition-src="compositions/hook.html"
+        data-start="0"
+        data-duration="4.2"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+        style="z-index: 1"
+      ></div>
+      <div
+        id="reveal"
+        class="clip"
+        data-composition-id="reveal"
+        data-composition-src="compositions/reveal.html"
+        data-start="4.2"
+        data-duration="5.6"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+        style="z-index: 2"
+      ></div>
+      <div
+        id="pedir"
+        class="clip"
+        data-composition-id="pedir"
+        data-composition-src="compositions/pedir.html"
+        data-start="9.8"
+        data-duration="5.3"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+        style="z-index: 3"
+      ></div>
+      <div
+        id="reservar"
+        class="clip"
+        data-composition-id="reservar"
+        data-composition-src="compositions/reservar.html"
+        data-start="15.1"
+        data-duration="5.7"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+        style="z-index: 4"
+      ></div>
+      <div
+        id="cierre"
+        class="clip"
+        data-composition-id="cierre"
+        data-composition-src="compositions/cierre.html"
+        data-start="20.8"
+        data-duration="7.7"
+        data-track-index="0"
+        data-track-kind="graphics"
+        style="z-index: 5"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+
+      <!-- Música de fondo más presente -->
+      <audio
+        id="bgm-track"
+        class="clip"
+        src="assets/bgm/track.mp3"
+        data-start="0"
+        data-duration="28.5"
+        data-volume="0.24"
+        data-fade-in="0.3"
+        data-fade-out="1.6"
+        data-track-index="1"
+      ></audio>
+
+      <!-- Voz en off energética (español latino) -->
+      <audio
+        id="vo-hook"
+        class="clip"
+        src="assets/voice/hook.mp3"
+        data-start="0.15"
+        data-duration="3.9"
+        data-volume="1"
+        data-track-index="2"
+      ></audio>
+      <audio
+        id="vo-reveal"
+        class="clip"
+        src="assets/voice/reveal.mp3"
+        data-start="4.3"
+        data-duration="5.4"
+        data-volume="1"
+        data-track-index="2"
+      ></audio>
+      <audio
+        id="vo-pedir"
+        class="clip"
+        src="assets/voice/pedir.mp3"
+        data-start="9.9"
+        data-duration="5.1"
+        data-volume="1"
+        data-track-index="2"
+      ></audio>
+      <audio
+        id="vo-reservar"
+        class="clip"
+        src="assets/voice/reservar.mp3"
+        data-start="15.2"
+        data-duration="5.5"
+        data-volume="1"
+        data-track-index="2"
+      ></audio>
+      <audio
+        id="vo-cierre"
+        class="clip"
+        src="assets/voice/cierre.mp3"
+        data-start="20.9"
+        data-duration="6"
+        data-volume="1"
+        data-track-index="2"
+      ></audio>
+
+      <!-- Efectos de sonido -->
+      <audio
+        id="sfx-hook"
+        class="clip"
+        src="assets/sfx/message-notification.mp3"
+        data-start="0.25"
+        data-duration="1.1"
+        data-volume="0.32"
+        data-track-index="3"
+      ></audio>
+      <audio
+        id="sfx-reveal"
+        class="clip"
+        src="assets/sfx/clean-whoosh.mp3"
+        data-start="4.15"
+        data-duration="0.9"
+        data-volume="0.34"
+        data-track-index="3"
+      ></audio>
+      <audio
+        id="sfx-pedir"
+        class="clip"
+        src="assets/sfx/ui-click.mp3"
+        data-start="10.7"
+        data-duration="0.6"
+        data-volume="0.35"
+        data-track-index="3"
+      ></audio>
+      <audio
+        id="sfx-reservar"
+        class="clip"
+        src="assets/sfx/soft-whoosh.mp3"
+        data-start="15.1"
+        data-duration="0.95"
+        data-volume="0.32"
+        data-track-index="3"
+      ></audio>
+      <audio
+        id="sfx-cierre"
+        class="clip"
+        src="assets/sfx/ui-pop.mp3"
+        data-start="24.2"
+        data-duration="0.2"
+        data-volume="0.4"
+        data-track-index="3"
+      ></audio>
+    </div>
+
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

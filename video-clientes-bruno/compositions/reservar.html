@@ -1,0 +1,134 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #059669;
+      font-family: 'Inter', sans-serif;
+      color: #ffffff;
+      overflow: hidden;
+    }
+    .res-title-wrap {
+      position: absolute;
+      left: 72px;
+      right: 72px;
+      top: 184px;
+      text-align: center;
+    }
+    .res-title {
+      font-size: 68px;
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      color: #ffffff;
+    }
+    .res-accent {
+      color: #ecfdf5;
+      background: #065f46;
+      padding: 2px 18px;
+      border-radius: 18px;
+    }
+    .phone-frame {
+      position: absolute;
+      left: 325px;
+      top: 380px;
+      width: 430px;
+      height: 920px;
+      border-radius: 48px;
+      background: #0f172a;
+      padding: 12px;
+      box-shadow: 0 32px 64px -16px rgba(2, 44, 34, 0.45);
+    }
+    .phone-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 38px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+    .phone-screen img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+    }
+    .badge-live {
+      position: absolute;
+      left: 280px;
+      width: 520px;
+      top: 1244px;
+      text-align: center;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 18px 28px;
+      border-radius: 20px;
+      font-size: 32px;
+      font-weight: 800;
+      box-shadow: 0 18px 36px -10px rgba(2, 44, 34, 0.45);
+    }
+  </style>
+
+  <div id="root" data-composition-id="reservar" data-width="1080" data-height="1920">
+    <div class="res-title-wrap">
+      <h2 id="res-title" class="clip res-title" data-start="0" data-duration="5.7">
+        <span class="res-accent">Reservá</span> o seguí el móvil en vivo
+      </h2>
+    </div>
+
+    <div id="res-phone" class="clip phone-frame" data-start="0" data-duration="5.7">
+      <div class="phone-screen">
+        <img id="res-img-reserva" class="clip" data-start="0" data-duration="3.3" src="assets/screens/screen-reserva.png" alt="Nueva reserva" />
+        <img id="res-img-mapa" class="clip" data-start="2.7" data-duration="3" src="assets/screens/screen-home.png" alt="Mapa en vivo" />
+      </div>
+    </div>
+
+    <div id="res-badge" class="clip badge-live" data-start="2.8" data-duration="2.9">
+      Móviles en vivo en el mapa
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      "#res-title",
+      { opacity: 0, y: 20 },
+      { opacity: 1, y: 0, duration: 0.26, ease: "power4.out" },
+      0.04
+    );
+    tl.fromTo(
+      "#res-img-reserva",
+      { x: 430 },
+      { x: 0, duration: 0.34, ease: "power3.out" },
+      0.04
+    );
+    tl.fromTo(
+      "#res-img-mapa",
+      { x: 430, opacity: 0 },
+      { x: 0, opacity: 1, duration: 0.34, ease: "power3.out" },
+      2.7
+    );
+    tl.fromTo(
+      "#res-badge",
+      { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.28, ease: "back.out(1.3)" },
+      2.85
+    );
+    tl.fromTo(
+      "#res-title",
+      { opacity: 1 },
+      { opacity: 0, duration: 0.22, ease: "power2.in", immediateRender: false },
+      5.4
+    );
+    tl.fromTo(
+      "#res-badge",
+      { opacity: 1 },
+      { opacity: 0, duration: 0.22, ease: "power2.in", immediateRender: false },
+      5.4
+    );
+    window.__timelines["reservar"] = tl;
+  </script>
+</template>
