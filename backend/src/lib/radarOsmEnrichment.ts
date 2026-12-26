@@ -188,14 +188,51 @@ function seleccionarHighwayType(ways: OsmElement[]): string | null {
   return tipos[0];
 }
 
-function distanciaMetrosSimple(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371000;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+function distanciaPuntoASegmentoMetros(
+  pLat: number,
+  pLon: number,
+  aLat: number,
+  aLon: number,
+  bLat: number,
+  bLon: number
+): number {
+  const latRef = ((aLat + bLat) / 2) * (Math.PI / 180);
+  const mPerDegLat = 111132.92;
+  const mPerDegLon = 111412.84 * Math.cos(latRef);
+
+  const ax = (aLon - pLon) * mPerDegLon;
+  const ay = (aLat - pLat) * mPerDegLat;
+  const bx = (bLon - pLon) * mPerDegLon;
+  const by = (bLat - pLat) * mPerDegLat;
+
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(ax, ay);
+
+  const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lenSq));
+  const projX = ax + t * dx;
+  const projY = ay + t * dy;
+  return Math.hypot(projX, projY);
+}
+
+function extraerVelocidadDeWayTags(wt?: Record<string, any>): number | null {
+  if (!wt) return null;
+  return (
+    parsearVelocidadMaxima(wt.maxspeed) ??
+    parsearVelocidadMaxima(wt['maxspeed:forward']) ??
+    parsearVelocidadMaxima(wt['maxspeed:backward'])
+  );
+}
+
+function extraerRutaDeWayTags(wt?: Record<string, any>): string | null {
+  if (!wt) return null;
+  const partes: string[] = [];
+  if (wt.ref) partes.push(String(wt.ref).trim());
+  if (wt.name && String(wt.name).trim() !== String(wt.ref || '').trim()) {
+    partes.push(String(wt.name).trim());
+  }
+  return partes.length > 0 ? partes.join(' · ').slice(0, 140) : null;
 }
 
 export function enriquecerRadaresOsm(elements: OsmElement[]): RadarEnriquecido[] {
@@ -300,11 +337,7 @@ export function enriquecerRadaresOsm(elements: OsmElement[]): RadarEnriquecido[]
     let velocidadMaxima = parsearVelocidadMaxima(tags.maxspeed);
     if (velocidadMaxima === null) {
       for (const w of ways) {
-        const wt = w.tags || {};
-        velocidadMaxima =
-          parsearVelocidadMaxima(wt.maxspeed) ??
-          parsearVelocidadMaxima(wt['maxspeed:forward']) ??
-          parsearVelocidadMaxima(wt['maxspeed:backward']);
+        velocidadMaxima = extraerVelocidadDeWayTags(w.tags);
         if (velocidadMaxima !== null) break;
       }
     }
@@ -312,16 +345,8 @@ export function enriquecerRadaresOsm(elements: OsmElement[]): RadarEnriquecido[]
     let ruta = [tags.ref, tags.road, tags.street, tags['addr:street']].filter(Boolean).join(' · ') || null;
     if (!ruta) {
       for (const w of ways) {
-        const wt = w.tags || {};
-        const partes: string[] = [];
-        if (wt.ref) partes.push(String(wt.ref).trim());
-        if (wt.name && String(wt.name).trim() !== String(wt.ref || '').trim()) {
-          partes.push(String(wt.name).trim());
-        }
-        if (partes.length > 0) {
-          ruta = partes.join(' · ');
-          break;
-        }
+        ruta = extraerRutaDeWayTags(w.tags);
+        if (ruta) break;
       }
     }
     const nombre = (tags.name && String(tags.name).trim()) || (ruta ? `Radar ${ruta}` : 'Radar');
@@ -376,14 +401,9 @@ export function enriquecerHuerfanoConWaysCercanos(
     for (let i = 0; i < geom.length - 1; i++) {
       const a = geom[i];
       const b = geom[i + 1];
-      const midLat = (a.lat + b.lat) / 2;
-      const midLon = (a.lon + b.lon) / 2;
-      const d = Math.min(
-        distanciaMetrosSimple(radar.latitud, radar.longitud, a.lat, a.lon),
-        distanciaMetrosSimple(radar.latitud, radar.longitud, b.lat, b.lon),
-        distanciaMetrosSimple(radar.latitud, radar.longitud, midLat, midLon)
-      );
-      if (d < minDistWay && (a.lat !== b.lat || a.lon !== b.lon)) {
+      if (a.lat === b.lat && a.lon === b.lon) continue;
+      const d = distanciaPuntoASegmentoMetros(radar.latitud, radar.longitud, a.lat, a.lon, b.lat, b.lon);
+      if (d < minDistWay) {
         minDistWay = d;
         bearingWay = calcularBearing(a.lat, a.lon, b.lat, b.lon);
       }
@@ -398,7 +418,7 @@ export function enriquecerHuerfanoConWaysCercanos(
     }
   }
 
-  if (!mejorWay || mejorDist > 20 || mejorBearing === null) {
+  if (!mejorWay || mejorDist > 30 || mejorBearing === null) {
     return radar;
   }
 
@@ -415,21 +435,28 @@ export function enriquecerHuerfanoConWaysCercanos(
   const { oneway, reverse } = esWayManoUnica(mejorWay.tags);
   const wayIds = [String(mejorWay.id)];
   const highwayType = radar.highwayType || (mejorWay.tags?.highway ? String(mejorWay.tags.highway) : null);
+  const ruta = radar.ruta || extraerRutaDeWayTags(mejorWay.tags);
+  const velocidadMaxima = radar.velocidadMaxima ?? extraerVelocidadDeWayTags(mejorWay.tags);
+  const nombre =
+    radar.nombre === 'Radar' && ruta ? `Radar ${ruta}`.slice(0, 120) : radar.nombre;
 
   if (radar.headings.length > 0) {
-    return { ...radar, wayIds, highwayType };
+    return { ...radar, wayIds, highwayType, ruta, velocidadMaxima, nombre };
   }
 
   if (oneway) {
     const h = reverse ? normalizarAngulo(mejorBearing + 180) : mejorBearing;
-    return { ...radar, wayIds, highwayType, headings: [h] };
+    return { ...radar, wayIds, highwayType, ruta, velocidadMaxima, nombre, headings: [h] };
   }
 
-  // Si es doble mano y no tenía headings, dejar headings: [] (bidireccional) o ambos sentidos
+  // Si es doble mano y no tenía headings, ambos sentidos
   return {
     ...radar,
     wayIds,
     highwayType,
+    ruta,
+    velocidadMaxima,
+    nombre,
     headings: [mejorBearing, normalizarAngulo(mejorBearing + 180)],
   };
 }

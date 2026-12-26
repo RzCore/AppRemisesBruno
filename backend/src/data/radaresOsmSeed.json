@@ -3574,18 +3574,20 @@
   },
   {
     "osmId": "node/2988301429",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RN1 · Autopista Doctor Ricardo Balbín",
+    "ruta": "RN1 · Autopista Doctor Ricardo Balbín",
     "provincia": "Buenos Aires",
     "latitud": -34.74839720000001,
     "longitud": -58.1977941,
     "velocidadMaxima": 130,
     "sentido": null,
-    "wayIds": [],
+    "wayIds": [
+      "1299906640"
+    ],
     "headings": [
       151
     ],
-    "highwayType": null
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/3053655463",
@@ -3975,19 +3977,21 @@
   },
   {
     "osmId": "node/3636036326",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Colectora RN34",
+    "ruta": "Colectora RN34",
     "provincia": "Santa Fe",
     "latitud": -32.8676176,
     "longitud": -60.76280270000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
+    "wayIds": [
+      "1044558678"
+    ],
     "headings": [
       305,
       126
     ],
-    "highwayType": null
+    "highwayType": "residential"
   },
   {
     "osmId": "node/3717563997",
@@ -4083,19 +4087,21 @@
   },
   {
     "osmId": "node/3802537794",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN33 · Avenida Presidente Perón",
+    "ruta": "RN33 · Avenida Presidente Perón",
     "provincia": "Santa Fe",
     "latitud": -32.9796733,
     "longitud": -60.7350173,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
+    "wayIds": [
+      "233060647"
+    ],
     "headings": [
       239,
       60
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/3802537800",
@@ -4183,18 +4189,20 @@
   },
   {
     "osmId": "node/3860821867",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Ovidio Lagos",
+    "ruta": "Avenida Ovidio Lagos",
     "provincia": "Santa Fe",
     "latitud": -32.944685,
     "longitud": -60.661999300000005,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
+    "wayIds": [
+      "386391728"
+    ],
     "headings": [
       192
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/3876281305",
@@ -5037,32 +5045,38 @@
   },
   {
     "osmId": "node/4518332268",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
+    "ruta": "RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
     "provincia": "Santa Fe",
     "latitud": -33.252767000000006,
     "longitud": -61.3651429,
     "velocidadMaxima": 60,
     "sentido": "NNE",
-    "wayIds": [],
+    "wayIds": [
+      "1347813269"
+    ],
     "headings": [
       214,
       38
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/4555507900",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN34 · Ruta Nacional 34",
+    "ruta": "RN34 · Ruta Nacional 34",
     "provincia": "Santa Fe",
     "latitud": -31.159579800000003,
     "longitud": -61.48187130000001,
     "velocidadMaxima": 110,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1201212029"
+    ],
+    "headings": [
+      191
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/4559209251",
@@ -5793,7 +5807,7 @@
     "provincia": "Buenos Aires",
     "latitud": -34.7916697,
     "longitud": -58.27895410000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 40,
     "sentido": null,
     "wayIds": [
       "1436342012"
@@ -6425,19 +6439,21 @@
   },
   {
     "osmId": "node/5341032864",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
+    "ruta": "RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
     "provincia": "Santa Fe",
     "latitud": -33.235041900000006,
     "longitud": -61.351609800000006,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
+    "wayIds": [
+      "1351680056"
+    ],
     "headings": [
       214,
       34
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/5341536854",
@@ -7037,16 +7053,21 @@
   },
   {
     "osmId": "node/5437019607",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN34 · Avenida L V López",
+    "ruta": "RN34 · Avenida L V López",
     "provincia": "Santa Fe",
     "latitud": -32.6653572,
     "longitud": -61.095608500000004,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "292123307"
+    ],
+    "headings": [
+      159,
+      339
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/5437041417",
@@ -7601,19 +7622,21 @@
   },
   {
     "osmId": "node/5741365557",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RNA012 · Ruta Nacional A012",
+    "ruta": "RNA012 · Ruta Nacional A012",
     "provincia": "Santa Fe",
     "latitud": -32.9317684,
     "longitud": -60.90118040000001,
     "velocidadMaxima": 60,
     "sentido": "210",
-    "wayIds": [],
+    "wayIds": [
+      "1475996008"
+    ],
     "headings": [
       12,
       192
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/5769347140",
@@ -10146,7 +10169,7 @@
   },
   {
     "osmId": "node/6268342089",
-    "nombre": "Radar Argentina",
+    "nombre": "Radar Progreso",
     "ruta": "Progreso",
     "provincia": "Argentina",
     "latitud": -31.582885,
@@ -10163,7 +10186,7 @@
   },
   {
     "osmId": "node/6268342092",
-    "nombre": "Radar Argentina",
+    "nombre": "Radar Progreso",
     "ruta": "Progreso",
     "provincia": "Argentina",
     "latitud": -31.5829045,
@@ -10386,18 +10409,20 @@
   },
   {
     "osmId": "node/6577819425",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar 18 - Avenida Humberto Primo",
+    "ruta": "18 - Avenida Humberto Primo",
     "provincia": "Buenos Aires",
     "latitud": -34.566497600000005,
     "longitud": -59.11097470000001,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
+    "wayIds": [
+      "1268948371"
+    ],
     "headings": [
       202
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/6595236278",
@@ -10624,7 +10649,7 @@
   {
     "osmId": "node/7059990507",
     "nombre": "radar fijo",
-    "ruta": null,
+    "ruta": "063-01 · Autopista Camino Negro",
     "provincia": "Buenos Aires",
     "latitud": -34.749641100000005,
     "longitud": -58.4332221,
@@ -10741,7 +10766,7 @@
   },
   {
     "osmId": "node/7168029818",
-    "nombre": "Radar Argentina",
+    "nombre": "Radar Calquín Norte",
     "ruta": "Calquín Norte",
     "provincia": "Argentina",
     "latitud": -41.104706,
@@ -10758,7 +10783,7 @@
   },
   {
     "osmId": "node/7168029819",
-    "nombre": "Radar Argentina",
+    "nombre": "Radar Calquín Sur",
     "ruta": "Calquín Sur",
     "provincia": "Argentina",
     "latitud": -41.104818400000006,
@@ -11105,7 +11130,7 @@
   },
   {
     "osmId": "node/8926586892",
-    "nombre": "Radar Argentina",
+    "nombre": "Radar Avenida Presidente Perón",
     "ruta": "Avenida Presidente Perón",
     "provincia": "Argentina",
     "latitud": -23.810176300000002,
@@ -11841,16 +11866,20 @@
   },
   {
     "osmId": "node/9915927598",
-    "nombre": "Radar CABA",
-    "ruta": null,
+    "nombre": "Radar Avenida 27 de Febrero",
+    "ruta": "Avenida 27 de Febrero",
     "provincia": "CABA",
     "latitud": -34.6832584,
     "longitud": -58.4431323,
     "velocidadMaxima": 70,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "686011057"
+    ],
+    "headings": [
+      215
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/9916007259",
@@ -11977,19 +12006,21 @@
   },
   {
     "osmId": "node/9964973020",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Jorge Newbery",
+    "ruta": "Avenida Jorge Newbery",
     "provincia": "Santa Fe",
     "latitud": -32.9085673,
     "longitud": -60.7348598,
     "velocidadMaxima": 60,
     "sentido": "110",
-    "wayIds": [],
+    "wayIds": [
+      "899454857"
+    ],
     "headings": [
       88,
       268
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/9964973021",
@@ -12011,18 +12042,20 @@
   },
   {
     "osmId": "node/9964973022",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida San José de Calasanz",
+    "ruta": "Avenida San José de Calasanz",
     "provincia": "Santa Fe",
     "latitud": -32.940490700000005,
     "longitud": -60.74896150000001,
     "velocidadMaxima": 60,
     "sentido": "260",
-    "wayIds": [],
+    "wayIds": [
+      "772435113"
+    ],
     "headings": [
       88
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/9967111458",
@@ -12128,33 +12161,37 @@
   },
   {
     "osmId": "node/9982022419",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Avenida de la Unidad Nacional",
+    "ruta": "Avenida de la Unidad Nacional",
     "provincia": "Buenos Aires",
     "latitud": -34.495782500000004,
     "longitud": -58.5368166,
     "velocidadMaxima": 60,
     "sentido": "240",
-    "wayIds": [],
+    "wayIds": [
+      "27583997"
+    ],
     "headings": [
       240
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/9982022420",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Avenida de la Unidad Nacional",
+    "ruta": "Avenida de la Unidad Nacional",
     "provincia": "Buenos Aires",
     "latitud": -34.4960073,
     "longitud": -58.53699,
     "velocidadMaxima": 60,
     "sentido": "55",
-    "wayIds": [],
+    "wayIds": [
+      "27584052"
+    ],
     "headings": [
       55
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/9982037717",
@@ -12356,7 +12393,9 @@
     "wayIds": [
       "259146779"
     ],
-    "headings": [],
+    "headings": [
+      49
+    ],
     "highwayType": "trunk"
   },
   {
@@ -12383,11 +12422,15 @@
     "provincia": "Argentina",
     "latitud": -45.829206600000006,
     "longitud": -67.46936050000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "847180545"
+    ],
+    "headings": [
+      31
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10057247995",
@@ -12396,11 +12439,15 @@
     "provincia": "Argentina",
     "latitud": -45.8175128,
     "longitud": -67.4686812,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "278999071"
+    ],
+    "headings": [
+      152
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10057247996",
@@ -12411,9 +12458,13 @@
     "longitud": -67.46812320000001,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "649342853"
+    ],
+    "headings": [
+      323
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10057277468",
@@ -12422,11 +12473,15 @@
     "provincia": "Argentina",
     "latitud": -45.901850200000005,
     "longitud": -67.5568896,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "241968123"
+    ],
+    "headings": [
+      70
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10057277469",
@@ -12435,11 +12490,15 @@
     "provincia": "Argentina",
     "latitud": -45.90151470000001,
     "longitud": -67.5559485,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "867134550"
+    ],
+    "headings": [
+      250
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10057310650",
@@ -12448,11 +12507,15 @@
     "provincia": "Argentina",
     "latitud": -45.895765600000004,
     "longitud": -67.5408659,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "669390661"
+    ],
+    "headings": [
+      46
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10057310651",
@@ -12461,11 +12524,15 @@
     "provincia": "Argentina",
     "latitud": -45.895110800000005,
     "longitud": -67.540062,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1203315419"
+    ],
+    "headings": [
+      226
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10057310652",
@@ -12474,11 +12541,16 @@
     "provincia": "Argentina",
     "latitud": -45.877595400000004,
     "longitud": -67.50539690000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1249366088"
+    ],
+    "headings": [
+      59,
+      239
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10057310653",
@@ -12487,11 +12559,16 @@
     "provincia": "Argentina",
     "latitud": -45.8778999,
     "longitud": -67.50610200000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1249366087"
+    ],
+    "headings": [
+      58,
+      238
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10057314139",
@@ -12502,9 +12579,13 @@
     "longitud": -67.51367920000001,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "264947041"
+    ],
+    "headings": [
+      270
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10062686718",
@@ -12513,11 +12594,15 @@
     "provincia": "Argentina",
     "latitud": -45.861041400000005,
     "longitud": -67.48477310000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "241809643"
+    ],
+    "headings": [
+      90
+    ],
+    "highwayType": "tertiary"
   },
   {
     "osmId": "node/10062686719",
@@ -12528,9 +12613,13 @@
     "longitud": -67.5318364,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "867916861"
+    ],
+    "headings": [
+      223
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10062686720",
@@ -12541,39 +12630,47 @@
     "longitud": -67.5262012,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "88850118"
+    ],
+    "headings": [
+      222
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10068195011",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RN5 · Ruta Nacional 5",
+    "ruta": "RN5 · Ruta Nacional 5",
     "provincia": "Buenos Aires",
     "latitud": -35.143013800000006,
     "longitud": -60.45935550000001,
     "velocidadMaxima": 60,
     "sentido": "90",
-    "wayIds": [],
+    "wayIds": [
+      "983644316"
+    ],
     "headings": [
       90
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10068195012",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RN5 · Ruta Nacional 5",
+    "ruta": "RN5 · Ruta Nacional 5",
     "provincia": "Buenos Aires",
     "latitud": -35.132621400000005,
     "longitud": -60.447603400000006,
     "velocidadMaxima": 60,
     "sentido": "190",
-    "wayIds": [],
+    "wayIds": [
+      "443329874"
+    ],
     "headings": [
       190
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10068909619",
@@ -12584,66 +12681,80 @@
     "longitud": -67.4941876,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
+    "wayIds": [
+      "99298841"
+    ],
     "headings": [],
-    "highwayType": null
+    "highwayType": "tertiary"
   },
   {
     "osmId": "node/10090000260",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN12 · Ruta Nacional 12",
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -26.281362500000004,
     "longitud": -54.61302370000001,
     "velocidadMaxima": 60,
     "sentido": "240",
-    "wayIds": [],
+    "wayIds": [
+      "1468563055"
+    ],
     "headings": [
       240
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10102259233",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Doctor Carlos Colombres",
+    "ruta": "Avenida Doctor Carlos Colombres",
     "provincia": "Santa Fe",
     "latitud": -32.9037973,
     "longitud": -60.6797589,
     "velocidadMaxima": 50,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "73880882"
+    ],
+    "headings": [
+      116
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10102259234",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Doctor Carlos Colombres",
+    "ruta": "Avenida Doctor Carlos Colombres",
     "provincia": "Santa Fe",
     "latitud": -32.9037054,
     "longitud": -60.679679500000006,
     "velocidadMaxima": 50,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "540059134"
+    ],
+    "headings": [
+      296
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10111556906",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar José Hernández",
+    "ruta": "José Hernández",
     "provincia": "Buenos Aires",
     "latitud": -34.623287000000005,
     "longitud": -58.6842759,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 20,
     "sentido": "-50;130",
-    "wayIds": [],
+    "wayIds": [
+      "135120924"
+    ],
     "headings": [
       310,
       130
     ],
-    "highwayType": null
+    "highwayType": "residential"
   },
   {
     "osmId": "node/10111556907",
@@ -12662,228 +12773,294 @@
   },
   {
     "osmId": "node/10113833315",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Necochea",
+    "ruta": "Necochea",
     "provincia": "Santa Fe",
     "latitud": -32.970459600000005,
     "longitud": -60.6295847,
     "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "386391775"
+    ],
+    "headings": [
+      12
+    ],
+    "highwayType": "residential"
   },
   {
     "osmId": "node/10162556662",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Cafferata",
+    "ruta": "Cafferata",
     "provincia": "Santa Fe",
     "latitud": -32.941181,
     "longitud": -60.67113810000001,
     "velocidadMaxima": 50,
     "sentido": "0",
-    "wayIds": [],
+    "wayIds": [
+      "397501874"
+    ],
     "headings": [
       0
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10178382813",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Carlos Pellegrini",
+    "ruta": "Avenida Carlos Pellegrini",
     "provincia": "Santa Fe",
     "latitud": -32.948383500000006,
     "longitud": -60.70253520000001,
     "velocidadMaxima": 60,
     "sentido": "forward",
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "275609399"
+    ],
+    "headings": [
+      88
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10178407222",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Carlos Pellegrini",
+    "ruta": "Avenida Carlos Pellegrini",
     "provincia": "Santa Fe",
     "latitud": -32.9485242,
     "longitud": -60.689486300000006,
     "velocidadMaxima": 60,
     "sentido": "forward",
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "501453341"
+    ],
+    "headings": [
+      282
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10178407223",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Carlos Pellegrini",
+    "ruta": "Avenida Carlos Pellegrini",
     "provincia": "Santa Fe",
     "latitud": -32.9511892,
     "longitud": -60.675290000000004,
     "velocidadMaxima": 60,
     "sentido": "forward",
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "275609386"
+    ],
+    "headings": [
+      102
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10178407224",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Carlos Pellegrini",
+    "ruta": "Avenida Carlos Pellegrini",
     "provincia": "Santa Fe",
     "latitud": -32.951160300000005,
     "longitud": -60.67484590000001,
     "velocidadMaxima": 60,
     "sentido": "forward",
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "275609383"
+    ],
+    "headings": [
+      282
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10178407229",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Carlos Pellegrini",
+    "ruta": "Avenida Carlos Pellegrini",
     "provincia": "Santa Fe",
     "latitud": -32.9531289,
     "longitud": -60.66383690000001,
     "velocidadMaxima": 60,
     "sentido": "forward",
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "329230817"
+    ],
+    "headings": [
+      282
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10178407230",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Carlos Pellegrini",
+    "ruta": "Avenida Carlos Pellegrini",
     "provincia": "Santa Fe",
     "latitud": -32.9531153,
     "longitud": -60.6644725,
     "velocidadMaxima": 60,
     "sentido": "forward",
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "329230462"
+    ],
+    "headings": [
+      102
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10178407231",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Bulevar Nicasio Oroño",
+    "ruta": "Bulevar Nicasio Oroño",
     "provincia": "Santa Fe",
     "latitud": -32.9742381,
     "longitud": -60.661073,
     "velocidadMaxima": 60,
     "sentido": "forward",
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "584695166"
+    ],
+    "headings": [
+      192
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10178407233",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Bulevar Juan Francisco Seguí",
+    "ruta": "Bulevar Juan Francisco Seguí",
     "provincia": "Santa Fe",
     "latitud": -32.978604700000005,
     "longitud": -60.649535900000004,
     "velocidadMaxima": 50,
     "sentido": "forward",
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "476068941"
+    ],
+    "headings": [
+      102
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10246613127",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN34 · Ruta Nacional 34",
+    "ruta": "RN34 · Ruta Nacional 34",
     "provincia": "Santa Fe",
     "latitud": -32.7861369,
     "longitud": -60.898085800000004,
     "velocidadMaxima": 60,
     "sentido": "160",
-    "wayIds": [],
+    "wayIds": [
+      "1120318989"
+    ],
     "headings": [
       160
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10558362190",
-    "nombre": "Radar CABA",
-    "ruta": null,
+    "nombre": "Radar Avenida Gaona",
+    "ruta": "Avenida Gaona",
     "provincia": "CABA",
     "latitud": -34.6137573,
     "longitud": -58.459128400000004,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "221693229"
+    ],
+    "headings": [
+      244
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10567687757",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN33 · Avenida José de San Martín",
+    "ruta": "RN33 · Avenida José de San Martín",
     "provincia": "Santa Fe",
     "latitud": -32.9933034,
     "longitud": -60.76108190000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1050147305"
+    ],
+    "headings": [
+      60,
+      240
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10573500499",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RN205 · Ruta Nacional 205",
+    "ruta": "RN205 · Ruta Nacional 205",
     "provincia": "Buenos Aires",
     "latitud": -35.0748375,
     "longitud": -58.86173000000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1501249915"
+    ],
+    "headings": [
+      253,
+      73
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10573580949",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RNA002 · Autopista Teniente General Pablo Ricchieri",
+    "ruta": "RNA002 · Autopista Teniente General Pablo Ricchieri",
     "provincia": "Buenos Aires",
     "latitud": -34.7655371,
     "longitud": -58.52370140000001,
     "velocidadMaxima": 130,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "180350042"
+    ],
+    "headings": [
+      3
+    ],
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/10573596694",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RN226 · Autovía Azul - Olavarría",
+    "ruta": "RN226 · Autovía Azul - Olavarría",
     "provincia": "Buenos Aires",
     "latitud": -36.8553051,
     "longitud": -60.0469834,
     "velocidadMaxima": 110,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "690649780"
+    ],
+    "headings": [
+      85
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10573596695",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RN226 · Autovía Azul - Olavarría",
+    "ruta": "RN226 · Autovía Azul - Olavarría",
     "provincia": "Buenos Aires",
     "latitud": -36.8552046,
     "longitud": -60.0469938,
     "velocidadMaxima": 110,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "598425536"
+    ],
+    "headings": [
+      265
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10573633045",
@@ -12894,52 +13071,66 @@
     "longitud": -59.370588700000006,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1566954104"
+    ],
+    "headings": [
+      241,
+      61
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10573658557",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RN205 · Ruta Nacional 205",
+    "ruta": "RN205 · Ruta Nacional 205",
     "provincia": "Buenos Aires",
     "latitud": -35.0953218,
     "longitud": -58.92528060000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1566954110"
+    ],
+    "headings": [
+      250,
+      70
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10573675200",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RN205 · Ruta Nacional 205",
+    "ruta": "RN205 · Ruta Nacional 205",
     "provincia": "Buenos Aires",
     "latitud": -35.4002564,
     "longitud": -59.411241600000004,
     "velocidadMaxima": 60,
     "sentido": "230",
-    "wayIds": [],
+    "wayIds": [
+      "62115874"
+    ],
     "headings": [
       230
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10573678287",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RN205 · Ruta Nacional 205",
+    "ruta": "RN205 · Ruta Nacional 205",
     "provincia": "Buenos Aires",
     "latitud": -35.3975852,
     "longitud": -59.407407000000006,
     "velocidadMaxima": 60,
     "sentido": "60",
-    "wayIds": [],
+    "wayIds": [
+      "62115871"
+    ],
     "headings": [
       60
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10586648045",
@@ -12956,42 +13147,55 @@
   },
   {
     "osmId": "node/10600346573",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RP26 · Ruta Provincial 26",
+    "ruta": "RP26 · Ruta Provincial 26",
     "provincia": "Santa Fe",
     "latitud": -32.4635679,
     "longitud": -59.882555100000005,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "217721661"
+    ],
+    "headings": [
+      60,
+      240
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10635283801",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar La Horqueta",
+    "ruta": "La Horqueta",
     "provincia": "Buenos Aires",
     "latitud": -34.8057078,
     "longitud": -58.503936200000005,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "404669722"
+    ],
+    "headings": [
+      239
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10646730227",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN12 · Ruta Nacional 12",
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Santa Fe",
     "latitud": -34.1205549,
     "longitud": -59.01570710000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 80,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1148715146"
+    ],
+    "headings": [
+      237
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10646733626",
@@ -13008,109 +13212,140 @@
   },
   {
     "osmId": "node/10652959299",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN22 · Ruta Nacional 22",
+    "ruta": "RN22 · Ruta Nacional 22",
     "provincia": "Argentina",
     "latitud": -38.9297331,
     "longitud": -69.2168298,
     "velocidadMaxima": 60,
     "sentido": "backward",
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "924847588"
+    ],
+    "headings": [
+      274
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10652978723",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN22 · Ruta Nacional 22",
+    "ruta": "RN22 · Ruta Nacional 22",
     "provincia": "Argentina",
     "latitud": -38.934824600000006,
     "longitud": -69.26665580000001,
     "velocidadMaxima": 60,
     "sentido": "forward",
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "771674096"
+    ],
+    "headings": [
+      80
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10653937577",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN40 · Ruta Nacional 40",
+    "ruta": "RN40 · Ruta Nacional 40",
     "provincia": "Argentina",
     "latitud": -38.9148639,
     "longitud": -70.08176300000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 110,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "246542100"
+    ],
+    "headings": [
+      354,
+      174
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10678803947",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Francisco Narciso Laprida",
+    "ruta": "Francisco Narciso Laprida",
     "provincia": "Santa Fe",
     "latitud": -32.9479082,
     "longitud": -60.634106300000006,
     "velocidadMaxima": 40,
     "sentido": "40",
-    "wayIds": [],
+    "wayIds": [
+      "316105366"
+    ],
     "headings": [
       40
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10678917519",
     "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "ruta": "Santa Fe",
     "provincia": "Santa Fe",
     "latitud": -32.9407974,
     "longitud": -60.661823600000005,
     "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "426170279"
+    ],
+    "headings": [
+      282
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10678930284",
     "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "ruta": "Córdoba",
     "provincia": "Santa Fe",
     "latitud": -32.9422167,
     "longitud": -60.661798700000006,
     "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "249485767"
+    ],
+    "headings": [
+      102
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10678950901",
     "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "ruta": "Santa Fe",
     "provincia": "Santa Fe",
     "latitud": -32.943470700000006,
     "longitud": -60.646867900000004,
     "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "247555466"
+    ],
+    "headings": [
+      283
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10678956968",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Maipú",
+    "ruta": "Maipú",
     "provincia": "Santa Fe",
     "latitud": -32.9571471,
     "longitud": -60.63794250000001,
     "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "290683138"
+    ],
+    "headings": [
+      13
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10679189684",
@@ -13130,15 +13365,19 @@
   {
     "osmId": "node/10679213638",
     "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "ruta": "Córdoba",
     "provincia": "Santa Fe",
     "latitud": -32.9416777,
     "longitud": -60.66479100000001,
     "velocidadMaxima": 50,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "359860380"
+    ],
+    "headings": [
+      102
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10679247042",
@@ -13155,18 +13394,20 @@
   },
   {
     "osmId": "node/10679252975",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Arturo Frondizi",
+    "ruta": "Avenida Arturo Frondizi",
     "provincia": "Santa Fe",
     "latitud": -32.910949800000004,
     "longitud": -60.67701170000001,
     "velocidadMaxima": 50,
     "sentido": "340",
-    "wayIds": [],
+    "wayIds": [
+      "329897128"
+    ],
     "headings": [
       340
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10679299792",
@@ -13183,31 +13424,37 @@
   },
   {
     "osmId": "node/10679308095",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Provincias Unidas",
+    "ruta": "Avenida Provincias Unidas",
     "provincia": "Santa Fe",
     "latitud": -32.936178600000005,
     "longitud": -60.712805800000005,
     "velocidadMaxima": 60,
     "sentido": "200",
-    "wayIds": [],
+    "wayIds": [
+      "248405365"
+    ],
     "headings": [
       200
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10679314952",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Bulevar General José Rondeau",
+    "ruta": "Bulevar General José Rondeau",
     "provincia": "Santa Fe",
     "latitud": -32.9019016,
     "longitud": -60.690145900000005,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "287795122"
+    ],
+    "headings": [
+      166
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10679342935",
@@ -13224,369 +13471,445 @@
   },
   {
     "osmId": "node/10679351068",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Bulevar Nicasio Oroño",
+    "ruta": "Bulevar Nicasio Oroño",
     "provincia": "Santa Fe",
     "latitud": -32.9599455,
     "longitud": -60.65755610000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "330590873"
+    ],
+    "headings": [
+      192
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10679361837",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida José de San Martín",
+    "ruta": "Avenida José de San Martín",
     "provincia": "Santa Fe",
     "latitud": -33.0049532,
     "longitud": -60.64992120000001,
     "velocidadMaxima": 60,
     "sentido": "170",
-    "wayIds": [],
+    "wayIds": [
+      "1361982974"
+    ],
     "headings": [
       170
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10679364581",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Bulevar Juan Francisco Seguí",
+    "ruta": "Bulevar Juan Francisco Seguí",
     "provincia": "Santa Fe",
     "latitud": -32.9724243,
     "longitud": -60.6836459,
     "velocidadMaxima": 60,
     "sentido": "130",
-    "wayIds": [],
+    "wayIds": [
+      "584695163"
+    ],
     "headings": [
       130
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10679392250",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Arturo Illia",
+    "ruta": "Avenida Arturo Illia",
     "provincia": "Santa Fe",
     "latitud": -32.937051800000006,
     "longitud": -60.640152500000006,
     "velocidadMaxima": 60,
     "sentido": "120",
-    "wayIds": [],
+    "wayIds": [
+      "536779789"
+    ],
     "headings": [
       120
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10679402572",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Bulevar Nicolás Avellaneda",
+    "ruta": "Bulevar Nicolás Avellaneda",
     "provincia": "Santa Fe",
     "latitud": -32.9643116,
     "longitud": -60.685490400000006,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "329049479"
+    ],
+    "headings": [
+      12
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/10679490078",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Ovidio Lagos",
+    "ruta": "Avenida Ovidio Lagos",
     "provincia": "Santa Fe",
     "latitud": -32.974324100000004,
     "longitud": -60.66921920000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "116660731"
+    ],
+    "headings": [
+      12
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10695067883",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Camino Parque del Buen Ayre",
+    "ruta": "Camino Parque del Buen Ayre",
     "provincia": "Buenos Aires",
     "latitud": -34.5046626,
     "longitud": -58.589606100000005,
     "velocidadMaxima": 80,
     "sentido": "10",
-    "wayIds": [],
+    "wayIds": [
+      "230517520"
+    ],
     "headings": [
       10
     ],
-    "highwayType": null
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/10695076080",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Avenida Centenario",
+    "ruta": "Avenida Centenario",
     "provincia": "Buenos Aires",
     "latitud": -34.4582363,
     "longitud": -58.531426700000004,
     "velocidadMaxima": 60,
     "sentido": "305",
-    "wayIds": [],
+    "wayIds": [
+      "389131603"
+    ],
     "headings": [
       305
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/10695167312",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Camino Parque del Buen Ayre",
+    "ruta": "Camino Parque del Buen Ayre",
     "provincia": "Buenos Aires",
     "latitud": -34.5691246,
     "longitud": -58.6549114,
     "velocidadMaxima": 100,
     "sentido": "260",
-    "wayIds": [],
+    "wayIds": [
+      "1324883852"
+    ],
     "headings": [
       260
     ],
-    "highwayType": null
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/10695167313",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Camino Parque del Buen Ayre",
+    "ruta": "Camino Parque del Buen Ayre",
     "provincia": "Buenos Aires",
     "latitud": -34.5691867,
     "longitud": -58.6544475,
     "velocidadMaxima": 100,
     "sentido": "75",
-    "wayIds": [],
+    "wayIds": [
+      "449380819"
+    ],
     "headings": [
       75
     ],
-    "highwayType": null
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/10695192211",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RN8 · Acceso Norte Ramal Pilar",
+    "ruta": "RN8 · Acceso Norte Ramal Pilar",
     "provincia": "Buenos Aires",
     "latitud": -34.438109000000004,
     "longitud": -58.799386500000004,
     "velocidadMaxima": 130,
     "sentido": "285",
-    "wayIds": [],
+    "wayIds": [
+      "283549499"
+    ],
     "headings": [
       285
     ],
-    "highwayType": null
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/10695192212",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RN8 · Acceso Norte Ramal Pilar",
+    "ruta": "RN8 · Acceso Norte Ramal Pilar",
     "provincia": "Buenos Aires",
     "latitud": -34.438250000000004,
     "longitud": -58.79941410000001,
     "velocidadMaxima": 130,
     "sentido": "95",
-    "wayIds": [],
+    "wayIds": [
+      "96836228"
+    ],
     "headings": [
       95
     ],
-    "highwayType": null
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/10695262737",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN12 · Complejo Ferrovial Zárate - Brazo Largo",
+    "ruta": "RN12 · Complejo Ferrovial Zárate - Brazo Largo",
     "provincia": "Santa Fe",
     "latitud": -33.952163000000006,
     "longitud": -58.953555800000004,
     "velocidadMaxima": 120,
     "sentido": "215",
-    "wayIds": [],
+    "wayIds": [
+      "371969200"
+    ],
     "headings": [
       215
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10695268137",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN12 · Complejo Ferrovial Zárate - Brazo Largo",
+    "ruta": "RN12 · Complejo Ferrovial Zárate - Brazo Largo",
     "provincia": "Santa Fe",
     "latitud": -33.9521972,
     "longitud": -58.953465400000006,
     "velocidadMaxima": 120,
     "sentido": "25",
-    "wayIds": [],
+    "wayIds": [
+      "29370557"
+    ],
     "headings": [
       25
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10829722095",
-    "nombre": "Radar Mendoza",
-    "ruta": null,
+    "nombre": "Radar RN40 · Avenida Fuerza Aérea",
+    "ruta": "RN40 · Avenida Fuerza Aérea",
     "provincia": "Mendoza",
     "latitud": -32.8551188,
     "longitud": -68.80665850000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "255119788"
+    ],
+    "headings": [
+      199
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10829722238",
-    "nombre": "Radar Mendoza",
-    "ruta": null,
+    "nombre": "Radar RN40 · Ruta Nacional 40",
+    "ruta": "RN40 · Ruta Nacional 40",
     "provincia": "Mendoza",
     "latitud": -32.8420533,
     "longitud": -68.8030023,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "368378178"
+    ],
+    "headings": [
+      166
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10874836781",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RNA008 · Avenida de Circunvalación 25 de Mayo",
+    "ruta": "RNA008 · Avenida de Circunvalación 25 de Mayo",
     "provincia": "Santa Fe",
     "latitud": -33.0078496,
     "longitud": -60.6772958,
     "velocidadMaxima": 100,
     "sentido": "150",
-    "wayIds": [],
+    "wayIds": [
+      "326017026"
+    ],
     "headings": [
       150
     ],
-    "highwayType": null
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/10874836782",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RNA008 · Avenida de Circunvalación 25 de Mayo",
+    "ruta": "RNA008 · Avenida de Circunvalación 25 de Mayo",
     "provincia": "Santa Fe",
     "latitud": -33.0081616,
     "longitud": -60.67667060000001,
     "velocidadMaxima": 100,
     "sentido": "330",
-    "wayIds": [],
+    "wayIds": [
+      "326017020"
+    ],
     "headings": [
       330
     ],
-    "highwayType": null
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/10882078664",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RNA008 · Avenida de Circunvalación 25 de Mayo",
+    "ruta": "RNA008 · Avenida de Circunvalación 25 de Mayo",
     "provincia": "Santa Fe",
     "latitud": -32.9917743,
     "longitud": -60.7023007,
     "velocidadMaxima": 100,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "326017015"
+    ],
+    "headings": [
+      140
+    ],
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/10882078665",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RNA008 · Avenida de Circunvalación 25 de Mayo",
+    "ruta": "RNA008 · Avenida de Circunvalación 25 de Mayo",
     "provincia": "Santa Fe",
     "latitud": -32.9926248,
     "longitud": -60.7013163,
     "velocidadMaxima": 100,
     "sentido": "350",
-    "wayIds": [],
+    "wayIds": [
+      "326017025"
+    ],
     "headings": [
       350
     ],
-    "highwayType": null
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/10935403497",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN16 · Autovía Nicolás Avellaneda",
+    "ruta": "RN16 · Autovía Nicolás Avellaneda",
     "provincia": "Argentina",
     "latitud": -27.410983,
     "longitud": -58.991770300000006,
     "velocidadMaxima": 110,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "232486315"
+    ],
+    "headings": [
+      61
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10935403498",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN16 · Autovía Nicolás Avellaneda",
+    "ruta": "RN16 · Autovía Nicolás Avellaneda",
     "provincia": "Argentina",
     "latitud": -27.410787000000003,
     "longitud": -58.991875300000004,
     "velocidadMaxima": 110,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "563942122"
+    ],
+    "headings": [
+      243
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10935403499",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN16 · Autovía Nicolás Avellaneda",
+    "ruta": "RN16 · Autovía Nicolás Avellaneda",
     "provincia": "Argentina",
     "latitud": -27.4135479,
     "longitud": -58.971708500000005,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1594179762"
+    ],
+    "headings": [
+      120
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10935403500",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN16 · Autovía Nicolás Avellaneda",
+    "ruta": "RN16 · Autovía Nicolás Avellaneda",
     "provincia": "Argentina",
     "latitud": -27.4133743,
     "longitud": -58.97157070000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "563942146"
+    ],
+    "headings": [
+      300
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10939744273",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN16 · Autovía Nicolás Avellaneda",
+    "ruta": "RN16 · Autovía Nicolás Avellaneda",
     "provincia": "Argentina",
     "latitud": -27.4307863,
     "longitud": -58.932935400000005,
     "velocidadMaxima": 110,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "333366254"
+    ],
+    "headings": [
+      114
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/10939744274",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN16 · Autovía Nicolás Avellaneda",
+    "ruta": "RN16 · Autovía Nicolás Avellaneda",
     "provincia": "Argentina",
     "latitud": -27.4306063,
     "longitud": -58.93282000000001,
     "velocidadMaxima": 110,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "378225541"
+    ],
+    "headings": [
+      294
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11013973395",
@@ -13603,81 +13926,110 @@
   },
   {
     "osmId": "node/11013981270",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP43 · Ruta Provincial 43",
+    "ruta": "RP43 · Ruta Provincial 43",
     "provincia": "Argentina",
     "latitud": -27.449330900000003,
     "longitud": -58.74495220000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "125817110"
+    ],
+    "headings": [
+      99,
+      279
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/11013982920",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN12 · Ruta Nacional 12",
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -28.2396719,
     "longitud": -58.707373800000006,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "444341708"
+    ],
+    "headings": [
+      160,
+      340
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11013986086",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN14 · Ruta Nacional 14 José Gervasio Artigas",
+    "ruta": "RN14 · Ruta Nacional 14 José Gervasio Artigas",
     "provincia": "Argentina",
     "latitud": -27.9652181,
     "longitud": -56.0067498,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "554575890"
+    ],
+    "headings": [
+      35,
+      215
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11013992643",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN12 · Ruta Nacional 12",
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -27.9458142,
     "longitud": -58.79202180000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1065159619"
+    ],
+    "headings": [
+      198,
+      18
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11013996536",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN14 · Ruta Nacional 14 José Gervasio Artigas",
+    "ruta": "RN14 · Ruta Nacional 14 José Gervasio Artigas",
     "provincia": "Argentina",
     "latitud": -27.969195300000003,
     "longitud": -56.009726900000004,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "88144282"
+    ],
+    "headings": [
+      34,
+      214
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11013996942",
-    "nombre": "Radar Entre Ríos",
-    "ruta": null,
+    "nombre": "Radar RN14 · Ruta Nacional 14 José Gervasio Artigas",
+    "ruta": "RN14 · Ruta Nacional 14 José Gervasio Artigas",
     "provincia": "Entre Ríos",
     "latitud": -30.566551500000003,
     "longitud": -57.976613300000004,
     "velocidadMaxima": 120,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "444850114"
+    ],
+    "headings": [
+      349
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11014002126",
@@ -13694,270 +14046,313 @@
   },
   {
     "osmId": "node/11014003593",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN117 · Ruta Nacional 117",
+    "ruta": "RN117 · Ruta Nacional 117",
     "provincia": "Argentina",
     "latitud": -29.721936600000003,
     "longitud": -57.151687,
     "velocidadMaxima": 80,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "804782088"
+    ],
+    "headings": [
+      359,
+      179
+    ],
+    "highwayType": "footway"
   },
   {
     "osmId": "node/11014018264",
-    "nombre": "Radar Entre Ríos",
-    "ruta": null,
+    "nombre": "Radar RN14 · Ruta Nacional 14 José Gervasio Artigas",
+    "ruta": "RN14 · Ruta Nacional 14 José Gervasio Artigas",
     "provincia": "Entre Ríos",
     "latitud": -30.585592800000004,
     "longitud": -57.97687140000001,
     "velocidadMaxima": 120,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "203010322"
+    ],
+    "headings": [
+      187
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11014023229",
-    "nombre": "Radar Entre Ríos",
-    "ruta": null,
+    "nombre": "Radar RN14 · Ruta Nacional 14 José Gervasio Artigas",
+    "ruta": "RN14 · Ruta Nacional 14 José Gervasio Artigas",
     "provincia": "Entre Ríos",
     "latitud": -30.566583800000004,
     "longitud": -57.976581100000004,
     "velocidadMaxima": 120,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "444850114"
+    ],
+    "headings": [
+      349
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11043270414",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP215 · Avenida Presidente Juan Domingo Perón",
+    "ruta": "RP215 · Avenida Presidente Juan Domingo Perón",
     "provincia": "Buenos Aires",
     "latitud": -35.160692700000006,
     "longitud": -58.21785800000001,
     "velocidadMaxima": 60,
     "sentido": "45;215",
-    "wayIds": [],
+    "wayIds": [
+      "326642800"
+    ],
     "headings": [
       45,
       215
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11043270415",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP210 · Ruta Provincial 210",
+    "ruta": "RP210 · Ruta Provincial 210",
     "provincia": "Buenos Aires",
     "latitud": -35.157433000000005,
     "longitud": -58.24982860000001,
     "velocidadMaxima": 60,
     "sentido": "180;345",
-    "wayIds": [],
+    "wayIds": [
+      "277934448"
+    ],
     "headings": [
       180,
       345
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11043270416",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP210 · Mariano Moreno",
+    "ruta": "RP210 · Mariano Moreno",
     "provincia": "Buenos Aires",
     "latitud": -35.1653758,
     "longitud": -58.245325300000005,
     "velocidadMaxima": 60,
     "sentido": "160",
-    "wayIds": [],
+    "wayIds": [
+      "173001182"
+    ],
     "headings": [
       160
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11043270417",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP215 · Avenida Presidente Juan Domingo Perón",
+    "ruta": "RP215 · Avenida Presidente Juan Domingo Perón",
     "provincia": "Buenos Aires",
     "latitud": -35.174908200000004,
     "longitud": -58.2343357,
     "velocidadMaxima": 60,
     "sentido": "45",
-    "wayIds": [],
+    "wayIds": [
+      "673267026"
+    ],
     "headings": [
       45
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11043270418",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP29 · Avenida Raúl Alfonsín",
+    "ruta": "RP29 · Avenida Raúl Alfonsín",
     "provincia": "Buenos Aires",
     "latitud": -35.1767352,
     "longitud": -58.22711950000001,
     "velocidadMaxima": 60,
     "sentido": "320",
-    "wayIds": [],
+    "wayIds": [
+      "673267038"
+    ],
     "headings": [
       320
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11043270419",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP215 · Avenida Presidente Juan Domingo Perón",
+    "ruta": "RP215 · Avenida Presidente Juan Domingo Perón",
     "provincia": "Buenos Aires",
     "latitud": -35.1668749,
     "longitud": -58.22519510000001,
     "velocidadMaxima": 60,
     "sentido": "230",
-    "wayIds": [],
+    "wayIds": [
+      "256047002"
+    ],
     "headings": [
       230
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11043270420",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP215 · Avenida Presidente Juan Domingo Perón",
+    "ruta": "RP215 · Avenida Presidente Juan Domingo Perón",
     "provincia": "Buenos Aires",
     "latitud": -35.1571495,
     "longitud": -58.21378060000001,
     "velocidadMaxima": 60,
     "sentido": "45;215",
-    "wayIds": [],
+    "wayIds": [
+      "326642800"
+    ],
     "headings": [
       45,
       215
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11043278069",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar 055-09 · Avenida 66",
+    "ruta": "055-09 · Avenida 66",
     "provincia": "Buenos Aires",
     "latitud": -34.994232200000006,
     "longitud": -58.0096119,
     "velocidadMaxima": 60,
     "sentido": "220",
-    "wayIds": [],
+    "wayIds": [
+      "271123802"
+    ],
     "headings": [
       220
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/11043278070",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar 055-09 · Avenida 66",
+    "ruta": "055-09 · Avenida 66",
     "provincia": "Buenos Aires",
     "latitud": -34.9941857,
     "longitud": -58.009693500000004,
     "velocidadMaxima": 60,
     "sentido": "35",
-    "wayIds": [],
+    "wayIds": [
+      "547160207"
+    ],
     "headings": [
       35
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/11043278071",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP215 · Avenida 44",
+    "ruta": "RP215 · Avenida 44",
     "provincia": "Buenos Aires",
     "latitud": -34.9762002,
     "longitud": -58.027291000000005,
     "velocidadMaxima": 60,
     "sentido": "35",
-    "wayIds": [],
+    "wayIds": [
+      "303129279"
+    ],
     "headings": [
       35
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11043278072",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP215 · Avenida 44",
+    "ruta": "RP215 · Avenida 44",
     "provincia": "Buenos Aires",
     "latitud": -34.976266900000006,
     "longitud": -58.02719200000001,
     "velocidadMaxima": 60,
     "sentido": "220",
-    "wayIds": [],
+    "wayIds": [
+      "287312575"
+    ],
     "headings": [
       220
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11043278075",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP13 · Avenida 520",
+    "ruta": "RP13 · Avenida 520",
     "provincia": "Buenos Aires",
     "latitud": -34.909049100000004,
     "longitud": -58.0031273,
     "velocidadMaxima": 60,
     "sentido": "35",
-    "wayIds": [],
+    "wayIds": [
+      "241995866"
+    ],
     "headings": [
       35
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11043278076",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP13 · Avenida 520",
+    "ruta": "RP13 · Avenida 520",
     "provincia": "Buenos Aires",
     "latitud": -34.9091232,
     "longitud": -58.0030313,
     "velocidadMaxima": 60,
     "sentido": "220",
-    "wayIds": [],
+    "wayIds": [
+      "23552487"
+    ],
     "headings": [
       220
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11043278077",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP13 · Avenida 520",
+    "ruta": "RP13 · Avenida 520",
     "provincia": "Buenos Aires",
     "latitud": -34.903801400000006,
     "longitud": -57.997378100000006,
     "velocidadMaxima": 60,
     "sentido": "35",
-    "wayIds": [],
+    "wayIds": [
+      "241956966"
+    ],
     "headings": [
       35
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11043278078",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP13 · Avenida 520",
+    "ruta": "RP13 · Avenida 520",
     "provincia": "Buenos Aires",
     "latitud": -34.910239600000004,
     "longitud": -58.0042557,
     "velocidadMaxima": 60,
     "sentido": "220",
-    "wayIds": [],
+    "wayIds": [
+      "23552487"
+    ],
     "headings": [
       220
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11043278079",
@@ -13976,345 +14371,414 @@
   },
   {
     "osmId": "node/11043278080",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar 055-10 · Boulevard 82",
+    "ruta": "055-10 · Boulevard 82",
     "provincia": "Buenos Aires",
     "latitud": -34.9252775,
     "longitud": -57.98913650000001,
     "velocidadMaxima": 60,
     "sentido": "360",
-    "wayIds": [],
+    "wayIds": [
+      "241964311"
+    ],
     "headings": [
       0
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11051174924",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN14 · Ruta Nacional 14 José Gervasio Artigas",
+    "ruta": "RN14 · Ruta Nacional 14 José Gervasio Artigas",
     "provincia": "Argentina",
     "latitud": -29.8900557,
     "longitud": -57.581727400000005,
     "velocidadMaxima": 60,
     "sentido": "260",
-    "wayIds": [],
+    "wayIds": [
+      "202361009"
+    ],
     "headings": [
       260
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11051198652",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN14 · Ruta Nacional 14 José Gervasio Artigas",
+    "ruta": "RN14 · Ruta Nacional 14 José Gervasio Artigas",
     "provincia": "Argentina",
     "latitud": -29.179917900000003,
     "longitud": -56.678893300000006,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "235051122"
+    ],
+    "headings": [
+      28,
+      208
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11051217628",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN14 · Ruta Nacional 14 José Gervasio Artigas",
+    "ruta": "RN14 · Ruta Nacional 14 José Gervasio Artigas",
     "provincia": "Argentina",
     "latitud": -29.086433200000002,
     "longitud": -56.554017800000004,
     "velocidadMaxima": 60,
     "sentido": "270",
-    "wayIds": [],
+    "wayIds": [
+      "222597039"
+    ],
     "headings": [
       270
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11066116037",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar 055-09 · Avenida 66",
+    "ruta": "055-09 · Avenida 66",
     "provincia": "Buenos Aires",
     "latitud": -34.969308000000005,
     "longitud": -57.982341000000005,
     "velocidadMaxima": 60,
     "sentido": "210",
-    "wayIds": [],
+    "wayIds": [
+      "547160204"
+    ],
     "headings": [
       210
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/11066116038",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Avenida 60",
+    "ruta": "Avenida 60",
     "provincia": "Buenos Aires",
     "latitud": -34.9492278,
     "longitud": -57.97274540000001,
     "velocidadMaxima": 60,
     "sentido": "210",
-    "wayIds": [],
+    "wayIds": [
+      "283708202"
+    ],
     "headings": [
       210
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/11066116039",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP215 · Avenida 44",
+    "ruta": "RP215 · Avenida 44",
     "provincia": "Buenos Aires",
     "latitud": -34.93899630000001,
     "longitud": -57.98641370000001,
     "velocidadMaxima": 60,
     "sentido": "210",
-    "wayIds": [],
+    "wayIds": [
+      "1366485192"
+    ],
     "headings": [
       210
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11066117551",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP14 · Camino Parque Centenario",
+    "ruta": "RP14 · Camino Parque Centenario",
     "provincia": "Buenos Aires",
     "latitud": -34.852263,
     "longitud": -58.084284100000005,
     "velocidadMaxima": 60,
     "sentido": "280",
-    "wayIds": [],
+    "wayIds": [
+      "386669296"
+    ],
     "headings": [
       280
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11066137489",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Calle 6",
+    "ruta": "Calle 6",
     "provincia": "Buenos Aires",
     "latitud": -34.9121986,
     "longitud": -57.950915300000005,
     "velocidadMaxima": 40,
     "sentido": "300",
-    "wayIds": [],
+    "wayIds": [
+      "547160092"
+    ],
     "headings": [
       300
     ],
-    "highwayType": null
+    "highwayType": "residential"
   },
   {
     "osmId": "node/11066137490",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP6 · Ruta Provincial 6",
+    "ruta": "RP6 · Ruta Provincial 6",
     "provincia": "Buenos Aires",
     "latitud": -35.0387293,
     "longitud": -58.400870600000005,
     "velocidadMaxima": 80,
     "sentido": "225",
-    "wayIds": [],
+    "wayIds": [
+      "107136381"
+    ],
     "headings": [
       225
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11066137491",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP58 · Ruta Provincial 58",
+    "ruta": "RP58 · Ruta Provincial 58",
     "provincia": "Buenos Aires",
     "latitud": -35.031809700000004,
     "longitud": -58.458874400000006,
     "velocidadMaxima": 60,
     "sentido": "360;150",
-    "wayIds": [],
+    "wayIds": [
+      "180181691"
+    ],
     "headings": [
       0,
       150
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11066137492",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Avenida 52",
+    "ruta": "Avenida 52",
     "provincia": "Buenos Aires",
     "latitud": -34.9457564,
     "longitud": -57.981287200000004,
     "velocidadMaxima": 60,
     "sentido": "45;210",
-    "wayIds": [],
+    "wayIds": [
+      "242083283"
+    ],
     "headings": [
       45,
       210
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/11066137493",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP13 · Avenida 520",
+    "ruta": "RP13 · Avenida 520",
     "provincia": "Buenos Aires",
     "latitud": -34.9954018,
     "longitud": -58.0978452,
     "velocidadMaxima": 60,
     "sentido": "220",
-    "wayIds": [],
+    "wayIds": [
+      "492691324"
+    ],
     "headings": [
       220
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11066137494",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP13 · Avenida 520",
+    "ruta": "RP13 · Avenida 520",
     "provincia": "Buenos Aires",
     "latitud": -34.995380600000004,
     "longitud": -58.0979572,
     "velocidadMaxima": 60,
     "sentido": "35",
-    "wayIds": [],
+    "wayIds": [
+      "493256556"
+    ],
     "headings": [
       35
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11076913282",
-    "nombre": "Radar Mendoza",
-    "ruta": null,
+    "nombre": "Radar RN40 · Avenida Fuerza Aérea",
+    "ruta": "RN40 · Avenida Fuerza Aérea",
     "provincia": "Mendoza",
     "latitud": -32.8677476,
     "longitud": -68.8130313,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "887600586"
+    ],
+    "headings": [
+      31
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11076913285",
-    "nombre": "Radar Mendoza",
-    "ruta": null,
+    "nombre": "Radar RN40 · Avenida Fuerza Aérea",
+    "ruta": "RN40 · Avenida Fuerza Aérea",
     "provincia": "Mendoza",
     "latitud": -32.8669359,
     "longitud": -68.81268920000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "887600592"
+    ],
+    "headings": [
+      212
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11076913287",
-    "nombre": "Radar Mendoza",
-    "ruta": null,
+    "nombre": "Radar RN40 · Avenida Fuerza Aérea",
+    "ruta": "RN40 · Avenida Fuerza Aérea",
     "provincia": "Mendoza",
     "latitud": -32.8623264,
     "longitud": -68.80921040000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1544363937"
+    ],
+    "headings": [
+      28
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11076913289",
-    "nombre": "Radar Mendoza",
-    "ruta": null,
+    "nombre": "Radar RN40 · Avenida Fuerza Aérea",
+    "ruta": "RN40 · Avenida Fuerza Aérea",
     "provincia": "Mendoza",
     "latitud": -32.861380200000006,
     "longitud": -68.8089475,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "887600597"
+    ],
+    "headings": [
+      203
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11076913293",
-    "nombre": "Radar Mendoza",
-    "ruta": null,
+    "nombre": "Radar RN40 · Avenida Fuerza Aérea",
+    "ruta": "RN40 · Avenida Fuerza Aérea",
     "provincia": "Mendoza",
     "latitud": -32.8560832,
     "longitud": -68.8068044,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "887600596"
+    ],
+    "headings": [
+      18
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11076913298",
-    "nombre": "Radar Mendoza",
-    "ruta": null,
+    "nombre": "Radar RN40 · Avenida Fuerza Aérea",
+    "ruta": "RN40 · Avenida Fuerza Aérea",
     "provincia": "Mendoza",
     "latitud": -32.849315600000004,
     "longitud": -68.80409270000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "255119831"
+    ],
+    "headings": [
+      213
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11076913300",
-    "nombre": "Radar Mendoza",
-    "ruta": null,
+    "nombre": "Radar RN40 · Avenida Fuerza Aérea",
+    "ruta": "RN40 · Avenida Fuerza Aérea",
     "provincia": "Mendoza",
     "latitud": -32.842896700000004,
     "longitud": -68.8025008,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "255119808"
+    ],
+    "headings": [
+      344
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11076913302",
-    "nombre": "Radar Mendoza",
-    "ruta": null,
+    "nombre": "Radar RN40 · Ruta Nacional 40",
+    "ruta": "RN40 · Ruta Nacional 40",
     "provincia": "Mendoza",
     "latitud": -32.8367969,
     "longitud": -68.8053448,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "255119829"
+    ],
+    "headings": [
+      328
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11076913303",
-    "nombre": "Radar Mendoza",
-    "ruta": null,
+    "nombre": "Radar RN40 · Ruta Nacional 40",
+    "ruta": "RN40 · Ruta Nacional 40",
     "provincia": "Mendoza",
     "latitud": -32.8366993,
     "longitud": -68.80556390000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "887600616"
+    ],
+    "headings": [
+      148
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11093527846",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Ayacucho",
+    "ruta": "Avenida Ayacucho",
     "provincia": "Santa Fe",
     "latitud": -32.9947074,
     "longitud": -60.63678910000001,
     "velocidadMaxima": 40,
     "sentido": "150",
-    "wayIds": [],
+    "wayIds": [
+      "541807732"
+    ],
     "headings": [
       150
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/11170837001",
@@ -14661,181 +15125,208 @@
   },
   {
     "osmId": "node/11377761799",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Venezuela",
+    "ruta": "Venezuela",
     "provincia": "Buenos Aires",
     "latitud": -34.6772312,
     "longitud": -58.579618,
     "velocidadMaxima": null,
     "sentido": "55",
-    "wayIds": [],
+    "wayIds": [
+      "308770797"
+    ],
     "headings": [
       55
     ],
-    "highwayType": null
+    "highwayType": "tertiary"
   },
   {
     "osmId": "node/11377761800",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Venezuela",
+    "ruta": "Venezuela",
     "provincia": "Buenos Aires",
     "latitud": -34.6771389,
     "longitud": -58.57946090000001,
     "velocidadMaxima": null,
     "sentido": "235",
-    "wayIds": [],
+    "wayIds": [
+      "1259587350"
+    ],
     "headings": [
       235
     ],
-    "highwayType": null
+    "highwayType": "tertiary"
   },
   {
     "osmId": "node/11406426259",
-    "nombre": "Radar CABA",
-    "ruta": null,
+    "nombre": "Radar 69 - Acceso Presidente Néstor Kirchner",
+    "ruta": "69 - Acceso Presidente Néstor Kirchner",
     "provincia": "CABA",
     "latitud": -34.5777214,
     "longitud": -58.5204104,
     "velocidadMaxima": 40,
     "sentido": "both",
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "298458104"
+    ],
+    "headings": [
+      287,
+      107
+    ],
+    "highwayType": "tertiary"
   },
   {
     "osmId": "node/11414628990",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RP11 · Ruta Provincial 11",
+    "ruta": "RP11 · Ruta Provincial 11",
     "provincia": "Santa Fe",
     "latitud": -31.835858700000003,
     "longitud": -60.52635310000001,
     "velocidadMaxima": 80,
     "sentido": "45",
-    "wayIds": [],
+    "wayIds": [
+      "1255423576"
+    ],
     "headings": [
       45
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11414631616",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RP11 · Ruta Provincial 11",
+    "ruta": "RP11 · Ruta Provincial 11",
     "provincia": "Santa Fe",
     "latitud": -31.835872200000004,
     "longitud": -60.526366900000006,
     "velocidadMaxima": 80,
     "sentido": "225",
-    "wayIds": [],
+    "wayIds": [
+      "1255423576"
+    ],
     "headings": [
       225
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11414643782",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RP11 · Ruta Provincial 11",
+    "ruta": "RP11 · Ruta Provincial 11",
     "provincia": "Santa Fe",
     "latitud": -31.828369700000003,
     "longitud": -60.51756880000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "190",
-    "wayIds": [],
+    "wayIds": [
+      "1218110880"
+    ],
     "headings": [
       190
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11414643783",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RP11 · Ruta Provincial 11",
+    "ruta": "RP11 · Ruta Provincial 11",
     "provincia": "Santa Fe",
     "latitud": -31.828841600000004,
     "longitud": -60.51747900000001,
     "velocidadMaxima": null,
     "sentido": "10",
-    "wayIds": [],
+    "wayIds": [
+      "201854374"
+    ],
     "headings": [
       10
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11414643784",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RP11 · Ruta Provincial 11",
+    "ruta": "RP11 · Ruta Provincial 11",
     "provincia": "Santa Fe",
     "latitud": -31.820749000000003,
     "longitud": -60.51519700000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "190",
-    "wayIds": [],
+    "wayIds": [
+      "1232245661"
+    ],
     "headings": [
       190
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11414643785",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RP11 · Ruta Provincial 11",
+    "ruta": "RP11 · Ruta Provincial 11",
     "provincia": "Santa Fe",
     "latitud": -31.821604500000003,
     "longitud": -60.5154574,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "10",
-    "wayIds": [],
+    "wayIds": [
+      "1232245662"
+    ],
     "headings": [
       10
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11414643786",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RP11 · Ruta Provincial 11",
+    "ruta": "RP11 · Ruta Provincial 11",
     "provincia": "Santa Fe",
     "latitud": -31.810825400000002,
     "longitud": -60.51436590000001,
     "velocidadMaxima": null,
     "sentido": "0",
-    "wayIds": [],
+    "wayIds": [
+      "230775505"
+    ],
     "headings": [
       0
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11414643787",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RP11 · Ruta Provincial 11",
+    "ruta": "RP11 · Ruta Provincial 11",
     "provincia": "Santa Fe",
     "latitud": -31.810244600000004,
     "longitud": -60.514740200000006,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "180",
-    "wayIds": [],
+    "wayIds": [
+      "230775506"
+    ],
     "headings": [
       180
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11414643788",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RP11 · Avenida de las Américas",
+    "ruta": "RP11 · Avenida de las Américas",
     "provincia": "Santa Fe",
     "latitud": -31.787100300000002,
     "longitud": -60.51706250000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "170",
-    "wayIds": [],
+    "wayIds": [
+      "1018400588"
+    ],
     "headings": [
       170
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11414643789",
@@ -14846,26 +15337,30 @@
     "longitud": -60.51662030000001,
     "velocidadMaxima": null,
     "sentido": "330",
-    "wayIds": [],
+    "wayIds": [
+      "677295738"
+    ],
     "headings": [
       330
     ],
-    "highwayType": null
+    "highwayType": "tertiary"
   },
   {
     "osmId": "node/11414643790",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RP11 · Avenida de las Américas",
+    "ruta": "RP11 · Avenida de las Américas",
     "provincia": "Santa Fe",
     "latitud": -31.777290900000004,
     "longitud": -60.51992250000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "330",
-    "wayIds": [],
+    "wayIds": [
+      "1429157976"
+    ],
     "headings": [
       330
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11414643791",
@@ -14876,24 +15371,31 @@
     "longitud": -60.52041870000001,
     "velocidadMaxima": null,
     "sentido": "170",
-    "wayIds": [],
+    "wayIds": [
+      "677295736"
+    ],
     "headings": [
       170
     ],
-    "highwayType": null
+    "highwayType": "tertiary"
   },
   {
     "osmId": "node/11492331689",
-    "nombre": "Radar",
-    "ruta": null,
+    "nombre": "Radar RN12 · Ruta Nacional 12",
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -27.409799600000003,
     "longitud": -58.65936380000001,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1393905111"
+    ],
+    "headings": [
+      252,
+      72
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11497873455",
@@ -14910,42 +15412,57 @@
   },
   {
     "osmId": "node/11497875965",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN12 · Ruta Nacional 12",
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -25.635292600000003,
     "longitud": -54.53930940000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "322776951"
+    ],
+    "headings": [
+      140,
+      320
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11499825828",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN101 · Ruta Nacional 101",
+    "ruta": "RN101 · Ruta Nacional 101",
     "provincia": "Argentina",
     "latitud": -25.6741056,
     "longitud": -54.49209210000001,
     "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "392113951"
+    ],
+    "headings": [
+      313,
+      133
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/11499871239",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar Acceso a las Cataratas del Iguazú",
+    "ruta": "Acceso a las Cataratas del Iguazú",
     "provincia": "Argentina",
     "latitud": -25.690273700000002,
     "longitud": -54.47701790000001,
     "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "298731358"
+    ],
+    "headings": [
+      62,
+      242
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/11500016574",
@@ -15032,16 +15549,20 @@
   },
   {
     "osmId": "node/11555925374",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RNA004 · Autopista Doctor Ricardo Balbín",
+    "ruta": "RNA004 · Autopista Doctor Ricardo Balbín",
     "provincia": "Buenos Aires",
     "latitud": -34.7968787,
     "longitud": -58.1610275,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 130,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "451765282"
+    ],
+    "headings": [
+      207
+    ],
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/11558387485",
@@ -15283,196 +15804,225 @@
   },
   {
     "osmId": "node/11641972176",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN11 · Ruta Nacional 11 Juan de Garay",
+    "ruta": "RN11 · Ruta Nacional 11 Juan de Garay",
     "provincia": "Argentina",
     "latitud": -27.312352,
     "longitud": -58.9959556,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1047741935"
+    ],
+    "headings": [
+      196,
+      16
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11656867736",
     "nombre": "Radar Km 2119,5 (Descendente)",
-    "ruta": null,
+    "ruta": "RN40 · Ruta Nacional 40",
     "provincia": "Argentina",
     "latitud": -40.7296527,
     "longitud": -71.6814411,
     "velocidadMaxima": 60,
     "sentido": "120",
-    "wayIds": [],
+    "wayIds": [
+      "1415046650"
+    ],
     "headings": [
       120
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11656867737",
     "nombre": "Radar Km 2119,5 (Ascendente)",
-    "ruta": null,
+    "ruta": "RN40 · Ruta Nacional 40",
     "provincia": "Argentina",
     "latitud": -40.7295546,
     "longitud": -71.6812824,
     "velocidadMaxima": 60,
     "sentido": "300",
-    "wayIds": [],
+    "wayIds": [
+      "1415046650"
+    ],
     "headings": [
       300
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11656882202",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN40 · Avenida Arrayanes",
+    "ruta": "RN40 · Avenida Arrayanes",
     "provincia": "Argentina",
     "latitud": -40.77469850000001,
     "longitud": -71.61606160000001,
     "velocidadMaxima": 60,
     "sentido": "2",
-    "wayIds": [],
+    "wayIds": [
+      "1305127707"
+    ],
     "headings": [
       2
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11656882203",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN40 · Avenida Arrayanes",
+    "ruta": "RN40 · Avenida Arrayanes",
     "provincia": "Argentina",
     "latitud": -40.7747035,
     "longitud": -71.6160579,
     "velocidadMaxima": 60,
     "sentido": "130",
-    "wayIds": [],
+    "wayIds": [
+      "1305127707"
+    ],
     "headings": [
       130
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11656947543",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN40 · Avenida Arrayanes",
+    "ruta": "RN40 · Avenida Arrayanes",
     "provincia": "Argentina",
     "latitud": -40.7962185,
     "longitud": -71.5918118,
     "velocidadMaxima": 60,
     "sentido": "135",
-    "wayIds": [],
+    "wayIds": [
+      "374980270"
+    ],
     "headings": [
       135
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11656947544",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN40 · Avenida Arrayanes",
+    "ruta": "RN40 · Avenida Arrayanes",
     "provincia": "Argentina",
     "latitud": -40.796207800000005,
     "longitud": -71.5918238,
     "velocidadMaxima": 60,
     "sentido": "305",
-    "wayIds": [],
+    "wayIds": [
+      "374980270"
+    ],
     "headings": [
       305
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11656963876",
     "nombre": "Radar Km 2118,7 (Ascendente)",
-    "ruta": null,
+    "ruta": "RN40 · Avenida Siete Lagos",
     "provincia": "Argentina",
     "latitud": -40.735252800000005,
     "longitud": -71.6726728,
     "velocidadMaxima": 60,
     "sentido": "190",
-    "wayIds": [],
+    "wayIds": [
+      "100946341"
+    ],
     "headings": [
       190
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11656963877",
     "nombre": "Radar Km 2118,7 (Descendente)",
-    "ruta": null,
+    "ruta": "RN40 · Ruta Nacional 40",
     "provincia": "Argentina",
     "latitud": -40.7352519,
     "longitud": -71.67275500000001,
     "velocidadMaxima": 60,
     "sentido": "10",
-    "wayIds": [],
+    "wayIds": [
+      "1415523407"
+    ],
     "headings": [
       10
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11657116155",
-    "nombre": "Radar La Pampa",
-    "ruta": null,
+    "nombre": "Radar RP7 · Ruta Provincial 7",
+    "ruta": "RP7 · Ruta Provincial 7",
     "provincia": "La Pampa",
     "latitud": -38.880427700000006,
     "longitud": -68.0996226,
     "velocidadMaxima": 60,
     "sentido": "310",
-    "wayIds": [],
+    "wayIds": [
+      "1175516818"
+    ],
     "headings": [
       310
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11657116156",
-    "nombre": "Radar La Pampa",
-    "ruta": null,
+    "nombre": "Radar RP7 · Ruta Provincial 7",
+    "ruta": "RP7 · Ruta Provincial 7",
     "provincia": "La Pampa",
     "latitud": -38.8804037,
     "longitud": -68.09952200000001,
     "velocidadMaxima": 60,
     "sentido": "130",
-    "wayIds": [],
+    "wayIds": [
+      "1175516819"
+    ],
     "headings": [
       130
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11657250910",
-    "nombre": "Radar La Pampa",
-    "ruta": null,
+    "nombre": "Radar RN151 · Ruta Nacional 151",
+    "ruta": "RN151 · Ruta Nacional 151",
     "provincia": "La Pampa",
     "latitud": -38.72179800000001,
     "longitud": -68.16295620000001,
     "velocidadMaxima": 60,
     "sentido": "20",
-    "wayIds": [],
+    "wayIds": [
+      "115576917"
+    ],
     "headings": [
       20
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11657250911",
-    "nombre": "Radar La Pampa",
-    "ruta": null,
+    "nombre": "Radar RN151 · Ruta Nacional 151",
+    "ruta": "RN151 · Ruta Nacional 151",
     "provincia": "La Pampa",
     "latitud": -38.7218236,
     "longitud": -68.16295020000001,
     "velocidadMaxima": 60,
     "sentido": "130",
-    "wayIds": [],
+    "wayIds": [
+      "115576917"
+    ],
     "headings": [
       130
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11657301068",
@@ -15492,49 +16042,55 @@
   },
   {
     "osmId": "node/11657337469",
-    "nombre": "Radar La Pampa",
-    "ruta": null,
+    "nombre": "Radar RN151 · Ruta Nacional 151",
+    "ruta": "RN151 · Ruta Nacional 151",
     "provincia": "La Pampa",
     "latitud": -38.688883700000005,
     "longitud": -68.15761730000001,
     "velocidadMaxima": 60,
     "sentido": "50",
-    "wayIds": [],
+    "wayIds": [
+      "557391591"
+    ],
     "headings": [
       50
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11657337470",
-    "nombre": "Radar La Pampa",
-    "ruta": null,
+    "nombre": "Radar RN151 · Ruta Nacional 151",
+    "ruta": "RN151 · Ruta Nacional 151",
     "provincia": "La Pampa",
     "latitud": -38.6889036,
     "longitud": -68.15762670000001,
     "velocidadMaxima": 60,
     "sentido": "170",
-    "wayIds": [],
+    "wayIds": [
+      "557391591"
+    ],
     "headings": [
       170
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11657337472",
-    "nombre": "Radar La Pampa",
-    "ruta": null,
+    "nombre": "Radar RN151 · Ruta Nacional 151",
+    "ruta": "RN151 · Ruta Nacional 151",
     "provincia": "La Pampa",
     "latitud": -38.692820600000005,
     "longitud": -68.15957800000001,
     "velocidadMaxima": 60,
     "sentido": "50;170",
-    "wayIds": [],
+    "wayIds": [
+      "557391591"
+    ],
     "headings": [
       50,
       170
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11662142593",
@@ -15558,37 +16114,50 @@
     "longitud": -60.71016590000001,
     "velocidadMaxima": 60,
     "sentido": "175",
-    "wayIds": [],
+    "wayIds": [
+      "260489473"
+    ],
     "headings": [
       175
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11745964442",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RP18 · Ruta Provincial 18",
+    "ruta": "RP18 · Ruta Provincial 18",
     "provincia": "Santa Fe",
     "latitud": -33.437277800000004,
     "longitud": -60.772677400000006,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "479363710"
+    ],
+    "headings": [
+      3,
+      183
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11745980650",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RP18 · Ruta Provincial 18",
+    "ruta": "RP18 · Ruta Provincial 18",
     "provincia": "Santa Fe",
     "latitud": -33.517875100000005,
     "longitud": -60.77771740000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "119105629",
+      "1276265726",
+      "1276265727"
+    ],
+    "headings": [
+      189
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11892248668",
@@ -15597,13 +16166,15 @@
     "provincia": "CABA",
     "latitud": -34.620270600000005,
     "longitud": -58.44090550000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "245",
-    "wayIds": [],
+    "wayIds": [
+      "222378903"
+    ],
     "headings": [
       245
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11893515109",
@@ -15612,13 +16183,15 @@
     "provincia": "CABA",
     "latitud": -34.627679300000004,
     "longitud": -58.459207600000006,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "65",
-    "wayIds": [],
+    "wayIds": [
+      "267157835"
+    ],
     "headings": [
       65
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11893580969",
@@ -15627,13 +16200,15 @@
     "provincia": "CABA",
     "latitud": -34.630176000000006,
     "longitud": -58.46723790000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "75",
-    "wayIds": [],
+    "wayIds": [
+      "520941005"
+    ],
     "headings": [
       75
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11893600210",
@@ -15642,13 +16217,15 @@
     "provincia": "CABA",
     "latitud": -34.6307977,
     "longitud": -58.470022300000004,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "75",
-    "wayIds": [],
+    "wayIds": [
+      "261403290"
+    ],
     "headings": [
       75
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11893671475",
@@ -15657,28 +16234,32 @@
     "provincia": "CABA",
     "latitud": -34.6374818,
     "longitud": -58.49986990000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "80",
-    "wayIds": [],
+    "wayIds": [
+      "1327925673"
+    ],
     "headings": [
       80
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11895430474",
     "nombre": "Au. Perito Moreno km 2.9",
-    "ruta": null,
+    "ruta": "AU6 · Autopista Perito Moreno",
     "provincia": "CABA",
     "latitud": -34.6358004,
     "longitud": -58.500163400000005,
     "velocidadMaxima": 100,
     "sentido": "80",
-    "wayIds": [],
+    "wayIds": [
+      "279996307"
+    ],
     "headings": [
       80
     ],
-    "highwayType": null
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/11895492897",
@@ -15687,13 +16268,15 @@
     "provincia": "CABA",
     "latitud": -34.6393276,
     "longitud": -58.511715,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "95",
-    "wayIds": [],
+    "wayIds": [
+      "260672551"
+    ],
     "headings": [
       95
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/11895655806",
@@ -15702,84 +16285,101 @@
     "provincia": "CABA",
     "latitud": -34.6461052,
     "longitud": -58.52030740000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 40,
     "sentido": "175",
-    "wayIds": [],
+    "wayIds": [
+      "531262005"
+    ],
     "headings": [
       175
     ],
-    "highwayType": null
+    "highwayType": "tertiary"
   },
   {
     "osmId": "node/11933151991",
     "nombre": "Radar barrio La Calandria",
-    "ruta": null,
+    "ruta": "RN105 · Ruta Nacional 105",
     "provincia": "Argentina",
     "latitud": -27.533415800000004,
     "longitud": -55.855724800000004,
     "velocidadMaxima": 60,
     "sentido": "170",
-    "wayIds": [],
+    "wayIds": [
+      "569367924"
+    ],
     "headings": [
       170
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/11955358839",
-    "nombre": "Radar Córdoba",
-    "ruta": null,
+    "nombre": "Radar RPU113 · Avenida Los Álamos - Intercountry",
+    "ruta": "RPU113 · Avenida Los Álamos - Intercountry",
     "provincia": "Córdoba",
     "latitud": -31.3591918,
     "longitud": -64.3101031,
     "velocidadMaxima": 40,
     "sentido": "195",
-    "wayIds": [],
+    "wayIds": [
+      "1201578150"
+    ],
     "headings": [
       195
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/11957122814",
-    "nombre": "Radar Córdoba",
-    "ruta": null,
+    "nombre": "Radar RPU113 · Molino de Torres",
+    "ruta": "RPU113 · Molino de Torres",
     "provincia": "Córdoba",
     "latitud": -31.3482899,
     "longitud": -64.3013724,
     "velocidadMaxima": 60,
     "sentido": "85",
-    "wayIds": [],
+    "wayIds": [
+      "579427683"
+    ],
     "headings": [
       85
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/11963024182",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Avenida Gaona",
+    "ruta": "Avenida Gaona",
     "provincia": "Buenos Aires",
     "latitud": -34.637892300000004,
     "longitud": -58.5641298,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "198871826"
+    ],
+    "headings": [
+      260
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12006760366",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Leandro N. Alem",
+    "ruta": "Leandro N. Alem",
     "provincia": "Buenos Aires",
     "latitud": -38.03510300000001,
     "longitud": -57.54192990000001,
     "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "387863453"
+    ],
+    "headings": [
+      33,
+      213
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12038184902",
@@ -16214,220 +16814,258 @@
   },
   {
     "osmId": "node/12092719564",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar Avenida Las Heras",
+    "ruta": "Avenida Las Heras",
     "provincia": "Argentina",
     "latitud": -27.6103261,
     "longitud": -55.328995500000005,
     "velocidadMaxima": 60,
     "sentido": "290",
-    "wayIds": [],
+    "wayIds": [
+      "432960165"
+    ],
     "headings": [
       290
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12096186019",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP78 · Vidart",
+    "ruta": "RP78 · Vidart",
     "provincia": "Argentina",
     "latitud": -31.570723700000002,
     "longitud": -68.5591641,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "200",
-    "wayIds": [],
+    "wayIds": [
+      "215830889"
+    ],
     "headings": [
       200
     ],
-    "highwayType": null
+    "highwayType": "tertiary"
   },
   {
     "osmId": "node/12096186020",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP78 · Vidart",
+    "ruta": "RP78 · Vidart",
     "provincia": "Argentina",
     "latitud": -31.571249800000004,
     "longitud": -68.5593716,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "20",
-    "wayIds": [],
+    "wayIds": [
+      "901444813"
+    ],
     "headings": [
       20
     ],
-    "highwayType": null
+    "highwayType": "tertiary"
   },
   {
     "osmId": "node/12096186021",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP149 · La Superiora",
+    "ruta": "RP149 · La Superiora",
     "provincia": "Argentina",
     "latitud": -31.571080100000003,
     "longitud": -68.55888800000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "290",
-    "wayIds": [],
+    "wayIds": [
+      "351485367"
+    ],
     "headings": [
       290
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12096186022",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP149 · La Superiora",
+    "ruta": "RP149 · La Superiora",
     "provincia": "Argentina",
     "latitud": -31.570883900000002,
     "longitud": -68.5595016,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "110",
-    "wayIds": [],
+    "wayIds": [
+      "901184061"
+    ],
     "headings": [
       110
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12116884553",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP8 · Avenida España",
+    "ruta": "RP8 · Avenida España",
     "provincia": "Argentina",
     "latitud": -31.565928600000003,
     "longitud": -68.5342779,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "901482149"
+    ],
+    "headings": [
+      190
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12121479649",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Avenida 64 - Presidente Juan Domingo Perón",
+    "ruta": "Avenida 64 - Presidente Juan Domingo Perón",
     "provincia": "Buenos Aires",
     "latitud": -34.5756706,
     "longitud": -58.547351600000006,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "234063383"
+    ],
+    "headings": [
+      44
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12121479650",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Avenida 64 - Presidente Juan Domingo Perón",
+    "ruta": "Avenida 64 - Presidente Juan Domingo Perón",
     "provincia": "Buenos Aires",
     "latitud": -34.5749513,
     "longitud": -58.546638300000005,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1285443025"
+    ],
+    "headings": [
+      224
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12175088045",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Avenida Buenos Aires",
+    "ruta": "Avenida Buenos Aires",
     "provincia": "Buenos Aires",
     "latitud": -37.2372882,
     "longitud": -56.9896456,
     "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1315351546"
+    ],
+    "headings": [
+      97
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12195314567",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Camino de los Remeros",
+    "ruta": "Camino de los Remeros",
     "provincia": "Buenos Aires",
     "latitud": -34.432310300000005,
     "longitud": -58.6063545,
     "velocidadMaxima": 60,
     "sentido": "320",
-    "wayIds": [],
+    "wayIds": [
+      "721773331"
+    ],
     "headings": [
       320
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12195370295",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Camino de los Remeros",
+    "ruta": "Camino de los Remeros",
     "provincia": "Buenos Aires",
     "latitud": -34.412205,
     "longitud": -58.619886400000006,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 80,
     "sentido": "205",
-    "wayIds": [],
+    "wayIds": [
+      "40355583"
+    ],
     "headings": [
       205
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12218583052",
     "nombre": "Radar Km 329,5 (Descendente)",
-    "ruta": null,
+    "ruta": "RN35 · Avenida Eva Perón",
     "provincia": "La Pampa",
     "latitud": -36.593967600000006,
     "longitud": -64.28117180000001,
     "velocidadMaxima": 40,
     "sentido": "160",
-    "wayIds": [],
+    "wayIds": [
+      "44438157"
+    ],
     "headings": [
       160
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12218583054",
     "nombre": "Radar Avenida Perón (Ascendente)",
-    "ruta": null,
+    "ruta": "IC · Avenida Juan Domingo Perón",
     "provincia": "La Pampa",
     "latitud": -36.6437602,
     "longitud": -64.3269231,
     "velocidadMaxima": 60,
     "sentido": "240",
-    "wayIds": [],
+    "wayIds": [
+      "1507621677"
+    ],
     "headings": [
       240
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12231512897",
     "nombre": "Radar Avenida Perón 3900 (Descendente)",
-    "ruta": null,
+    "ruta": "IC · Avenida Juan Domingo Perón",
     "provincia": "La Pampa",
     "latitud": -36.643824800000004,
     "longitud": -64.3268427,
     "velocidadMaxima": 60,
     "sentido": "60",
-    "wayIds": [],
+    "wayIds": [
+      "1322921080"
+    ],
     "headings": [
       60
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12231515241",
     "nombre": "Radar Km 329,5 (Ascendente)",
-    "ruta": null,
+    "ruta": "Eva Perón Este",
     "provincia": "La Pampa",
     "latitud": -36.593968100000005,
     "longitud": -64.2809823,
     "velocidadMaxima": 40,
     "sentido": "340",
-    "wayIds": [],
+    "wayIds": [
+      "545761752"
+    ],
     "headings": [
       340
     ],
-    "highwayType": null
+    "highwayType": "residential"
   },
   {
     "osmId": "node/12234796573",
@@ -16447,454 +17085,557 @@
   {
     "osmId": "node/12234796574",
     "nombre": "Radar Avenida Spinetto & Gobernador Duval",
-    "ruta": null,
+    "ruta": "Avenida Agustín Spinetto",
     "provincia": "La Pampa",
     "latitud": -36.612585100000004,
     "longitud": -64.2812505,
     "velocidadMaxima": 40,
     "sentido": "200",
-    "wayIds": [],
+    "wayIds": [
+      "1479036300"
+    ],
     "headings": [
       200
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12247410687",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN58 · Circunvalación Noroeste",
+    "ruta": "RN58 · Circunvalación Noroeste",
     "provincia": "Argentina",
     "latitud": -24.742295900000002,
     "longitud": -65.42604800000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1067991331",
+      "1553968985"
+    ],
+    "headings": [
+      35,
+      33
+    ],
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/12251601727",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Juan José Paso",
+    "ruta": "Avenida Juan José Paso",
     "provincia": "Santa Fe",
     "latitud": -32.920572400000005,
     "longitud": -60.72266260000001,
     "velocidadMaxima": 60,
     "sentido": "forward",
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "436243206"
+    ],
+    "headings": [
+      88
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12254168040",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RNA003 · Acceso Norte Ramal Tigre",
+    "ruta": "RNA003 · Acceso Norte Ramal Tigre",
     "provincia": "Buenos Aires",
     "latitud": -34.439216,
     "longitud": -58.58445950000001,
     "velocidadMaxima": 100,
     "sentido": "135",
-    "wayIds": [],
+    "wayIds": [
+      "303412726"
+    ],
     "headings": [
       135
     ],
-    "highwayType": null
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/12254168041",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RNA003 · Acceso Norte Ramal Tigre",
+    "ruta": "RNA003 · Acceso Norte Ramal Tigre",
     "provincia": "Buenos Aires",
     "latitud": -34.4389466,
     "longitud": -58.584088300000005,
     "velocidadMaxima": 80,
     "sentido": "335",
-    "wayIds": [],
+    "wayIds": [
+      "303410460"
+    ],
     "headings": [
       335
     ],
-    "highwayType": null
+    "highwayType": "motorway"
   },
   {
     "osmId": "node/12258204623",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Avenida de la Constitución Nacional",
+    "ruta": "Avenida de la Constitución Nacional",
     "provincia": "Buenos Aires",
     "latitud": -40.788303000000006,
     "longitud": -62.96238030000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "470496002"
+    ],
+    "headings": [
+      198,
+      18
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12258204624",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Avenida de la Constitución Nacional",
+    "ruta": "Avenida de la Constitución Nacional",
     "provincia": "Buenos Aires",
     "latitud": -40.808359300000006,
     "longitud": -62.9728252,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "371835630"
+    ],
+    "headings": [
+      154,
+      334
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12258204625",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Boulevard Juan de la Piedra",
+    "ruta": "Boulevard Juan de la Piedra",
     "provincia": "Buenos Aires",
     "latitud": -40.7886359,
     "longitud": -62.9840001,
     "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "645410279"
+    ],
+    "headings": [
+      318
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12270887137",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN237 · Ruta Nacional 237",
+    "ruta": "RN237 · Ruta Nacional 237",
     "provincia": "Argentina",
     "latitud": -39.51394620000001,
     "longitud": -69.293121,
     "velocidadMaxima": 60,
     "sentido": "170",
-    "wayIds": [],
+    "wayIds": [
+      "391689619"
+    ],
     "headings": [
       170
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12270889329",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN237 · Ruta Nacional 237",
+    "ruta": "RN237 · Ruta Nacional 237",
     "provincia": "Argentina",
     "latitud": -39.522837100000004,
     "longitud": -69.2968079,
     "velocidadMaxima": 60,
     "sentido": "170",
-    "wayIds": [],
+    "wayIds": [
+      "391690210"
+    ],
     "headings": [
       170
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12292802615",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN34 · Ruta Nacional 34",
+    "ruta": "RN34 · Ruta Nacional 34",
     "provincia": "Santa Fe",
     "latitud": -32.7751018,
     "longitud": -60.9070042,
     "velocidadMaxima": 60,
     "sentido": "350",
-    "wayIds": [],
+    "wayIds": [
+      "1328684353"
+    ],
     "headings": [
       350
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12348850413",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN12 · Ruta Nacional 12",
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -26.323706700000002,
     "longitud": -54.615220900000004,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "577801371"
+    ],
+    "headings": [
+      176,
+      356
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12391603969",
-    "nombre": "Radar CABA",
-    "ruta": null,
+    "nombre": "Radar Avenida Intendente Francisco Rabanal",
+    "ruta": "Avenida Intendente Francisco Rabanal",
     "provincia": "CABA",
     "latitud": -34.655063500000004,
     "longitud": -58.41768390000001,
     "velocidadMaxima": 60,
     "sentido": "250",
-    "wayIds": [],
+    "wayIds": [
+      "19787150"
+    ],
     "headings": [
       250
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12427923882",
-    "nombre": "Radar CABA",
-    "ruta": null,
+    "nombre": "Radar 79 - 25 de Mayo",
+    "ruta": "79 - 25 de Mayo",
     "provincia": "CABA",
     "latitud": -34.5802617,
     "longitud": -58.525229200000005,
     "velocidadMaxima": 60,
     "sentido": "285",
-    "wayIds": [],
+    "wayIds": [
+      "1285372367"
+    ],
     "headings": [
       285
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12434597760",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar Avenida Constitución",
+    "ruta": "Avenida Constitución",
     "provincia": "Buenos Aires",
     "latitud": -37.97068470000001,
     "longitud": -57.54353690000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "295",
-    "wayIds": [],
+    "wayIds": [
+      "305901479"
+    ],
     "headings": [
       295
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12451802579",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP28 · Avenida Juan Domingo Perón",
+    "ruta": "RP28 · Avenida Juan Domingo Perón",
     "provincia": "Argentina",
     "latitud": -24.755527100000002,
     "longitud": -65.4655757,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 80,
     "sentido": "125",
-    "wayIds": [],
+    "wayIds": [
+      "125626038"
+    ],
     "headings": [
       125
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12451802580",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar Avenida de Circunvalación Papa Juan XXIII",
+    "ruta": "Avenida de Circunvalación Papa Juan XXIII",
     "provincia": "Argentina",
     "latitud": -24.783184400000003,
     "longitud": -65.43498070000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "655122830"
+    ],
+    "headings": [
+      218
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12451802581",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar Avenida Monseñor Roberto José Tavella",
+    "ruta": "Avenida Monseñor Roberto José Tavella",
     "provincia": "Argentina",
     "latitud": -24.822754800000002,
     "longitud": -65.41742070000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "197460672"
+    ],
+    "headings": [
+      240
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12467323273",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
+    "ruta": "RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
     "provincia": "Santa Fe",
     "latitud": -33.455152000000005,
     "longitud": -61.5007031,
     "velocidadMaxima": 60,
     "sentido": "40",
-    "wayIds": [],
+    "wayIds": [
+      "909096104"
+    ],
     "headings": [
       40
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12467359028",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
+    "ruta": "RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
     "provincia": "Santa Fe",
     "latitud": -34.127763400000006,
     "longitud": -62.428621400000004,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "499915855"
+    ],
+    "headings": [
+      240,
+      60
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12467359029",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
+    "ruta": "RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
     "provincia": "Santa Fe",
     "latitud": -34.1252744,
     "longitud": -62.423256900000005,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "499915855"
+    ],
+    "headings": [
+      240,
+      60
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12467359042",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
+    "ruta": "RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
     "provincia": "Santa Fe",
     "latitud": -34.0057053,
     "longitud": -62.2704274,
     "velocidadMaxima": 60,
     "sentido": "0",
-    "wayIds": [],
+    "wayIds": [
+      "1347817893"
+    ],
     "headings": [
       0
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12467359043",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
+    "ruta": "RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
     "provincia": "Santa Fe",
     "latitud": -34.002714700000006,
     "longitud": -62.269654900000006,
     "velocidadMaxima": 60,
     "sentido": "200",
-    "wayIds": [],
+    "wayIds": [
+      "1280864892"
+    ],
     "headings": [
       200
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12472823441",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN40 · Ruta Nacional 40",
+    "ruta": "RN40 · Ruta Nacional 40",
     "provincia": "Argentina",
     "latitud": -41.10446580000001,
     "longitud": -71.1954376,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1350655870"
+    ],
+    "headings": [
+      79,
+      259
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12472823447",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN40 · Ruta Nacional 40",
+    "ruta": "RN40 · Ruta Nacional 40",
     "provincia": "Argentina",
     "latitud": -41.1145805,
     "longitud": -71.2251028,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "554069633"
+    ],
+    "headings": [
+      27,
+      207
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12480921175",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar Avenida Gendarmería Nacional",
+    "ruta": "Avenida Gendarmería Nacional",
     "provincia": "Argentina",
     "latitud": -26.182359500000004,
     "longitud": -58.2113859,
     "velocidadMaxima": 60,
     "sentido": "205",
-    "wayIds": [],
+    "wayIds": [
+      "339675184"
+    ],
     "headings": [
       205
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12498688244",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN33 · Bulevar Raúl Rodríguez",
+    "ruta": "RN33 · Bulevar Raúl Rodríguez",
     "provincia": "Santa Fe",
     "latitud": -33.0168527,
     "longitud": -61.04869720000001,
     "velocidadMaxima": 60,
     "sentido": "260",
-    "wayIds": [],
+    "wayIds": [
+      "347403856"
+    ],
     "headings": [
       260
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12501948842",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida Rubbini",
+    "ruta": "Avenida Rubbini",
     "provincia": "Santa Fe",
     "latitud": -33.054085900000004,
     "longitud": -60.601493600000005,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "191152517"
+    ],
+    "headings": [
+      256,
+      76
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12514567154",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
+    "ruta": "RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
     "provincia": "Santa Fe",
     "latitud": -33.446643400000006,
     "longitud": -61.486125300000005,
     "velocidadMaxima": 60,
     "sentido": "190",
-    "wayIds": [],
+    "wayIds": [
+      "1467336607"
+    ],
     "headings": [
       190
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12549163948",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
+    "ruta": "RN33 · Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina",
     "provincia": "Santa Fe",
     "latitud": -33.7120825,
     "longitud": -61.9776937,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "302458612"
+    ],
+    "headings": [
+      237,
+      57
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12559089298",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN40 · Ruta Nacional 40",
+    "ruta": "RN40 · Ruta Nacional 40",
     "provincia": "Argentina",
     "latitud": -40.14758200000001,
     "longitud": -71.30725240000001,
     "velocidadMaxima": 40,
     "sentido": "200",
-    "wayIds": [],
+    "wayIds": [
+      "258395437"
+    ],
     "headings": [
       200
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12559089299",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN40 · Ruta Nacional 40",
+    "ruta": "RN40 · Ruta Nacional 40",
     "provincia": "Argentina",
     "latitud": -40.1476416,
     "longitud": -71.30710260000001,
     "velocidadMaxima": 40,
     "sentido": "30",
-    "wayIds": [],
+    "wayIds": [
+      "258395437"
+    ],
     "headings": [
       30
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12605367188",
@@ -16911,285 +17652,348 @@
   },
   {
     "osmId": "node/12605370650",
-    "nombre": "Radar La Pampa",
-    "ruta": null,
+    "nombre": "Radar RN22 · Ruta Nacional 22 Ceferino Namuncurá",
+    "ruta": "RN22 · Ruta Nacional 22 Ceferino Namuncurá",
     "provincia": "La Pampa",
     "latitud": -38.9895793,
     "longitud": -64.12008940000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "963500702"
+    ],
+    "headings": [
+      239,
+      59
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12610344802",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP6 · Ruta Provincial 6",
+    "ruta": "RP6 · Ruta Provincial 6",
     "provincia": "Buenos Aires",
     "latitud": -34.867645,
     "longitud": -58.87644830000001,
     "velocidadMaxima": 120,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "171958913"
+    ],
+    "headings": [
+      312
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12624108554",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN14 · Ruta Nacional 14",
+    "ruta": "RN14 · Ruta Nacional 14",
     "provincia": "Argentina",
     "latitud": -27.616723900000004,
     "longitud": -55.325273200000005,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "770898024"
+    ],
+    "headings": [
+      82,
+      262
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12624114530",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar Colectora Sur Avenida 8 de Septiembre",
+    "ruta": "Colectora Sur Avenida 8 de Septiembre",
     "provincia": "Argentina",
     "latitud": -27.084210000000002,
     "longitud": -54.821310000000004,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "807338005"
+    ],
+    "headings": [
+      82
+    ],
+    "highwayType": "residential"
   },
   {
     "osmId": "node/12624131943",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN12 · Ruta Nacional 12",
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -26.443251900000003,
     "longitud": -54.64405850000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "303403353"
+    ],
+    "headings": [
+      178,
+      358
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12624135080",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN12 · Ruta Nacional 12",
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -25.982042300000003,
     "longitud": -54.5811058,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "958636496"
+    ],
+    "headings": [
+      197,
+      17
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12624136001",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN12 · Ruta Nacional 12",
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -26.317453300000004,
     "longitud": -54.6155157,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "392166939"
+    ],
+    "headings": [
+      176,
+      356
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12624136002",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN101 · Bulevar Almirante Brown",
+    "ruta": "RN101 · Bulevar Almirante Brown",
     "provincia": "Argentina",
     "latitud": -26.247816800000003,
     "longitud": -53.6452157,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "308479883"
+    ],
+    "headings": [
+      297
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12650644080",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RN3 · Ruta Nacional 3 Don Juan Manuel de Rosas",
+    "ruta": "RN3 · Ruta Nacional 3 Don Juan Manuel de Rosas",
     "provincia": "Buenos Aires",
     "latitud": -39.260375800000006,
     "longitud": -62.597323300000006,
     "velocidadMaxima": 60,
     "sentido": "220",
-    "wayIds": [],
+    "wayIds": [
+      "680473260"
+    ],
     "headings": [
       220
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12650644081",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RN3 · Ruta Nacional 3 Don Juan Manuel de Rosas",
+    "ruta": "RN3 · Ruta Nacional 3 Don Juan Manuel de Rosas",
     "provincia": "Buenos Aires",
     "latitud": -39.258515300000006,
     "longitud": -62.596875100000005,
     "velocidadMaxima": 60,
     "sentido": "30",
-    "wayIds": [],
+    "wayIds": [
+      "680473260"
+    ],
     "headings": [
       30
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12704876605",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP4 · Vicente Camargo",
+    "ruta": "RP4 · Vicente Camargo",
     "provincia": "Buenos Aires",
     "latitud": -34.605885900000004,
     "longitud": -58.620732800000006,
     "velocidadMaxima": 60,
     "sentido": "3",
-    "wayIds": [],
+    "wayIds": [
+      "1433658952"
+    ],
     "headings": [
       3
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12704894184",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP4 · Felipe Pastre",
+    "ruta": "RP4 · Felipe Pastre",
     "provincia": "Buenos Aires",
     "latitud": -34.6060293,
     "longitud": -58.6216402,
     "velocidadMaxima": 60,
     "sentido": "220",
-    "wayIds": [],
+    "wayIds": [
+      "1433658953"
+    ],
     "headings": [
       220
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12740047524",
     "nombre": "Radar Rotonda Noreste",
-    "ruta": null,
+    "ruta": "RP1 · Ruta Provincial 1",
     "provincia": "La Pampa",
     "latitud": -35.6433869,
     "longitud": -63.724337000000006,
     "velocidadMaxima": 40,
     "sentido": "160",
-    "wayIds": [],
+    "wayIds": [
+      "1537365568"
+    ],
     "headings": [
       160
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12747548078",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN12 · Ruta Nacional 12",
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -26.995554600000002,
     "longitud": -55.1465395,
     "velocidadMaxima": 60,
     "sentido": "60",
-    "wayIds": [],
+    "wayIds": [
+      "392186012"
+    ],
     "headings": [
       60
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12749878528",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP4 · Concepción Arenal",
+    "ruta": "RP4 · Concepción Arenal",
     "provincia": "Buenos Aires",
     "latitud": -34.6137224,
     "longitud": -58.63150280000001,
     "velocidadMaxima": 60,
     "sentido": "220",
-    "wayIds": [],
+    "wayIds": [
+      "1433666748"
+    ],
     "headings": [
       220
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12749880103",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP4 · Concepción Arenal",
+    "ruta": "RP4 · Concepción Arenal",
     "provincia": "Buenos Aires",
     "latitud": -34.6104945,
     "longitud": -58.627694600000005,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": "220",
-    "wayIds": [],
+    "wayIds": [
+      "282738920"
+    ],
     "headings": [
       220
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12751577191",
-    "nombre": "Radar CABA",
-    "ruta": null,
+    "nombre": "Radar Avenida Coronel Roca",
+    "ruta": "Avenida Coronel Roca",
     "provincia": "CABA",
     "latitud": -34.6684871,
     "longitud": -58.442349400000005,
     "velocidadMaxima": 60,
     "sentido": "35",
-    "wayIds": [],
+    "wayIds": [
+      "321071643"
+    ],
     "headings": [
       35
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12766028713",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Bulevar Juan Francisco Seguí",
+    "ruta": "Bulevar Juan Francisco Seguí",
     "provincia": "Santa Fe",
     "latitud": -32.9724074,
     "longitud": -60.68364520000001,
     "velocidadMaxima": 60,
     "sentido": "300",
-    "wayIds": [],
+    "wayIds": [
+      "1331139619"
+    ],
     "headings": [
       300
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/12777367503",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar Avenida José Uriburu",
+    "ruta": "Avenida José Uriburu",
     "provincia": "Santa Fe",
     "latitud": -32.991774400000004,
     "longitud": -60.682382600000004,
     "velocidadMaxima": 60,
     "sentido": "100",
-    "wayIds": [],
+    "wayIds": [
+      "340714177"
+    ],
     "headings": [
       100
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12811663679",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar Avenida Ribereña",
+    "ruta": "Avenida Ribereña",
     "provincia": "Argentina",
     "latitud": -26.166107800000002,
     "longitud": -58.166770500000005,
     "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "297212164"
+    ],
+    "headings": [
+      25
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/12843118965",
@@ -17422,123 +18226,159 @@
   {
     "osmId": "node/13052148083",
     "nombre": "Radar de fotomulta Km1483 Norte - Garuhapé-mi",
-    "ruta": null,
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -26.8102209,
     "longitud": -54.92302910000001,
     "velocidadMaxima": 60,
     "sentido": "250",
-    "wayIds": [],
+    "wayIds": [
+      "392172131"
+    ],
     "headings": [
       250
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13107645049",
     "nombre": "Speed cameraa",
-    "ruta": null,
+    "ruta": "Avenida Juan Manuel de Rosas",
     "provincia": "Argentina",
     "latitud": -26.7960226,
     "longitud": -60.439432800000006,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "89951960"
+    ],
+    "headings": [
+      111
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13108225169",
     "nombre": "Radar Ruta 14 (Ascendente)",
-    "ruta": null,
+    "ruta": "RP14 · Ruta Provincial 14",
     "provincia": "Argentina",
     "latitud": -38.8814329,
     "longitud": -70.0533474,
     "velocidadMaxima": 60,
     "sentido": "220",
-    "wayIds": [],
+    "wayIds": [
+      "867160279"
+    ],
     "headings": [
       220
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13136735562",
     "nombre": "Speed Camera",
-    "ruta": null,
+    "ruta": "RN9 · Ruta Nacional 9",
     "provincia": "Argentina",
     "latitud": -24.6885778,
     "longitud": -65.3985449,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 50,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "649251615"
+    ],
+    "headings": [
+      100,
+      280
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/13141443686",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RP93 · Ruta Provincial 93",
+    "ruta": "RP93 · Ruta Provincial 93",
     "provincia": "Santa Fe",
     "latitud": -33.4737838,
     "longitud": -61.48986560000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "174435484"
+    ],
+    "headings": [
+      147,
+      327
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13143351274",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RN205 · Ruta Nacional 205",
+    "ruta": "RN205 · Ruta Nacional 205",
     "provincia": "Buenos Aires",
     "latitud": -35.249313,
     "longitud": -59.1736635,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "102736043"
+    ],
+    "headings": [
+      234,
+      54
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/13143515918",
-    "nombre": "Radar Buenos Aires",
-    "ruta": null,
+    "nombre": "Radar RP2 · Autovía Juan Manuel Fangio",
+    "ruta": "RP2 · Autovía Juan Manuel Fangio",
     "provincia": "Buenos Aires",
     "latitud": -36.859010600000005,
     "longitud": -57.8712506,
     "velocidadMaxima": 80,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "375717473"
+    ],
+    "headings": [
+      7
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13144355404",
-    "nombre": "Radar Entre Ríos",
-    "ruta": null,
+    "nombre": "Radar RN14 · Ruta Nacional 14 José Gervasio Artigas",
+    "ruta": "RN14 · Ruta Nacional 14 José Gervasio Artigas",
     "provincia": "Entre Ríos",
     "latitud": -30.578301700000004,
     "longitud": -57.975641,
     "velocidadMaxima": 110,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "444850114"
+    ],
+    "headings": [
+      359
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13226753595",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN12 · Ruta Nacional 12",
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -27.1109569,
     "longitud": -55.34378230000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "682699007"
+    ],
+    "headings": [
+      256,
+      76
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13234345459",
@@ -17557,179 +18397,209 @@
   },
   {
     "osmId": "node/13261285360",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar Callejón de Bello",
+    "ruta": "Callejón de Bello",
     "provincia": "Argentina",
     "latitud": -40.1360163,
     "longitud": -71.2982923,
     "velocidadMaxima": 40,
     "sentido": "130",
-    "wayIds": [],
+    "wayIds": [
+      "210156199"
+    ],
     "headings": [
       130
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13264781710",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar Callejón de Bello",
+    "ruta": "Callejón de Bello",
     "provincia": "Argentina",
     "latitud": -40.135977000000004,
     "longitud": -71.2983437,
     "velocidadMaxima": 40,
     "sentido": "315",
-    "wayIds": [],
+    "wayIds": [
+      "210156199"
+    ],
     "headings": [
       315
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13276627872",
-    "nombre": "Radar Mendoza",
-    "ruta": null,
+    "nombre": "Radar RN7 · Ruta Nacional 7 Libertador General San Martín",
+    "ruta": "RN7 · Ruta Nacional 7 Libertador General San Martín",
     "provincia": "Mendoza",
     "latitud": -33.2356544,
     "longitud": -68.1483838,
     "velocidadMaxima": 60,
     "sentido": "90",
-    "wayIds": [],
+    "wayIds": [
+      "194923564"
+    ],
     "headings": [
       90
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13276627873",
-    "nombre": "Radar Mendoza",
-    "ruta": null,
+    "nombre": "Radar RN7 · Ruta Nacional 7 Libertador General San Martín",
+    "ruta": "RN7 · Ruta Nacional 7 Libertador General San Martín",
     "provincia": "Mendoza",
     "latitud": -33.2357565,
     "longitud": -68.14859700000001,
     "velocidadMaxima": 60,
     "sentido": "280",
-    "wayIds": [],
+    "wayIds": [
+      "194923566"
+    ],
     "headings": [
       280
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13276716461",
-    "nombre": "Radar Mendoza",
-    "ruta": null,
+    "nombre": "Radar RP34 · Ruta Provincial 34",
+    "ruta": "RP34 · Ruta Provincial 34",
     "provincia": "Mendoza",
     "latitud": -32.7218686,
     "longitud": -68.58037300000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "291456131"
+    ],
+    "headings": [
+      102,
+      282
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/13276727602",
-    "nombre": "Radar Mendoza",
-    "ruta": null,
+    "nombre": "Radar RP34 · Ruta Provincial 34",
+    "ruta": "RP34 · Ruta Provincial 34",
     "provincia": "Mendoza",
     "latitud": -32.758064600000004,
     "longitud": -68.3588481,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "413646296"
+    ],
+    "headings": [
+      85,
+      265
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/13296917833",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN14 · Ruta Nacional 14",
+    "ruta": "RN14 · Ruta Nacional 14",
     "provincia": "Argentina",
     "latitud": -27.507163600000002,
     "longitud": -55.128803000000005,
     "velocidadMaxima": 60,
     "sentido": "90.270",
-    "wayIds": [],
+    "wayIds": [
+      "635883820"
+    ],
     "headings": [
       90
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13298465101",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN12 · Ruta Nacional 12",
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -25.6179659,
     "longitud": -54.555630300000004,
     "velocidadMaxima": 60,
     "sentido": "130",
-    "wayIds": [],
+    "wayIds": [
+      "407269911"
+    ],
     "headings": [
       130
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13298465102",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN12 · Ruta Nacional 12",
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -25.6180179,
     "longitud": -54.5557201,
     "velocidadMaxima": 60,
     "sentido": "320",
-    "wayIds": [],
+    "wayIds": [
+      "23777309"
+    ],
     "headings": [
       320
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13298465679",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN12 · Ruta Nacional 12",
+    "ruta": "RN12 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -25.6563738,
     "longitud": -54.514760100000004,
     "velocidadMaxima": 60,
     "sentido": "300",
-    "wayIds": [],
+    "wayIds": [
+      "322776951"
+    ],
     "headings": [
       300
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13306893722",
     "nombre": "Radar Km 322,2 (Descendente)",
-    "ruta": null,
+    "ruta": "RN35 · Avenida Juan Manuel de Rosas",
     "provincia": "La Pampa",
     "latitud": -36.6615119,
     "longitud": -64.2826215,
     "velocidadMaxima": 60,
     "sentido": "20",
-    "wayIds": [],
+    "wayIds": [
+      "337928327"
+    ],
     "headings": [
       20
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13306893723",
     "nombre": "Radar Km 322,2 (Ascendente)",
-    "ruta": null,
+    "ruta": "RN35 · Avenida Juan Manuel de Rosas",
     "provincia": "La Pampa",
     "latitud": -36.661512200000004,
     "longitud": -64.28248690000001,
     "velocidadMaxima": 60,
     "sentido": "200",
-    "wayIds": [],
+    "wayIds": [
+      "337928327"
+    ],
     "headings": [
       200
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13313421366",
@@ -17740,9 +18610,14 @@
     "longitud": -60.512105500000004,
     "velocidadMaxima": 110,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "536178765"
+    ],
+    "headings": [
+      62,
+      242
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13313421367",
@@ -17753,9 +18628,14 @@
     "longitud": -60.61276420000001,
     "velocidadMaxima": 110,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "536178773"
+    ],
+    "headings": [
+      60,
+      240
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13313421368",
@@ -17766,24 +18646,31 @@
     "longitud": -60.18873430000001,
     "velocidadMaxima": 110,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "237089981"
+    ],
+    "headings": [
+      44,
+      224
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13314825838",
-    "nombre": "Radar CABA",
-    "ruta": null,
+    "nombre": "Radar 79 - 25 de Mayo",
+    "ruta": "79 - 25 de Mayo",
     "provincia": "CABA",
     "latitud": -34.5800105,
     "longitud": -58.526185100000006,
     "velocidadMaxima": 60,
     "sentido": "100",
-    "wayIds": [],
+    "wayIds": [
+      "741773402"
+    ],
     "headings": [
       100
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13328183490",
@@ -17802,377 +18689,495 @@
   },
   {
     "osmId": "node/13330301641",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP9 · Conector Sur",
+    "ruta": "RP9 · Conector Sur",
     "provincia": "Argentina",
     "latitud": -31.558981600000003,
     "longitud": -68.5412474,
     "velocidadMaxima": 60,
     "sentido": "0",
-    "wayIds": [],
+    "wayIds": [
+      "1428191809"
+    ],
     "headings": [
       0
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/13330519089",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP6 · General Acha",
+    "ruta": "RP6 · General Acha",
     "provincia": "Argentina",
     "latitud": -31.565063100000003,
     "longitud": -68.52137090000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "440693529"
+    ],
+    "headings": [
+      339,
+      159
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13330519090",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar Sebastian Elcano",
+    "ruta": "Sebastian Elcano",
     "provincia": "Argentina",
     "latitud": -31.564887100000004,
     "longitud": -68.52192090000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "538105738"
+    ],
+    "headings": [
+      107
+    ],
+    "highwayType": "tertiary"
   },
   {
     "osmId": "node/13330519092",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar Clemente Sarmiento",
+    "ruta": "Clemente Sarmiento",
     "provincia": "Argentina",
     "latitud": -31.565095600000003,
     "longitud": -68.521783,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "176575599"
+    ],
+    "headings": [
+      194,
+      14
+    ],
+    "highwayType": "residential"
   },
   {
     "osmId": "node/13330519093",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP6 · General Acha",
+    "ruta": "RP6 · General Acha",
     "provincia": "Argentina",
     "latitud": -31.5644604,
     "longitud": -68.52152740000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "538105734"
+    ],
+    "headings": [
+      354,
+      174
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13330519094",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar Sebastian Elcano",
+    "ruta": "Sebastian Elcano",
     "provincia": "Argentina",
     "latitud": -31.564652000000002,
     "longitud": -68.52113820000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "175081090"
+    ],
+    "headings": [
+      264,
+      84
+    ],
+    "highwayType": "residential"
   },
   {
     "osmId": "node/13330519097",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar Urquiza",
+    "ruta": "Urquiza",
     "provincia": "Argentina",
     "latitud": -31.5626497,
     "longitud": -68.54475790000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "532627798"
+    ],
+    "headings": [
+      186,
+      6
+    ],
+    "highwayType": "tertiary"
   },
   {
     "osmId": "node/13330519098",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP135 · República del Líbano",
+    "ruta": "RP135 · República del Líbano",
     "provincia": "Argentina",
     "latitud": -31.562893000000003,
     "longitud": -68.5446469,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1163666658"
+    ],
+    "headings": [
+      110,
+      290
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13330519099",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP135 · República del Líbano",
+    "ruta": "RP135 · República del Líbano",
     "provincia": "Argentina",
     "latitud": -31.562758400000003,
     "longitud": -68.54507070000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "266900227"
+    ],
+    "headings": [
+      110,
+      290
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13330552701",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP8 · Avenida España",
+    "ruta": "RP8 · Avenida España",
     "provincia": "Argentina",
     "latitud": -31.566518800000004,
     "longitud": -68.5344458,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1503802922"
+    ],
+    "headings": [
+      21
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13330552702",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP135 · República del Líbano",
+    "ruta": "RP135 · República del Líbano",
     "provincia": "Argentina",
     "latitud": -31.5663173,
     "longitud": -68.5340608,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "901482147"
+    ],
+    "headings": [
+      111,
+      291
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13330552703",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP135 · República del Líbano",
+    "ruta": "RP135 · República del Líbano",
     "provincia": "Argentina",
     "latitud": -31.566153800000002,
     "longitud": -68.5345671,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "901482146"
+    ],
+    "headings": [
+      111,
+      291
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13330552705",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP8 · Avenida España",
+    "ruta": "RP8 · Avenida España",
     "provincia": "Argentina",
     "latitud": -31.576811400000004,
     "longitud": -68.5392795,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1503802584"
+    ],
+    "headings": [
+      200,
+      20
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13330552706",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP149 · La Superiora",
+    "ruta": "RP149 · La Superiora",
     "provincia": "Argentina",
     "latitud": -31.576998000000003,
     "longitud": -68.5397794,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "901482144"
+    ],
+    "headings": [
+      110,
+      290
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/13330552709",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP149 · La Superiora",
+    "ruta": "RP149 · La Superiora",
     "provincia": "Argentina",
     "latitud": -31.577224,
     "longitud": -68.5390495,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "901444790"
+    ],
+    "headings": [
+      110,
+      290
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/13330552711",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP8 · Avenida España",
+    "ruta": "RP8 · Avenida España",
     "provincia": "Argentina",
     "latitud": -31.577401200000004,
     "longitud": -68.5395311,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "376176060"
+    ],
+    "headings": [
+      202,
+      22
+    ],
+    "highwayType": "tertiary"
   },
   {
     "osmId": "node/13330552712",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP155 · Agustín Gómez",
+    "ruta": "RP155 · Agustín Gómez",
     "provincia": "Argentina",
     "latitud": -31.590329500000003,
     "longitud": -68.5372428,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "634038156"
+    ],
+    "headings": [
+      290
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13330552713",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP155 · Agustín Gómez",
+    "ruta": "RP155 · Agustín Gómez",
     "provincia": "Argentina",
     "latitud": -31.5902245,
     "longitud": -68.5378938,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "634038145"
+    ],
+    "headings": [
+      110
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13330552716",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP7 · Mendoza",
+    "ruta": "RP7 · Mendoza",
     "provincia": "Argentina",
     "latitud": -31.589984700000002,
     "longitud": -68.5375815,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "215830630"
+    ],
+    "headings": [
+      203
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/13330552722",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP135 · República del Líbano",
+    "ruta": "RP135 · República del Líbano",
     "provincia": "Argentina",
     "latitud": -31.568232000000002,
     "longitud": -68.52786640000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1409624667"
+    ],
+    "headings": [
+      96,
+      276
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13330552723",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP135 · República del Líbano",
+    "ruta": "RP135 · República del Líbano",
     "provincia": "Argentina",
     "latitud": -31.5680684,
     "longitud": -68.5286478,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "901482147"
+    ],
+    "headings": [
+      111,
+      291
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13330552724",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP7 · Mendoza",
+    "ruta": "RP7 · Mendoza",
     "provincia": "Argentina",
     "latitud": -31.568450300000002,
     "longitud": -68.52823950000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "902784537"
+    ],
+    "headings": [
+      21
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/13330552725",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RP7 · Mendoza",
+    "ruta": "RP7 · Mendoza",
     "provincia": "Argentina",
     "latitud": -31.567951000000004,
     "longitud": -68.528135,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1433187207"
+    ],
+    "headings": [
+      202
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/13333607277",
-    "nombre": "Radar Argentina",
-    "ruta": null,
+    "nombre": "Radar RN12;RP18 · Ruta Nacional 12",
+    "ruta": "RN12;RP18 · Ruta Nacional 12",
     "provincia": "Argentina",
     "latitud": -26.1723481,
     "longitud": -54.58621290000001,
     "velocidadMaxima": 60,
     "sentido": "200",
-    "wayIds": [],
+    "wayIds": [
+      "377806752"
+    ],
     "headings": [
       200
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13335010806",
-    "nombre": "Radar Santa Fe",
-    "ruta": null,
+    "nombre": "Radar RNA012 · Ruta Nacional A012",
+    "ruta": "RNA012 · Ruta Nacional A012",
     "provincia": "Santa Fe",
     "latitud": -32.8553597,
     "longitud": -60.88221050000001,
-    "velocidadMaxima": null,
+    "velocidadMaxima": 110,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "260862796"
+    ],
+    "headings": [
+      12,
+      192
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13356603614",
     "nombre": "Radar Avenida Luro & Andrada",
-    "ruta": null,
+    "ruta": "Avenida Pedro Luro",
     "provincia": "La Pampa",
     "latitud": -36.6323729,
     "longitud": -64.2815338,
     "velocidadMaxima": 40,
     "sentido": "20",
-    "wayIds": [],
+    "wayIds": [
+      "1455323583"
+    ],
     "headings": [
       20
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/13356603616",
     "nombre": "Radar Avenida Luro & Saenz Peña",
-    "ruta": null,
+    "ruta": "Avenida Pedro Luro",
     "provincia": "La Pampa",
     "latitud": -36.6316751,
     "longitud": -64.2815387,
     "velocidadMaxima": 40,
     "sentido": "160",
-    "wayIds": [],
+    "wayIds": [
+      "1456390940"
+    ],
     "headings": [
       160
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/13358721784",
     "nombre": "Radar Avenida Santiago Marzo & Kardec",
-    "ruta": null,
+    "ruta": "RN35 · Avenida Circunvalación Santiago Marzo",
     "provincia": "La Pampa",
     "latitud": -36.6451544,
     "longitud": -64.2789978,
     "velocidadMaxima": 60,
     "sentido": "200",
-    "wayIds": [],
+    "wayIds": [
+      "413372868"
+    ],
     "headings": [
       200
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13358739428",

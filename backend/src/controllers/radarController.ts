@@ -198,7 +198,7 @@ async function enriquecerHuerfanosEnLotes(huerfanos: RadarEnriquecido[]): Promis
   for (let i = 0; i < huerfanos.length; i += BATCH_SIZE) {
     const lote = huerfanos.slice(i, i + BATCH_SIZE);
     const unionParts = lote
-      .map((r) => `way(around:15,${r.latitud},${r.longitud})["highway"];`)
+      .map((r) => `way(around:30,${r.latitud},${r.longitud})["highway"];`)
       .join('');
     const query = `[out:json][timeout:20];(${unionParts});out geom;`;
 
