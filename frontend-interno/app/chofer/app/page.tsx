@@ -3355,7 +3355,7 @@ export default function ChoferApp() {
                 { label: 'Almorzar / Comer', icon: '🍔', motivo: 'Almuerzo' },
                 { label: 'Baño / Refrigerio', icon: '🚻', motivo: 'Baño' },
                 { label: 'Cargar GNC / Nafta', icon: '⛽', motivo: 'Combustible' },
-                { label: 'Pausa Personal', icon: '☕', motivo: 'Descanso' },
+                { label: 'Pausa por lluvia', icon: '🌧️', motivo: 'Lluvia' },
               ].map((item) => (
                 <button
                   key={item.motivo}
