@@ -40,8 +40,8 @@ export function parsearCodigoDniCliente(raw: string): DniEscaneado | null {
     if (partes.length < 8) return null;
     const p3 = (partes[3] ?? '').trim();
     const p4 = (partes[4] ?? '').trim();
-    // Nuevo DNI con QR: nroTramite@APELLIDO@NOMBRE@DNI@SEXO@fechaNac@fechaEmision@firma
-    if (/^\d{7,8}$/.test(p3.replace(/\D/g, '').replace(/^0+/, '')) && /^[MFX]$/i.test(p4)) {
+    // Nuevo DNI con QR: nroTramite@APELLIDO@NOMBRE@DNI@SEXO/EJEMPLAR@fechaNac@fechaEmision@firma
+    if (/^\d{7,8}$/.test(p3.replace(/\D/g, '').replace(/^0+/, '')) && /^[A-Z]$/i.test(p4)) {
       apellidoRaw = partes[1] ?? '';
       nombreRaw = partes[2] ?? '';
       dniRaw = p3;

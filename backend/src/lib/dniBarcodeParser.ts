@@ -103,10 +103,10 @@ export function parsearCodigoDni(raw: unknown): DniBarcodeData | null {
 
     const p3 = (partes[3] ?? '').trim();
     const p4 = (partes[4] ?? '').trim();
-    if (normalizarDni(p3) && normalizarGenero(p4)) {
-      // Formato nuevo DNI con QR (8 campos): nroTramite@APELLIDO@NOMBRE@DNI@SEXO@fechaNac@fechaEmision@firma
+    if (normalizarDni(p3) && /^[A-Z]$/i.test(p4)) {
+      // Formato nuevo DNI con QR (8 campos): nroTramite@APELLIDO@NOMBRE@DNI@SEXO/EJEMPLAR@fechaNac@fechaEmision@firma
       dniRaw = p3;
-      sexoRaw = p4;
+      sexoRaw = normalizarGenero(p4) ?? 'X';
       fechaNacRaw = partes[5] ?? '';
       requiereEjemplar = false;
     } else {
