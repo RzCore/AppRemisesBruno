@@ -53,7 +53,8 @@ import {
   Accessibility,
   Luggage,
   Minus,
-  PhoneCall
+  PhoneCall,
+  RotateCcw
 } from 'lucide-react';
 import { DireccionFrecuente, ParadaIntermedia, TipoServicio } from '@/types';
 import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl, resolverCoordenadasSiFalta } from '@/lib/api';
@@ -2612,8 +2613,8 @@ export default function ClienteApp() {
 
           {estadoAgencia.abierta && (
             <>
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-150 dark:border-slate-800 transition-colors">
-            <div className="p-3.5 space-y-2.5">
+          <div className="bg-white dark:bg-[#131B24] rounded-3xl shadow-sm border border-zinc-200/80 dark:border-zinc-800 transition-colors">
+            <div className="p-4 sm:p-5 space-y-3.5">
               {/* Accesos rápidos en 2 toques (cuando aún no eligió destino) */}
               {!destino.trim() && (direccionesFrecuentesList.length > 0 || recientes.length > 0) && (
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
@@ -2622,7 +2623,7 @@ export default function ClienteApp() {
                       key={`quick-freq-${dir.id || idx}`}
                       type="button"
                       onClick={() => handleAplicarDireccionFrecuente(dir)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-primary-50 dark:bg-primary-950/40 border border-primary-200/80 dark:border-primary-800/50 text-primary-700 dark:text-primary-300 text-xs font-bold shrink-0 hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors active:scale-95"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 text-[13px] font-semibold shrink-0 hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors active:scale-95"
                     >
                       {renderIconoDir(dir.icono)}
                       <span>Ir a {dir.alias}</span>
@@ -2648,9 +2649,9 @@ export default function ClienteApp() {
                           setPresupuesto(null);
                           toast.success(`Destino: ${etiqueta}`);
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 text-xs font-semibold shrink-0 hover:border-primary-400 transition-colors active:scale-95 max-w-[180px]"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-[13px] font-medium shrink-0 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors active:scale-95 max-w-[180px]"
                       >
-                        <Clock className="w-3 h-3 text-gray-400 shrink-0" />
+                        <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                         <span className="truncate">{etiqueta}</span>
                       </button>
                     );
@@ -2659,7 +2660,7 @@ export default function ClienteApp() {
               )}
 
               {/* Selector de tipo de servicio: Viaje / Envío / Mandado */}
-              <div className="grid grid-cols-3 gap-1.5 p-1 bg-gray-100 dark:bg-slate-800 rounded-xl">
+              <div className="grid grid-cols-3 p-1 bg-zinc-100 dark:bg-zinc-800/90 rounded-xl">
                 {([
                   { id: 'VIAJE', label: 'Viaje', icon: Car },
                   { id: 'ENVIO', label: 'Envío', icon: Package },
@@ -2676,13 +2677,13 @@ export default function ClienteApp() {
                           setPresupuesto(null);
                         }
                       }}
-                      className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-extrabold transition-all ${
+                      className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[13px] font-semibold transition-colors duration-150 ${
                         active
-                          ? 'bg-white dark:bg-slate-900 text-primary-600 dark:text-primary-400 shadow-xs'
-                          : 'text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white'
+                          ? 'bg-white dark:bg-zinc-900 text-zinc-950 dark:text-white shadow-2xs'
+                          : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                       }`}
                     >
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <Icon className="w-4 h-4 shrink-0" />
                       <span>{label}</span>
                     </button>
                   );
@@ -3049,7 +3050,7 @@ export default function ClienteApp() {
                           ? '¿Dónde te lo llevamos?'
                           : '¿A dónde vas?'
                       }
-                      className="w-full bg-gray-100 dark:bg-slate-800 border-none rounded-xl p-3.5 text-base focus:ring-2 focus:ring-primary-500 text-gray-900 dark:text-white font-semibold placeholder-gray-500 dark:placeholder-slate-400"
+                      className="w-full bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-700/80 rounded-xl px-3.5 py-3 text-[15px] focus:outline-none focus:border-primary-600 dark:focus:border-primary-400 text-zinc-900 dark:text-white font-medium placeholder:text-zinc-400 transition-colors"
                     />
                     {campoEnfocado === 'destino' &&
                       destinoSuggestions.length === 0 &&
@@ -3264,6 +3265,8 @@ export default function ClienteApp() {
               {tipoServicio === 'VIAJE' && (
                 <button
                   type="button"
+                  role="switch"
+                  aria-checked={conRetorno}
                   onClick={() => {
                     const next = !conRetorno;
                     setConRetorno(next);
@@ -3271,22 +3274,18 @@ export default function ClienteApp() {
                       calcularPrecio(undefined, { conRetornoOverride: next });
                     }
                   }}
-                  className={`w-full py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-between gap-2 ${
-                    conRetorno
-                      ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-500 text-sky-900 dark:text-sky-200 ring-1 ring-sky-300'
-                      : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                  }`}
+                  className="w-full py-2.5 px-1 border-t border-zinc-100 dark:border-zinc-800 text-[14px] font-medium text-zinc-800 dark:text-zinc-200 transition-colors flex items-center justify-between gap-2"
                 >
-                  <span className="flex items-center gap-2">
-                    <span>🔄</span>
+                  <span className="flex items-center gap-2.5">
+                    <RotateCcw className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
                     <span>Con retorno (Ida y vuelta)</span>
                   </span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    conRetorno
-                      ? 'bg-sky-600 text-white'
-                      : 'bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-slate-400'
-                  }`}>
-                    {conRetorno ? 'Activado' : 'Opcional'}
+                  <span
+                    className={`w-10 h-6 rounded-full p-0.5 transition-colors duration-150 flex items-center ${
+                      conRetorno ? 'bg-primary-600 justify-end' : 'bg-zinc-200 dark:bg-zinc-700 justify-start'
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded-full bg-white shadow-xs" />
                   </span>
                 </button>
               )}
@@ -3304,7 +3303,7 @@ export default function ClienteApp() {
                     type="button"
                     onClick={() => calcularPrecio()}
                     disabled={isCalculando || !direccionesConfirmadas}
-                    className="w-full py-3 px-4 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-primary-500/20 active:scale-95 transition-all"
+                    className="w-full py-3.5 px-4 rounded-2xl bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-[15px] flex items-center justify-center gap-2 active:scale-[0.99] transition-transform duration-150"
                   >
                     {isCalculando ? (
                       <>
@@ -3320,7 +3319,7 @@ export default function ClienteApp() {
                     )}
                   </button>
                   {!direccionesConfirmadas && (
-                    <p className="text-xs text-center font-semibold text-amber-700 dark:text-amber-400 mt-1.5">
+                    <p className="text-[13px] text-center font-medium text-amber-700 dark:text-amber-400 mt-1.5">
                       Elegí origen y destino de la lista o marcalos en el mapa para calcular el precio exacto.
                     </p>
                   )}
@@ -3335,17 +3334,17 @@ export default function ClienteApp() {
           {/* Botón prominente para programar una Reserva anticipada */}
           <Link
             href="/cliente/reserva"
-            className="mt-3 w-full bg-white dark:bg-slate-900 hover:bg-emerald-50/70 dark:hover:bg-slate-800 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl px-4 py-3 shadow-sm flex items-center justify-between gap-3 transition-all active:scale-[0.99] group"
+            className="mt-3 w-full bg-white dark:bg-[#131B24] hover:bg-zinc-50 dark:hover:bg-zinc-800/80 border border-zinc-200/80 dark:border-zinc-800 rounded-3xl px-4 py-3.5 shadow-sm flex items-center justify-between gap-3 transition-colors active:scale-[0.99] group"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
                 <Calendar className="w-5 h-5" />
               </div>
               <div className="text-left min-w-0">
-                <p className="text-xs font-extrabold text-gray-900 dark:text-white">
+                <p className="text-[14px] font-semibold text-zinc-950 dark:text-white">
                   Reservar para más tarde
                 </p>
-                <p className="text-xs text-gray-500 dark:text-slate-400 truncate">
+                <p className="text-[13px] text-zinc-500 dark:text-zinc-400 truncate">
                   Programá un viaje único o periódico con fecha y hora
                 </p>
               </div>

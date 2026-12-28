@@ -603,27 +603,27 @@ export default function ClienteLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-between items-center p-4 selection:bg-emerald-500 selection:text-white transition-colors duration-200">
+    <div className="min-h-screen bg-[#F5F6F5] dark:bg-[#0B1117] flex flex-col justify-between items-center p-4 selection:bg-primary-600 selection:text-white transition-colors duration-200">
       <div className="absolute top-4 right-4 z-20">
         <ThemeToggle />
       </div>
 
       <div className="hidden sm:block" aria-hidden="true" />
 
-      <div className="w-full max-w-md my-auto bg-white dark:bg-slate-900 rounded-3xl shadow-xl shadow-slate-200/60 dark:shadow-none border border-slate-100 dark:border-slate-800 p-6 sm:p-8 animate-scale-up">
+      <div className="w-full max-w-md my-auto bg-white dark:bg-[#131B24] rounded-3xl shadow-sm border border-zinc-200/80 dark:border-zinc-800 p-6 sm:p-8 animate-scale-up">
         <div className="flex flex-col items-center text-center mb-6">
-          <div className="mb-3 transform hover:scale-105 transition-transform">
-            <LogoBruno size={80} />
+          <div className="mb-3">
+            <LogoBruno size={72} />
           </div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Remises Bruno</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Pedí tu remís desde la app</p>
+          <h1 className="text-[24px] font-bold text-zinc-950 dark:text-white tracking-tight">Remises Bruno</h1>
+          <p className="text-[14px] text-zinc-500 dark:text-zinc-400 mt-1">Pedí tu remís desde la app</p>
         </div>
 
         {/* PASO 1: DNI */}
         {paso === 'DNI' && (
           <form onSubmit={handleDni} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+              <label className="block text-[14px] font-medium text-zinc-800 dark:text-zinc-200 mb-2">
                 Ingresá tu DNI
               </label>
               <input
@@ -636,9 +636,9 @@ export default function ClienteLoginPage() {
                 value={dni}
                 onChange={(e) => setDni(soloNumeros(e.target.value).slice(0, 8))}
                 placeholder="Ej: 35123456 (sin puntos)"
-                className={`${inputGrande} text-lg tracking-wider`}
+                className={`${inputGrande} text-lg tabular-nums`}
               />
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1.5 leading-relaxed">
+              <p className="text-[13px] text-zinc-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
                 Si es tu primera vez, te pedimos tus datos una sola vez.
               </p>
             </div>
