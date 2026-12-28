@@ -29,7 +29,7 @@ export async function sendPasswordResetEmail(
         
         <!-- Header -->
         <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-radius: 16px 16px 0 0; padding: 32px; text-align: center;">
-          <img src="https://www.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="84" height="84" style="display: block; margin: 0 auto 14px auto; border-radius: 16px; object-fit: cover;" />
+          <img src="https://clientes.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="84" height="84" style="display: block; margin: 0 auto 14px auto; border-radius: 16px; object-fit: cover;" />
           <h1 style="margin: 0; color: #ffffff; font-size: 24px; font-weight: 700;">Remises Bruno</h1>
           <p style="margin: 6px 0 0; color: #94a3b8; font-size: 13px;">Acceso Interno • ${rolLabel}</p>
         </div>
@@ -94,7 +94,7 @@ export async function sendPasswordChangedEmail(to: string): Promise<void> {
       html: `
         <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 40px 20px;">
           <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-radius: 16px 16px 0 0; padding: 28px; text-align: center;">
-            <img src="https://www.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="72" height="72" style="display: block; margin: 0 auto 12px auto; border-radius: 14px; object-fit: cover;" />
+            <img src="https://clientes.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="72" height="72" style="display: block; margin: 0 auto 12px auto; border-radius: 14px; object-fit: cover;" />
             <h1 style="margin: 0; color: #ffffff; font-size: 22px; font-weight: 700;">Remises Bruno</h1>
           </div>
           <div style="background: #ffffff; border-radius: 0 0 16px 16px; padding: 32px; box-shadow: 0 4px 24px rgba(0,0,0,0.08);">
@@ -127,7 +127,7 @@ export async function sendFelevalPasswordAlertEmail(
       html: `
         <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 32px 18px;">
           <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-radius: 16px 16px 0 0; padding: 26px; text-align: center;">
-            <img src="https://www.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="72" height="72" style="display: block; margin: 0 auto 12px auto; border-radius: 14px; object-fit: cover;" />
+            <img src="https://clientes.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="72" height="72" style="display: block; margin: 0 auto 12px auto; border-radius: 14px; object-fit: cover;" />
             <h1 style="margin: 0; color: #ffffff; font-size: 21px; font-weight: 700;">Remises Bruno • Sincronización ART</h1>
           </div>
           <div style="background: #ffffff; border-radius: 0 0 16px 16px; padding: 30px 26px; box-shadow: 0 4px 24px rgba(0,0,0,0.08);">
@@ -234,7 +234,7 @@ export async function sendCierreTurnoPropietarioEmail(
       html: `
         <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 32px 18px;">
           <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-radius: 16px 16px 0 0; padding: 26px; text-align: center;">
-            <img src="https://www.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="68" height="68" style="display: block; margin: 0 auto 10px auto; border-radius: 14px; object-fit: cover;" />
+            <img src="https://clientes.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="68" height="68" style="display: block; margin: 0 auto 10px auto; border-radius: 14px; object-fit: cover;" />
             <h1 style="margin: 0; color: #ffffff; font-size: 20px; font-weight: 700;">Detalle de Cierre de Turno</h1>
             <p style="margin: 6px 0 0; color: #94a3b8; font-size: 13px;">Vehículo ${data.vehiculoPatente} · ${data.vehiculoModelo}</p>
           </div>
@@ -360,7 +360,7 @@ export async function sendCierreCajaPropietarioEmail(
       html: `
         <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 32px 18px;">
           <div style="background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%); border-radius: 16px 16px 0 0; padding: 26px; text-align: center;">
-            <img src="https://www.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="68" height="68" style="display: block; margin: 0 auto 10px auto; border-radius: 14px; object-fit: cover;" />
+            <img src="https://clientes.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="68" height="68" style="display: block; margin: 0 auto 10px auto; border-radius: 14px; object-fit: cover;" />
             <h1 style="margin: 0; color: #ffffff; font-size: 20px; font-weight: 700;">Copia de Cierre de Caja</h1>
             <p style="margin: 6px 0 0; color: #a7f3d0; font-size: 13px;">Vehículo ${data.vehiculoPatente} · ${data.vehiculoModelo}</p>
           </div>
@@ -482,7 +482,7 @@ export async function sendViajeAsignadoEmail(
       html: `
         <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 32px 18px;">
           <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-radius: 16px 16px 0 0; padding: 26px; text-align: center;">
-            <img src="https://www.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="68" height="68" style="display: block; margin: 0 auto 10px auto; border-radius: 14px; object-fit: cover;" />
+            <img src="https://clientes.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="68" height="68" style="display: block; margin: 0 auto 10px auto; border-radius: 14px; object-fit: cover;" />
             <h1 style="margin: 0; color: #ffffff; font-size: 20px; font-weight: 700;">${tituloRol}</h1>
             <p style="margin: 6px 0 0; color: #94a3b8; font-size: 13px;">Remises Bruno · Aviso de Despacho</p>
           </div>
@@ -536,7 +536,7 @@ export async function sendClientePinResetCode(to: string, nombre: string, codigo
     html: `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; background: #f8fafc; padding: 32px 16px;">
         <div style="background: #ffffff; border-radius: 16px; padding: 32px 28px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); text-align: center;">
-          <img src="https://www.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="72" height="72" style="display: block; margin: 0 auto 12px auto; border-radius: 14px;" />
+          <img src="https://clientes.brunoremises.com.ar/LogoBruno.jpg" alt="Remises Bruno" width="72" height="72" style="display: block; margin: 0 auto 12px auto; border-radius: 14px;" />
           <h2 style="margin: 0 0 8px; color: #0f172a; font-size: 20px;">Hola ${nombreSeguro}</h2>
           <p style="margin: 0 0 20px; color: #475569; font-size: 15px; line-height: 1.5;">
             Pediste crear un PIN nuevo para entrar a la app de <strong>Remises Bruno</strong>. Ingresá este código en la app:
