@@ -31,13 +31,17 @@ function capitalizar(texto: string): string {
     .join(' ');
 }
 
-function parsearFechaDdMmYyyy(raw: string): Date | null {
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw.trim());
+function parsearFechaDni(raw: string): Date | null {
+  const match = /^(\d{2})[/-](\d{2})[/-](\d{2}|\d{4})$/.exec(raw.trim());
   if (!match) return null;
   const dia = parseInt(match[1], 10);
   const mes = parseInt(match[2], 10);
-  const anio = parseInt(match[3], 10);
+  const anioNum = parseInt(match[3], 10);
   const anioActual = new Date().getFullYear();
+  let anio = anioNum;
+  if (match[3].length === 2) {
+    anio = 2000 + anioNum <= anioActual ? 2000 + anioNum : 1900 + anioNum;
+  }
   if (anio < 1900 || anio > anioActual || mes < 1 || mes > 12 || dia < 1 || dia > 31) {
     return null;
   }
@@ -67,7 +71,7 @@ function normalizarDni(raw: string): string | null {
 export function parsearCodigoDni(raw: unknown): DniBarcodeData | null {
   if (typeof raw !== 'string') return null;
   const cadena = raw.trim();
-  if (!cadena || cadena.length < 25 || cadena.length > 500 || !cadena.includes('@')) {
+  if (!cadena || cadena.length < 25 || cadena.length > 1000 || !cadena.includes('@')) {
     return null;
   }
 
@@ -78,6 +82,7 @@ export function parsearCodigoDni(raw: unknown): DniBarcodeData | null {
   let nombreRaw = '';
   let sexoRaw = '';
   let fechaNacRaw = '';
+  let requiereEjemplar = true;
   let ejemplarRaw = '';
 
   if (cadena.startsWith('@')) {
@@ -90,27 +95,38 @@ export function parsearCodigoDni(raw: unknown): DniBarcodeData | null {
     fechaNacRaw = partes[7] ?? '';
     sexoRaw = partes[8] ?? '';
   } else {
-    // Formato actual (8+ campos): nroTramite@APELLIDO@NOMBRE@SEXO@DNI@EJEMPLAR@DD/MM/YYYY@...
     if (partes.length < 8) return null;
     const tramite = (partes[0] ?? '').replace(/\D/g, '');
     if (tramite.length < 8 || tramite.length > 15) return null;
     apellidoRaw = partes[1] ?? '';
     nombreRaw = partes[2] ?? '';
-    sexoRaw = partes[3] ?? '';
-    dniRaw = partes[4] ?? '';
-    ejemplarRaw = partes[5] ?? '';
-    fechaNacRaw = partes[6] ?? '';
+
+    const p3 = (partes[3] ?? '').trim();
+    const p4 = (partes[4] ?? '').trim();
+    if (normalizarDni(p3) && normalizarGenero(p4)) {
+      // Formato nuevo DNI con QR (8 campos): nroTramite@APELLIDO@NOMBRE@DNI@SEXO@fechaNac@fechaEmision@firma
+      dniRaw = p3;
+      sexoRaw = p4;
+      fechaNacRaw = partes[5] ?? '';
+      requiereEjemplar = false;
+    } else {
+      // Formato PDF417 (2014+): nroTramite@APELLIDO@NOMBRE@SEXO@DNI@EJEMPLAR@DD/MM/YYYY@...
+      sexoRaw = p3;
+      dniRaw = p4;
+      ejemplarRaw = partes[5] ?? '';
+      fechaNacRaw = partes[6] ?? '';
+    }
   }
 
   const dni = normalizarDni(dniRaw);
   const genero = normalizarGenero(sexoRaw);
-  const fechaNacimiento = parsearFechaDdMmYyyy(fechaNacRaw);
+  const fechaNacimiento = parsearFechaDni(fechaNacRaw);
   const nombre = capitalizar(nombreRaw);
   const apellido = capitalizar(apellidoRaw);
   const ejemplar = ejemplarRaw.trim().toUpperCase();
 
   if (!dni || !genero || !fechaNacimiento) return null;
-  if (!/^[A-Z]{1,2}$/.test(ejemplar)) return null;
+  if (requiereEjemplar && !/^[A-Z]{1,2}$/.test(ejemplar)) return null;
   if (nombre.length < 2 || !SOLO_LETRAS_REGEX.test(nombre)) return null;
   if (apellido.length < 2 || !SOLO_LETRAS_REGEX.test(apellido)) return null;
 

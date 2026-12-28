@@ -38,9 +38,19 @@ export function parsearCodigoDniCliente(raw: string): DniEscaneado | null {
     nombreRaw = partes[5] ?? '';
   } else {
     if (partes.length < 8) return null;
-    apellidoRaw = partes[1] ?? '';
-    nombreRaw = partes[2] ?? '';
-    dniRaw = partes[4] ?? '';
+    const p3 = (partes[3] ?? '').trim();
+    const p4 = (partes[4] ?? '').trim();
+    // Nuevo DNI con QR: nroTramite@APELLIDO@NOMBRE@DNI@SEXO@fechaNac@fechaEmision@firma
+    if (/^\d{7,8}$/.test(p3.replace(/\D/g, '').replace(/^0+/, '')) && /^[MFX]$/i.test(p4)) {
+      apellidoRaw = partes[1] ?? '';
+      nombreRaw = partes[2] ?? '';
+      dniRaw = p3;
+    } else {
+      // PDF417 tradicional (2014+): nroTramite@APELLIDO@NOMBRE@SEXO@DNI@EJEMPLAR@...
+      apellidoRaw = partes[1] ?? '';
+      nombreRaw = partes[2] ?? '';
+      dniRaw = p4;
+    }
   }
 
   const dni = dniRaw.replace(/\D/g, '').replace(/^0+/, '');
