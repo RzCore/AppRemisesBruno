@@ -49,7 +49,15 @@ function describirFormatoNoReconocido(raw: string): string {
     }
   }
   if (texto.includes('@')) {
-    return `Texto con '@' (${texto.split('@').length} campos, ${texto.length} caracteres)`;
+    const campos = texto.split('@').map((p, idx) => {
+      const s = p.trim();
+      if (!s) return `${idx}:vacío`;
+      if (/^\d+$/.test(s)) return `${idx}:num(${s.length})`;
+      if (/^\d{2}\/\d{2}\/\d{4}$/.test(s)) return `${idx}:fecha`;
+      if (/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s'´¨-]+$/.test(s)) return `${idx}:txt(${s.length})`;
+      return `${idx}:mix(${s.length})`;
+    });
+    return `Texto con '@' (${campos.length} campos, ${texto.length} chars): [${campos.join(', ')}]`;
   }
   const prefijo = texto.slice(0, 12).replace(/\d/g, '#');
   return `Texto sin '@' (${texto.length} caracteres, inicio: "${prefijo}...")`;
