@@ -1618,11 +1618,11 @@ export default function ClientePerfilPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/90">
             {[
-              { value: 'INDISTINTO' as const, label: 'Indistinto', sub: 'Cualquier chofer', icon: '🚕' },
-              { value: 'FEMENINO' as const, label: 'Chofer mujer', sub: 'Solo femenino', icon: '♀' },
-              { value: 'MASCULINO' as const, label: 'Chofer hombre', sub: 'Solo masculino', icon: '♂' },
+              { value: 'INDISTINTO' as const, label: 'Indistinto', sub: 'Cualquier chofer' },
+              { value: 'FEMENINO' as const, label: 'Chofer mujer', sub: 'Solo femenino' },
+              { value: 'MASCULINO' as const, label: 'Chofer hombre', sub: 'Solo masculino' },
             ].map((opt) => {
               const active = preferenciaSexoChofer === opt.value;
               return (
@@ -1631,19 +1631,14 @@ export default function ClientePerfilPage() {
                   type="button"
                   disabled={guardandoPreferenciaSexo}
                   onClick={() => handleCambiarPreferenciaSexo(opt.value)}
-                  className={`p-3 rounded-xl border-2 text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                  className={`py-2.5 px-2 rounded-lg text-center transition-colors duration-150 flex flex-col items-center justify-center gap-0.5 ${
                     active
-                      ? opt.value === 'FEMENINO'
-                        ? 'border-pink-500 bg-pink-50 dark:bg-pink-950/40 text-pink-800 dark:text-pink-200 shadow-xs'
-                        : opt.value === 'MASCULINO'
-                        ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-200 shadow-xs'
-                        : 'border-primary-500 bg-primary-50 dark:bg-primary-950/40 text-primary-800 dark:text-primary-200 shadow-xs'
-                      : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800'
+                      ? 'bg-white dark:bg-zinc-900 text-zinc-950 dark:text-white shadow-2xs'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                   }`}
                 >
-                  <span className="text-lg leading-none">{opt.icon}</span>
-                  <span className="text-xs font-bold leading-tight">{opt.label}</span>
-                  <span className="text-xs opacity-75 leading-tight">{opt.sub}</span>
+                  <span className="text-[13px] font-semibold leading-tight">{opt.label}</span>
+                  <span className="text-[11px] opacity-75 leading-tight">{opt.sub}</span>
                 </button>
               );
             })}

@@ -98,11 +98,11 @@ export default function ClienteLayout({
 
   return (
     <ThemeModuleProvider>
-      <div className="cliente-module h-app-shell overflow-hidden bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-slate-100 flex flex-col transition-colors duration-200">
-        <header className="bg-white/95 dark:bg-slate-900/95 backdrop-blur px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] shadow-sm shrink-0 z-30 flex justify-between items-center border-b border-gray-100 dark:border-slate-800 transition-colors">
+      <div className="cliente-module h-app-shell overflow-hidden bg-[#F5F6F5] dark:bg-[#0B1117] text-zinc-900 dark:text-zinc-100 flex flex-col transition-colors duration-200">
+        <header className="bg-white/95 dark:bg-[#131B24]/95 backdrop-blur-md px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] shrink-0 z-30 flex justify-between items-center border-b border-zinc-200/80 dark:border-zinc-800 transition-colors">
           <div className="flex items-center gap-2.5">
-            <LogoBruno size={34} />
-            <h1 className="text-lg font-extrabold text-gray-900 dark:text-slate-100 tracking-tight">
+            <LogoBruno size={32} />
+            <h1 className="text-[17px] font-bold text-zinc-950 dark:text-white tracking-tight">
               Remises Bruno
             </h1>
           </div>
@@ -110,11 +110,11 @@ export default function ClienteLayout({
             <button
               type="button"
               onClick={() => triggerEmergencyPhoneFallback({ mode: 'contact' })}
-              className="flex items-center gap-1.5 h-9 px-3 rounded-full bg-primary-50 dark:bg-primary-950/50 border border-primary-200 dark:border-primary-800/60 text-primary-700 dark:text-primary-400 hover:bg-primary-100 dark:hover:bg-primary-900/60 text-sm font-bold transition-colors"
+              className="flex items-center gap-1.5 h-9 px-3 rounded-full bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-[13px] font-semibold transition-colors"
               title="Teléfonos de la central"
               aria-label="Llamar a la central"
             >
-              <PhoneCall className="w-4 h-4" />
+              <PhoneCall className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
               <span>Central</span>
             </button>
             {/* Campanita de notificaciones y cotizaciones */}
@@ -160,10 +160,10 @@ export default function ClienteLayout({
         </main>
 
         <nav
-          className="bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-gray-200 dark:border-slate-800 shrink-0 z-20 shadow-lg transition-colors"
+          className="bg-white/95 dark:bg-[#131B24]/95 backdrop-blur-md border-t border-zinc-200/80 dark:border-zinc-800 shrink-0 z-20 transition-colors"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
-          <div className="flex justify-around items-center h-16">
+          <div className="flex justify-around items-center h-16 max-w-md mx-auto">
             {[
               { href: '/cliente/app', label: 'Pedir', icon: Car, active: isPedirActive },
               { href: '/cliente/viajes', label: 'Mis viajes', icon: ClipboardList, active: isViajesActive },
@@ -173,15 +173,15 @@ export default function ClienteLayout({
                 key={href}
                 href={href}
                 aria-current={active ? 'page' : undefined}
-                className={`relative flex flex-col items-center justify-center w-full h-full transition-colors ${
+                className={`relative flex flex-col items-center justify-center w-full h-full gap-1 transition-colors ${
                   active
-                    ? 'text-primary-600 dark:text-primary-400 font-bold'
-                    : 'text-gray-500 dark:text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 font-medium'
+                    ? 'text-primary-600 dark:text-primary-400 font-semibold'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 font-medium'
                 }`}
               >
-                {active && <span className="absolute top-0 h-0.5 w-10 rounded-full bg-primary-600 dark:bg-primary-400" />}
-                <Icon className="h-6 w-6" strokeWidth={active ? 2.4 : 2} />
-                <span className="text-xs mt-1">{label}</span>
+                {active && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-primary-600 dark:bg-primary-400" />}
+                <Icon className="h-5 w-5" strokeWidth={active ? 2.3 : 1.8} />
+                <span className="text-[12px] leading-none">{label}</span>
               </Link>
             ))}
           </div>

@@ -47,7 +47,13 @@ import {
   SlidersHorizontal,
   ChevronDown,
   Package,
-  ShoppingBag
+  ShoppingBag,
+  Building2,
+  PawPrint,
+  Accessibility,
+  Luggage,
+  Minus,
+  PhoneCall
 } from 'lucide-react';
 import { DireccionFrecuente, ParadaIntermedia, TipoServicio } from '@/types';
 import { clienteService, coordinadorDashboardService, remiseriaService, getSocketUrl, resolverCoordenadasSiFalta } from '@/lib/api';
@@ -2684,11 +2690,11 @@ export default function ClienteApp() {
               </div>
 
               {tipoServicio !== 'VIAJE' && (
-                <div className="px-3 py-2 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 leading-snug">
+                <div className="px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-zinc-800 text-[13px] text-zinc-700 dark:text-zinc-300 leading-snug">
                   {tipoServicio === 'ENVIO' ? (
-                    <span>📦 <strong>Envío de paquete:</strong> el chofer cobra el traslado al retirar el paquete en el origen. Si no hay nadie en destino, se coordina la devolución.</span>
+                    <span><strong>Envío de paquete:</strong> el chofer cobra el traslado al retirar el paquete en el origen. Si no hay nadie en destino, se coordina la devolución.</span>
                   ) : (
-                    <span>🛍️ <strong>Mandado / compra:</strong> incluye un adicional por gestión (aprox. $2.000–$3.000). Si ya lo pagaste en el negocio, solo cotizamos el viaje; si no, el coordinador te contactará antes para acordar transferencia o retiro de efectivo.</span>
+                    <span><strong>Mandado / compra:</strong> incluye un adicional por gestión (aprox. $2.000–$3.000). Si ya lo pagaste en el negocio, solo cotizamos el viaje; si no, el coordinador te contactará antes para acordar transferencia o retiro de efectivo.</span>
                   )}
                 </div>
               )}
@@ -3153,29 +3159,31 @@ export default function ClienteApp() {
                         <button
                           type="button"
                           onClick={() => setMandadoPagoCompra('PAGO_EN_COMERCIO')}
-                          className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold text-left transition-colors cursor-pointer ${
+                          className={`px-2.5 py-2 rounded-lg text-[13px] font-semibold text-left transition-colors cursor-pointer flex items-center gap-1.5 ${
                             mandadoPagoCompra === 'PAGO_EN_COMERCIO'
-                              ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-800 dark:text-emerald-200'
-                              : 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300'
+                              ? 'bg-primary-50 dark:bg-primary-950/50 border border-primary-500 text-primary-800 dark:text-primary-200'
+                              : 'bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300'
                           }`}
                         >
-                          ✅ Ya está pago en el negocio
+                          <Check className="w-3.5 h-3.5 shrink-0" />
+                          <span>Ya está pago en el negocio</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setMandadoPagoCompra('COORDINAR_CON_CLIENTE')}
-                          className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold text-left transition-colors cursor-pointer ${
+                          className={`px-2.5 py-2 rounded-lg text-[13px] font-semibold text-left transition-colors cursor-pointer flex items-center gap-1.5 ${
                             mandadoPagoCompra === 'COORDINAR_CON_CLIENTE'
-                              ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-500 text-amber-900 dark:text-amber-200'
-                              : 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300'
+                              ? 'bg-amber-50 dark:bg-amber-950/50 border border-amber-500 text-amber-900 dark:text-amber-200'
+                              : 'bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300'
                           }`}
                         >
-                          💳 Lo abona el chofer
+                          <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                          <span>Lo abona el chofer</span>
                         </button>
                       </div>
                       {mandadoPagoCompra === 'PAGO_EN_COMERCIO' ? (
-                        <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-lg px-2.5 py-1.5">
-                          🛍️ Solo cotizamos el traslado y el chofer pasa directo a retirar tu pedido.
+                        <p className="text-[13px] font-medium text-primary-700 dark:text-primary-300 bg-primary-50/60 dark:bg-primary-950/30 border border-primary-200/70 dark:border-primary-800/50 rounded-lg px-3 py-2">
+                          Solo cotizamos el traslado y el chofer pasa directo a retirar tu pedido.
                         </p>
                       ) : (
                         <>
@@ -3186,10 +3194,11 @@ export default function ClienteApp() {
                             value={montoCompraEstimado}
                             onChange={(e) => setMontoCompraEstimado(e.target.value)}
                             placeholder="Importe aprox. de la compra ($, opcional)"
-                            className="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs focus:ring-2 focus:ring-primary-500 text-gray-900 dark:text-white"
+                            className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-[14px] focus:outline-none focus:border-primary-600 text-zinc-900 dark:text-white tabular-nums"
                           />
-                          <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2.5 py-1.5">
-                            📞 El coordinador se comunicará con vos antes de despachar para acordar si transferís o si el chofer pasa primero a buscar el efectivo.
+                          <p className="text-[13px] font-medium text-amber-800 dark:text-amber-200 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 rounded-lg px-3 py-2 flex items-start gap-2">
+                            <PhoneCall className="w-4 h-4 shrink-0 mt-0.5" />
+                            <span>El coordinador se comunicará con vos antes de despachar para acordar si transferís o si el chofer pasa primero a buscar el efectivo.</span>
                           </p>
                         </>
                       )}
@@ -3200,20 +3209,23 @@ export default function ClienteApp() {
 
               {/* Acceso para Administradores de Empresa / Institución */}
               {empresasAdministradas.length > 0 && (
-                <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
+                <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800">
                   <Link
                     href="/cliente/empresa"
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800/80 transition-colors"
+                    className="flex items-center justify-between gap-2 p-3 rounded-xl bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-900/70 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800 transition-colors"
                   >
-                    <div className="text-xs min-w-0">
-                      <span className="font-bold text-indigo-900 dark:text-indigo-200 block truncate">
-                        🏢 Administrar Empresa ({empresasAdministradas.map((e) => e.nombre).join(', ')})
-                      </span>
-                      <span className="text-[11px] text-indigo-700 dark:text-indigo-300 block">
-                        Dar de alta o quitar DNIs autorizados a viajar
-                      </span>
+                    <div className="flex items-center gap-2.5 text-[13px] min-w-0">
+                      <Building2 className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0" />
+                      <div className="min-w-0">
+                        <span className="font-semibold text-zinc-900 dark:text-zinc-100 block truncate">
+                          Administrar Empresa ({empresasAdministradas.map((e) => e.nombre).join(', ')})
+                        </span>
+                        <span className="text-[12px] text-zinc-500 dark:text-zinc-400 block">
+                          Dar de alta o quitar DNIs autorizados a viajar
+                        </span>
+                      </div>
                     </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold shrink-0">
+                    <span className="px-2.5 py-1 rounded-lg bg-primary-600 text-white text-[12px] font-semibold shrink-0">
                       Gestionar
                     </span>
                   </Link>
@@ -3452,130 +3464,123 @@ export default function ClienteApp() {
           );
 
           return (
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-200/80 dark:border-slate-800 transition-colors">
-            {/* Cabecera compacta con botón Volver + Resumen de Ruta */}
-            <div className="bg-slate-50 dark:bg-slate-800/70 rounded-t-2xl px-4 py-3 border-b border-gray-100 dark:border-slate-800 space-y-2">
+          <div className="bg-white dark:bg-[#131B24] rounded-3xl shadow-sm border border-zinc-200/80 dark:border-zinc-800 overflow-hidden transition-colors">
+            {/* Cabecera compacta con botón Volver + Resumen de Ruta (sin caja interna) */}
+            <div className="px-5 pt-4 pb-4 border-b border-zinc-100 dark:border-zinc-800 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => setPresupuesto(null)}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-primary-600 dark:text-primary-400 hover:text-primary-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 rounded-xl border border-gray-200 dark:border-slate-700 shadow-2xs active:scale-95 transition-all shrink-0"
+                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition-colors shrink-0"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                  <ArrowLeft className="w-4 h-4 shrink-0" />
                   <span>Cambiar ruta</span>
                 </button>
                 {disponibilidad && (
                   <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border shrink-0 max-w-full ${
+                    className={`text-[13px] font-medium tabular-nums shrink-0 ${
                       disponibilidad.hayAutosDisponibles
-                        ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
-                        : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60'
+                        ? 'text-primary-700 dark:text-primary-400'
+                        : 'text-amber-700 dark:text-amber-400'
                     }`}
                   >
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        disponibilidad.hayAutosDisponibles ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
-                      }`}
-                    />
                     {disponibilidad.hayAutosDisponibles
                       ? disponibilidad.demoraMin && disponibilidad.demoraMax
-                        ? `Sale en ${disponibilidad.demoraMin}–${disponibilidad.demoraMax} min`
+                        ? `Demora estimada: ${disponibilidad.demoraMin}–${disponibilidad.demoraMax} min`
                         : 'Autos disponibles'
                       : 'Mucha demanda'}
                   </span>
                 )}
               </div>
 
-              <div className="bg-white dark:bg-slate-900 rounded-xl px-3 py-2 border border-gray-200/80 dark:border-slate-700/80 space-y-1">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                  <span className="font-semibold text-gray-800 dark:text-slate-100 truncate">{origen}</span>
+              <div className="relative pl-5 space-y-1.5 text-[14px]">
+                <div
+                  className="absolute left-[5px] top-2 bottom-2 w-px bg-zinc-200 dark:bg-zinc-700"
+                  aria-hidden="true"
+                />
+                <div className="relative flex items-center gap-2">
+                  <span className="absolute -left-5 w-2.5 h-2.5 rounded-full bg-primary-600 shrink-0" aria-hidden="true" />
+                  <span className="font-medium text-zinc-700 dark:text-zinc-300 truncate">{origen}</span>
                 </div>
                 {paradas.filter((p) => p.direccion.trim()).length > 0 && (
-                  <div className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400 pl-0.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                    <span className="font-semibold">
+                  <div className="relative flex items-center gap-2 text-[13px] text-amber-700 dark:text-amber-400">
+                    <span className="absolute -left-[18px] w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                    <span className="font-medium tabular-nums">
                       {paradas.filter((p) => p.direccion.trim()).length === 1
                         ? '+1 parada'
                         : `+${paradas.filter((p) => p.direccion.trim()).length} paradas`}
                     </span>
                   </div>
                 )}
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
-                  <span className="font-semibold text-gray-800 dark:text-slate-100 truncate">{destino}</span>
+                <div className="relative flex items-center gap-2">
+                  <span className="absolute -left-5 w-2.5 h-2.5 rounded-xs bg-zinc-900 dark:bg-white shrink-0" aria-hidden="true" />
+                  <span className="font-semibold text-zinc-950 dark:text-white truncate">{destino}</span>
                 </div>
               </div>
             </div>
 
-            <div className="p-4 space-y-3">
+            <div className="p-5 space-y-5">
               {/* Hero de Precio y Tiempo Estimado */}
-              <div className="flex justify-between items-center pb-2.5 border-b border-gray-100 dark:border-slate-800">
-                <div className="flex items-center gap-2.5">
-                  <div className="bg-primary-50 dark:bg-primary-950/60 p-2 rounded-xl text-primary-600 dark:text-primary-400">
-                    <Car className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-gray-900 dark:text-white text-sm">
-                      {presupuesto.tipoServicio === 'ENVIO'
-                        ? '📦 Envío de paquete'
-                        : presupuesto.tipoServicio === 'MANDADO'
-                        ? '🛍️ Mandado / compra'
-                        : presupuesto.requiereCotizacionCoordinador
-                        ? 'Viaje de larga distancia'
-                        : 'Remís'}
-                    </h3>
-                    <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
-                      <Clock className="w-3.5 h-3.5" />
-                      {presupuesto.tiempo} • {presupuesto.distancia}
+              <div className="flex justify-between items-baseline gap-4">
+                <div>
+                  <h3 className="font-bold text-zinc-950 dark:text-white text-[16px]">
+                    {presupuesto.tipoServicio === 'ENVIO'
+                      ? 'Envío de paquete'
+                      : presupuesto.tipoServicio === 'MANDADO'
+                      ? 'Mandado y compra'
+                      : presupuesto.requiereCotizacionCoordinador
+                      ? 'Viaje de larga distancia'
+                      : 'Remís'}
+                  </h3>
+                  <p className="text-[13px] text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
+                    {presupuesto.tiempo} · {presupuesto.distancia}
+                  </p>
+                  {presupuesto.esOrigenRemoto && (
+                    <p className="text-[13px] font-medium text-amber-700 dark:text-amber-400 mt-0.5">
+                      Incluye traslado desde Chivilcoy
                     </p>
-                    {presupuesto.esOrigenRemoto && (
-                      <p className="text-xs font-medium text-amber-600 dark:text-amber-400 mt-0.5">
-                        Incluye traslado desde Chivilcoy
-                      </p>
-                    )}
-                    {presupuesto.tienePeajes && (
-                      <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
-                        Incluye peajes (se pagan aparte)
-                      </p>
-                    )}
-                  </div>
+                  )}
+                  {presupuesto.tienePeajes && (
+                    <p className="text-[13px] font-medium text-amber-700 dark:text-amber-400 mt-0.5">
+                      Incluye peajes (se pagan aparte)
+                    </p>
+                  )}
                 </div>
-                <div className="text-right">
+                <div className="text-right shrink-0">
                   {esperandoCotizacionManual ? (
                     <>
-                      <span className="text-sm font-black text-amber-700 dark:text-amber-300 block">
+                      <span className="text-[15px] font-bold text-amber-700 dark:text-amber-300 block">
                         A confirmar
                       </span>
-                      <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 block">
+                      <span className="text-[13px] font-medium text-amber-600 dark:text-amber-400 block">
                         Cotizando...
                       </span>
                     </>
                   ) : cotizacionCancelada ? (
-                    <span className="text-sm font-black text-rose-600 dark:text-rose-400 block">
+                    <span className="text-[15px] font-bold text-rose-600 dark:text-rose-400 block">
                       Cancelada
                     </span>
                   ) : (
                     <>
                       <span
-                        className={`text-2xl font-black text-gray-950 dark:text-white transition-opacity ${
-                          isActualizandoImporte ? 'opacity-40 animate-pulse' : ''
+                        className={`text-[28px] leading-none font-extrabold tracking-tight text-zinc-950 dark:text-white tabular-nums transition-opacity ${
+                          isActualizandoImporte ? 'opacity-40' : ''
                         }`}
                       >
                         ${(Number(presupuesto.precio) * cantidadVehiculosNecesarios).toLocaleString('es-AR')}
                       </span>
                       {cantidadVehiculosNecesarios > 1 ? (
-                        <span className="text-xs font-bold text-primary-600 dark:text-primary-400 block">
+                        <span className="text-[13px] font-medium text-primary-700 dark:text-primary-400 block tabular-nums mt-1">
                           {cantidadVehiculosNecesarios} autos × ${Number(presupuesto.precio).toLocaleString('es-AR')} c/u
                         </span>
                       ) : cotizacionConfirmada ? (
-                        <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 block">
-                          Precio confirmado por la central
+                        <span className="text-[13px] font-medium text-primary-700 dark:text-primary-400 block mt-1">
+                          Precio confirmado
                         </span>
                       ) : metodoPago === 'CUENTA_CORRIENTE' && (presupuesto.esTarifaDiferenciada || user?.cliente?.tipoTarifa === 'PERSONALIZADA') ? (
-                        <span className="text-xs font-bold text-amber-600 dark:text-amber-400 block">Tarifa especial</span>
+                        <span className="text-[13px] font-medium text-amber-700 dark:text-amber-400 block mt-1">Tarifa especial</span>
                       ) : (
-                        <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 block" title="El importe final puede variar por desvíos, paradas o espera">
+                        <span className="text-[13px] text-zinc-500 dark:text-zinc-400 block mt-1" title="El importe final puede variar por desvíos, paradas o espera">
                           Valor estimativo
                         </span>
                       )}
@@ -3602,33 +3607,33 @@ export default function ClienteApp() {
               )}
 
               {presupuesto.tipoServicio && presupuesto.tipoServicio !== 'VIAJE' && presupuesto.detalleEncargo && (
-                <div className="p-3 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs space-y-1">
-                  <p className="font-bold text-slate-800 dark:text-slate-100">
-                    {presupuesto.tipoServicio === 'ENVIO' ? '📦 Detalle del envío:' : '🛍️ Detalle del mandado:'}
+                <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800 text-[13px] space-y-1">
+                  <p className="font-semibold text-zinc-900 dark:text-zinc-100">
+                    {presupuesto.tipoServicio === 'ENVIO' ? 'Detalle del envío' : 'Detalle del mandado'}
                   </p>
-                  <p className="text-slate-700 dark:text-slate-300">{presupuesto.detalleEncargo}</p>
+                  <p className="text-zinc-700 dark:text-zinc-300">{presupuesto.detalleEncargo}</p>
                   {(presupuesto.destinatarioNombre || presupuesto.destinatarioTelefono) && (
-                    <p className="text-slate-500 dark:text-slate-400">
+                    <p className="text-zinc-500 dark:text-zinc-400">
                       Recibe: {[presupuesto.destinatarioNombre, presupuesto.destinatarioTelefono].filter(Boolean).join(' · ')}
                     </p>
                   )}
                   {presupuesto.tipoServicio === 'MANDADO' && (
-                    <p className="text-amber-700 dark:text-amber-300 font-semibold">
+                    <p className="text-amber-700 dark:text-amber-300 font-medium">
                       {presupuesto.mandadoPagoCompra === 'PAGO_EN_COMERCIO'
-                        ? '✅ Compra ya paga en el negocio (solo retirar).'
+                        ? 'Compra ya paga en el negocio (solo retirar).'
                         : presupuesto.mandadoPagoCompra === 'TRANSFERENCIA_CHOFER'
-                        ? '💳 Compra acordada por transferencia al chofer.'
+                        ? 'Compra acordada por transferencia al chofer.'
                         : presupuesto.mandadoPagoCompra === 'RETIRAR_EFECTIVO'
-                        ? '💵 El chofer pasa primero por tu domicilio a buscar el efectivo.'
-                        : '📞 El coordinador acordará con vos si transferís o si se retira el efectivo.'}
+                        ? 'El chofer pasa primero por tu domicilio a buscar el efectivo.'
+                        : 'El coordinador acordará con vos si transferís o si se retira el efectivo.'}
                       {typeof presupuesto.montoCompraEstimado === 'number' && presupuesto.montoCompraEstimado > 0
                         ? ` (Compra aprox.: $${Number(presupuesto.montoCompraEstimado).toLocaleString('es-AR')})`
                         : ''}
                     </p>
                   )}
                   {presupuesto.tipoServicio === 'ENVIO' && (
-                    <p className="text-emerald-700 dark:text-emerald-300 font-semibold">
-                      💵 El traslado se abona al retirar el paquete en el origen.
+                    <p className="text-primary-700 dark:text-primary-400 font-medium">
+                      El traslado se abona al retirar el paquete en el origen.
                     </p>
                   )}
                 </div>
@@ -3649,12 +3654,12 @@ export default function ClienteApp() {
                 </div>
               )}
 
-              {/* SELECCIÓN DE MÉTODO DE PAGO Y DETALLE DE CAMBIO */}
-              <div className="space-y-2">
-                <label className="block text-xs font-bold text-gray-600 dark:text-slate-300 uppercase tracking-wider">
+              {/* SELECCIÓN DE MÉTODO DE PAGO (control segmentado) */}
+              <div className="space-y-2.5 pt-4 border-t border-zinc-100 dark:border-zinc-800">
+                <label className="block text-[14px] font-semibold text-zinc-900 dark:text-zinc-100">
                   Forma de pago
                 </label>
-                <div className={`grid gap-2 ${tieneCuentaCorrientePersonal || empresaVerificada ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                <div className={`grid p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/90 ${tieneCuentaCorrientePersonal || empresaVerificada ? 'grid-cols-3' : 'grid-cols-2'}`}>
                   <button
                     type="button"
                     onClick={() => {
@@ -3664,13 +3669,13 @@ export default function ClienteApp() {
                         calcularPrecio('EFECTIVO', { soloImporte: true });
                       }
                     }}
-                    className={`py-2.5 px-1.5 min-w-0 rounded-xl border text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${
+                    className={`py-2 px-1.5 min-w-0 rounded-lg text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors duration-150 ${
                       metodoPago === 'EFECTIVO'
-                        ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 shadow-xs'
-                        : 'border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-gray-50'
+                        ? 'bg-white dark:bg-zinc-900 text-zinc-950 dark:text-white shadow-2xs'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                     }`}
                   >
-                    <Banknote className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <Banknote className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400 shrink-0" />
                     <span className="truncate">Efectivo</span>
                   </button>
                   <button
@@ -3682,13 +3687,13 @@ export default function ClienteApp() {
                         calcularPrecio('TRANSFERENCIA', { soloImporte: true });
                       }
                     }}
-                    className={`py-2.5 px-1.5 min-w-0 rounded-xl border text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${
+                    className={`py-2 px-1.5 min-w-0 rounded-lg text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors duration-150 ${
                       metodoPago === 'TRANSFERENCIA'
-                        ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 shadow-xs'
-                        : 'border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-gray-50'
+                        ? 'bg-white dark:bg-zinc-900 text-zinc-950 dark:text-white shadow-2xs'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                     }`}
                   >
-                    <CreditCard className="w-4 h-4 text-blue-600 shrink-0" />
+                    <CreditCard className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400 shrink-0" />
                     <span className="truncate">Transferencia</span>
                   </button>
                   {(tieneCuentaCorrientePersonal || empresaVerificada) && (
@@ -3700,13 +3705,13 @@ export default function ClienteApp() {
                           calcularPrecio('CUENTA_CORRIENTE', { soloImporte: true });
                         }
                       }}
-                      className={`py-2.5 px-1.5 min-w-0 rounded-xl border text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${
+                      className={`py-2 px-1.5 min-w-0 rounded-lg text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors duration-150 ${
                         metodoPago === 'CUENTA_CORRIENTE'
-                          ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 shadow-xs'
-                          : 'border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-gray-50'
+                          ? 'bg-white dark:bg-zinc-900 text-zinc-950 dark:text-white shadow-2xs'
+                          : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                       }`}
                     >
-                      <Landmark className="w-4 h-4 text-amber-600 shrink-0" />
+                      <Landmark className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400 shrink-0" />
                       <span className="truncate">Cuenta cte.</span>
                     </button>
                   )}
@@ -3729,20 +3734,22 @@ export default function ClienteApp() {
                             });
                             setMetodoPago('CUENTA_CORRIENTE');
                           }}
-                          className="w-full py-2 px-3 rounded-xl border border-dashed border-indigo-300 dark:border-indigo-700 bg-indigo-50/50 dark:bg-indigo-950/30 hover:bg-indigo-50 text-indigo-700 dark:text-indigo-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                          className="w-full py-2 px-3 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900/50 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
                         >
-                          <span>🏢 Viajar por {emp.nombre}</span>
+                          <Building2 className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
+                          <span>Viajar por {emp.nombre}</span>
                         </button>
                       ))}
                     </div>
                   ) : (
-                    <div className="p-3 bg-amber-50/90 dark:bg-amber-950/40 rounded-xl border border-amber-300 dark:border-amber-800/60 flex items-center justify-between gap-2">
-                      <div className="text-xs">
-                        <span className="font-bold text-amber-900 dark:text-amber-200 block">
-                          🏢 Viaje autorizado por {empresaVerificada.nombre}
+                    <div className="p-3 bg-zinc-50 dark:bg-zinc-900/70 rounded-xl border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+                      <div className="text-[13px] min-w-0">
+                        <span className="font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                          <Building2 className="w-3.5 h-3.5 text-primary-600 shrink-0" />
+                          <span className="truncate">Viaje autorizado por {empresaVerificada.nombre}</span>
                         </span>
-                        <span className="text-[11px] text-amber-800 dark:text-amber-300">
-                          CUIT {empresaVerificada.cuit} • Se carga a Cuenta Corriente de la empresa
+                        <span className="text-[12px] text-zinc-500 dark:text-zinc-400 block">
+                          CUIT {empresaVerificada.cuit} · Se carga a Cuenta Corriente
                         </span>
                       </div>
                       <button
@@ -3751,7 +3758,7 @@ export default function ClienteApp() {
                           setEmpresaVerificada(null);
                           setMetodoPago('EFECTIVO');
                         }}
-                        className="text-[11px] font-bold text-rose-600 hover:underline shrink-0"
+                        className="text-[12px] font-semibold text-rose-600 hover:underline shrink-0"
                       >
                         Viajar por mi cuenta
                       </button>
@@ -3771,20 +3778,20 @@ export default function ClienteApp() {
                 )}
               </div>
 
-              {/* OPCIONES DEL VIAJE: plegadas para que la confirmación sea corta */}
-              <div className="rounded-xl border border-gray-200 dark:border-slate-700">
+              {/* OPCIONES DEL VIAJE: plegadas con divisores finos (sin caja anidada) */}
+              <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800">
                 <button
                   type="button"
                   onClick={() => setOpcionesAbiertas((v) => !v)}
                   aria-expanded={opcionesAbiertas}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-left"
+                  className="w-full flex items-center gap-3 py-1 text-left"
                 >
-                  <SlidersHorizontal className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                  <SlidersHorizontal className="w-4 h-4 text-zinc-500 dark:text-zinc-400 shrink-0" />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold text-gray-900 dark:text-white">
+                    <span className="block text-[14px] font-semibold text-zinc-950 dark:text-white">
                       {presupuesto.tipoServicio && presupuesto.tipoServicio !== 'VIAJE' ? 'Opciones del pedido' : 'Opciones del viaje'}
                     </span>
-                    <span className="block text-xs text-gray-500 dark:text-slate-400 truncate">
+                    <span className="block text-[13px] text-zinc-500 dark:text-zinc-400 truncate">
                       {[
                         (!presupuesto.tipoServicio || presupuesto.tipoServicio === 'VIAJE')
                           ? `${cantidadPasajeros} ${cantidadPasajeros === 1 ? 'pasajero' : 'pasajeros'}`
@@ -3803,71 +3810,59 @@ export default function ClienteApp() {
                         .join(' · ') || 'Sin opciones adicionales'}
                     </span>
                   </span>
-                  <span className="text-xs font-bold text-primary-600 dark:text-primary-400 shrink-0">
+                  <span className="text-[13px] font-semibold text-primary-600 dark:text-primary-400 shrink-0">
                     {opcionesAbiertas ? 'Listo' : 'Cambiar'}
                   </span>
                   <ChevronDown
-                    className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${opcionesAbiertas ? 'rotate-180' : ''}`}
+                    className={`w-4 h-4 text-zinc-400 shrink-0 transition-transform duration-200 ${opcionesAbiertas ? 'rotate-180' : ''}`}
                   />
                 </button>
                 {opcionesAbiertas && (
-                  <div className="px-3 pb-3 pt-1 space-y-3 border-t border-gray-100 dark:border-slate-800 animate-fade-in">
+                  <div className="pt-4 space-y-5 animate-fade-in">
                   {/* CANTIDAD DE PASAJEROS (solo para viajes de pasajeros) */}
                   {(!presupuesto.tipoServicio || presupuesto.tipoServicio === 'VIAJE') && (
-                  <div className="space-y-2 pb-1">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
-                        <span>¿Cuántas personas viajan?</span>
-                      </label>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-xs font-black border ${
-                          cantidadVehiculosNecesarios === 1
-                            ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
-                            : cantidadVehiculosNecesarios === 2
-                            ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
-                            : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
-                        }`}
-                      >
-                        {cantidadVehiculosNecesarios} {cantidadVehiculosNecesarios === 1 ? 'auto' : 'autos'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/80 border border-gray-200 dark:border-slate-700 rounded-xl p-2">
-                      <button
-                        type="button"
-                        onClick={() => setCantidadPasajeros((prev) => Math.max(1, prev - 1))}
-                        disabled={cantidadPasajeros <= 1}
-                        aria-label="Restar pasajero"
-                        className="w-9 h-9 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 font-black text-base text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:opacity-40 active:scale-95 transition-all"
-                      >
-                        −
-                      </button>
-                      <div className="text-center flex-1">
-                        <div className="text-sm font-black text-gray-900 dark:text-white leading-tight">
-                          {cantidadPasajeros} {cantidadPasajeros === 1 ? 'pasajero' : 'pasajeros'}
-                        </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <span className="block text-[14px] font-medium text-zinc-900 dark:text-zinc-100">
+                          Pasajeros
+                        </span>
+                        <span className="block text-[13px] text-zinc-500 dark:text-zinc-400 tabular-nums">
                           {cantidadPasajeros <= 4
-                            ? 'Hasta 4 personas viajan en 1 vehículo'
+                            ? 'Hasta 4 personas en 1 auto'
                             : cantidadPasajeros <= 8
-                            ? 'De 5 a 8 personas: se envían 2 vehículos'
-                            : 'De 9 a 12 personas: se envían 3 vehículos (máximo)'}
-                        </p>
+                            ? 'De 5 a 8 personas · 2 autos'
+                            : 'De 9 a 12 personas · 3 autos'}
+                        </span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setCantidadPasajeros((prev) => Math.min(12, prev + 1))}
-                        disabled={cantidadPasajeros >= 12}
-                        aria-label="Sumar pasajero"
-                        className="w-9 h-9 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 font-black text-base text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 disabled:opacity-40 active:scale-95 transition-all"
-                      >
-                        +
-                      </button>
+
+                      <div className="inline-flex items-center gap-3 bg-zinc-100 dark:bg-zinc-800/90 rounded-xl p-1">
+                        <button
+                          type="button"
+                          onClick={() => setCantidadPasajeros((prev) => Math.max(1, prev - 1))}
+                          disabled={cantidadPasajeros <= 1}
+                          aria-label="Restar pasajero"
+                          className="w-8 h-8 rounded-lg bg-white dark:bg-zinc-900 flex items-center justify-center text-zinc-800 dark:text-zinc-200 disabled:opacity-35 transition-opacity duration-150"
+                        >
+                          <Minus className="w-4 h-4" />
+                        </button>
+                        <span className="w-5 text-center text-[15px] font-bold tabular-nums text-zinc-950 dark:text-white">
+                          {cantidadPasajeros}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setCantidadPasajeros((prev) => Math.min(12, prev + 1))}
+                          disabled={cantidadPasajeros >= 12}
+                          aria-label="Sumar pasajero"
+                          className="w-8 h-8 rounded-lg bg-white dark:bg-zinc-900 flex items-center justify-center text-zinc-800 dark:text-zinc-200 disabled:opacity-35 transition-opacity duration-150"
+                        >
+                          <Plus className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
 
                     {cantidadVehiculosNecesarios > 1 && (
-                      <p className="text-xs font-semibold text-blue-800 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/50 rounded-lg px-2.5 py-1.5">
+                      <p className="text-[13px] font-medium text-primary-700 dark:text-primary-300 bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200/70 dark:border-primary-800/50 rounded-xl px-3 py-2">
                         Se envían <strong>{cantidadVehiculosNecesarios} autos</strong> al mismo lugar (hasta 4 personas por auto).
                         {typeof presupuesto.precio === 'number' && presupuesto.precio > 0
                           ? ` Cada chofer cobra su viaje individual ($${Number(presupuesto.precio).toLocaleString('es-AR')} c/u).`
@@ -3876,30 +3871,30 @@ export default function ClienteApp() {
                     )}
 
                     {cantidadVehiculosNecesarios > 1 && disponibilidad && disponibilidad.autosDisponibles < cantidadVehiculosNecesarios && (
-                      <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5">
+                      <p className="text-[13px] text-amber-800 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 rounded-xl px-3 py-2">
                         Puede que los {cantidadVehiculosNecesarios} autos no salgan juntos: se asignan a medida que se liberan.
                       </p>
                     )}
                   </div>
                   )}
 
-                  {/* Preferencia de Chofer (por viaje, pre-cargada del perfil) */}
-                  <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-slate-800">
+                  {/* Preferencia de Chofer (control segmentado, sin emojis) */}
+                  <div className="space-y-2 pt-3 border-t border-zinc-100 dark:border-zinc-800">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider">
+                      <label className="text-[14px] font-medium text-zinc-900 dark:text-zinc-100">
                         Preferencia de chofer
                       </label>
                       {user?.cliente?.preferenciaSexoChofer && user.cliente.preferenciaSexoChofer !== 'INDISTINTO' && (
-                        <span className="text-xs font-semibold text-pink-600 dark:text-pink-400">
+                        <span className="text-[12px] font-medium text-primary-600 dark:text-primary-400">
                           Según tu perfil
                         </span>
                       )}
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-3 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/90">
                       {[
-                        { value: 'INDISTINTO' as const, label: 'Indistinto', icon: '🚕' },
-                        { value: 'FEMENINO' as const, label: 'Mujer', icon: '♀' },
-                        { value: 'MASCULINO' as const, label: 'Hombre', icon: '♂' },
+                        { value: 'INDISTINTO' as const, label: 'Indistinto' },
+                        { value: 'FEMENINO' as const, label: 'Mujer' },
+                        { value: 'MASCULINO' as const, label: 'Hombre' },
                       ].map((opt) => {
                         const active = preferenciaSexoChofer === opt.value;
                         return (
@@ -3907,18 +3902,13 @@ export default function ClienteApp() {
                             key={opt.value}
                             type="button"
                             onClick={() => setPreferenciaSexoChofer(opt.value)}
-                            className={`py-2 px-2 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1 ${
+                            className={`py-1.5 rounded-lg text-[13px] font-semibold transition-colors duration-150 ${
                               active
-                                ? opt.value === 'FEMENINO'
-                                  ? 'bg-pink-50 dark:bg-pink-950/40 border-pink-500 text-pink-800 dark:text-pink-200 ring-1 ring-pink-300'
-                                  : opt.value === 'MASCULINO'
-                                  ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-500 text-sky-800 dark:text-sky-200 ring-1 ring-sky-300'
-                                  : 'bg-primary-50 dark:bg-primary-950/40 border-primary-500 text-primary-700 dark:text-primary-300 ring-1 ring-primary-300'
-                                : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
+                                ? 'bg-white dark:bg-zinc-900 text-zinc-950 dark:text-white shadow-2xs'
+                                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                             }`}
                           >
-                            <span>{opt.icon}</span>
-                            <span>{opt.label}</span>
+                            {opt.label}
                           </button>
                         );
                       })}
@@ -3935,31 +3925,31 @@ export default function ClienteApp() {
 
                       if (libres > 0) {
                         return (
-                          <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-lg px-2.5 py-1.5">
+                          <p className="text-[13px] font-medium text-primary-700 dark:text-primary-400 bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200/70 dark:border-primary-800/50 rounded-xl px-3 py-2">
                             {esFem ? 'Hay choferes mujeres disponibles ahora.' : 'Hay choferes hombres disponibles ahora.'}
                           </p>
                         );
                       }
                       if (online > 0) {
                         return (
-                          <div className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-2 space-y-1">
+                          <div className="text-[13px] text-amber-800 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 rounded-xl px-3 py-2 space-y-1">
                             <p className="font-semibold">
                               {esFem
                                 ? 'Las choferes mujeres están en viaje en este momento.'
                                 : 'Los choferes hombres están en viaje en este momento.'}
                             </p>
-                            <p className="text-xs opacity-90">
+                            <p className="opacity-90">
                               Podés pedir igual y esperar a que se libere, o elegir <strong>Indistinto</strong> por este viaje si preferís salir antes.
                             </p>
                           </div>
                         );
                       }
                       return (
-                        <div className="text-xs text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 rounded-lg px-2.5 py-2 space-y-1">
+                        <div className="text-[13px] text-rose-800 dark:text-rose-300 bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/50 rounded-xl px-3 py-2 space-y-1">
                           <p className="font-semibold">
                             {esFem ? 'No hay choferes mujeres trabajando en este momento.' : 'No hay choferes hombres trabajando en este momento.'}
                           </p>
-                          <p className="text-xs opacity-90">
+                          <p className="opacity-90">
                             Si querés salir ahora, podés elegir <strong>Indistinto</strong> solo para este viaje (tu preferencia del perfil no cambia).
                           </p>
                         </div>
@@ -3967,49 +3957,54 @@ export default function ClienteApp() {
                     })()}
                   </div>
 
-                  {/* Avisos especiales: Mascota y Silla de ruedas (solo viajes de pasajeros) */}
+                  {/* Avisos especiales con switches limpios (sin emojis ni pared de botones) */}
                   {(!presupuesto.tipoServicio || presupuesto.tipoServicio === 'VIAJE') && (
-                  <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-slate-800">
-                    <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider block">
+                  <div className="space-y-2 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+                    <label className="text-[14px] font-medium text-zinc-900 dark:text-zinc-100 block">
                       ¿Necesitás avisar algo especial?
                     </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setConMascota((prev) => !prev)}
-                        className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                          conMascota
-                            ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-800 dark:text-emerald-200 ring-1 ring-emerald-300'
-                            : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                        }`}
-                      >
-                        <span>🐾</span>
-                        <span>Viajo con mascota</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConSillaRuedas((prev) => !prev)}
-                        className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                          conSillaRuedas
-                            ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-500 text-indigo-800 dark:text-indigo-200 ring-1 ring-indigo-300'
-                            : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                        }`}
-                      >
-                        <span>♿</span>
-                        <span>Silla de ruedas</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConBaul((prev) => !prev)}
-                        className={`col-span-2 sm:col-span-1 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                          conBaul
-                            ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-500 text-sky-800 dark:text-sky-200 ring-1 ring-sky-300'
-                            : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
-                        }`}
-                      >
-                        <span>🧳</span>
-                        <span>Con baúl</span>
-                      </button>
+                    <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                      {[
+                        {
+                          label: 'Viajo con mascota',
+                          icon: PawPrint,
+                          checked: conMascota,
+                          toggle: () => setConMascota((prev) => !prev),
+                        },
+                        {
+                          label: 'Silla de ruedas',
+                          icon: Accessibility,
+                          checked: conSillaRuedas,
+                          toggle: () => setConSillaRuedas((prev) => !prev),
+                        },
+                        {
+                          label: 'Con baúl',
+                          icon: Luggage,
+                          checked: conBaul,
+                          toggle: () => setConBaul((prev) => !prev),
+                        },
+                      ].map(({ label, icon: Icon, checked, toggle }) => (
+                        <button
+                          key={label}
+                          type="button"
+                          role="switch"
+                          aria-checked={checked}
+                          onClick={toggle}
+                          className="w-full flex items-center justify-between py-2.5 text-left"
+                        >
+                          <span className="flex items-center gap-2.5 text-[14px] font-medium text-zinc-800 dark:text-zinc-200">
+                            <Icon className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
+                            <span>{label}</span>
+                          </span>
+                          <span
+                            className={`w-10 h-6 rounded-full p-0.5 transition-colors duration-150 flex items-center ${
+                              checked ? 'bg-primary-600 justify-end' : 'bg-zinc-200 dark:bg-zinc-700 justify-start'
+                            }`}
+                          >
+                            <span className="w-5 h-5 rounded-full bg-white shadow-xs" />
+                          </span>
+                        </button>
+                      ))}
                     </div>
 
                     {conMascota && disponibilidad && (() => {
@@ -4017,20 +4012,20 @@ export default function ClienteApp() {
                       const online = disponibilidad.choferesMascotasOnline ?? 0;
                       if (libres > 0) {
                         return (
-                          <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-lg px-2.5 py-1.5">
+                          <p className="text-[13px] font-medium text-primary-700 dark:text-primary-400 bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200/70 dark:border-primary-800/50 rounded-xl px-3 py-2">
                             Hay autos que aceptan mascotas disponibles ahora.
                           </p>
                         );
                       }
                       if (online > 0) {
                         return (
-                          <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5">
+                          <p className="text-[13px] text-amber-800 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 rounded-xl px-3 py-2">
                             Los autos que aceptan mascotas están en viaje. Puede demorar un poco más.
                           </p>
                         );
                       }
                       return (
-                        <p className="text-xs text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 rounded-lg px-2.5 py-1.5">
+                        <p className="text-[13px] text-rose-800 dark:text-rose-300 bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/50 rounded-xl px-3 py-2">
                           Ahora no hay autos que acepten mascotas. Tu pedido queda en espera o podés consultar a la central.
                         </p>
                       );
@@ -4041,7 +4036,7 @@ export default function ClienteApp() {
                       const online = disponibilidad.choferesSillaRuedasOnline ?? 0;
                       if (libres === 0 && online === 0) {
                         return (
-                          <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5">
+                          <p className="text-[13px] text-amber-800 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 rounded-xl px-3 py-2">
                             Ahora no hay autos preparados para silla de ruedas trabajando. La central coordina tu pedido.
                           </p>
                         );
@@ -4054,7 +4049,7 @@ export default function ClienteApp() {
                       const online = disponibilidad.choferesBaulOnline ?? 0;
                       if (libres === 0 && online === 0) {
                         return (
-                          <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-1.5">
+                          <p className="text-[13px] text-amber-800 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 rounded-xl px-3 py-2">
                             Ahora no hay autos con baúl disponible trabajando. La central coordina tu pedido.
                           </p>
                         );
@@ -4071,7 +4066,7 @@ export default function ClienteApp() {
                       value={observaciones}
                       onChange={(e) => setObservaciones(e.target.value)}
                       placeholder="Indicaciones para el chofer (ej: portón verde, timbre B)"
-                      className="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:ring-1 focus:ring-primary-500"
+                      className="w-full bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-700/80 rounded-xl px-3.5 py-2.5 text-[14px] text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:border-primary-600 dark:focus:border-primary-400 transition-colors duration-150"
                     />
                   </div>
 
@@ -4079,11 +4074,8 @@ export default function ClienteApp() {
                 )}
               </div>
 
-              {/* Botón de pedir: queda fijo abajo de la pantalla mientras se recorre la confirmación */}
-              <div
-                className="sticky z-10 -mx-4 px-4 pt-3 pb-1 rounded-b-2xl bg-gradient-to-t from-white via-white to-white/0 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900/0"
-                style={{ bottom: 'calc(4.25rem + env(safe-area-inset-bottom))' }}
-              >
+              {/* Botón de pedir: siempre debajo de las opciones para no superponerse al desplegable */}
+              <div className="pt-1">
                 <button 
                   onClick={pedirAuto}
                   disabled={isRequesting || isActualizandoImporte || !estadoAgencia.abierta || esperandoCotizacionManual || cotizacionCancelada}
@@ -4214,28 +4206,33 @@ export default function ClienteApp() {
               {(activeViaje?.tipoServicio === 'ENVIO' || activeViaje?.tipoServicio === 'MANDADO' || activeViaje?.conMascota || activeViaje?.conSillaRuedas || activeViaje?.conBaul) && (
                 <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2">
                   {activeViaje?.tipoServicio === 'ENVIO' && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
-                      📦 Envío de paquete
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">
+                      <Package className="w-3.5 h-3.5" />
+                      <span>Envío de paquete</span>
                     </span>
                   )}
                   {activeViaje?.tipoServicio === 'MANDADO' && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-800">
-                      🛍️ Mandado
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      <span>Mandado</span>
                     </span>
                   )}
                   {activeViaje?.conMascota && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                      🐾 Con mascota
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">
+                      <PawPrint className="w-3.5 h-3.5" />
+                      <span>Con mascota</span>
                     </span>
                   )}
                   {activeViaje?.conSillaRuedas && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800">
-                      ♿ Con silla de ruedas
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">
+                      <Accessibility className="w-3.5 h-3.5" />
+                      <span>Silla de ruedas</span>
                     </span>
                   )}
                   {activeViaje?.conBaul && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-800">
-                      🧳 Con baúl
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">
+                      <Luggage className="w-3.5 h-3.5" />
+                      <span>Con baúl</span>
                     </span>
                   )}
                 </div>

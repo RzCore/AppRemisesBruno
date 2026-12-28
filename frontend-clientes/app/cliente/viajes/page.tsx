@@ -222,17 +222,17 @@ export default function MisViajesPage() {
   if (!user) return null;
 
   return (
-    <div className="flex-1 bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-slate-100 pb-4 transition-colors">
+    <div className="flex-1 bg-[#F5F6F5] dark:bg-[#0B1117] text-zinc-900 dark:text-zinc-100 pb-4 transition-colors">
       {/* Header */}
-      <div className="bg-white dark:bg-slate-900 shadow-sm border-b border-gray-200 dark:border-slate-800 sticky top-0 z-10 transition-colors">
+      <div className="bg-white/95 dark:bg-[#131B24]/95 backdrop-blur-md border-b border-zinc-200/80 dark:border-zinc-800 sticky top-0 z-10 transition-colors">
         <div className="max-w-4xl mx-auto px-4 py-4 flex justify-between items-center">
           <div>
-            <h1 className="text-xl font-bold text-gray-900 dark:text-white">Mis Viajes y Reservas</h1>
-            <p className="text-sm text-gray-500 dark:text-slate-400">Administra tus traslados programados y en curso</p>
+            <h1 className="text-xl font-bold text-zinc-950 dark:text-white tracking-tight">Mis Viajes y Reservas</h1>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">Administra tus traslados programados y en curso</p>
           </div>
           <button 
             onClick={loadData}
-            className="p-2 text-gray-600 dark:text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-2 text-zinc-600 dark:text-zinc-400 hover:text-primary-600 dark:hover:text-primary-400 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
             title="Refrescar datos"
           >
             <RotateCcw className="h-5 w-5" />
@@ -243,14 +243,14 @@ export default function MisViajesPage() {
       <div className="max-w-4xl mx-auto px-4 py-6">
         <AvisoDeudasPendientes className="mb-4" />
 
-        {/* Pestañas */}
-        <div className="flex bg-white dark:bg-slate-900 rounded-xl p-1 shadow-sm border border-gray-100 dark:border-slate-800 mb-6 transition-colors">
+        {/* Pestañas (control segmentado) */}
+        <div className="grid grid-cols-2 bg-zinc-200/70 dark:bg-zinc-800/90 rounded-xl p-1 mb-6 transition-colors">
           <button
             onClick={() => setActiveTab('activas')}
-            className={`flex-1 py-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center space-x-2 ${
+            className={`py-2.5 text-[13px] font-semibold rounded-lg transition-colors flex items-center justify-center space-x-2 tabular-nums ${
               activeTab === 'activas' 
-                ? 'bg-primary-600 text-white shadow' 
-                : 'text-gray-600 dark:text-slate-400 hover:text-gray-950 dark:hover:text-white'
+                ? 'bg-white dark:bg-zinc-900 text-zinc-950 dark:text-white shadow-2xs' 
+                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
             }`}
           >
             <AlertCircle className="w-4 h-4" />
@@ -258,10 +258,10 @@ export default function MisViajesPage() {
           </button>
           <button
             onClick={() => setActiveTab('historial')}
-            className={`flex-1 py-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center space-x-2 ${
+            className={`py-2.5 text-[13px] font-semibold rounded-lg transition-colors flex items-center justify-center space-x-2 tabular-nums ${
               activeTab === 'historial' 
-                ? 'bg-primary-600 text-white shadow' 
-                : 'text-gray-600 dark:text-slate-400 hover:text-gray-950 dark:hover:text-white'
+                ? 'bg-white dark:bg-zinc-900 text-zinc-950 dark:text-white shadow-2xs' 
+                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
             }`}
           >
             <History className="w-4 h-4" />
@@ -271,15 +271,15 @@ export default function MisViajesPage() {
 
         {/* Aviso si la agencia está cerrada */}
         {!estadoAgencia.abierta && (
-          <div className="mb-5 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800/60 rounded-2xl p-4 flex items-start gap-3 text-amber-900 dark:text-amber-200">
+          <div className="mb-5 bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-4 flex items-start gap-3 text-amber-900 dark:text-amber-200">
             <Clock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div className="text-xs space-y-1 min-w-0">
-              <p className="font-bold uppercase tracking-wider">Agencia cerrada</p>
+            <div className="text-[13px] space-y-1 min-w-0">
+              <p className="font-semibold">Agencia cerrada</p>
               <p className="font-medium">
                 {estadoAgencia.mensaje || 'La agencia está cerrada momentáneamente. Podrás pedir o programar viajes cuando vuelva a abrir.'}
               </p>
               {estadoAgencia.reaperturaEstimada && (
-                <p className="font-bold">Reabrimos: {estadoAgencia.reaperturaEstimada}</p>
+                <p className="font-semibold">Reabrimos: {estadoAgencia.reaperturaEstimada}</p>
               )}
             </div>
           </div>
