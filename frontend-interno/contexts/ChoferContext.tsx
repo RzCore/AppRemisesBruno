@@ -15,6 +15,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { choferService, getApiBaseUrl, getSocketUrl, pushService } from '@/lib/api';
 import { choferExtraService } from '@/lib/choferApi';
 import { extractCoordsFromLocation } from '@/lib/mapsLinkUtils';
+import { anunciarRecorridoViajeAceptado } from '@/lib/choferVoz';
 import {
   getNotificationPermissionState,
   isPushNotificationSupported,
@@ -2140,6 +2141,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setAlertaViaje(null);
       tripDistanceRef.current = { con: 0, sin: 0 };
       toast.success('¡Viaje aceptado!');
+      void anunciarRecorridoViajeAceptado(testTrip, 'normal');
       navigateToTripScreenIfNeeded();
       return;
     }
@@ -2153,6 +2155,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setAlertaViaje(null);
         setRechazosConsecutivos(0);
         toast.success(res.message || 'Viaje programado confirmado.', { duration: 6000 });
+        void anunciarRecorridoViajeAceptado(res.data, 'programado');
         actionLoadingRef.current = false;
         await sincronizarEstado();
         return;
@@ -2173,6 +2176,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           toast.success(
             '🔗 ¡Siguiente viaje cargado en cola! Se activará automáticamente al finalizar el actual.'
           );
+          void anunciarRecorridoViajeAceptado(res.data, 'encadenado');
         } else {
           acceptedAtRef.current = Date.now();
           previousViajeIdRef.current = res.data.id;
@@ -2191,6 +2195,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             emitirUbicacionGps(lastCoordsRef.current[0], lastCoordsRef.current[1], 'en_viaje');
           }
           toast.success('¡Viaje aceptado! Dirígete al punto de origen.');
+          void anunciarRecorridoViajeAceptado(res.data, 'normal');
           navigateToTripScreenIfNeeded();
         }
       } else {
@@ -2276,6 +2281,14 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (accion === 'aceptar') {
           setRechazosConsecutivos(0);
           toast.success(res.message || 'Viaje aceptado.', { duration: 6000 });
+          const viajeVoz =
+            res.data || viajesAsignados.find((v) => v.id === viajeId) || null;
+          const tipoVoz = res.esProgramado
+            ? 'programado'
+            : res.esViajeEncadenado
+            ? 'encadenado'
+            : 'normal';
+          void anunciarRecorridoViajeAceptado(viajeVoz, tipoVoz);
         } else {
           toast(res.message || 'Viaje rechazado. Le avisamos a la central.', { icon: '↩️', duration: 5000 });
         }
@@ -2291,7 +2304,7 @@ export const ChoferProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setRespondiendoViajeAsignadoId(null);
       }
     },
-    [respondiendoViajeAsignadoId, sincronizarEstado, navigateToTripScreenIfNeeded]
+    [respondiendoViajeAsignadoId, viajesAsignados, sincronizarEstado, navigateToTripScreenIfNeeded]
   );
 
   const iniciarViajeArt = useCallback(

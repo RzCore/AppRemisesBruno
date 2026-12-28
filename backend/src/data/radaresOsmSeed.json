@@ -13920,9 +13920,14 @@
     "longitud": -58.556229200000004,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1487616242"
+    ],
+    "headings": [
+      220,
+      40
+    ],
+    "highwayType": "unclassified"
   },
   {
     "osmId": "node/11013981270",
@@ -16101,9 +16106,14 @@
     "longitud": -68.86105830000001,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "332272023"
+    ],
+    "headings": [
+      282,
+      102
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/11745908921",
@@ -18032,11 +18042,13 @@
     "longitud": -58.749192900000004,
     "velocidadMaxima": 60,
     "sentido": "10",
-    "wayIds": [],
+    "wayIds": [
+      "1105788562"
+    ],
     "headings": [
       10
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12895710730",
@@ -18062,11 +18074,13 @@
     "longitud": -58.7406986,
     "velocidadMaxima": 60,
     "sentido": "22",
-    "wayIds": [],
+    "wayIds": [
+      "1105792728"
+    ],
     "headings": [
       22
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12896011566",
@@ -18107,9 +18121,14 @@
     "longitud": -60.059507200000006,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "37891631"
+    ],
+    "headings": [
+      111,
+      291
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12896031823",
@@ -18133,11 +18152,13 @@
     "longitud": -58.7414897,
     "velocidadMaxima": 60,
     "sentido": "200",
-    "wayIds": [],
+    "wayIds": [
+      "1105797653"
+    ],
     "headings": [
       200
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12898189816",
@@ -18148,9 +18169,14 @@
     "longitud": -60.2287456,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "37891631"
+    ],
+    "headings": [
+      112,
+      292
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12898202787",
@@ -18161,11 +18187,13 @@
     "longitud": -58.740306600000004,
     "velocidadMaxima": 60,
     "sentido": "200",
-    "wayIds": [],
+    "wayIds": [
+      "1105788563"
+    ],
     "headings": [
       200
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12898202788",
@@ -18176,11 +18204,13 @@
     "longitud": -58.761163200000006,
     "velocidadMaxima": 60,
     "sentido": "200",
-    "wayIds": [],
+    "wayIds": [
+      "591125434"
+    ],
     "headings": [
       200
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/12898214942",
@@ -18206,9 +18236,13 @@
     "longitud": -58.3480034,
     "velocidadMaxima": 80,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "437333729"
+    ],
+    "headings": [
+      38
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13028843131",
@@ -18219,9 +18253,14 @@
     "longitud": -59.17678900000001,
     "velocidadMaxima": 40,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "51993504"
+    ],
+    "headings": [
+      327,
+      147
+    ],
+    "highwayType": "residential"
   },
   {
     "osmId": "node/13052148083",
@@ -19524,9 +19563,14 @@
     "longitud": -61.55914310000001,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "962963861"
+    ],
+    "headings": [
+      278,
+      98
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13568147264",
@@ -19537,9 +19581,13 @@
     "longitud": -61.4039841,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1485442294"
+    ],
+    "headings": [
+      284
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13568168325",
@@ -19563,11 +19611,13 @@
     "longitud": -54.753878400000005,
     "velocidadMaxima": 60,
     "sentido": "200",
-    "wayIds": [],
+    "wayIds": [
+      "591037570"
+    ],
     "headings": [
       200
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13634009049",
@@ -19578,9 +19628,14 @@
     "longitud": -58.4096242,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "706078211"
+    ],
+    "headings": [
+      269,
+      89
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13638364188",
@@ -19606,11 +19661,13 @@
     "longitud": -71.40173970000001,
     "velocidadMaxima": 60,
     "sentido": "330",
-    "wayIds": [],
+    "wayIds": [
+      "743194381"
+    ],
     "headings": [
       330
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/13646608462",
@@ -19621,11 +19678,13 @@
     "longitud": -71.5241665,
     "velocidadMaxima": 60,
     "sentido": "210",
-    "wayIds": [],
+    "wayIds": [
+      "824026262"
+    ],
     "headings": [
       210
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13646609962",
@@ -19636,11 +19695,13 @@
     "longitud": -69.29680710000001,
     "velocidadMaxima": 60,
     "sentido": "30",
-    "wayIds": [],
+    "wayIds": [
+      "391690210"
+    ],
     "headings": [
       30
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13646609967",
@@ -19651,11 +19712,13 @@
     "longitud": -69.2931195,
     "velocidadMaxima": 60,
     "sentido": "40",
-    "wayIds": [],
+    "wayIds": [
+      "391689619"
+    ],
     "headings": [
       40
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13646611434",
@@ -19666,11 +19729,13 @@
     "longitud": -68.0661548,
     "velocidadMaxima": null,
     "sentido": "120",
-    "wayIds": [],
+    "wayIds": [
+      "338077478"
+    ],
     "headings": [
       120
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13646611435",
@@ -19681,11 +19746,13 @@
     "longitud": -68.06615670000001,
     "velocidadMaxima": null,
     "sentido": "0",
-    "wayIds": [],
+    "wayIds": [
+      "338077478"
+    ],
     "headings": [
       0
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13646630328",
@@ -19696,11 +19763,13 @@
     "longitud": -68.0999438,
     "velocidadMaxima": null,
     "sentido": "180",
-    "wayIds": [],
+    "wayIds": [
+      "674546663"
+    ],
     "headings": [
       180
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13646644836",
@@ -19711,11 +19780,13 @@
     "longitud": -68.1037089,
     "velocidadMaxima": 60,
     "sentido": "0",
-    "wayIds": [],
+    "wayIds": [
+      "984805128"
+    ],
     "headings": [
       0
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13646667233",
@@ -19726,11 +19797,13 @@
     "longitud": -68.1484897,
     "velocidadMaxima": 60,
     "sentido": "110",
-    "wayIds": [],
+    "wayIds": [
+      "1488720564"
+    ],
     "headings": [
       110
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13673093667",
@@ -19741,11 +19814,13 @@
     "longitud": -54.6840789,
     "velocidadMaxima": 60,
     "sentido": "90",
-    "wayIds": [],
+    "wayIds": [
+      "339444091"
+    ],
     "headings": [
       90
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13673114034",
@@ -19756,9 +19831,14 @@
     "longitud": -54.87275830000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1257872761"
+    ],
+    "headings": [
+      142,
+      322
+    ],
+    "highwayType": "unclassified"
   },
   {
     "osmId": "node/13709861617",
@@ -19769,9 +19849,13 @@
     "longitud": -56.87281840000001,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1291979281"
+    ],
+    "headings": [
+      70
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/13709861620",
@@ -19782,9 +19866,13 @@
     "longitud": -56.9096089,
     "velocidadMaxima": 80,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1496796891"
+    ],
+    "headings": [
+      274
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/13771881641",
@@ -19795,9 +19883,13 @@
     "longitud": -63.012053400000006,
     "velocidadMaxima": 80,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "55689511"
+    ],
+    "headings": [
+      225
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13771881642",
@@ -19808,9 +19900,13 @@
     "longitud": -63.012153600000005,
     "velocidadMaxima": 80,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "55689511"
+    ],
+    "headings": [
+      225
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/13954721227",
@@ -19821,11 +19917,13 @@
     "longitud": -57.3661534,
     "velocidadMaxima": 60,
     "sentido": "330",
-    "wayIds": [],
+    "wayIds": [
+      "707644787"
+    ],
     "headings": [
       330
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13954721228",
@@ -19836,11 +19934,13 @@
     "longitud": -57.353496500000006,
     "velocidadMaxima": 60,
     "sentido": "150",
-    "wayIds": [],
+    "wayIds": [
+      "707644787"
+    ],
     "headings": [
       150
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13954721229",
@@ -19851,11 +19951,13 @@
     "longitud": -57.4635078,
     "velocidadMaxima": 80,
     "sentido": "132",
-    "wayIds": [],
+    "wayIds": [
+      "707529804"
+    ],
     "headings": [
       132
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13954721230",
@@ -19866,11 +19968,13 @@
     "longitud": -57.464918000000004,
     "velocidadMaxima": 80,
     "sentido": "314",
-    "wayIds": [],
+    "wayIds": [
+      "707529804"
+    ],
     "headings": [
       314
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/13971703127",
@@ -19881,9 +19985,14 @@
     "longitud": -58.852999600000004,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1463181698"
+    ],
+    "headings": [
+      210,
+      30
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/14057579100",
@@ -19894,9 +20003,13 @@
     "longitud": -58.19345690000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1314081229"
+    ],
+    "headings": [
+      250
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/14057657301",
@@ -19907,9 +20020,13 @@
     "longitud": -58.19335770000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1313911618"
+    ],
+    "headings": [
+      70
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/14132326969",
@@ -19920,9 +20037,14 @@
     "longitud": -54.752295700000005,
     "velocidadMaxima": null,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "392265155"
+    ],
+    "headings": [
+      197,
+      17
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/14145218193",
@@ -19933,11 +20055,13 @@
     "longitud": -60.69095310000001,
     "velocidadMaxima": 60,
     "sentido": "180",
-    "wayIds": [],
+    "wayIds": [
+      "225961112"
+    ],
     "headings": [
       180
     ],
-    "highwayType": null
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/14181724786",
@@ -19948,11 +20072,13 @@
     "longitud": -58.04989990000001,
     "velocidadMaxima": 120,
     "sentido": "2",
-    "wayIds": [],
+    "wayIds": [
+      "1492975177"
+    ],
     "headings": [
       2
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/14207351887",
@@ -19963,9 +20089,14 @@
     "longitud": -58.43768130000001,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "28278841"
+    ],
+    "headings": [
+      238,
+      58
+    ],
+    "highwayType": "tertiary"
   },
   {
     "osmId": "node/14241097166",
@@ -19991,11 +20122,13 @@
     "longitud": -55.1288083,
     "velocidadMaxima": 60,
     "sentido": "205",
-    "wayIds": [],
+    "wayIds": [
+      "635883820"
+    ],
     "headings": [
       205
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/14303704571",
@@ -20021,9 +20154,13 @@
     "longitud": -58.474208000000004,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "198708097"
+    ],
+    "headings": [
+      148
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/14314325088",
@@ -20094,9 +20231,13 @@
     "longitud": -57.342894900000005,
     "velocidadMaxima": 110,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "1024599638"
+    ],
+    "headings": [
+      129
+    ],
+    "highwayType": "primary"
   },
   {
     "osmId": "node/14362361278",
@@ -20107,9 +20248,14 @@
     "longitud": -57.351797000000005,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "23445363"
+    ],
+    "headings": [
+      200,
+      20
+    ],
+    "highwayType": "secondary"
   },
   {
     "osmId": "node/14383057790",
@@ -20120,11 +20266,13 @@
     "longitud": -67.49722530000001,
     "velocidadMaxima": 40,
     "sentido": "270",
-    "wayIds": [],
+    "wayIds": [
+      "1580106029"
+    ],
     "headings": [
       270
     ],
-    "highwayType": null
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/14383451631",
@@ -20135,11 +20283,13 @@
     "longitud": -60.558869200000004,
     "velocidadMaxima": 60,
     "sentido": "320",
-    "wayIds": [],
+    "wayIds": [
+      "1081214312"
+    ],
     "headings": [
       320
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/14383451632",
@@ -20150,11 +20300,13 @@
     "longitud": -60.558829300000006,
     "velocidadMaxima": 60,
     "sentido": "145",
-    "wayIds": [],
+    "wayIds": [
+      "1081214312"
+    ],
     "headings": [
       145
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/14383451633",
@@ -20165,11 +20317,13 @@
     "longitud": -60.486039600000005,
     "velocidadMaxima": 60,
     "sentido": "320",
-    "wayIds": [],
+    "wayIds": [
+      "1001162832"
+    ],
     "headings": [
       320
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/14383451634",
@@ -20180,11 +20334,13 @@
     "longitud": -60.48795750000001,
     "velocidadMaxima": 60,
     "sentido": "145",
-    "wayIds": [],
+    "wayIds": [
+      "1001162832"
+    ],
     "headings": [
       145
     ],
-    "highwayType": null
+    "highwayType": "primary"
   },
   {
     "osmId": "node/14388342718",
@@ -20195,9 +20351,14 @@
     "longitud": -61.5913376,
     "velocidadMaxima": 60,
     "sentido": null,
-    "wayIds": [],
-    "headings": [],
-    "highwayType": null
+    "wayIds": [
+      "292643632"
+    ],
+    "headings": [
+      152,
+      332
+    ],
+    "highwayType": "trunk"
   },
   {
     "osmId": "node/14413571049",

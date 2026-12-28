@@ -63,6 +63,7 @@ import { choferService, coordinadorDashboardService, artEmpresaService } from '@
 import { choferExtraService } from '@/lib/choferApi';
 import { subscribeToPushNotifications } from '@/lib/pushNotifications';
 import { isNativeApp } from '@/lib/nativePush';
+import { anunciarRecorridoViajeAceptado } from '@/lib/choferVoz';
 import { buildWhatsAppUrl, verificarSaludDispositivoChofer } from '@/lib/choferPermisos';
 import ChoferPedidoPropioModal from '@/components/chofer/ChoferPedidoPropioModal';
 import ChoferViajesAsignados from '@/components/chofer/ChoferViajesAsignados';
@@ -154,6 +155,7 @@ export default function ChoferApp() {
         );
         setAlertaViajeArtProgramado(null);
         toast.success('Viaje ART aceptado y guardado en tu cola de espera.');
+        void anunciarRecorridoViajeAceptado(res.data || viajeArt, 'art');
         await sincronizarEstado(isActive);
       } else {
         toast.error(res?.message || 'No se pudo aceptar el viaje ART.');
