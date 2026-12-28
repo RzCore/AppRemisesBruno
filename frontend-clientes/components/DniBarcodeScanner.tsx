@@ -28,6 +28,33 @@ async function cargarZxingReader() {
   return mod.readBarcodes;
 }
 
+function describirFormatoNoReconocido(raw: string): string {
+  const texto = raw.trim();
+  if (/^https?:\/\//i.test(texto)) {
+    try {
+      const u = new URL(texto);
+      return `URL (${u.origin}${u.pathname}, ${texto.length} caracteres)`;
+    } catch {
+      return `URL (${texto.length} caracteres)`;
+    }
+  }
+  if (texto.startsWith('{') && texto.endsWith('}')) {
+    try {
+      const obj = JSON.parse(texto);
+      if (obj && typeof obj === 'object') {
+        return `JSON (claves: ${Object.keys(obj).slice(0, 8).join(', ')})`;
+      }
+    } catch {
+      // No es JSON válido
+    }
+  }
+  if (texto.includes('@')) {
+    return `Texto con '@' (${texto.split('@').length} campos, ${texto.length} caracteres)`;
+  }
+  const prefijo = texto.slice(0, 12).replace(/\d/g, '#');
+  return `Texto sin '@' (${texto.length} caracteres, inicio: "${prefijo}...")`;
+}
+
 export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: DniBarcodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -58,11 +85,18 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
   const procesarCadena = useCallback(
     (raw: string): boolean => {
       const datos = parsearCodigoDniCliente(raw);
-      if (!datos) return false;
+      if (!datos) {
+        if (raw && raw.trim().length > 0) {
+          setErrorMsg(
+            `Leímos el código, pero su formato no es compatible (${describirFormatoNoReconocido(raw)}). Si tu DNI tiene QR encriptado, comunicate con la central.`
+          );
+        }
+        return false;
+      }
 
       if (expectedDni && datos.dni !== expectedDni.replace(/\D/g, '').replace(/^0+/, '')) {
         setErrorMsg(
-          `El código de barras corresponde al DNI ${datos.dni}, pero ingresaste ${expectedDni}. Escaneá tu propio DNI.`
+          `El código corresponde al DNI ${datos.dni}, pero ingresaste ${expectedDni}. Escaneá tu propio DNI.`
         );
         return false;
       }
@@ -199,6 +233,7 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
     setErrorMsg(null);
     setProcesandoFoto(true);
     let bitmap: ImageBitmap | null = null;
+    let leyoCodigoIncompatible = false;
     try {
       // 1) Intentar con BarcodeDetector nativo primero si existe
       if (typeof window !== 'undefined' && 'BarcodeDetector' in window && window.BarcodeDetector) {
@@ -207,7 +242,10 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
           bitmap = await createImageBitmap(archivo);
           const encontrados = await detector.detect(bitmap);
           for (const item of encontrados) {
-            if (item.rawValue && procesarCadena(item.rawValue)) return;
+            if (item.rawValue) {
+              if (procesarCadena(item.rawValue)) return;
+              leyoCodigoIncompatible = true;
+            }
           }
         } catch {
           // Seguir con zxing-wasm
@@ -247,14 +285,19 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
             maxNumberOfSymbols: 1,
           });
           for (const r of resultados) {
-            if (r.text && procesarCadena(r.text)) return;
+            if (r.text) {
+              if (procesarCadena(r.text)) return;
+              leyoCodigoIncompatible = true;
+            }
           }
         }
       }
 
-      setErrorMsg(
-        'No pudimos leer el código de barras ni el QR de esa foto. Acercate un poco más con buena luz, evitando reflejos del plástico.'
-      );
+      if (!leyoCodigoIncompatible) {
+        setErrorMsg(
+          'No pudimos leer el código de barras ni el QR de esa foto. Acercate un poco más con buena luz, evitando reflejos del plástico.'
+        );
+      }
     } catch {
       setErrorMsg('Error al leer la foto del DNI. Probá de nuevo con buena luz.');
     } finally {
