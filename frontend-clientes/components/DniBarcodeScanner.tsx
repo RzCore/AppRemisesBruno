@@ -34,6 +34,7 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const [tipoCodigo, setTipoCodigo] = useState<'barcode' | 'qr'>('barcode');
   const [camaraActiva, setCamaraActiva] = useState(false);
   const [cargandoCamara, setCargandoCamara] = useState(false);
   const [procesandoFoto, setProcesandoFoto] = useState(false);
@@ -96,7 +97,7 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
 
       try {
         if (typeof window !== 'undefined' && 'BarcodeDetector' in window && window.BarcodeDetector) {
-          nativeDetector = new window.BarcodeDetector({ formats: ['pdf417'] });
+          nativeDetector = new window.BarcodeDetector({ formats: ['pdf417', 'qr_code'] });
         }
       } catch {
         nativeDetector = null;
@@ -132,7 +133,7 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
                 ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
                 const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
                 const results = await zxingReader(imgData, {
-                  formats: ['PDF417'],
+                  formats: ['PDF417', 'QRCode'],
                   tryHarder: true,
                   tryRotate: true,
                   tryInvert: true,
@@ -202,7 +203,7 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
       // 1) Intentar con BarcodeDetector nativo primero si existe
       if (typeof window !== 'undefined' && 'BarcodeDetector' in window && window.BarcodeDetector) {
         try {
-          const detector = new window.BarcodeDetector({ formats: ['pdf417'] });
+          const detector = new window.BarcodeDetector({ formats: ['pdf417', 'qr_code'] });
           bitmap = await createImageBitmap(archivo);
           const encontrados = await detector.detect(bitmap);
           for (const item of encontrados) {
@@ -237,7 +238,7 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
 
         for (const binarizer of binarizers) {
           const resultados = await readBarcodes(imgData, {
-            formats: ['PDF417'],
+            formats: ['PDF417', 'QRCode'],
             tryHarder: true,
             tryRotate: true,
             tryInvert: true,
@@ -252,7 +253,7 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
       }
 
       setErrorMsg(
-        'No pudimos leer el código de barras de esa foto. Acercate un poco más con buena luz, evitando reflejos del plástico.'
+        'No pudimos leer el código de barras ni el QR de esa foto. Acercate un poco más con buena luz, evitando reflejos del plástico.'
       );
     } catch {
       setErrorMsg('Error al leer la foto del DNI. Probá de nuevo con buena luz.');
@@ -264,12 +265,47 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
 
   return (
     <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80">
+        <button
+          type="button"
+          onClick={() => {
+            setTipoCodigo('barcode');
+            setErrorMsg(null);
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            tipoCodigo === 'barcode'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/60'
+          }`}
+        >
+          Código de barras
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setTipoCodigo('qr');
+            setErrorMsg(null);
+          }}
+          className={`py-2 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            tipoCodigo === 'qr'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/60'
+          }`}
+        >
+          Código QR (DNI nuevo)
+        </button>
+      </div>
+
       <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 space-y-1.5">
         <p className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
-          Escaneá el código de barras que trae el frente de tu DNI
+          {tipoCodigo === 'barcode'
+            ? 'Escaneá el código de barras del frente de tu DNI'
+            : 'Escaneá el código QR de tu DNI'}
         </p>
         <p className="text-xs text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
-          Es el rectángulo con rayitas y puntos que está en la parte de adelante de tu DNI tarjeta.
+          {tipoCodigo === 'barcode'
+            ? 'Es el rectángulo con rayitas y puntos que está en la parte de adelante de tu DNI tarjeta.'
+            : 'Apuntá al código QR que trae el nuevo DNI para leer tus datos automáticamente.'}
         </p>
         <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 pt-0.5">
           <ShieldCheck className="w-4 h-4 shrink-0" />
@@ -281,9 +317,13 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
         <div className="relative rounded-2xl overflow-hidden bg-black aspect-[4/3] border border-slate-700">
           <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4">
-            <div className="w-full max-w-[280px] h-24 border-2 border-emerald-400 rounded-xl shadow-[0_0_0_9999px_rgba(0,0,0,0.45)] flex items-end justify-center pb-1">
+            <div
+              className={`border-2 border-emerald-400 rounded-xl shadow-[0_0_0_9999px_rgba(0,0,0,0.45)] flex items-end justify-center pb-1 ${
+                tipoCodigo === 'barcode' ? 'w-full max-w-[280px] h-24' : 'w-44 h-44'
+              }`}
+            >
               <span className="text-[10px] font-bold text-emerald-300 bg-black/60 px-2 py-0.5 rounded">
-                Alineá el código de barras acá
+                {tipoCodigo === 'barcode' ? 'Alineá el código de barras acá' : 'Alineá el código QR acá'}
               </span>
             </div>
           </div>
@@ -336,7 +376,7 @@ export default function DniBarcodeScanner({ expectedDni, onSuccess, onCancel }: 
           className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
         >
           <ImagePlus className="w-4 h-4" />
-          <span>{procesandoFoto ? 'Leyendo código de barras...' : '¿No enfoca? Sacá una foto al DNI'}</span>
+          <span>{procesandoFoto ? 'Leyendo código...' : '¿No enfoca? Sacá una foto al DNI'}</span>
         </button>
 
         {onCancel && (
