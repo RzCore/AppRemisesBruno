@@ -43,6 +43,7 @@ import {
   LogOut,
   MessageSquare,
   Fingerprint,
+  Music,
   ScanFace,
   Settings,
   Smartphone,
@@ -63,6 +64,13 @@ import LogoBruno from '@/components/LogoBruno';
 import { triggerEmergencyPhoneFallback } from '@/components/EmergencyPhoneFallback';
 import { obtenerVersionApp, type InfoVersionApp } from '@/lib/versionApp';
 import { getVozClienteHabilitada, setVozClienteHabilitada, hablarTextoCliente } from '@/lib/clienteVoz';
+import {
+  OPCIONES_SONIDO_CLIENTE,
+  getSonidoCliente,
+  setSonidoCliente,
+  reproducirSonidoNotificacion,
+  type SonidoNotificacionId,
+} from '@/lib/clienteSonido';
 import {
   verificarSaludDispositivoCliente,
   solicitarPermisoGpsCliente,
@@ -178,6 +186,7 @@ export default function ClientePerfilPage() {
   const [guardandoPin, setGuardandoPin] = useState(false);
   const [versionApp, setVersionApp] = useState<InfoVersionApp | null>(null);
   const [vozLlegada, setVozLlegada] = useState(true);
+  const [sonidoNotif, setSonidoNotif] = useState<SonidoNotificacionId>('timbre');
   const [saludDispositivo, setSaludDispositivo] = useState<SaludDispositivoCliente | null>(null);
   const [revisandoSalud, setRevisandoSalud] = useState(false);
   const [activandoNotif, setActivandoNotif] = useState(false);
@@ -196,6 +205,7 @@ export default function ClientePerfilPage() {
   useEffect(() => {
     let activo = true;
     setVozLlegada(getVozClienteHabilitada());
+    setSonidoNotif(getSonidoCliente());
     refrescarSaludDispositivo();
     obtenerVersionApp()
       .then((info) => {
@@ -1843,6 +1853,60 @@ export default function ClientePerfilPage() {
               )}
             </div>
           )}
+        </div>
+
+        {/* TARJETA: SONIDO DE NOTIFICACIÓN */}
+        <div className="bg-white dark:bg-[#131B24] rounded-2xl shadow-xs border border-zinc-200/80 dark:border-zinc-800 p-5 transition-colors space-y-3">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-primary-50 dark:bg-primary-950/50 text-primary-600 dark:text-primary-400 shrink-0">
+              <Music className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-zinc-950 dark:text-white">
+                Sonido de notificación
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Elegí el tono que suena cuando llega tu remís. Tocá uno para escucharlo.
+              </p>
+            </div>
+          </div>
+
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+            {OPCIONES_SONIDO_CLIENTE.map((op) => {
+              const selected = sonidoNotif === op.id;
+              return (
+                <button
+                  key={op.id}
+                  type="button"
+                  onClick={() => {
+                    setSonidoNotif(op.id);
+                    setSonidoCliente(op.id);
+                    reproducirSonidoNotificacion(op.id);
+                    toast.success(`Sonido: ${op.nombre}`);
+                  }}
+                  className="w-full flex items-center justify-between py-2.5 text-left transition-colors"
+                >
+                  <div className="min-w-0 pr-3">
+                    <span className={`block text-[14px] font-semibold ${selected ? 'text-primary-700 dark:text-primary-400' : 'text-zinc-900 dark:text-zinc-100'}`}>
+                      {op.nombre}
+                    </span>
+                    <span className="block text-[12px] text-zinc-500 dark:text-zinc-400">
+                      {op.descripcion}
+                    </span>
+                  </div>
+                  <span
+                    className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
+                      selected
+                        ? 'bg-primary-600 border-primary-600 text-white'
+                        : 'border-zinc-300 dark:border-zinc-600'
+                    }`}
+                  >
+                    {selected && <Check className="w-3 h-3" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* TARJETA: AVISO POR VOZ AL LLEGAR EL MÓVIL */}
