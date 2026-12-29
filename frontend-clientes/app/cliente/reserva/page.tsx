@@ -1135,7 +1135,10 @@ export default function NuevaReserva() {
                         <button
                           type="button"
                           key={idx}
-                          onClick={() => elegirSugerencia('origen', s)}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            elegirSugerencia('origen', s);
+                          }}
                           className="w-full text-left px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-slate-800 border-b border-gray-100 dark:border-slate-800 last:border-0 flex items-start gap-2.5"
                         >
                           <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />
@@ -1203,7 +1206,10 @@ export default function NuevaReserva() {
                         <button
                           type="button"
                           key={idx}
-                          onClick={() => elegirSugerencia('destino', s)}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            elegirSugerencia('destino', s);
+                          }}
                           className="w-full text-left px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-slate-800 border-b border-gray-100 dark:border-slate-800 last:border-0 flex items-start gap-2.5"
                         >
                           <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />

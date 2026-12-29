@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { memoriaSesion } from '@/lib/memoriaSesion';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppTracking } from '@/hooks/useAppTracking';
 import { clienteService, remiseriaService } from '@/lib/api';
-import { ViajeCliente, ReservaCliente, ChoferBloqueadoCliente } from '@/types';
+import { ViajeCliente, ReservaCliente, ChoferBloqueadoCliente, DireccionFrecuente } from '@/types';
 import { 
   Car, 
   Calendar, 
@@ -24,13 +24,16 @@ import {
   ShieldCheck,
   Pencil,
   Minus,
-  Plus
+  Plus,
+  Bookmark
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import AvisoDeudasPendientes from '@/components/AvisoDeudasPendientes';
 import DetalleViajeModal, { ayudaViajeVigente, contactarCentralPorViaje, fechaHoraAR, urlRepetirViaje } from '@/components/DetalleViajeModal';
+import SugerenciaTexto from '@/components/SugerenciaDireccion';
+import ListaRecientes, { useDireccionesRecientes, type DireccionReciente } from '@/components/DireccionesRecientes';
 
 export default function MisViajesPage() {
   const { user, loading: authLoading } = useAuth();
@@ -56,6 +59,27 @@ export default function MisViajesPage() {
     observaciones: string;
   } | null>(null);
   const [isGuardandoReserva, setIsGuardandoReserva] = useState(false);
+  const [editOrigenSuggestions, setEditOrigenSuggestions] = useState<any[]>([]);
+  const [editDestinoSuggestions, setEditDestinoSuggestions] = useState<any[]>([]);
+  const [isEditOrigenSelected, setIsEditOrigenSelected] = useState(true);
+  const [isEditDestinoSelected, setIsEditDestinoSelected] = useState(true);
+  const [campoEditEnfocado, setCampoEditEnfocado] = useState<'origen' | 'destino' | null>(null);
+  const { recientes } = useDireccionesRecientes(Boolean(user));
+
+  const direccionesFrecuentes: DireccionFrecuente[] = useMemo(() => {
+    const raw = user?.cliente?.direccionesFrecuentes;
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw;
+    if (typeof raw === 'string') {
+      try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  }, [user?.cliente?.direccionesFrecuentes]);
   const [estadoAgencia, setEstadoAgencia] = useState<{
     abierta: boolean;
     mensaje?: string | null;
@@ -133,6 +157,11 @@ export default function MisViajesPage() {
     const fechaISO = reserva.fechaInicio
       ? new Date(reserva.fechaInicio).toISOString().slice(0, 10)
       : new Date().toISOString().slice(0, 10);
+    setEditOrigenSuggestions([]);
+    setEditDestinoSuggestions([]);
+    setIsEditOrigenSelected(true);
+    setIsEditDestinoSelected(true);
+    setCampoEditEnfocado(null);
     setEditReservaModal({
       id: reserva.id,
       origen: reserva.origen || '',
@@ -143,6 +172,97 @@ export default function MisViajesPage() {
       preferenciaSexoChofer: ((reserva as any).preferenciaSexoChofer || 'INDISTINTO') as 'INDISTINTO' | 'FEMENINO' | 'MASCULINO',
       observaciones: reserva.observaciones || '',
     });
+  };
+
+  useEffect(() => {
+    if (!editReservaModal || isEditOrigenSelected || editReservaModal.origen.trim().length < 3) {
+      setEditOrigenSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await clienteService.buscarSugerencias(editReservaModal.origen, 'origen');
+        if (res.success && res.data) {
+          setEditOrigenSuggestions(res.data);
+        }
+      } catch {}
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [editReservaModal?.origen, isEditOrigenSelected, Boolean(editReservaModal)]);
+
+  useEffect(() => {
+    if (!editReservaModal || isEditDestinoSelected || editReservaModal.destino.trim().length < 3) {
+      setEditDestinoSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await clienteService.buscarSugerencias(editReservaModal.destino, 'destino');
+        if (res.success && res.data) {
+          setEditDestinoSuggestions(res.data);
+        }
+      } catch {}
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [editReservaModal?.destino, isEditDestinoSelected, Boolean(editReservaModal)]);
+
+  const elegirSugerenciaEdicion = async (campo: 'origen' | 'destino', s: any) => {
+    if (campo === 'origen') setEditOrigenSuggestions([]);
+    else setEditDestinoSuggestions([]);
+    const completa = await clienteService.completarSugerencia(s, campo);
+    const direccionFinal = completa?.display_name || s?.display_name || '';
+    if (!direccionFinal) return;
+    setEditReservaModal((prev) =>
+      prev
+        ? {
+            ...prev,
+            ...(campo === 'origen' ? { origen: direccionFinal } : { destino: direccionFinal }),
+          }
+        : prev
+    );
+    if (campo === 'origen') setIsEditOrigenSelected(true);
+    else setIsEditDestinoSelected(true);
+    setCampoEditEnfocado(null);
+  };
+
+  const aplicarRecienteEdicion = (campo: 'origen' | 'destino', r: DireccionReciente) => {
+    setEditReservaModal((prev) =>
+      prev
+        ? {
+            ...prev,
+            ...(campo === 'origen' ? { origen: r.direccion } : { destino: r.direccion }),
+          }
+        : prev
+    );
+    if (campo === 'origen') {
+      setIsEditOrigenSelected(true);
+      setEditOrigenSuggestions([]);
+    } else {
+      setIsEditDestinoSelected(true);
+      setEditDestinoSuggestions([]);
+    }
+    setCampoEditEnfocado(null);
+  };
+
+  const aplicarFrecuenteEdicion = (dir: DireccionFrecuente) => {
+    const campo: 'origen' | 'destino' =
+      campoEditEnfocado === 'origen' || !editReservaModal?.origen.trim() ? 'origen' : 'destino';
+    setEditReservaModal((prev) =>
+      prev
+        ? {
+            ...prev,
+            ...(campo === 'origen' ? { origen: dir.direccion } : { destino: dir.direccion }),
+          }
+        : prev
+    );
+    if (campo === 'origen') {
+      setIsEditOrigenSelected(true);
+      setEditOrigenSuggestions([]);
+    } else {
+      setIsEditDestinoSelected(true);
+      setEditDestinoSuggestions([]);
+    }
+    toast.success(`${dir.alias} cargado en ${campo}`);
   };
 
   const handleGuardarEdicionReserva = async (e: React.FormEvent) => {
@@ -891,27 +1011,115 @@ export default function MisViajesPage() {
               </div>
             </div>
 
-            <div>
+            <div className="relative">
               <label className="block text-[13px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Origen</label>
               <input
                 type="text"
                 required
                 value={editReservaModal.origen}
-                onChange={(e) => setEditReservaModal({ ...editReservaModal, origen: e.target.value })}
+                onFocus={() => setCampoEditEnfocado('origen')}
+                onBlur={() => setTimeout(() => setCampoEditEnfocado((c) => (c === 'origen' ? null : c)), 150)}
+                onChange={(e) => {
+                  setEditReservaModal({ ...editReservaModal, origen: e.target.value });
+                  setIsEditOrigenSelected(false);
+                }}
                 className="w-full bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-[14px] text-zinc-900 dark:text-white"
               />
+              {campoEditEnfocado === 'origen' &&
+                editOrigenSuggestions.length === 0 &&
+                (editReservaModal.origen.trim().length < 3 || isEditOrigenSelected) && (
+                  <ListaRecientes
+                    recientes={recientes}
+                    excluir={editReservaModal.destino}
+                    onElegir={(r) => aplicarRecienteEdicion('origen', r)}
+                  />
+                )}
+              {editOrigenSuggestions.length > 0 && (
+                <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-xl z-50 max-h-44 overflow-y-auto">
+                  {editOrigenSuggestions.map((s, idx) => (
+                    <button
+                      type="button"
+                      key={idx}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        elegirSugerenciaEdicion('origen', s);
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-800 border-b border-zinc-100 dark:border-zinc-800 last:border-0 flex items-start gap-2"
+                    >
+                      <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-zinc-400" />
+                      <SugerenciaTexto nombre={s.display_name} />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
-            <div>
+            <div className="relative">
               <label className="block text-[13px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Destino</label>
               <input
                 type="text"
                 required
                 value={editReservaModal.destino}
-                onChange={(e) => setEditReservaModal({ ...editReservaModal, destino: e.target.value })}
+                onFocus={() => setCampoEditEnfocado('destino')}
+                onBlur={() => setTimeout(() => setCampoEditEnfocado((c) => (c === 'destino' ? null : c)), 150)}
+                onChange={(e) => {
+                  setEditReservaModal({ ...editReservaModal, destino: e.target.value });
+                  setIsEditDestinoSelected(false);
+                }}
                 className="w-full bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-[14px] text-zinc-900 dark:text-white"
               />
+              {campoEditEnfocado === 'destino' &&
+                editDestinoSuggestions.length === 0 &&
+                (editReservaModal.destino.trim().length < 3 || isEditDestinoSelected) && (
+                  <ListaRecientes
+                    recientes={recientes}
+                    excluir={editReservaModal.origen}
+                    onElegir={(r) => aplicarRecienteEdicion('destino', r)}
+                  />
+                )}
+              {editDestinoSuggestions.length > 0 && (
+                <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-xl z-50 max-h-44 overflow-y-auto">
+                  {editDestinoSuggestions.map((s, idx) => (
+                    <button
+                      type="button"
+                      key={idx}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        elegirSugerenciaEdicion('destino', s);
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-800 border-b border-zinc-100 dark:border-zinc-800 last:border-0 flex items-start gap-2"
+                    >
+                      <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-zinc-400" />
+                      <SugerenciaTexto nombre={s.display_name} />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
+
+            {direccionesFrecuentes.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="flex items-center gap-1.5 text-[12px] font-medium text-zinc-500 dark:text-zinc-400">
+                  <Bookmark className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
+                  <span>Lugares frecuentes (toca para usar)</span>
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {direccionesFrecuentes.map((dir, idx) => (
+                    <button
+                      key={dir.id || idx}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        aplicarFrecuenteEdicion(dir);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800 hover:bg-primary-50 dark:hover:bg-primary-950/40 text-zinc-700 dark:text-zinc-200 text-[12px] font-semibold transition-colors"
+                    >
+                      <span>{dir.alias}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="flex items-center justify-between gap-3 pt-1">
               <span className="text-[14px] font-medium text-zinc-800 dark:text-zinc-200">Pasajeros</span>
