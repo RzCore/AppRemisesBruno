@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getVozViajesHabilitada, hablarTextoChofer } from '@/lib/choferVoz';
+import { reproducirSonidoChofer } from '@/lib/choferSonido';
 import {
   EVENTO_ACCESIBILIDAD_CHOFER,
   getLetraExtraClara,
@@ -92,8 +93,11 @@ function ChoferLayoutInner({ children }: { children: React.ReactNode }) {
     if (!mensajeCentral?.id || !mensajeCentral?.mensaje) return;
     if (ultimoMensajeHabladoRef.current === mensajeCentral.id) return;
     ultimoMensajeHabladoRef.current = mensajeCentral.id;
+    reproducirSonidoChofer();
     if (!getVozViajesHabilitada()) return;
-    hablarTextoChofer(`Mensaje de la central: ${mensajeCentral.mensaje}`);
+    setTimeout(() => {
+      hablarTextoChofer(`Mensaje de la central: ${mensajeCentral.mensaje}`);
+    }, 550);
   }, [mensajeCentral?.id, mensajeCentral?.mensaje]);
 
   const enviarRespuestaCentral = async (textoCustom?: string) => {

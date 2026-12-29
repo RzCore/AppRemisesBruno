@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import { AlertTriangle, Car } from 'lucide-react';
 import { useChofer } from '@/contexts/ChoferContext';
 import { getVozViajesHabilitada, hablarTextoChofer } from '@/lib/choferVoz';
+import { reproducirSonidoChofer } from '@/lib/choferSonido';
 
 export default function ChoferIncomingTripModal() {
   const {
@@ -26,6 +27,8 @@ export default function ChoferIncomingTripModal() {
     }
     if (ultimoViajeHabladoRef.current === tripId) return;
     ultimoViajeHabladoRef.current = tripId;
+
+    reproducirSonidoChofer();
 
     if (!getVozViajesHabilitada()) return;
 
@@ -52,7 +55,7 @@ export default function ChoferIncomingTripModal() {
 
     const timer = setTimeout(() => {
       hablarTextoChofer(partes.join(' '));
-    }, 350);
+    }, 650);
 
     return () => clearTimeout(timer);
   }, [alertaViaje]);

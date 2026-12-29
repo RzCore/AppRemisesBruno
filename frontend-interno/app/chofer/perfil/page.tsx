@@ -36,9 +36,21 @@ import {
   Eye,
   Wrench,
   Phone,
+  Music,
+  Trash2,
 } from 'lucide-react';
 import { openExternalNavigationUrl } from '@/lib/mapsLinkUtils';
 import { isNativeApp } from '@/lib/nativePush';
+import {
+  OPCIONES_SONIDO_CHOFER,
+  getSonidoChofer,
+  setSonidoChofer,
+  getNombreSonidoPersonalizadoChofer,
+  guardarSonidoPersonalizadoChofer,
+  eliminarSonidoPersonalizadoChofer,
+  reproducirSonidoChofer,
+  type SonidoChoferId,
+} from '@/lib/choferSonido';
 import {
   detenerTonoRadar,
   reproducirTonoRadar,
@@ -144,12 +156,17 @@ export default function ChoferPerfilPage() {
   const [versionApp, setVersionApp] = useState<InfoVersionApp | null>(null);
   const [actualizacionApk, setActualizacionApk] = useState<EstadoActualizacionApk | null>(null);
   const [vozViajes, setVozViajes] = useState<boolean>(true);
+  const [sonidoNotif, setSonidoNotif] = useState<SonidoChoferId>('timbre');
+  const [nombreSonidoCustom, setNombreSonidoCustom] = useState<string | null>(null);
+  const sonidoInputRef = useRef<HTMLInputElement | null>(null);
   const [letraExtraClara, setLetraExtraClaraState] = useState<boolean>(false);
   const [saludDispositivo, setSaludDispositivo] = useState<SaludDispositivoChofer | null>(null);
   const [chequeandoSalud, setChequeandoSalud] = useState(false);
 
   useEffect(() => {
     setVozViajes(getVozViajesHabilitada());
+    setSonidoNotif(getSonidoChofer());
+    setNombreSonidoCustom(getNombreSonidoPersonalizadoChofer());
     setLetraExtraClaraState(getLetraExtraClara());
     verificarSaludDispositivoChofer()
       .then(setSaludDispositivo)
@@ -575,6 +592,150 @@ export default function ChoferPerfilPage() {
               }`}
             />
           </button>
+        </div>
+      </div>
+
+      {/* Sonido de Notificación (incluye audio descargado por el chofer) */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 space-y-3 transition-colors">
+        <div className="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-2.5">
+          <div className="flex items-center gap-2">
+            <Music className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+            <h3 className="text-sm font-bold text-gray-800 dark:text-slate-100">Sonido de notificación</h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => reproducirSonidoChofer(sonidoNotif)}
+            className="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline"
+          >
+            Probar
+          </button>
+        </div>
+        <p className="text-xs text-gray-500 dark:text-slate-400">
+          Elegí el tono para viajes nuevos y mensajes de la central, o subí un audio descargado en tu celular.
+        </p>
+
+        <div className="divide-y divide-gray-100 dark:divide-slate-800">
+          {OPCIONES_SONIDO_CHOFER.map((op) => {
+            const selected = sonidoNotif === op.id;
+            return (
+              <button
+                key={op.id}
+                type="button"
+                onClick={() => {
+                  setSonidoNotif(op.id);
+                  setSonidoChofer(op.id);
+                  reproducirSonidoChofer(op.id);
+                  toast.success(`Sonido: ${op.nombre}`);
+                }}
+                className="w-full flex items-center justify-between py-2.5 text-left"
+              >
+                <div className="min-w-0 pr-3">
+                  <span className={`block text-xs font-bold ${selected ? 'text-primary-600 dark:text-primary-400' : 'text-gray-800 dark:text-slate-200'}`}>
+                    {op.nombre}
+                  </span>
+                  <span className="block text-[11px] text-gray-500 dark:text-slate-400">
+                    {op.descripcion}
+                  </span>
+                </div>
+                <span
+                  className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
+                    selected
+                      ? 'bg-primary-600 border-primary-600 text-white'
+                      : 'border-gray-300 dark:border-slate-600'
+                  }`}
+                >
+                  {selected && <Check className="w-3 h-3" />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Audio descargado por el chofer */}
+        <div className="pt-2 border-t border-gray-100 dark:border-slate-800 space-y-2">
+          <input
+            ref={sonidoInputRef}
+            type="file"
+            accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac"
+            className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              const res = await guardarSonidoPersonalizadoChofer(file);
+              if (res.ok) {
+                setSonidoNotif('personalizado');
+                setNombreSonidoCustom(file.name);
+                reproducirSonidoChofer('personalizado');
+                toast.success(`Sonido guardado: ${file.name}`);
+              } else {
+                toast.error(res.error || 'No se pudo cargar el audio');
+              }
+            }}
+          />
+
+          {nombreSonidoCustom ? (
+            <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200/80 dark:border-primary-800/50">
+              <button
+                type="button"
+                onClick={() => {
+                  setSonidoNotif('personalizado');
+                  setSonidoChofer('personalizado');
+                  reproducirSonidoChofer('personalizado');
+                }}
+                className="flex items-center gap-2 min-w-0 flex-1 text-left"
+              >
+                <span
+                  className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 border ${
+                    sonidoNotif === 'personalizado'
+                      ? 'bg-primary-600 border-primary-600 text-white'
+                      : 'border-gray-400'
+                  }`}
+                >
+                  {sonidoNotif === 'personalizado' && <Check className="w-2.5 h-2.5" />}
+                </span>
+                <div className="min-w-0">
+                  <span className="block text-xs font-bold text-gray-900 dark:text-white truncate">
+                    {nombreSonidoCustom}
+                  </span>
+                  <span className="block text-[11px] text-primary-700 dark:text-primary-400">
+                    Audio personalizado · Tocá para usar
+                  </span>
+                </div>
+              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => sonidoInputRef.current?.click()}
+                  className="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-[11px] font-bold text-gray-700 dark:text-slate-200"
+                >
+                  Cambiar
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await eliminarSonidoPersonalizadoChofer();
+                    setNombreSonidoCustom(null);
+                    setSonidoNotif(getSonidoChofer());
+                    toast.success('Sonido personalizado quitado');
+                  }}
+                  aria-label="Quitar sonido personalizado"
+                  className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => sonidoInputRef.current?.click()}
+              className="w-full py-2.5 px-3 rounded-xl border border-dashed border-gray-300 dark:border-slate-700 hover:border-primary-500 text-xs font-bold text-gray-700 dark:text-slate-200 flex items-center justify-center gap-2 transition-colors"
+            >
+              <Upload className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+              <span>Elegir sonido descargado (.mp3, .wav, .ogg)</span>
+            </button>
+          )}
         </div>
       </div>
 
