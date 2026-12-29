@@ -8,6 +8,8 @@ import { limiteViajeVigente } from '../lib/viajesAsignados';
 
 // Anticipación por defecto en minutos para disparar el viaje antes de la hora reservada
 const ANTICIPACION_MINUTOS = 15;
+// Anticipación en minutos para enviar recordatorio push al cliente antes de su reserva
+const RECORDATORIO_CLIENTE_MINUTOS = 30;
 // Ventana de tolerancia posterior (por si el servidor se reinició justo en el minuto exacto)
 const TOLERANCIA_POSTERIOR_MINUTOS = 10;
 // Offset fijo de Argentina (UTC-3, sin horario de verano)
@@ -118,6 +120,8 @@ export function calcularAnticipacionReserva(params: {
 
 // Registro en memoria para evitar evaluaciones duplicadas en el mismo ciclo/día: `${reservaId}:${YYYY-MM-DD}`
 const reservasDisparadas = new Set<string>();
+// Registro en memoria para no repetir el recordatorio push de 30 min al cliente en el mismo día
+const recordatoriosClienteEnviados = new Set<string>();
 
 function getArgDateParts(date: Date) {
   const argDate = new Date(date.getTime() - ARG_OFFSET_MS);
@@ -311,6 +315,31 @@ export async function procesarReservasProgramadas() {
         remiseriaLng: reserva.remiseria?.longitud,
         origenDetallado: origenDetalladoPorReserva.get(reserva.id) || null,
       });
+
+      // Recordatorio push al cliente 30 minutos antes de la reserva
+      const claveRecordatorio = `${reserva.id}:${candidato.ymd}`;
+      if (
+        reserva.clienteId &&
+        diffMinutos <= RECORDATORIO_CLIENTE_MINUTOS &&
+        diffMinutos > anticipacionMinutos &&
+        !recordatoriosClienteEnviados.has(claveRecordatorio)
+      ) {
+        recordatoriosClienteEnviados.add(claveRecordatorio);
+        const minsRestantes = Math.max(1, Math.round(diffMinutos));
+        pushNotificationService
+          .enviarACliente(reserva.clienteId, {
+            title: `Recordatorio: tu reserva de las ${reserva.horaInicio} hs`,
+            body: `Faltan ${minsRestantes} min · ${reserva.origen} → ${reserva.destino}`,
+            url: '/cliente/viajes',
+            tag: `recordatorio-reserva-${reserva.id}-${candidato.ymd}`,
+            requireInteraction: false,
+            data: {
+              tipo: 'RECORDATORIO_RESERVA',
+              reservaId: reserva.id,
+            },
+          })
+          .catch(() => {});
+      }
 
       // Disparar cuando falten <= anticipacionMinutos y no haya pasado más de TOLERANCIA_POSTERIOR_MINUTOS
       if (diffMinutos > anticipacionMinutos || diffMinutos < -TOLERANCIA_POSTERIOR_MINUTOS) {
@@ -572,6 +601,9 @@ export async function procesarReservasProgramadas() {
   // Limpieza simple del set en memoria para no crecer indefinidamente
   if (reservasDisparadas.size > 500) {
     reservasDisparadas.clear();
+  }
+  if (recordatoriosClienteEnviados.size > 500) {
+    recordatoriosClienteEnviados.clear();
   }
 }
 
