@@ -2098,6 +2098,33 @@ export const clienteService = {
     }
   },
 
+  // Modificar reserva activa
+  actualizarReserva: async (
+    reservaId: string,
+    data: Partial<{
+      origen: string;
+      destino: string;
+      fechaInicio: string;
+      horaInicio: string;
+      preferenciaSexoChofer: 'INDISTINTO' | 'FEMENINO' | 'MASCULINO';
+      conMascota: boolean;
+      conSillaRuedas: boolean;
+      conBaul: boolean;
+      cantidadPasajeros: number;
+      observaciones: string | null;
+    }>
+  ): Promise<ApiResponse<ReservaCliente>> => {
+    try {
+      const response = await api.put(`/cliente/reservas/${reservaId}`, data);
+      return handleApiResponse<ReservaCliente>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.response?.data?.error || 'Error al modificar reserva',
+      };
+    }
+  },
+
   // Cancelar reserva
   cancelarReserva: async (reservaId: string): Promise<ApiResponse<void>> => {
     try {

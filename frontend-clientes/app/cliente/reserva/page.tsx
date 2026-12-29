@@ -1957,11 +1957,8 @@ export default function NuevaReserva() {
           )}
         </div>
 
-        {/* Barra de acción fija abajo */}
-        <div
-          className="sticky z-10 -mx-4 px-4 pt-4 pb-1 mt-2 bg-gradient-to-t from-gray-50 via-gray-50 to-gray-50/0 dark:from-slate-950 dark:via-slate-950 dark:to-slate-950/0"
-          style={{ bottom: 'calc(4.25rem + env(safe-area-inset-bottom))' }}
-        >
+        {/* Barra de acción debajo del contenido para no superponerse a desplegables */}
+        <div className="pt-4 pb-2">
           {paso < 4 ? (
             <button
               type="button"

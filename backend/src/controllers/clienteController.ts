@@ -2879,6 +2879,105 @@ export const cancelarReserva = async (req: AuthenticatedRequest, res: Response) 
   }
 };
 
+// Modificar reserva activa del cliente
+export const actualizarReserva = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const clienteId = req.user?.cliente?.id;
+    const { id } = req.params;
+
+    if (!clienteId) {
+      return res.status(401).json({
+        success: false,
+        error: 'Cliente no autenticado'
+      });
+    }
+
+    const reserva = await prisma.reserva.findFirst({
+      where: { id, clienteId }
+    });
+
+    if (!reserva) {
+      return res.status(404).json({
+        success: false,
+        error: 'Reserva no encontrada'
+      });
+    }
+
+    if (reserva.estado === 'COMPLETADA' || reserva.estado === 'CANCELADA') {
+      return res.status(400).json({
+        success: false,
+        error: 'No se puede modificar una reserva completada o cancelada'
+      });
+    }
+
+    const {
+      origen,
+      destino,
+      fechaInicio,
+      horaInicio,
+      preferenciaSexoChofer,
+      conMascota,
+      conSillaRuedas,
+      conBaul,
+      cantidadPasajeros,
+      observaciones,
+    } = req.body;
+
+    const data: Record<string, any> = {};
+
+    if (typeof origen === 'string' && origen.trim()) data.origen = origen.trim();
+    if (typeof destino === 'string' && destino.trim()) data.destino = destino.trim();
+
+    if (typeof fechaInicio === 'string' && fechaInicio.trim()) {
+      const parsedDate = new Date(fechaInicio.includes('T') ? fechaInicio : `${fechaInicio}T00:00:00.000Z`);
+      if (Number.isNaN(parsedDate.getTime())) {
+        return res.status(400).json({ success: false, error: 'Fecha de reserva inválida' });
+      }
+      data.fechaInicio = parsedDate;
+    }
+
+    if (typeof horaInicio === 'string' && /^\d{2}:\d{2}$/.test(horaInicio.trim())) {
+      data.horaInicio = horaInicio.trim();
+    }
+
+    if (preferenciaSexoChofer === 'INDISTINTO' || preferenciaSexoChofer === 'FEMENINO' || preferenciaSexoChofer === 'MASCULINO') {
+      data.preferenciaSexoChofer = preferenciaSexoChofer;
+    }
+
+    if (typeof conMascota === 'boolean') data.conMascota = conMascota;
+    if (typeof conSillaRuedas === 'boolean') data.conSillaRuedas = conSillaRuedas;
+    if (typeof conBaul === 'boolean') data.conBaul = conBaul;
+
+    if (cantidadPasajeros !== undefined) {
+      const pax = Math.min(12, Math.max(1, Number(cantidadPasajeros) || 1));
+      data.cantidadPasajeros = pax;
+      data.cantidadVehiculos = Math.ceil(pax / 4);
+    }
+
+    if (observaciones !== undefined) {
+      data.observaciones = typeof observaciones === 'string' && observaciones.trim() ? observaciones.trim() : null;
+    }
+
+    const actualizada = await prisma.reserva.update({
+      where: { id },
+      data
+    });
+
+    res.json({
+      success: true,
+      data: actualizada,
+      message: 'Reserva actualizada exitosamente'
+    });
+  } catch (error) {
+    console.error('Error al actualizar reserva:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Tuvimos un inconveniente técnico momentáneo. Para no demorar tu viaje, comunicate a nuestros teléfonos fijos: 2346-427637 o 2346-433000.',
+      message: 'Tuvimos un inconveniente técnico momentáneo. Para no demorar tu viaje, comunicate a nuestros teléfonos fijos: 2346-427637 o 2346-433000.'
+    });
+  }
+};
+
 // Obtener ubicación actual (con soporte a coordenadas reales y geocodificación inversa)
 export const getUbicacionActual = async (req: AuthenticatedRequest, res: Response) => {
   try {

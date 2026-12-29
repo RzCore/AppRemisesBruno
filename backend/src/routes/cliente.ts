@@ -12,6 +12,7 @@ import {
   solicitarViaje,
   calcularPrecio,
   crearReserva,
+  actualizarReserva,
   cancelarViaje,
   actualizarPreferenciaSexoViaje,
   cancelarReserva,
@@ -65,6 +66,7 @@ router.get('/reservas', authenticateToken, getClienteReservas);
 // Funcionalidades avanzadas del cliente
 router.post('/viajes/solicitar', authenticateToken, solicitarViaje);
 router.post('/reservas', authenticateToken, crearReserva);
+router.put('/reservas/:id', authenticateToken, actualizarReserva);
 router.patch('/viajes/:id/cancelar', authenticateToken, cancelarViaje);
 router.patch('/viajes/:id/preferencia-sexo', authenticateToken, actualizarPreferenciaSexoViaje);
 router.post('/viajes/:id/calificar', authenticateToken, calificarViaje);

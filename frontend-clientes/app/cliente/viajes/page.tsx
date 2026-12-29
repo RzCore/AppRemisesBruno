@@ -21,7 +21,10 @@ import {
   History,
   AlertCircle,
   Ban,
-  ShieldCheck
+  ShieldCheck,
+  Pencil,
+  Minus,
+  Plus
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -42,6 +45,17 @@ export default function MisViajesPage() {
     () => memoriaSesion.misViajes?.bloqueados || []
   );
   const [isLoading, setIsLoading] = useState(() => !memoriaSesion.misViajes);
+  const [editReservaModal, setEditReservaModal] = useState<{
+    id: string;
+    origen: string;
+    destino: string;
+    fechaInicio: string;
+    horaInicio: string;
+    cantidadPasajeros: number;
+    preferenciaSexoChofer: 'INDISTINTO' | 'FEMENINO' | 'MASCULINO';
+    observaciones: string;
+  } | null>(null);
+  const [isGuardandoReserva, setIsGuardandoReserva] = useState(false);
   const [estadoAgencia, setEstadoAgencia] = useState<{
     abierta: boolean;
     mensaje?: string | null;
@@ -114,6 +128,54 @@ export default function MisViajesPage() {
   };
 
   const blockedChoferIds = new Set(choferesBloqueados.map((b) => b.choferId));
+
+  const abrirEditarReserva = (reserva: ReservaCliente) => {
+    const fechaISO = reserva.fechaInicio
+      ? new Date(reserva.fechaInicio).toISOString().slice(0, 10)
+      : new Date().toISOString().slice(0, 10);
+    setEditReservaModal({
+      id: reserva.id,
+      origen: reserva.origen || '',
+      destino: reserva.destino || '',
+      fechaInicio: fechaISO,
+      horaInicio: reserva.horaInicio || '08:00',
+      cantidadPasajeros: Number((reserva as any).cantidadPasajeros || 1),
+      preferenciaSexoChofer: ((reserva as any).preferenciaSexoChofer || 'INDISTINTO') as 'INDISTINTO' | 'FEMENINO' | 'MASCULINO',
+      observaciones: reserva.observaciones || '',
+    });
+  };
+
+  const handleGuardarEdicionReserva = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editReservaModal) return;
+    if (!editReservaModal.origen.trim() || !editReservaModal.destino.trim()) {
+      toast.error('Completá origen y destino');
+      return;
+    }
+    setIsGuardandoReserva(true);
+    try {
+      const res = await clienteService.actualizarReserva(editReservaModal.id, {
+        origen: editReservaModal.origen.trim(),
+        destino: editReservaModal.destino.trim(),
+        fechaInicio: editReservaModal.fechaInicio,
+        horaInicio: editReservaModal.horaInicio,
+        cantidadPasajeros: editReservaModal.cantidadPasajeros,
+        preferenciaSexoChofer: editReservaModal.preferenciaSexoChofer,
+        observaciones: editReservaModal.observaciones.trim() || null,
+      });
+      if (res.success) {
+        toast.success('Reserva modificada correctamente');
+        setEditReservaModal(null);
+        await loadData();
+      } else {
+        toast.error(res.message || 'No se pudo modificar la reserva');
+      }
+    } catch {
+      toast.error('Error al modificar la reserva');
+    } finally {
+      setIsGuardandoReserva(false);
+    }
+  };
 
   const handleConfirmarBloqueoChofer = async () => {
     if (!bloqueoModal) return;
@@ -496,15 +558,26 @@ export default function MisViajesPage() {
                           )}
 
                           {/* Footer */}
-                          <div className="flex justify-between items-center pt-3 border-t border-gray-100 dark:border-slate-800">
-                            <span className="text-xs text-gray-400 dark:text-slate-400">Creada el {new Date(reserva.createdAt).toLocaleDateString('es-AR')}</span>
-                            <button
-                              onClick={() => openCancelModal(reserva.id, 'reserva')}
-                              className="text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 text-xs font-semibold flex items-center gap-1 py-2 px-3 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Cancelar Reserva</span>
-                            </button>
+                          <div className="flex flex-wrap justify-between items-center gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+                            <span className="text-xs text-zinc-400 dark:text-zinc-400 tabular-nums">Creada el {new Date(reserva.createdAt).toLocaleDateString('es-AR')}</span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => abrirEditarReserva(reserva)}
+                                className="text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/40 text-xs font-semibold flex items-center gap-1 py-2 px-3 rounded-lg transition-colors"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>Modificar</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openCancelModal(reserva.id, 'reserva')}
+                                className="text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 text-xs font-semibold flex items-center gap-1 py-2 px-3 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Cancelar</span>
+                              </button>
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -774,6 +847,144 @@ export default function MisViajesPage() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* MODAL EDITAR RESERVA */}
+      {editReservaModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+          <form
+            onSubmit={handleGuardarEdicionReserva}
+            className="bg-white dark:bg-[#131B24] rounded-3xl p-6 max-w-md w-full shadow-2xl border border-zinc-200/80 dark:border-zinc-800 animate-scale-up space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-lg text-zinc-950 dark:text-white">Modificar reserva</h3>
+              <button
+                type="button"
+                onClick={() => setEditReservaModal(null)}
+                className="text-sm font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+              >
+                Cerrar
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[13px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Fecha</label>
+                <input
+                  type="date"
+                  required
+                  value={editReservaModal.fechaInicio}
+                  onChange={(e) => setEditReservaModal({ ...editReservaModal, fechaInicio: e.target.value })}
+                  className="w-full bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-[14px] tabular-nums text-zinc-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Hora</label>
+                <input
+                  type="time"
+                  required
+                  value={editReservaModal.horaInicio}
+                  onChange={(e) => setEditReservaModal({ ...editReservaModal, horaInicio: e.target.value })}
+                  className="w-full bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-[14px] tabular-nums text-zinc-900 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Origen</label>
+              <input
+                type="text"
+                required
+                value={editReservaModal.origen}
+                onChange={(e) => setEditReservaModal({ ...editReservaModal, origen: e.target.value })}
+                className="w-full bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-[14px] text-zinc-900 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Destino</label>
+              <input
+                type="text"
+                required
+                value={editReservaModal.destino}
+                onChange={(e) => setEditReservaModal({ ...editReservaModal, destino: e.target.value })}
+                className="w-full bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-[14px] text-zinc-900 dark:text-white"
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <span className="text-[14px] font-medium text-zinc-800 dark:text-zinc-200">Pasajeros</span>
+              <div className="inline-flex items-center gap-3 bg-zinc-100 dark:bg-zinc-800/90 rounded-xl p-1">
+                <button
+                  type="button"
+                  onClick={() => setEditReservaModal({ ...editReservaModal, cantidadPasajeros: Math.max(1, editReservaModal.cantidadPasajeros - 1) })}
+                  className="w-8 h-8 rounded-lg bg-white dark:bg-zinc-900 flex items-center justify-center text-zinc-800 dark:text-zinc-200"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <span className="w-5 text-center text-[15px] font-bold tabular-nums text-zinc-950 dark:text-white">
+                  {editReservaModal.cantidadPasajeros}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEditReservaModal({ ...editReservaModal, cantidadPasajeros: Math.min(12, editReservaModal.cantidadPasajeros + 1) })}
+                  className="w-8 h-8 rounded-lg bg-white dark:bg-zinc-900 flex items-center justify-center text-zinc-800 dark:text-zinc-200"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-[13px] font-medium text-zinc-600 dark:text-zinc-400">Preferencia de chofer</span>
+              <div className="grid grid-cols-3 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/90">
+                {(['INDISTINTO', 'FEMENINO', 'MASCULINO'] as const).map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setEditReservaModal({ ...editReservaModal, preferenciaSexoChofer: opt })}
+                    className={`py-1.5 rounded-lg text-[13px] font-semibold transition-colors ${
+                      editReservaModal.preferenciaSexoChofer === opt
+                        ? 'bg-white dark:bg-zinc-900 text-zinc-950 dark:text-white shadow-2xs'
+                        : 'text-zinc-600 dark:text-zinc-400'
+                    }`}
+                  >
+                    {opt === 'INDISTINTO' ? 'Indistinto' : opt === 'FEMENINO' ? 'Mujer' : 'Hombre'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">Indicaciones</label>
+              <input
+                type="text"
+                value={editReservaModal.observaciones}
+                onChange={(e) => setEditReservaModal({ ...editReservaModal, observaciones: e.target.value })}
+                placeholder="Opcional"
+                className="w-full bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-[14px] text-zinc-900 dark:text-white"
+              />
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditReservaModal(null)}
+                disabled={isGuardandoReserva}
+                className="flex-1 py-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-semibold text-sm"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isGuardandoReserva}
+                className="flex-1 py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm disabled:opacity-50"
+              >
+                {isGuardandoReserva ? 'Guardando…' : 'Guardar cambios'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
