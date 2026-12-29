@@ -93,16 +93,17 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    // Reintento automático silencioso (1 vez) solo para GET cuando se corta 4G o da timeout
-    const isNetworkOrTimeout = !error.response || error.code === 'ECONNABORTED';
-    if (
-      isNetworkOrTimeout &&
-      originalRequest &&
-      String(originalRequest.method || '').toLowerCase() === 'get' &&
-      !originalRequest._networkRetry
-    ) {
-      originalRequest._networkRetry = true;
-      await new Promise((r) => setTimeout(r, 800));
+    // Reintento automático silencioso para GET (hasta 2 veces) y cálculo de precio (1 vez) cuando se corta 4G o da timeout
+    const isNetworkOrTimeout = !error.response || error.code === 'ECONNABORTED' || error.code === 'ERR_NETWORK';
+    const method = String(originalRequest?.method || '').toLowerCase();
+    const isIdempotentPost = method === 'post' && String(originalRequest?.url || '').includes('/calcular-precio');
+    const maxRetries = method === 'get' ? 2 : isIdempotentPost ? 1 : 0;
+    const retryCount = Number(originalRequest?._networkRetryCount || 0);
+
+    if (isNetworkOrTimeout && originalRequest && retryCount < maxRetries) {
+      originalRequest._networkRetryCount = retryCount + 1;
+      const delayMs = retryCount === 0 ? 900 : 1800;
+      await new Promise((r) => setTimeout(r, delayMs));
       return api(originalRequest);
     }
 
@@ -195,8 +196,15 @@ const formatEmergencyError = (error: any, actionLabel?: string, showModal: boole
   const status = error?.response?.status;
   const backendMsg = error?.response?.data?.message || error?.response?.data?.error || '';
   const telefonosSuffix = 'Por favor comunicate a los teléfonos fijos 2346-427637 o 2346-433000.';
+  const isNetworkDrop = !status && (!error?.response || error?.code === 'ERR_NETWORK' || error?.code === 'ECONNABORTED');
 
-  if (showModal && typeof window !== 'undefined') {
+  // Si es una micro-caída de internet/4G, NO abrir el modal gigante de error del sistema:
+  // devolver un aviso claro para que el usuario reintente cuando vuelva la señal.
+  if (isNetworkDrop) {
+    return `Señal débil o sin internet${actionLabel ? ` al ${actionLabel.toLowerCase()}` : ''}. Intentá de nuevo en unos segundos.`;
+  }
+
+  if (showModal && status >= 500 && typeof window !== 'undefined') {
     window.dispatchEvent(
       new CustomEvent('remiseria-system-error', {
         detail: {
