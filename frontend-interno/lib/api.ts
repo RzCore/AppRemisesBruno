@@ -1284,6 +1284,7 @@ export const choferService = {
     lon?: number;
     mensaje?: string;
     silenciosa?: boolean;
+    tipoAlerta?: 'SOS' | 'AVERIA';
   }): Promise<ApiResponse<any>> => {
     try {
       const response = await api.post('/choferes/sos', data);

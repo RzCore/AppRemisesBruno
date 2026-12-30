@@ -14,6 +14,7 @@ import {
   User,
   Volume2,
   VolumeX,
+  Wrench,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getSocketUrl } from '@/lib/api';
@@ -48,6 +49,35 @@ function playSosSiren() {
   }
 }
 
+function playAveriaChime() {
+  try {
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const ctx = new AudioContextClass();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(523.25, now); // C5
+    osc.frequency.setValueAtTime(659.25, now + 0.16); // E5
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.46);
+  } catch {
+    // Ignorar si el navegador bloquea autoplay de AudioContext antes de interacción
+  }
+}
+
+function isAveriaAlert(alerta: Pick<AlertaSosPayload, 'tipoAlerta' | 'mensaje'>): boolean {
+  return (
+    alerta.tipoAlerta === 'AVERIA' ||
+    (typeof alerta.mensaje === 'string' && alerta.mensaje.includes('AVERÍA EN VIAJE'))
+  );
+}
+
 export default function CoordinadorSosOverlay({ socket, connectOwnSocket = true }: Props) {
   const { user } = useAuth();
   const [alertas, setAlertas] = useState<AlertaSosPayload[]>([]);
@@ -70,6 +100,7 @@ export default function CoordinadorSosOverlay({ socket, connectOwnSocket = true 
     const payload: AlertaSosPayload = {
       id: raw.id || `sos-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       tipoEmisor,
+      tipoAlerta: raw.tipoAlerta === 'AVERIA' ? 'AVERIA' : 'SOS',
       viajeId: raw.viajeId ?? null,
       choferId: raw.choferId ?? null,
       choferNombre: raw.choferNombre,
@@ -95,7 +126,11 @@ export default function CoordinadorSosOverlay({ socket, connectOwnSocket = true 
       }
       return [payload, ...prev];
     });
-    playSosSiren();
+    if (isAveriaAlert(payload)) {
+      playAveriaChime();
+    } else {
+      playSosSiren();
+    }
   };
 
   // Suscripción a socket externo si fue provisto
@@ -137,20 +172,23 @@ export default function CoordinadorSosOverlay({ socket, connectOwnSocket = true 
     };
   }, [connectOwnSocket, socket, remiseriaId]);
 
-  // Repetición de sirena mientras haya alertas activas sin atender
+  const haySosActivo = alertas.some((a) => !isAveriaAlert(a));
+
+  // Repetición de sirena solo mientras haya alertas SOS de pánico activas sin atender
   useEffect(() => {
-    if (alertas.length === 0 || silenciado) return;
+    if (!haySosActivo || silenciado) return;
     const interval = setInterval(() => {
       playSosSiren();
     }, 3500);
     return () => clearInterval(interval);
-  }, [alertas.length, silenciado]);
+  }, [haySosActivo, silenciado]);
 
   if (alertas.length === 0) return null;
 
   const actual = alertas[0];
+  const esAveria = isAveriaAlert(actual);
   const esChofer = actual.tipoEmisor === 'CHOFER';
-  const esAlertaSilenciosa = esChofer && actual.silenciosa === true;
+  const esAlertaSilenciosa = !esAveria && esChofer && actual.silenciosa === true;
   const telefonoPrincipal = esChofer
     ? actual.telefono || actual.clienteTelefono
     : actual.clienteTelefono || actual.telefono;
@@ -178,19 +216,47 @@ export default function CoordinadorSosOverlay({ socket, connectOwnSocket = true 
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="sos-overlay-title"
-      className="fixed inset-0 z-[9999] bg-red-950/85 backdrop-blur-sm flex items-center justify-center p-4"
+      className={`fixed inset-0 z-[9999] backdrop-blur-sm flex items-center justify-center p-4 ${
+        esAveria ? 'bg-slate-950/75' : 'bg-red-950/85'
+      }`}
     >
-      <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border-4 border-red-600 overflow-hidden animate-in zoom-in-95 duration-200">
-        {/* Cabecera de Emergencia */}
-        <div className="bg-gradient-to-r from-red-700 via-rose-600 to-red-700 text-white px-5 py-4 flex items-center justify-between gap-3">
+      <div
+        className={`bg-white w-full max-w-lg rounded-3xl shadow-2xl border-4 overflow-hidden animate-in zoom-in-95 duration-200 ${
+          esAveria ? 'border-amber-500' : 'border-red-600'
+        }`}
+      >
+        {/* Cabecera */}
+        <div
+          className={`text-white px-5 py-4 flex items-center justify-between gap-3 ${
+            esAveria
+              ? 'bg-gradient-to-r from-amber-600 via-orange-500 to-amber-600'
+              : 'bg-gradient-to-r from-red-700 via-rose-600 to-red-700'
+          }`}
+        >
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center animate-pulse shrink-0">
-              <AlertOctagon className="w-7 h-7 text-white" />
+            <div
+              className={`w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 ${
+                esAveria ? '' : 'animate-pulse'
+              }`}
+            >
+              {esAveria ? (
+                <Wrench className="w-7 h-7 text-white" />
+              ) : (
+                <AlertOctagon className="w-7 h-7 text-white" />
+              )}
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-white text-red-700 text-[11px] font-black uppercase tracking-wider">
-                  {esChofer ? '🚖 SOS CHOFER' : '🙋 SOS PASAJERO'}
+                <span
+                  className={`px-2.5 py-0.5 rounded-full bg-white text-[11px] font-black uppercase tracking-wider ${
+                    esAveria ? 'text-amber-700' : 'text-red-700'
+                  }`}
+                >
+                  {esAveria
+                    ? '🔧 AVERÍA / REASIGNACIÓN'
+                    : esChofer
+                    ? '🚖 SOS CHOFER'
+                    : '🙋 SOS PASAJERO'}
                 </span>
                 {alertas.length > 1 && (
                   <span className="px-2 py-0.5 rounded-full bg-black/35 text-white text-[11px] font-bold">
@@ -199,19 +265,21 @@ export default function CoordinadorSosOverlay({ socket, connectOwnSocket = true 
                 )}
               </div>
               <h2 id="sos-overlay-title" className="text-lg sm:text-xl font-black tracking-tight mt-1">
-                ¡ALERTA SOS DE EMERGENCIA!
+                {esAveria ? 'Problema Mecánico en Viaje' : '¡ALERTA SOS DE EMERGENCIA!'}
               </h2>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setSilenciado((s) => !s)}
-            className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white shrink-0 transition-colors"
-            title={silenciado ? 'Reactivar sonido' : 'Silenciar sirena'}
-          >
-            {silenciado ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
-          </button>
+          {!esAveria && (
+            <button
+              type="button"
+              onClick={() => setSilenciado((s) => !s)}
+              className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white shrink-0 transition-colors"
+              title={silenciado ? 'Reactivar sonido' : 'Silenciar sirena'}
+            >
+              {silenciado ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+            </button>
+          )}
         </div>
 
         {/* Detalle de la Emergencia */}
@@ -227,12 +295,18 @@ export default function CoordinadorSosOverlay({ socket, connectOwnSocket = true 
             </div>
           )}
 
-          <div className="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-2.5">
+          <div
+            className={`rounded-2xl p-4 space-y-2.5 border ${
+              esAveria ? 'bg-amber-50 border-amber-200' : 'bg-red-50 border-red-200'
+            }`}
+          >
             {esChofer ? (
               <div className="flex items-start gap-2.5">
-                <User className="w-4 h-4 text-red-700 mt-0.5 shrink-0" />
+                <User className={`w-4 h-4 mt-0.5 shrink-0 ${esAveria ? 'text-amber-700' : 'text-red-700'}`} />
                 <div className="text-sm">
-                  <span className="text-xs font-bold uppercase text-red-700 block">Chofer emisor</span>
+                  <span className={`text-xs font-bold uppercase block ${esAveria ? 'text-amber-700' : 'text-red-700'}`}>
+                    Chofer emisor
+                  </span>
                   <span className="font-black text-slate-900 text-base">
                     {actual.choferNombre || 'Chofer'}
                     {actual.numeroChofer ? ` (#${actual.numeroChofer})` : ''}
@@ -361,7 +435,7 @@ export default function CoordinadorSosOverlay({ socket, connectOwnSocket = true 
               className="flex-1 py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
             >
               <CheckCircle2 className="w-5 h-5" />
-              Atendida / Cerrar Alerta
+              {esAveria ? 'Entendido / Cerrar Aviso' : 'Atendida / Cerrar Alerta'}
             </button>
           </div>
         </div>

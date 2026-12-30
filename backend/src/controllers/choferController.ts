@@ -5656,7 +5656,7 @@ export const choferController = {
         return res.status(404).json({ success: false, message: 'Chofer no encontrado' });
       }
 
-      const { viajeId, lat, lon, mensaje, silenciosa } = req.body || {};
+      const { viajeId, lat, lon, mensaje, silenciosa, tipoAlerta } = req.body || {};
 
       let viajeActivo = null;
       if (viajeId) {
@@ -5694,6 +5694,7 @@ export const choferController = {
       const payload = {
         id: `sos-ch-${Date.now()}`,
         tipoEmisor: 'CHOFER' as const,
+        tipoAlerta: tipoAlerta === 'AVERIA' ? ('AVERIA' as const) : ('SOS' as const),
         choferId: chofer.id,
         choferNombre,
         numeroChofer: chofer.numeroChofer,

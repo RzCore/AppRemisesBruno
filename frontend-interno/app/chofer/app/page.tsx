@@ -3307,6 +3307,7 @@ export default function ChoferApp() {
                       lon: latestCoords?.lon,
                       mensaje: `⚠️ AVERÍA EN VIAJE (${averiaMotivo}): El chofer solicita reasignación urgente del móvil.`,
                       silenciosa: false,
+                      tipoAlerta: 'AVERIA',
                     });
                     if (!res?.success) {
                       toast.error(res?.message || 'No se pudo enviar el aviso. Llamá a la central.');

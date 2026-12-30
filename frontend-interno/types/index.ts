@@ -1124,6 +1124,7 @@ export interface AlertasPendientesDuenioResponse {
 export interface AlertaSosPayload {
   id?: string;
   tipoEmisor: 'CHOFER' | 'CLIENTE';
+  tipoAlerta?: 'SOS' | 'AVERIA';
   viajeId?: string | null;
   choferId?: string | null;
   choferNombre?: string;
