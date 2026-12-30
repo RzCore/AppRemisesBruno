@@ -527,7 +527,7 @@ export const coordinatorDashboardController = {
     try {
       const coordinadorId = req.user?.id;
       const { id } = req.params;
-      const { estado } = req.body;
+      const { estado, motivo } = req.body;
 
       if (!coordinadorId) {
         return res.status(401).json({
@@ -544,15 +544,41 @@ export const coordinatorDashboardController = {
         });
       }
 
+      const dataUpdate: any = { estado };
+      if (estado === 'CANCELADO') {
+        dataUpdate.canceladoPor = 'COORDINADOR';
+        dataUpdate.canceladoEn = new Date();
+        dataUpdate.ofertaDirectaEn = null;
+        if (motivo && String(motivo).trim()) {
+          dataUpdate.motivoCancelacion = String(motivo).trim();
+        } else {
+          dataUpdate.motivoCancelacion = 'Anulado por coordinación';
+        }
+      }
+
       const updatedViaje = await prisma.viaje.update({
         where: { id },
-        data: { estado },
+        data: dataUpdate,
         include: {
           cliente: true,
           chofer: { omit: { fotoUrl: true } },
           vehiculo: true
         }
       });
+
+      // Notificar por WebSocket a la remisería (choferes y dashboard)
+      try {
+        const { getIO } = await import('../lib/socket');
+        const io = getIO();
+        if (io && updatedViaje.remiseriaId) {
+          io.to(updatedViaje.remiseriaId).emit('viaje_estado_actualizado', {
+            viajeId: updatedViaje.id,
+            estado,
+            canceladoPor: estado === 'CANCELADO' ? 'COORDINADOR' : undefined,
+            viaje: updatedViaje
+          });
+        }
+      } catch {}
 
       // Notificación automática por WhatsApp al pasajero según cambio de estado
       try {
@@ -606,7 +632,8 @@ export const coordinatorDashboardController = {
         forzarBloqueo,
         distanciaKm: rawDistanciaKm,
         distanciaKmConPasajero: rawDistanciaKmConPasajero,
-        conRetorno
+        conRetorno,
+        esRecorrido
       } = req.body;
 
       if (!coordinadorId) {
@@ -762,19 +789,28 @@ export const coordinatorDashboardController = {
           ? String(clienteTelefono).trim()
           : null;
 
+      const isRecorrido =
+        Boolean(esRecorrido) ||
+        String(destino || '').trim().toLowerCase().startsWith('recorrido');
+      const destinoFinal =
+        isRecorrido && (!destino || !String(destino).trim())
+          ? 'Recorrido (destino a indicar)'
+          : destino;
+
       // Cliente empresa con tarifa pactada (cuenta corriente): precio aparte para la empresa,
       // viaje.precio queda como lo que gana el chofer
-      const precioEmpresa = artEmpresaId
-        ? null
-        : await calcularPrecioEmpresaViaje({
-            clienteId: clienteId || null,
-            metodoPago: metodoPagoFinal,
-            remiseriaId: remiseriaIdFinal,
-            origen,
-            destino,
-            origenDetallado,
-            destinoDetallado,
-          });
+      const precioEmpresa =
+        artEmpresaId || isRecorrido
+          ? null
+          : await calcularPrecioEmpresaViaje({
+              clienteId: clienteId || null,
+              metodoPago: metodoPagoFinal,
+              remiseriaId: remiseriaIdFinal,
+              origen,
+              destino: destinoFinal,
+              origenDetallado,
+              destinoDetallado,
+            });
 
       const distanciaBody = Number(rawDistanciaKmConPasajero ?? rawDistanciaKm);
       let distanciaKmConPasajeroFinal =
@@ -821,7 +857,7 @@ export const coordinatorDashboardController = {
       const viaje = await prisma.viaje.create({
         data: {
           origen,
-          destino,
+          destino: destinoFinal,
           precio: precioViajeFinal,
           ...(precioEmpresa !== null ? { precioEmpresa } : {}),
           fecha: new Date(fecha),
@@ -838,9 +874,10 @@ export const coordinatorDashboardController = {
           cantidadVehiculos,
           metodoPago: metodoPagoFinal,
           origenDetallado,
-          destinoDetallado,
-          distanciaKmConPasajero: distanciaKmConPasajeroFinal,
-          observaciones: aplicarEtiquetaRetorno(observaciones, Boolean(conRetorno)),
+          destinoDetallado: isRecorrido ? null : destinoDetallado,
+          distanciaKmConPasajero: isRecorrido ? 0 : distanciaKmConPasajeroFinal,
+          esViajeCalle: isRecorrido,
+          observaciones: aplicarEtiquetaRetorno(observaciones, Boolean(conRetorno) && !isRecorrido),
           choferId: choferIdLimpio,
           vehiculoId: vehiculoIdFinal,
           artEmpresaId: artEmpresaId || null,
@@ -2141,7 +2178,8 @@ export const coordinatorDashboardController = {
         forzarBloqueo,
         distanciaKm: rawDistanciaKm,
         distanciaKmConPasajero: rawDistanciaKmConPasajero,
-        conRetorno
+        conRetorno,
+        esRecorrido
       } = req.body;
 
       const rawTelefono = telefono ?? req.body.clienteTelefono;
@@ -2248,13 +2286,22 @@ export const coordinatorDashboardController = {
         clienteId = cliente.id;
       }
 
-      const kmFacturableExpress = parseFloat(req.body.distanciaKm) || 0;
+      const isRecorridoExpress =
+        Boolean(esRecorrido) ||
+        String(destino || '').trim().toLowerCase().startsWith('recorrido');
+      const kmFacturableExpress = isRecorridoExpress ? 0 : (parseFloat(req.body.distanciaKm) || 0);
       let kmCalculadoExpress = kmFacturableExpress;
       let precioFinal = parseFloat(precio) || 0;
 
       if (precioFinal <= 0 && !artEmpresaId) {
         const destinoLimpio = (destino || '').trim();
-        if (kmCalculadoExpress <= 0 && origen && destinoLimpio && destinoLimpio.toLowerCase() !== 'a convenir') {
+        if (
+          !isRecorridoExpress &&
+          kmCalculadoExpress <= 0 &&
+          origen &&
+          destinoLimpio &&
+          destinoLimpio.toLowerCase() !== 'a convenir'
+        ) {
           try {
             const [geoO, geoD] = await Promise.all([
               geocodeAddressInternal(origen.trim()),
@@ -2337,8 +2384,11 @@ export const coordinatorDashboardController = {
           clienteNombre: cleanNomExpress ? `${cleanNomExpress} ${cleanApeExpress}`.trim() : (cliente ? `${cliente.nombre} ${cliente.apellido}`.trim() : (req.body.clienteNombre ? String(req.body.clienteNombre).trim() : 'Pasajero Telefónico')),
           clienteTelefono: cleanPhone,
           origen: origen.trim(),
-          destino: (destino || 'A convenir').trim(),
+          destino: isRecorridoExpress
+            ? (destino && String(destino).trim() ? String(destino).trim() : 'Recorrido (destino a indicar)')
+            : (destino || 'A convenir').trim(),
           distanciaKmConPasajero: kmFacturableExpress,
+          esViajeCalle: isRecorridoExpress,
           precio: precioFinal,
           precioArt: precioArtCalculado,
           fecha: new Date(),

@@ -157,7 +157,8 @@ export default function CoordinadorDashboard() {
     artEmpresaId: '',
     numeroSiniestro: '',
     esViajeLocal: true,
-    cobrarDesdeBase: false
+    cobrarDesdeBase: false,
+    esRecorrido: false
   });
   const [artList, setArtList] = useState<ArtEmpresa[]>([]);
   const [predictiveSuggestions, setPredictiveSuggestions] = useState<any[]>([]);
@@ -350,7 +351,8 @@ export default function CoordinadorDashboard() {
     choferId: '',
     artEmpresaId: '',
     numeroSiniestro: '',
-    conRetorno: false
+    conRetorno: false,
+    esRecorrido: false
   });
 
   const [creandoViaje, setCreandoViaje] = useState(false);
@@ -1383,6 +1385,10 @@ ${v.origen || ''} → ${v.destino || ''}`,
 
   // Manejador de cálculo de precio automático cuando cambian origen o destino en Nuevo Viaje
   const ejecutarCalculoPrecioNuevoViaje = async (silencioso = false) => {
+    if (tripData.esRecorrido) {
+      setDistanciaEstimada(null);
+      return;
+    }
     const origenTrim = tripData.origen?.trim() || '';
     const destinoTrim = tripData.destino?.trim() || '';
     if (origenTrim.length < 3 || destinoTrim.length < 3) {
@@ -1426,6 +1432,10 @@ ${v.origen || ''} → ${v.destino || ''}`,
 
   useEffect(() => {
     if (!isModalOpen) return;
+    if (tripData.esRecorrido) {
+      setDistanciaEstimada(null);
+      return;
+    }
     const origenTrim = tripData.origen?.trim() || '';
     const destinoTrim = tripData.destino?.trim() || '';
     const ambosSeleccionados = isOrigenSelected && isDestinoSelected;
@@ -1623,12 +1633,13 @@ ${v.origen || ''} → ${v.destino || ''}`,
 
   const handleCrearViaje = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tripData.origen || !tripData.destino) {
-      toast.error('Complete origen y destino');
+    const isRecorrido = Boolean(tripData.esRecorrido);
+    if (!tripData.origen || (!isRecorrido && !tripData.destino)) {
+      toast.error(isRecorrido ? 'Complete el punto de origen' : 'Complete origen y destino');
       return;
     }
     const precioNum = Number(tripData.precio);
-    if (!Number.isFinite(precioNum) || precioNum <= 0) {
+    if (!isRecorrido && (!Number.isFinite(precioNum) || precioNum <= 0)) {
       toast.error('Calculá o ingresá un importe mayor a $0 antes de crear el viaje');
       return;
     }
@@ -1652,17 +1663,17 @@ ${v.origen || ''} → ${v.destino || ''}`,
         setCreandoViaje(false);
         return;
       }
-      if (!isDestinoSelected || !destinoCoords || !Number.isFinite(destinoCoords.lat) || !Number.isFinite(destinoCoords.lon)) {
+      if (!isRecorrido && (!isDestinoSelected || !destinoCoords || !Number.isFinite(destinoCoords.lat) || !Number.isFinite(destinoCoords.lon))) {
         toast.error('Seleccioná el destino desde la lista de sugerencias para ubicarlo correctamente.');
         setCreandoViaje(false);
         return;
       }
       const coordsOrigenFinal = origenCoords;
-      const coordsDestinoFinal = destinoCoords;
+      const coordsDestinoFinal = isRecorrido ? null : destinoCoords;
 
       const payload = {
         origen: tripData.origen,
-        destino: tripData.destino,
+        destino: isRecorrido ? (tripData.destino.trim() || 'Recorrido (destino a indicar)') : tripData.destino,
         precio: tripData.precio || '0',
         fecha: tripData.tipoViaje === 'inmediato' 
           ? new Date().toISOString() 
@@ -1676,9 +1687,10 @@ ${v.origen || ''} → ${v.destino || ''}`,
         choferId: tripData.choferId || undefined,
         origenDetallado: coordsOrigenFinal ? `${coordsOrigenFinal.lat},${coordsOrigenFinal.lon}` : undefined,
         destinoDetallado: coordsDestinoFinal ? `${coordsDestinoFinal.lat},${coordsDestinoFinal.lon}` : undefined,
-        distanciaKm: distanciaEstimada ?? undefined,
+        distanciaKm: isRecorrido ? undefined : (distanciaEstimada ?? undefined),
         observaciones: tripData.observaciones,
-        conRetorno: Boolean((tripData as any).conRetorno),
+        conRetorno: isRecorrido ? false : Boolean((tripData as any).conRetorno),
+        esRecorrido: isRecorrido,
       };
 
       let res = await coordinadorDashboardService.createViaje(payload);
@@ -1713,7 +1725,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
           choferId: '',
           artEmpresaId: '',
           numeroSiniestro: '',
-          conRetorno: false
+          conRetorno: false,
+          esRecorrido: false
         });
         setOrigenCoords(null);
         setDestinoCoords(null);
@@ -1731,12 +1744,13 @@ ${v.origen || ''} → ${v.destino || ''}`,
 
   const handleCrearReserva = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tripData.origen || !tripData.destino) {
-      toast.error('Complete origen y destino');
+    const isRecorridoReserva = Boolean(tripData.esRecorrido);
+    if (!tripData.origen || (!isRecorridoReserva && !tripData.destino)) {
+      toast.error(isRecorridoReserva ? 'Complete el punto de origen' : 'Complete origen y destino');
       return;
     }
     const precioNum = Number(tripData.precio);
-    if (!Number.isFinite(precioNum) || precioNum <= 0) {
+    if (!isRecorridoReserva && (!Number.isFinite(precioNum) || precioNum <= 0)) {
       toast.error('Calculá o ingresá un importe mayor a $0 antes de crear el viaje');
       return;
     }
@@ -1817,7 +1831,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
           choferId: '',
           artEmpresaId: '',
           numeroSiniestro: '',
-          conRetorno: false
+          conRetorno: false,
+          esRecorrido: false
         });
         setReservaData({
           tipo: 'UNICA',
@@ -2028,17 +2043,17 @@ ${v.origen || ''} → ${v.destino || ''}`,
   };
 
   const handleCancelarViaje = async (viajeId: string) => {
-    if (!window.confirm('¿Confirmas que deseas cancelar este viaje?')) return;
+    if (!window.confirm('¿Confirmas que deseas anular/cancelar este viaje?')) return;
     try {
       const res = await coordinadorDashboardService.actualizarEstadoViaje(viajeId, 'CANCELADO');
       if (res.success) {
-        toast.success('Viaje cancelado correctamente');
+        toast.success('Viaje anulado correctamente');
         fetchData();
       } else {
-        toast.error(res.message || 'Error al cancelar el viaje');
+        toast.error(res.message || 'Error al anular el viaje');
       }
     } catch (error) {
-      toast.error('Error al cancelar el viaje');
+      toast.error('Error al anular el viaje');
     }
   };
 
@@ -2139,7 +2154,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
       artEmpresaId: '',
       numeroSiniestro: '',
       esViajeLocal: true,
-      cobrarDesdeBase: false
+      cobrarDesdeBase: false,
+      esRecorrido: false
     });
     setPredictiveSuggestions([]);
     setSelectedPredictiveClient(null);
@@ -2250,6 +2266,10 @@ ${v.origen || ''} → ${v.destino || ''}`,
 
   // Función para calcular o recalcular la tarifa en Despacho Express
   const ejecutarCalculoPrecioExpress = async () => {
+    if (expressData.esRecorrido) {
+      setDistanciaExpressEstimada(null);
+      return;
+    }
     const origenTrim = expressData.origen?.trim();
     const destinoTrim = expressData.destino?.trim();
 
@@ -2298,6 +2318,10 @@ ${v.origen || ''} → ${v.destino || ''}`,
   // Cálculo automático de tarifa para Despacho Express
   useEffect(() => {
     if (!isExpressModalOpen) return;
+    if (expressData.esRecorrido) {
+      setDistanciaExpressEstimada(null);
+      return;
+    }
     const origenTrim = expressData.origen?.trim();
     const destinoTrim = expressData.destino?.trim();
     const ambosSeleccionados = isExpressOrigenSelected && isExpressDestinoSelected;
@@ -2352,7 +2376,10 @@ ${v.origen || ''} → ${v.destino || ''}`,
       return;
     }
     const destinoExpressTrim = expressData.destino.trim();
-    if (destinoExpressTrim && destinoExpressTrim.toLowerCase() !== 'a convenir' && !isExpressDestinoSelected) {
+    const isRecorridoExpress =
+      Boolean(expressData.esRecorrido) ||
+      destinoExpressTrim.toLowerCase().startsWith('recorrido');
+    if (!isRecorridoExpress && destinoExpressTrim && destinoExpressTrim.toLowerCase() !== 'a convenir' && !isExpressDestinoSelected) {
       toast.error('Seleccioná la dirección de destino desde la lista de sugerencias o dejala vacía ("A convenir").');
       return;
     }
@@ -2364,7 +2391,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
         nombre: expressData.nombre,
         apellido: expressData.apellido,
         origen: expressData.origen,
-        destino: expressData.destino || 'A convenir',
+        destino: isRecorridoExpress ? (destinoExpressTrim || 'Recorrido (destino a indicar)') : (expressData.destino || 'A convenir'),
         precio: expressData.precio,
         choferId: expressData.choferId || undefined,
         observaciones: expressData.observaciones,
@@ -2373,7 +2400,8 @@ ${v.origen || ''} → ${v.destino || ''}`,
         numeroSiniestro: expressData.numeroSiniestro || undefined,
         esViajeLocal: expressData.artEmpresaId ? expressData.esViajeLocal : undefined,
         cobrarDesdeBase: expressData.artEmpresaId && !expressData.esViajeLocal ? expressData.cobrarDesdeBase : undefined,
-        distanciaKm: distanciaExpressEstimada ?? undefined
+        distanciaKm: isRecorridoExpress ? undefined : (distanciaExpressEstimada ?? undefined),
+        esRecorrido: isRecorridoExpress,
       };
 
       let res = await coordinadorDashboardService.crearViajeExpress(payload);
@@ -3319,6 +3347,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
                 formatearDuracionMs={formatearDuracionMs}
                 onAbrirModalLoteOptimo={abrirModalLoteOptimo}
                 onOpenAssignModalForViaje={openAssignModalForViaje}
+                onCancelarViaje={handleCancelarViaje}
                 renderPagination={renderPagination}
               />
             )}
@@ -3328,6 +3357,7 @@ ${v.origen || ''} → ${v.destino || ''}`,
                 filteredSinAsignarArt={filteredSinAsignarArt}
                 paginatedSinAsignarArt={paginatedSinAsignarArt}
                 onOpenAssignModalForViaje={openAssignModalForViaje}
+                onCancelarViaje={handleCancelarViaje}
                 renderPagination={renderPagination}
               />
             )}

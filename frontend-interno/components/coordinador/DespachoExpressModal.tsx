@@ -18,6 +18,7 @@ export interface ExpressFormData {
   numeroSiniestro: string;
   esViajeLocal: boolean;
   cobrarDesdeBase: boolean;
+  esRecorrido: boolean;
 }
 
 interface DespachoExpressModalProps {
@@ -373,19 +374,48 @@ export default function DespachoExpressModal({
 
           {/* Destino */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase mb-1 flex items-center justify-between">
-              <span>🏁 Destino (Opcional o a convenir)</span>
-              {buscandoExpressDestino && (
-                <span className="flex items-center text-[11px] text-emerald-600 font-normal">
-                  <Loader2 className="w-3 h-3 animate-spin mr-1" /> Buscando...
-                </span>
-              )}
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold text-gray-700 uppercase flex items-center gap-2">
+                <span>🏁 Destino {expressData.esRecorrido ? '(Recorrido abierto)' : '(Opcional o a convenir)'}</span>
+                {buscandoExpressDestino && !expressData.esRecorrido && (
+                  <span className="flex items-center text-[11px] text-emerald-600 font-normal normal-case">
+                    <Loader2 className="w-3 h-3 animate-spin mr-1" /> Buscando...
+                  </span>
+                )}
+              </label>
+              <label className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-300 cursor-pointer text-[11px] font-bold text-amber-900 hover:bg-amber-100 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={Boolean(expressData.esRecorrido)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setExpressData((prev) => ({
+                      ...prev,
+                      esRecorrido: checked,
+                      destino: checked
+                        ? 'Recorrido (destino a indicar)'
+                        : prev.destino === 'Recorrido (destino a indicar)'
+                          ? ''
+                          : prev.destino,
+                    }));
+                    if (checked) {
+                      setExpressDestinoCoords(null);
+                      setIsExpressDestinoSelected(false);
+                      setExpressDestinoSuggestions([]);
+                    }
+                  }}
+                  className="h-3.5 w-3.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                />
+                <span>🛣️ Recorrido</span>
+              </label>
+            </div>
             <div className="relative">
               <input
                 type="text"
+                disabled={Boolean(expressData.esRecorrido)}
                 value={expressData.destino}
                 onFocus={() => {
+                  if (expressData.esRecorrido) return;
                   setFocusedAddressField('ex-destino');
                   setHighlightedSuggestionIdx(-1);
                 }}
@@ -420,9 +450,9 @@ export default function DespachoExpressModal({
                   setHighlightedSuggestionIdx(-1);
                 }}
                 placeholder="Ej: Hospital Municipal / Terminal"
-                className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none disabled:bg-amber-50/70 disabled:text-amber-900 disabled:font-semibold"
               />
-              {focusedAddressField === 'ex-destino' && expressDestinoSuggestions.length > 0 && !isExpressDestinoSelected && (
+              {!expressData.esRecorrido && focusedAddressField === 'ex-destino' && expressDestinoSuggestions.length > 0 && !isExpressDestinoSelected && (
                 <div className="absolute z-40 left-0 right-0 bg-white mt-1 border border-emerald-200 rounded-xl shadow-xl max-h-48 overflow-y-auto divide-y divide-gray-100">
                   <div className="px-3 py-1.5 bg-emerald-50 flex items-center justify-between text-[10px] font-bold text-emerald-800 uppercase">
                     <span>Sugerencias (↑↓ Enter • Esc)</span>
@@ -653,22 +683,28 @@ export default function DespachoExpressModal({
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="block text-xs font-bold text-gray-700 uppercase">Tarifa Estimada ($)</label>
-              <button
-                type="button"
-                onClick={ejecutarCalculoPrecioExpress}
-                disabled={calculandoPrecioExpress || !expressData.origen || !expressData.destino}
-                className="text-[10px] text-amber-700 hover:text-amber-900 font-bold underline cursor-pointer disabled:opacity-40"
-                title="Recalcular tarifa con el origen y destino actuales"
-              >
-                {calculandoPrecioExpress ? 'Calculando...' : '⚡ Recalcular'}
-              </button>
+              {!expressData.esRecorrido && (
+                <button
+                  type="button"
+                  onClick={ejecutarCalculoPrecioExpress}
+                  disabled={calculandoPrecioExpress || !expressData.origen || !expressData.destino}
+                  className="text-[10px] text-amber-700 hover:text-amber-900 font-bold underline cursor-pointer disabled:opacity-40"
+                  title="Recalcular tarifa con el origen y destino actuales"
+                >
+                  {calculandoPrecioExpress ? 'Calculando...' : '⚡ Recalcular'}
+                </button>
+              )}
             </div>
             <input
               type="number"
               min="0"
               value={expressData.precio}
               onChange={(e) => setExpressData({ ...expressData, precio: e.target.value })}
-              placeholder="Se calcula al ingresar origen y destino..."
+              placeholder={
+                expressData.esRecorrido
+                  ? 'Opcional (toma bajada de bandera al crear)'
+                  : 'Se calcula al ingresar origen y destino...'
+              }
               className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm font-bold text-emerald-700 focus:ring-2 focus:ring-amber-500 focus:outline-none"
             />
             {calculandoPrecioExpress && (

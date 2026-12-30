@@ -28,6 +28,7 @@ export interface TripFormData {
   artEmpresaId: string;
   numeroSiniestro: string;
   conRetorno: boolean;
+  esRecorrido: boolean;
 }
 
 export interface ReservaFormState {
@@ -650,13 +651,50 @@ export default function NuevoViajeReservaModal({
 
               {/* Destino */}
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-0.5">Punto de Destino *</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-medium text-gray-700">
+                    Punto de Destino {!tripData.esRecorrido ? '*' : '(Recorrido abierto)'}
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-300 cursor-pointer text-[11px] font-bold text-amber-900 hover:bg-amber-100 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(tripData.esRecorrido)}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setTripData((prev) => ({
+                          ...prev,
+                          esRecorrido: checked,
+                          destino: checked
+                            ? 'Recorrido (destino a indicar)'
+                            : prev.destino === 'Recorrido (destino a indicar)'
+                              ? ''
+                              : prev.destino,
+                          conRetorno: checked ? false : prev.conRetorno,
+                        }));
+                        if (checked) {
+                          setDestinoCoords(null);
+                          setIsDestinoSelected(false);
+                          setDestinoSuggestions([]);
+                        }
+                      }}
+                      className="h-3.5 w-3.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                    />
+                    <span>🛣️ Recorrido (sin destino fijo)</span>
+                  </label>
+                </div>
+                {tripData.esRecorrido && (
+                  <p className="mb-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                    ℹ️ El cliente indicará el destino al chofer durante el viaje. Se iniciará con la tarifa base / bajada de bandera y el importe final se calculará según el recorrido real.
+                  </p>
+                )}
                 <div className="relative">
                   <input
                     type="text"
-                    required
+                    required={!tripData.esRecorrido}
+                    disabled={Boolean(tripData.esRecorrido)}
                     value={tripData.destino}
                     onFocus={() => {
+                      if (tripData.esRecorrido) return;
                       setFocusedAddressField('nv-destino');
                       setHighlightedSuggestionIdx(-1);
                     }}
@@ -690,10 +728,10 @@ export default function NuevoViajeReservaModal({
                       setFocusedAddressField('nv-destino');
                       setHighlightedSuggestionIdx(-1);
                     }}
-                    className="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm"
+                    className="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm disabled:bg-amber-50/70 disabled:text-amber-900 disabled:font-semibold"
                     placeholder="Ej: Rivadavia 250, 10 y 21, Sarmiento y 21..."
                   />
-                  {focusedAddressField === 'nv-destino' && destinoSuggestions.length > 0 && !isDestinoSelected && (
+                  {!tripData.esRecorrido && focusedAddressField === 'nv-destino' && destinoSuggestions.length > 0 && !isDestinoSelected && (
                     <div className="absolute z-30 left-0 right-0 bg-white mt-1 border border-gray-200 rounded-lg shadow-xl max-h-44 overflow-y-auto divide-y divide-gray-100">
                       <div className="px-2.5 py-1 bg-slate-50 flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase">
                         <span>Sugerencias (↑↓ Enter • Esc)</span>
@@ -741,6 +779,7 @@ export default function NuevoViajeReservaModal({
                     </div>
                   )}
                 </div>
+                {!tripData.esRecorrido && (
                 <div className="mt-1.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
                   <button
                     type="button"
@@ -798,8 +837,10 @@ export default function NuevoViajeReservaModal({
                       </button>
                     ))}
                 </div>
+                )}
               </div>
 
+              {!tripData.esRecorrido && (
               <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-sky-50/70 border border-sky-200 cursor-pointer text-xs">
                 <input
                   type="checkbox"
@@ -816,6 +857,7 @@ export default function NuevoViajeReservaModal({
                   </span>
                 </div>
               </label>
+              )}
 
               <div className="flex justify-between items-center pt-2 border-t border-gray-100">
                 <button
@@ -828,8 +870,12 @@ export default function NuevoViajeReservaModal({
                 <button
                   type="button"
                   onClick={() => {
-                    if (!tripData.origen.trim() || !tripData.destino.trim()) {
-                      toast.error('Completá origen y destino para continuar');
+                    if (!tripData.origen.trim() || (!tripData.esRecorrido && !tripData.destino.trim())) {
+                      toast.error(
+                        tripData.esRecorrido
+                          ? 'Completá el punto de origen para continuar'
+                          : 'Completá origen y destino para continuar'
+                      );
                       return;
                     }
                     setModalStep(4);
@@ -879,7 +925,7 @@ export default function NuevoViajeReservaModal({
                           </span>
                         )}
                       </label>
-                      {ejecutarCalculoPrecioNuevoViaje && (
+                      {ejecutarCalculoPrecioNuevoViaje && !tripData.esRecorrido && (
                         <button
                           type="button"
                           onClick={ejecutarCalculoPrecioNuevoViaje}
@@ -896,16 +942,22 @@ export default function NuevoViajeReservaModal({
                       min="0"
                       value={tripData.precio}
                       onChange={(e) => setTripData({ ...tripData, precio: e.target.value })}
-                      placeholder="Se calcula automáticamente..."
+                      placeholder={
+                        tripData.esRecorrido
+                          ? 'Opcional (toma bajada de bandera al crear)'
+                          : 'Se calcula automáticamente...'
+                      }
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg text-base font-bold text-emerald-700"
                     />
-                    {distanciaEstimada !== null && (
+                    {distanciaEstimada !== null && !tripData.esRecorrido && (
                       <p className="text-[11px] text-emerald-700 font-medium mt-1">
                         🛣️ Distancia estimada: {distanciaEstimada} km
                       </p>
                     )}
                     <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-1.5">
-                      ℹ️ Valor estimativo: el importe final puede variar por desvíos, paradas adicionales o tiempo de espera.
+                      {tripData.esRecorrido
+                        ? '🛣️ Modo Recorrido: si dejás el importe vacío, se asigna la bajada de bandera como base y el chofer cobra según el recorrido real.'
+                        : 'ℹ️ Valor estimativo: el importe final puede variar por desvíos, paradas adicionales o tiempo de espera.'}
                     </p>
                   </div>
 

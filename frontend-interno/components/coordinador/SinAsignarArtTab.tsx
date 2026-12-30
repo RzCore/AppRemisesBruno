@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Car, CheckCircle2, Clock, MapPin as LocationIcon } from 'lucide-react';
+import { Car, CheckCircle2, Clock, MapPin as LocationIcon, X } from 'lucide-react';
 import { buildGoogleMapsUrl, isSharedLocationText } from '@/lib/mapsLinkUtils';
 import { getArtColorClasses } from '@/lib/artColorUtils';
 
@@ -9,6 +9,7 @@ interface SinAsignarArtTabProps {
   filteredSinAsignarArt: any[];
   paginatedSinAsignarArt: any[];
   onOpenAssignModalForViaje: (viaje: any) => void;
+  onCancelarViaje: (id: string) => void;
   renderPagination: (total: number) => ReactNode;
 }
 
@@ -16,6 +17,7 @@ export default function SinAsignarArtTab({
   filteredSinAsignarArt,
   paginatedSinAsignarArt,
   onOpenAssignModalForViaje,
+  onCancelarViaje,
   renderPagination,
 }: SinAsignarArtTabProps) {
   return (
@@ -130,23 +132,45 @@ export default function SinAsignarArtTab({
                               <Clock className="w-3 h-3 mr-1" />
                               {viaje.chofer} (Esperando)
                             </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => onOpenAssignModalForViaje(viaje)}
+                                className="text-[11px] text-gray-500 hover:text-gray-800 underline cursor-pointer"
+                              >
+                                Reasignar otro móvil
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onCancelarViaje(viaje.id)}
+                                className="px-2 py-0.5 bg-red-50 text-red-700 hover:bg-red-100 rounded text-[11px] font-semibold border border-red-200 transition-colors inline-flex items-center space-x-1 cursor-pointer"
+                                title="Anular / eliminar viaje"
+                              >
+                                <X className="h-3 w-3" />
+                                <span>Anular</span>
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5 justify-end items-center">
                             <button
                               type="button"
                               onClick={() => onOpenAssignModalForViaje(viaje)}
-                              className="text-[11px] text-gray-500 hover:text-gray-800 underline cursor-pointer"
+                              className="bg-amber-600 hover:bg-amber-700 text-white px-2.5 sm:px-3 py-1.5 rounded-lg font-semibold text-xs shadow-sm transition-colors inline-flex items-center space-x-1 cursor-pointer"
                             >
-                              Reasignar otro móvil
+                              <Car className="h-3.5 w-3.5" />
+                              <span>Asignar Auto</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onCancelarViaje(viaje.id)}
+                              className="px-2 py-1.5 bg-red-50 text-red-700 hover:bg-red-100 rounded-lg text-xs font-semibold border border-red-200 transition-colors inline-flex items-center space-x-1 cursor-pointer"
+                              title="Anular / eliminar viaje"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                              <span>Anular</span>
                             </button>
                           </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => onOpenAssignModalForViaje(viaje)}
-                            className="bg-amber-600 hover:bg-amber-700 text-white px-2.5 sm:px-3 py-1.5 rounded-lg font-semibold text-xs shadow-sm transition-colors inline-flex items-center space-x-1"
-                          >
-                            <Car className="h-3.5 w-3.5" />
-                            <span>Asignar Auto</span>
-                          </button>
                         )}
                       </td>
                     </tr>
