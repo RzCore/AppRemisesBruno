@@ -74,7 +74,7 @@ export default function ChoferWakeLockControl() {
               : 'Habilitada (se activa al conectarte)'}
           </span>
         ) : (
-          <span className="font-semibold text-gray-400 dark:text-slate-500">Desactivada</span>
+          <span className="font-semibold text-gray-600 dark:text-slate-400">Desactivada</span>
         )}
       </div>
     </div>

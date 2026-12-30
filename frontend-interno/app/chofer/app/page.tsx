@@ -1732,12 +1732,12 @@ export default function ChoferApp() {
           <button
             type="button"
             disabled
-            className={`w-full ${isModal ? 'py-2.5 px-3 text-xs' : 'py-3.5 px-4 text-sm'} rounded-2xl font-semibold flex items-center justify-center gap-2 border border-amber-500/25 bg-amber-500/10 text-amber-300/90 cursor-not-allowed opacity-90`}
+            className={`w-full ${isModal ? 'py-2.5 px-3 text-xs' : 'py-3.5 px-4 text-sm'} rounded-2xl font-semibold flex items-center justify-center gap-2 border border-amber-300 dark:border-amber-500/25 bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300/90 cursor-not-allowed opacity-90`}
           >
-            <Clock className="w-4 h-4 shrink-0 text-amber-400" />
+            <Clock className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
             <span>CORTESÍA 3 MIN · ESPERA EN {timerGraciaStr}</span>
           </button>
-          <p className="text-[11px] text-slate-400 text-center">
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 text-center">
             Pasajero notificado. Pasados los 3 min podrás activar la espera.
           </p>
         </div>
@@ -1752,11 +1752,11 @@ export default function ChoferApp() {
           disabled={actionLoading}
           className={`w-full ${isModal ? 'py-2.5 px-3 text-xs' : 'py-3.5 px-4 text-sm'} rounded-2xl font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer border ${
             viajeActual.enEspera
-              ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-200'
-              : 'bg-slate-800/80 hover:bg-slate-800 border-white/10 text-slate-200'
+              ? 'bg-amber-50 dark:bg-amber-500/20 hover:bg-amber-100 dark:hover:bg-amber-500/30 border-amber-300 dark:border-amber-400/50 text-amber-900 dark:text-amber-200'
+              : 'bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-800 border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200'
           }`}
         >
-          <Clock className={`w-4 h-4 shrink-0 ${viajeActual.enEspera ? 'text-amber-300 animate-spin' : 'text-amber-400'}`} />
+          <Clock className={`w-4 h-4 shrink-0 ${viajeActual.enEspera ? 'text-amber-600 dark:text-amber-300 animate-spin' : 'text-amber-600 dark:text-amber-400'}`} />
           <span>
             {viajeActual.enEspera
               ? `ESPERA ACTIVA (${minutosEsperaChofer}:${segundosRestantesChofer < 10 ? '0' : ''}${segundosRestantesChofer}) — TOCAR PARA PAUSAR`
@@ -1764,8 +1764,8 @@ export default function ChoferApp() {
           </span>
         </button>
         {viajeActual.artEmpresaId && !viajeActual.enEspera && (
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900/70 border border-white/10">
-            <span className="text-[11px] text-slate-300 font-medium shrink-0">Espera ART (min):</span>
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900/70 border border-slate-200 dark:border-white/10">
+            <span className="text-[11px] text-slate-700 dark:text-slate-300 font-medium shrink-0">Espera ART (min):</span>
             <input
               type="number"
               min="0"
@@ -1773,7 +1773,7 @@ export default function ChoferApp() {
               value={esperaArtMinInput}
               onChange={(e) => setEsperaArtMinInput(e.target.value)}
               placeholder={String(Math.round((Number(viajeActual.tiempoEsperaSegundos) || 0) / 60))}
-              className="w-16 px-2 py-1 rounded-lg bg-slate-800 border border-white/15 text-xs font-bold text-white focus:outline-none focus:ring-1 focus:ring-amber-400"
+              className="w-16 px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/15 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-400"
             />
             <button
               type="button"
@@ -1797,9 +1797,9 @@ export default function ChoferApp() {
       {navbarSlot &&
         createPortal(
           !isActive ? (
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-900 border border-white/10">
-              <span className="w-2 h-2 rounded-full bg-slate-500 shrink-0" />
-              <span className="text-xs font-semibold text-slate-300 truncate">Fuera de línea</span>
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-white/10">
+              <span className="w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-500 shrink-0" />
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 truncate">Fuera de línea</span>
             </div>
           ) : (
             <div className="relative inline-block" ref={statusMenuRef}>
@@ -1808,13 +1808,13 @@ export default function ChoferApp() {
                 onClick={() => setStatusMenuOpen((prev) => !prev)}
                 className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
                   enPausa
-                    ? 'bg-amber-500/10 border-amber-400/25 text-amber-200 hover:bg-amber-500/15'
-                    : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300 hover:bg-emerald-500/15'
+                    ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-300 dark:border-amber-400/25 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-500/15'
+                    : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-300 dark:border-emerald-500/25 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/15'
                 }`}
               >
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${
-                    enPausa ? 'bg-amber-400' : 'bg-emerald-400'
+                    enPausa ? 'bg-amber-500 dark:bg-amber-400' : 'bg-emerald-500 dark:bg-emerald-400'
                   }`}
                 />
                 <span className="truncate max-w-[140px]">
@@ -1828,7 +1828,7 @@ export default function ChoferApp() {
               </button>
 
               {statusMenuOpen && (
-                <div className="absolute left-0 mt-2 w-56 rounded-xl bg-slate-900 border border-white/15 shadow-2xl p-1.5 z-50">
+                <div className="absolute left-0 mt-2 w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/15 shadow-2xl p-1.5 z-50">
                   {enPausa ? (
                     <button
                       type="button"
@@ -1837,7 +1837,7 @@ export default function ChoferApp() {
                         setStatusMenuOpen(false);
                         handleTogglePausa(false);
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-emerald-300 hover:bg-white/5 transition-colors cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
                     >
                       <Play className="w-4 h-4 shrink-0" />
                       <span>Reanudar turno</span>
@@ -1850,14 +1850,14 @@ export default function ChoferApp() {
                         setStatusMenuOpen(false);
                         setIsPausaModalOpen(true);
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-200 hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                     >
-                      <Pause className="w-4 h-4 text-slate-400 shrink-0" />
+                      <Pause className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
                       <span>Pausar turno</span>
                     </button>
                   )}
 
-                  <div className="my-1 border-t border-white/10" />
+                  <div className="my-1 border-t border-slate-200 dark:border-white/10" />
 
                   <button
                     type="button"
@@ -1866,9 +1866,9 @@ export default function ChoferApp() {
                       setStatusMenuOpen(false);
                       handleToggleClick();
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
-                    <Power className="w-4 h-4 text-slate-400 shrink-0" />
+                    <Power className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
                     <span>Cerrar turno (Desconectarse)</span>
                   </button>
                 </div>
@@ -1880,35 +1880,35 @@ export default function ChoferApp() {
 
       {/* Indicador de Pérdida de Conexión */}
       {isOffline && (
-        <div className="bg-amber-500/10 border border-amber-400/25 text-amber-200 px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2">
+        <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-400/25 text-amber-900 dark:text-amber-200 px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <WifiOff className="w-4 h-4 text-amber-400 shrink-0" />
+            <WifiOff className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span className="truncate">Sin conexión. Guardando recorrido en memoria local.</span>
           </div>
-          <span className="text-[10px] text-amber-300/80 font-mono uppercase shrink-0">Offline</span>
+          <span className="text-[10px] text-amber-700 dark:text-amber-300/80 font-mono uppercase shrink-0">Offline</span>
         </div>
       )}
 
       {/* Alerta de Documentación por Vencer / Vencida (sutil, sin ruido visual) */}
       {documentacionResumen?.tieneAlertas && (
-        <div className="rounded-xl border border-amber-400/25 bg-amber-500/10 text-slate-200 p-3 transition-all">
+        <div className="rounded-xl border border-amber-300 dark:border-amber-400/25 bg-amber-50 dark:bg-amber-500/10 text-slate-800 dark:text-slate-200 p-3 transition-all">
           <div className="flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-400/25 text-amber-300 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-400/25 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                 <ShieldAlert className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <h4 className="text-xs font-semibold text-slate-100">
+                  <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                     {documentacionResumen.tieneCriticas
                       ? 'Documentación vencida o crítica'
                       : 'Documentación próxima a vencer'}
                   </h4>
-                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200">
+                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-200/70 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200">
                     {documentacionResumen.cantidadAlertas}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 leading-tight mt-0.5 truncate">
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-tight mt-0.5 truncate">
                   Regularizá tus papeles con la agencia.
                 </p>
               </div>
@@ -1916,37 +1916,37 @@ export default function ChoferApp() {
             <button
               type="button"
               onClick={() => setAlertasDocExpandidas(!alertasDocExpandidas)}
-              className="text-xs font-medium text-amber-300 hover:text-amber-200 shrink-0 cursor-pointer"
+              className="text-xs font-medium text-amber-700 dark:text-amber-300 hover:text-amber-900 dark:hover:text-amber-200 shrink-0 cursor-pointer"
             >
               {alertasDocExpandidas ? 'Ocultar' : 'Ver detalle'}
             </button>
           </div>
 
           {alertasDocExpandidas && (
-            <div className="mt-2.5 pt-2.5 border-t border-white/10 space-y-1.5">
+            <div className="mt-2.5 pt-2.5 border-t border-amber-200 dark:border-white/10 space-y-1.5">
               {documentacionResumen.alertas.map((doc, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-900/70 text-xs border border-white/10"
+                  className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-slate-900/70 text-xs border border-amber-200 dark:border-white/10"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     {doc.tipo === 'LICENCIA' ? (
-                      <FileText className="w-4 h-4 text-slate-400 shrink-0" />
+                      <FileText className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
                     ) : doc.tipo === 'SEGURO' ? (
-                      <Shield className="w-4 h-4 text-slate-400 shrink-0" />
+                      <Shield className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
                     ) : doc.tipo === 'VTV' ? (
-                      <Car className="w-4 h-4 text-slate-400 shrink-0" />
+                      <Car className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
                     ) : (
-                      <Flame className="w-4 h-4 text-slate-400 shrink-0" />
+                      <Flame className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
                     )}
                     <div className="min-w-0">
-                      <p className="font-medium truncate text-slate-100">{doc.nombre}</p>
-                      <p className="text-[10px] text-slate-400">
+                      <p className="font-medium truncate text-slate-900 dark:text-slate-100">{doc.nombre}</p>
+                      <p className="text-[10px] text-slate-600 dark:text-slate-400">
                         {doc.fecha ? `Vencimiento: ${doc.fecha}` : 'Sin fecha registrada'}
                       </p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-200 border border-amber-400/20 shrink-0">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-400/20 shrink-0">
                     {doc.label ||
                       (doc.diasRestantes === 0
                         ? 'Vence hoy'
@@ -1991,16 +1991,16 @@ export default function ChoferApp() {
 
       {/* Banner compacto de Notificaciones Push (desaparece cuando el servidor guardó la suscripción) */}
       {!isPushSubscribed && pushStatus !== 'unsupported' && (
-        <div className="rounded-xl px-3 py-2 bg-sky-500/10 border border-sky-400/20 text-slate-200 flex items-center justify-between gap-2.5">
+        <div className="rounded-xl px-3 py-2 bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-400/20 text-slate-800 dark:text-slate-200 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-sky-500/15 text-sky-300 flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-sky-100 dark:bg-sky-500/15 text-sky-600 dark:text-sky-300 flex items-center justify-center shrink-0">
               <Bell className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-slate-100 leading-tight truncate">
+              <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-tight truncate">
                 Alertas con celular bloqueado
               </p>
-              <p className="text-[11px] text-slate-400 leading-tight truncate">
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-tight truncate">
                 Activá avisos sonoros en segundo plano
               </p>
             </div>
@@ -2009,7 +2009,7 @@ export default function ChoferApp() {
             type="button"
             onClick={handleActivarNotificaciones}
             disabled={subscribingPush}
-            className="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-200 font-semibold text-xs shrink-0 disabled:opacity-50 transition-colors cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 dark:bg-sky-500/20 dark:hover:bg-sky-500/30 border border-sky-600 dark:border-sky-400/30 text-white dark:text-sky-200 font-semibold text-xs shrink-0 disabled:opacity-50 transition-colors cursor-pointer"
           >
             {subscribingPush ? 'Activando...' : 'Activar'}
           </button>
@@ -2019,15 +2019,15 @@ export default function ChoferApp() {
       {/* Sin push posible: APK vieja sin Firebase o navegador sin soporte. Antes no se mostraba nada
           y parecía que las alertas estaban activas. */}
       {pushStatus === 'unsupported' && (
-        <div className="rounded-xl px-3 py-2 bg-amber-500/10 border border-amber-400/25 text-slate-200 flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0">
+        <div className="rounded-xl px-3 py-2 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-400/25 text-slate-800 dark:text-slate-200 flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-lg bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
             <Bell className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-amber-100 leading-tight">
+            <p className="text-xs font-semibold text-amber-900 dark:text-amber-100 leading-tight">
               {isNativeApp() ? 'Actualizá la app de choferes' : 'Este navegador no recibe alertas'}
             </p>
-            <p className="text-[11px] text-slate-400 leading-tight">
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-tight">
               {isNativeApp()
                 ? 'Esta versión no avisa los viajes con el celular bloqueado. Pedile la nueva a la central.'
                 : 'Con el celular bloqueado no te van a llegar los viajes. Usá la app de choferes o Chrome.'}
@@ -2044,23 +2044,23 @@ export default function ChoferApp() {
       {estadoInicializado && <ChoferCobrosEntreChoferes />}
 
       {!estadoInicializado ? (
-        <div className="bg-slate-900/90 rounded-2xl p-6 border border-white/10 flex flex-col items-center justify-center min-h-[40vh]">
-          <div className="animate-spin rounded-full h-9 w-9 border-2 border-slate-700 border-t-emerald-400 mb-3" />
-          <p className="text-xs font-medium text-slate-400">Sincronizando tu estado...</p>
+        <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-6 border border-slate-200 dark:border-white/10 shadow-sm flex flex-col items-center justify-center min-h-[40vh]">
+          <div className="animate-spin rounded-full h-9 w-9 border-2 border-slate-200 dark:border-slate-700 border-t-emerald-500 dark:border-t-emerald-400 mb-3" />
+          <p className="text-xs font-medium text-slate-600 dark:text-slate-400">Sincronizando tu estado...</p>
         </div>
       ) : !isActive ? (
         <div className="space-y-3">
-          <div className="bg-slate-900/90 rounded-2xl p-6 border border-white/10 flex flex-col items-center justify-center min-h-[42vh]">
-            <h2 className="text-lg font-bold text-slate-100 mb-6">Comenzar Jornada</h2>
+          <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-6 border border-slate-200 dark:border-white/10 shadow-sm flex flex-col items-center justify-center min-h-[42vh]">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-6">Comenzar Jornada</h2>
             <button
               onClick={handleToggleClick}
               disabled={actionLoading}
-              className="relative w-40 h-40 rounded-full flex flex-col items-center justify-center transition-all duration-200 bg-emerald-500/10 hover:bg-emerald-500/20 border-2 border-emerald-500/40 text-emerald-300 shadow-lg shadow-black/30 active:scale-95 disabled:opacity-50 cursor-pointer"
+              className="relative w-40 h-40 rounded-full flex flex-col items-center justify-center transition-all duration-200 bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 border-2 border-emerald-700 dark:border-emerald-500/40 text-white dark:text-emerald-300 shadow-lg shadow-emerald-900/15 dark:shadow-black/30 active:scale-95 disabled:opacity-50 cursor-pointer"
             >
-              <Car className="w-11 h-11 mb-2 text-emerald-400" />
+              <Car className="w-11 h-11 mb-2 text-white dark:text-emerald-400" />
               <span className="font-bold text-base tracking-wide text-white">CONECTARSE</span>
             </button>
-            <p className="text-xs text-slate-400 mt-6 text-center max-w-xs">
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-6 text-center max-w-xs">
               Pulsá para iniciar turno, registrar kilómetros y recibir viajes.
             </p>
           </div>
@@ -2071,17 +2071,17 @@ export default function ChoferApp() {
               setPedidoPropioInitialMode('RESERVA');
               setModalPedidoPropioOpen(true);
             }}
-            className="w-full py-3.5 px-4 bg-slate-900 hover:bg-slate-800/90 border border-white/10 text-slate-100 font-semibold rounded-2xl flex items-center justify-center gap-2 text-xs transition-colors cursor-pointer"
+            className="w-full py-3.5 px-4 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/90 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 shadow-xs font-semibold rounded-2xl flex items-center justify-center gap-2 text-xs transition-colors cursor-pointer"
           >
-            <Plus className="w-4 h-4 text-sky-400" />
+            <Plus className="w-4 h-4 text-sky-600 dark:text-sky-400" />
             <span>Pedido Propio / Reserva</span>
           </button>
 
           {reservasPropias.length > 0 && (
-            <div className="bg-slate-900/90 rounded-2xl p-4 border border-white/10 space-y-2.5">
+            <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-4 border border-slate-200 dark:border-white/10 shadow-sm space-y-2.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-sky-400" />
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                   <span>Mis Reservas Propias ({reservasPropias.length})</span>
                 </h3>
               </div>
@@ -2089,33 +2089,33 @@ export default function ChoferApp() {
                 {reservasPropias.map((r) => (
                   <div
                     key={r.id}
-                    className="p-3 rounded-xl bg-slate-950/60 border border-white/10 space-y-2 text-xs"
+                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-white/10 space-y-2 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-100 flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                      <span className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                         <span>{formatearFechaLegible(r.fechaInicio)} · {r.horaInicio} hs</span>
                       </span>
                       {r.precioEstimado ? (
-                        <span className="font-bold text-emerald-400">
+                        <span className="font-bold text-emerald-700 dark:text-emerald-400">
                           ${Number(r.precioEstimado).toLocaleString('es-AR')}
                         </span>
                       ) : null}
                     </div>
-                    <div className="text-[11px] text-slate-300 space-y-1">
+                    <div className="text-[11px] text-slate-700 dark:text-slate-300 space-y-1">
                       {r.clienteNombre && (
                         <p className="flex items-center gap-1.5">
-                          <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <strong className="text-slate-100">{r.clienteNombre}</strong>
+                          <User className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                          <strong className="text-slate-900 dark:text-slate-100">{r.clienteNombre}</strong>
                           {r.clienteTelefono ? ` (${r.clienteTelefono})` : ''}
                         </p>
                       )}
                       <p className="truncate flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                         <span className="truncate">{r.origen}</span>
                       </p>
                       <p className="truncate flex items-center gap-1.5">
-                        <Navigation className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <Navigation className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                         <span className="truncate">{r.destino}</span>
                       </p>
                     </div>
@@ -2124,7 +2124,7 @@ export default function ChoferApp() {
                         type="button"
                         disabled={reservaPropiaActionId === r.id}
                         onClick={() => handleIniciarReservaPropia(r.id)}
-                        className="flex-1 py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-[11px] flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                        className="flex-1 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 border border-emerald-300 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 font-semibold text-[11px] flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                       >
                         <Play className="w-3.5 h-3.5" />
                         <span>Iniciar ahora</span>
@@ -2137,7 +2137,7 @@ export default function ChoferApp() {
                           setPedidoPropioInitialMode('RESERVA');
                           setModalPedidoPropioOpen(true);
                         }}
-                        className="py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 font-medium text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                        className="py-2 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-500/15 dark:hover:bg-sky-500/25 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-500/30 font-medium text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                         <span>Editar</span>
@@ -2146,9 +2146,9 @@ export default function ChoferApp() {
                         type="button"
                         disabled={reservaPropiaActionId === r.id}
                         onClick={() => handleCancelarReservaPropia(r.id)}
-                        className="py-2 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 border border-white/10 font-medium text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                        className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 font-medium text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5 text-slate-400" />
+                        <Trash2 className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                         <span>Cancelar</span>
                       </button>
                     </div>
@@ -2169,10 +2169,10 @@ export default function ChoferApp() {
 
             return (
               <div
-                className={`text-white rounded-2xl transition-all border ${
+                className={`text-slate-900 dark:text-white rounded-2xl transition-all border shadow-sm ${
                   hayViajeHoraSalida
-                    ? 'bg-slate-900 border-amber-400/50'
-                    : 'bg-slate-900/90 border-white/10'
+                    ? 'bg-white dark:bg-slate-900 border-amber-400 dark:border-amber-400/50'
+                    : 'bg-white dark:bg-slate-900/90 border-slate-200 dark:border-white/10'
                 }`}
               >
                 <div className="p-3 flex items-center justify-between gap-2.5">
@@ -2183,8 +2183,8 @@ export default function ChoferApp() {
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
                         hayViajeHoraSalida
-                          ? 'bg-amber-500/15 border-amber-400/30 text-amber-300'
-                          : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                          ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-300 dark:border-amber-400/30 text-amber-700 dark:text-amber-300'
+                          : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-400'
                       }`}
                     >
                       {hayViajeHoraSalida ? <Clock className="w-4 h-4" /> : <Building2 className="w-4 h-4" />}
@@ -2192,11 +2192,11 @@ export default function ChoferApp() {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-xs font-semibold text-slate-100">
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                           ART ({viajesProgramados.length})
                         </span>
                         {hayViajeHoraSalida ? (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 border border-amber-400/30 text-amber-200">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-400/30 text-amber-900 dark:text-amber-200">
                             Hora de salir · {primerViajeSalida.horaSalidaChofer} hs
                           </span>
                         ) : (
@@ -2206,7 +2206,7 @@ export default function ChoferApp() {
                         )}
                       </div>
 
-                      <p className="text-[11px] text-slate-400 truncate">
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
                         {primerViajeSalida.clienteNombre} · {primerViajeSalida.artEmpresa?.nombre || 'Empresa'}
                       </p>
                     </div>
@@ -2218,7 +2218,7 @@ export default function ChoferApp() {
                         type="button"
                         onClick={() => iniciarViajeArt(primerViajeSalida)}
                         disabled={actionLoading}
-                        className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/35 text-emerald-200 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500/20 dark:hover:bg-emerald-500/30 border border-emerald-700 dark:border-emerald-500/35 text-white dark:text-emerald-200 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                       >
                         <Car className="w-3.5 h-3.5" />
                         <span>Salir</span>
@@ -2228,29 +2228,29 @@ export default function ChoferApp() {
                     <button
                       type="button"
                       onClick={() => setViajesArtExpandidos(!viajesArtExpandidos)}
-                      className="px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-white/10 text-slate-300 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
                       title={viajesArtExpandidos ? 'Ocultar viajes' : 'Ver viajes en cola'}
                     >
                       <span className="hidden sm:inline text-[11px]">
                         {viajesArtExpandidos ? 'Ocultar' : 'Ver'}
                       </span>
                       {viajesArtExpandidos ? (
-                        <ChevronUp className="w-4 h-4 text-slate-400" />
+                        <ChevronUp className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                       ) : (
-                        <ChevronDown className="w-4 h-4 text-slate-400" />
+                        <ChevronDown className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                       )}
                     </button>
                   </div>
                 </div>
 
                 {viajesArtExpandidos && (
-                  <div className="px-3 pb-3 pt-1 border-t border-white/10 space-y-2.5">
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+                  <div className="px-3 pb-3 pt-1 border-t border-slate-200 dark:border-white/10 space-y-2.5">
+                    <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400 pt-1">
                       <span>Servicios asignados con fecha y horario programado</span>
                       <button
                         type="button"
                         onClick={() => setViajesArtExpandidos(false)}
-                        className="text-slate-300 hover:text-white font-medium cursor-pointer"
+                        className="text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-medium cursor-pointer"
                       >
                         Ocultar
                       </button>
@@ -2264,20 +2264,20 @@ export default function ChoferApp() {
                       return (
                         <div
                           key={progViaje.id}
-                          className={`bg-slate-950/60 rounded-xl p-3 border transition-all space-y-2 ${
+                          className={`bg-slate-50 dark:bg-slate-950/60 rounded-xl p-3 border transition-all space-y-2 ${
                             esHoraSalir
-                              ? 'border-amber-400/40'
-                              : 'border-white/10'
+                              ? 'border-amber-400 dark:border-amber-400/40'
+                              : 'border-slate-200 dark:border-white/10'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 flex-wrap">
                             <div className="flex items-center gap-1.5">
-                              <Building2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                              <span className="text-xs font-semibold text-slate-100">
+                              <Building2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                                 {progViaje.artEmpresa?.nombre || 'ART / Empresa'}
                               </span>
                               {progViaje.numeroSiniestro && (
-                                <span className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-white/10">
+                                <span className="text-[10px] bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded border border-slate-300 dark:border-white/10">
                                   Sin: {progViaje.numeroSiniestro}
                                 </span>
                               )}
@@ -2287,40 +2287,40 @@ export default function ChoferApp() {
                             </span>
                           </div>
 
-                          <div className="flex items-center justify-between text-xs bg-slate-900/90 p-2 rounded-lg border border-white/5 flex-wrap gap-2">
-                            <div className="text-[11px] text-slate-300 font-medium flex items-center gap-1.5">
-                              <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                              <strong className="text-slate-100 capitalize">{fechaTexto}</strong>
+                          <div className="flex items-center justify-between text-xs bg-white dark:bg-slate-900/90 p-2 rounded-lg border border-slate-200 dark:border-white/5 flex-wrap gap-2">
+                            <div className="text-[11px] text-slate-700 dark:text-slate-300 font-medium flex items-center gap-1.5">
+                              <Calendar className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                              <strong className="text-slate-900 dark:text-slate-100 capitalize">{fechaTexto}</strong>
                             </div>
                             <div className="flex items-center gap-3 text-[11px]">
-                              <span className="text-slate-200 font-semibold flex items-center gap-1">
-                                <Car className="w-3.5 h-3.5 text-amber-400" />
+                              <span className="text-slate-800 dark:text-slate-200 font-semibold flex items-center gap-1">
+                                <Car className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                                 Salida: {progViaje.horaSalidaChofer || '08:00'} hs
                               </span>
-                              <span className="text-slate-200 font-semibold flex items-center gap-1">
-                                <Clock className="w-3.5 h-3.5 text-emerald-400" />
+                              <span className="text-slate-800 dark:text-slate-200 font-semibold flex items-center gap-1">
+                                <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                 Turno: {progViaje.horaTurno || '10:00'} hs
                               </span>
                             </div>
                           </div>
 
                           {esHoraSalir && (
-                            <div className="bg-amber-500/10 border border-amber-400/30 text-amber-200 p-2 rounded-lg text-xs font-medium flex items-center gap-2">
-                              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                            <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-400/30 text-amber-900 dark:text-amber-200 p-2 rounded-lg text-xs font-medium flex items-center gap-2">
+                              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                               <span>Es el horario de salida acordado. Iniciá el viaje para llegar a tiempo.</span>
                             </div>
                           )}
 
-                          <div className="text-xs space-y-1 text-slate-300">
+                          <div className="text-xs space-y-1 text-slate-700 dark:text-slate-300">
                             <div className="flex items-center justify-between gap-2">
                               <span className="flex items-center gap-1.5">
-                                <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                <span>Pasajero: <strong className="text-slate-100">{progViaje.clienteNombre}</strong></span>
+                                <User className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                                <span>Pasajero: <strong className="text-slate-900 dark:text-slate-100">{progViaje.clienteNombre}</strong></span>
                               </span>
                               {progViaje.clienteTelefono && (
                                 <a
                                   href={`tel:${progViaje.clienteTelefono}`}
-                                  className="text-emerald-400 hover:underline flex items-center gap-1 font-medium text-[11px]"
+                                  className="text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1 font-medium text-[11px]"
                                 >
                                   <Phone className="w-3 h-3" />
                                   <span>{progViaje.clienteTelefono}</span>
@@ -2328,17 +2328,17 @@ export default function ChoferApp() {
                               )}
                             </div>
                             <div className="truncate flex items-center gap-1.5">
-                              <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                              <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                               <span className="truncate"><strong>Origen:</strong> {progViaje.origen}</span>
                             </div>
                             <div className="truncate flex items-center gap-1.5">
-                              <Navigation className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <Navigation className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                               <span className="truncate"><strong>Destino:</strong> {progViaje.destino}</span>
                             </div>
                             {progViaje.precio && (
-                              <div className="pt-0.5 text-slate-400 flex items-center justify-between">
+                              <div className="pt-0.5 text-slate-600 dark:text-slate-400 flex items-center justify-between">
                                 <span>Paga Chofer:</span>
-                                <span className="text-emerald-400 font-semibold text-xs">
+                                <span className="text-emerald-700 dark:text-emerald-400 font-semibold text-xs">
                                   ${Number(progViaje.precio).toLocaleString('es-AR')}
                                 </span>
                               </div>
@@ -2352,7 +2352,7 @@ export default function ChoferApp() {
                                   type="button"
                                   onClick={() => aceptarViajeArt(progViaje)}
                                   disabled={actionLoading}
-                                  className="flex-1 py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                                  className="flex-1 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/20 dark:hover:bg-emerald-500/30 border border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                                 >
                                   <Check className="w-3.5 h-3.5" />
                                   <span>Aceptar</span>
@@ -2361,7 +2361,7 @@ export default function ChoferApp() {
                                   type="button"
                                   onClick={() => rechazarViajeArt(progViaje)}
                                   disabled={actionLoading}
-                                  className="flex-1 py-2 px-3 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                                  className="flex-1 py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 dark:bg-red-500/15 dark:hover:bg-red-500/25 border border-red-300 dark:border-red-500/30 text-red-700 dark:text-red-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                                 >
                                   <X className="w-3.5 h-3.5" />
                                   <span>Rechazar</span>
@@ -2372,7 +2372,7 @@ export default function ChoferApp() {
                                 type="button"
                                 onClick={() => iniciarViajeArt(progViaje)}
                                 disabled={actionLoading}
-                                className="flex-1 py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                className="flex-1 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 border border-emerald-300 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                               >
                                 <Car className="w-3.5 h-3.5" />
                                 <span>Iniciar Salida</span>
@@ -2382,7 +2382,7 @@ export default function ChoferApp() {
                             <button
                               type="button"
                               onClick={() => setModalDetalleArt(progViaje)}
-                              className="py-2 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-white/10 text-slate-200 font-medium text-xs cursor-pointer"
+                              className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 font-medium text-xs cursor-pointer"
                               title="Ver ficha completa"
                             >
                               Ficha
@@ -2395,7 +2395,7 @@ export default function ChoferApp() {
                     <button
                       type="button"
                       onClick={() => setViajesArtExpandidos(false)}
-                      className="w-full py-1.5 text-center text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+                      className="w-full py-1.5 text-center text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors cursor-pointer"
                     >
                       Minimizar lista de viajes ART
                     </button>
@@ -2411,26 +2411,26 @@ export default function ChoferApp() {
       {isActive && !alertaViaje && !viajeActual && (
         <div className="space-y-3">
           {/* PROTAGONISTA ARRIBA: Tarjeta de Estado y Puesto en Tabla */}
-          <div className="bg-slate-900/95 rounded-2xl p-6 border border-white/10 text-center space-y-3.5">
-            <div className="w-12 h-12 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-2xl flex items-center justify-center mx-auto">
+          <div className="bg-white dark:bg-slate-900/95 rounded-2xl p-6 border border-slate-200 dark:border-white/10 shadow-sm text-center space-y-3.5">
+            <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center mx-auto">
               <Car className="w-6 h-6" />
             </div>
             <div className="space-y-1">
-              <h3 className="font-bold text-slate-100 text-base">Esperando solicitudes</h3>
-              <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">Esperando solicitudes</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 max-w-xs mx-auto leading-relaxed">
                 Se respeta el orden de la Tabla en base o cercanía automática al pedido.
               </p>
             </div>
 
             {paradaVirtualEstado.puesto && (
-              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800/80 border border-white/10 text-slate-100 text-xs font-semibold">
-                <ListOrdered className="w-4 h-4 text-emerald-400 shrink-0" />
+              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 text-xs font-semibold">
+                <ListOrdered className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>
                   Puesto #{paradaVirtualEstado.puesto} en la Tabla
                   {paradaVirtualEstado.totalEnCola > 0 ? ` de ${paradaVirtualEstado.totalEnCola}` : ''}
                 </span>
                 {paradaVirtualEstado.puesto === 1 && (
-                  <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-semibold">
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-[10px] font-semibold">
                     Próximo
                   </span>
                 )}
@@ -2438,8 +2438,8 @@ export default function ChoferApp() {
             )}
 
             {viajeEnColaTabla && (
-              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/20 text-amber-200 text-xs font-medium flex items-center justify-center gap-2">
-                <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+              <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-400/20 text-amber-900 dark:text-amber-200 text-xs font-medium flex items-center justify-center gap-2">
+                <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span>
                   En rotación: Puesto #{viajeEnColaTabla.puestoOfertado} ({viajeEnColaTabla.choferOfertadoNombre}) • {viajeEnColaTabla.segundosRestantes}s
                 </span>
@@ -2455,12 +2455,12 @@ export default function ChoferApp() {
                 setPedidoPropioInitialMode('INMEDIATO');
                 setModalPedidoPropioOpen(true);
               }}
-              className="bg-slate-900 hover:bg-slate-800/90 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col items-center justify-center gap-2.5 text-center transition-colors active:scale-[0.98] cursor-pointer"
+              className="bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/90 border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 shadow-xs rounded-2xl p-4 flex flex-col items-center justify-center gap-2.5 text-center transition-colors active:scale-[0.98] cursor-pointer"
             >
-              <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-400/20 flex items-center justify-center">
-                <Plus className="w-5 h-5 text-sky-400" />
+              <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-400/20 flex items-center justify-center">
+                <Plus className="w-5 h-5 text-sky-600 dark:text-sky-400" />
               </div>
-              <span className="text-xs font-semibold text-slate-100 leading-snug">
+              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">
                 Pedido Propio / Reserva
               </span>
             </button>
@@ -2481,12 +2481,12 @@ export default function ChoferApp() {
                 setViajeCalleConRetorno(false);
                 setModalViajeCalleOpen(true);
               }}
-              className="bg-slate-900 hover:bg-slate-800/90 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col items-center justify-center gap-2.5 text-center transition-colors active:scale-[0.98] cursor-pointer"
+              className="bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/90 border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 shadow-xs rounded-2xl p-4 flex flex-col items-center justify-center gap-2.5 text-center transition-colors active:scale-[0.98] cursor-pointer"
             >
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-                <Car className="w-5 h-5 text-emerald-400" />
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-center">
+                <Car className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
               </div>
-              <span className="text-xs font-semibold text-slate-100 leading-snug">
+              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">
                 Viaje de Calle (Taxímetro)
               </span>
             </button>
@@ -2497,19 +2497,19 @@ export default function ChoferApp() {
               type="button"
               onClick={() => handleIniciarViajeCalle(ultimoDestinoCompletado)}
               disabled={creandoViajeCalle}
-              className="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800/90 border border-white/10 hover:border-white/20 text-slate-200 font-medium rounded-xl flex items-center justify-center gap-2 text-xs transition-colors active:scale-[0.99] cursor-pointer"
+              className="w-full py-3 px-4 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/90 border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 shadow-xs text-slate-800 dark:text-slate-200 font-medium rounded-xl flex items-center justify-center gap-2 text-xs transition-colors active:scale-[0.99] cursor-pointer"
             >
-              <RotateCcw className="w-4 h-4 text-sky-400 shrink-0" />
+              <RotateCcw className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
               <span className="truncate">Pasajero Aquí ({ultimoDestinoCompletado.split(',')[0]})</span>
             </button>
           )}
 
           {/* Próximas Reservas Propias del Chofer */}
           {reservasPropias.length > 0 && (
-            <div className="bg-slate-900/90 rounded-2xl p-4 border border-white/10 space-y-2.5">
+            <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-4 border border-slate-200 dark:border-white/10 shadow-sm space-y-2.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-sky-400" />
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                   <span>Mis Reservas Propias ({reservasPropias.length})</span>
                 </h3>
               </div>
@@ -2517,33 +2517,33 @@ export default function ChoferApp() {
                 {reservasPropias.map((r) => (
                   <div
                     key={r.id}
-                    className="p-3 rounded-xl bg-slate-950/60 border border-white/10 space-y-2 text-xs"
+                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-white/10 space-y-2 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-100 flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                      <span className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                         <span>{formatearFechaLegible(r.fechaInicio)} · {r.horaInicio} hs</span>
                       </span>
                       {r.precioEstimado ? (
-                        <span className="font-bold text-emerald-400">
+                        <span className="font-bold text-emerald-700 dark:text-emerald-400">
                           ${Number(r.precioEstimado).toLocaleString('es-AR')}
                         </span>
                       ) : null}
                     </div>
-                    <div className="text-[11px] text-slate-300 space-y-1">
+                    <div className="text-[11px] text-slate-700 dark:text-slate-300 space-y-1">
                       {r.clienteNombre && (
                         <p className="flex items-center gap-1.5">
-                          <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <strong className="text-slate-100">{r.clienteNombre}</strong>
+                          <User className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                          <strong className="text-slate-900 dark:text-slate-100">{r.clienteNombre}</strong>
                           {r.clienteTelefono ? ` (${r.clienteTelefono})` : ''}
                         </p>
                       )}
                       <p className="truncate flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                         <span className="truncate">{r.origen}</span>
                       </p>
                       <p className="truncate flex items-center gap-1.5">
-                        <Navigation className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <Navigation className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                         <span className="truncate">{r.destino}</span>
                       </p>
                     </div>
@@ -2552,7 +2552,7 @@ export default function ChoferApp() {
                         type="button"
                         disabled={reservaPropiaActionId === r.id}
                         onClick={() => handleIniciarReservaPropia(r.id)}
-                        className="flex-1 py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-[11px] flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                        className="flex-1 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 border border-emerald-300 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 font-semibold text-[11px] flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                       >
                         <Play className="w-3.5 h-3.5" />
                         <span>Iniciar ahora</span>
@@ -2565,7 +2565,7 @@ export default function ChoferApp() {
                           setPedidoPropioInitialMode('RESERVA');
                           setModalPedidoPropioOpen(true);
                         }}
-                        className="py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 font-medium text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                        className="py-2 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-500/15 dark:hover:bg-sky-500/25 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-500/30 font-medium text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                         <span>Editar</span>
@@ -2574,9 +2574,9 @@ export default function ChoferApp() {
                         type="button"
                         disabled={reservaPropiaActionId === r.id}
                         onClick={() => handleCancelarReservaPropia(r.id)}
-                        className="py-2 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 border border-white/10 font-medium text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+                        className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 font-medium text-[11px] flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5 text-slate-400" />
+                        <Trash2 className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                         <span>Cancelar</span>
                       </button>
                     </div>
@@ -2590,30 +2590,30 @@ export default function ChoferApp() {
 
       {/* Tarjeta compacta de Próximo Viaje Encadenado en Cola */}
       {viajeActual && viajeEnColaEncadenado && (
-        <div className="bg-slate-900/90 border border-white/10 rounded-2xl p-3.5">
+        <div className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-white/10 shadow-sm rounded-2xl p-3.5">
           <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300">
               <Link2 className="w-3.5 h-3.5" />
               <span>Próximo viaje en cola</span>
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/25 text-sky-200 text-[10px] font-medium">
+            <span className="px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-400/25 text-sky-800 dark:text-sky-200 text-[10px] font-medium">
               Se activa al finalizar
             </span>
           </div>
-          <div className="text-xs text-slate-300 space-y-0.5">
+          <div className="text-xs text-slate-700 dark:text-slate-300 space-y-0.5">
             <p className="truncate">
-              <span className="font-semibold text-slate-200">Origen:</span> {viajeEnColaEncadenado.origen}
+              <span className="font-semibold text-slate-900 dark:text-slate-200">Origen:</span> {viajeEnColaEncadenado.origen}
             </p>
             <p className="truncate">
-              <span className="font-semibold text-slate-200">Destino:</span> {viajeEnColaEncadenado.destino}
+              <span className="font-semibold text-slate-900 dark:text-slate-200">Destino:</span> {viajeEnColaEncadenado.destino}
             </p>
-            <div className="flex items-center justify-between pt-1 text-[11px] text-slate-400 font-medium">
+            <div className="flex items-center justify-between pt-1 text-[11px] text-slate-600 dark:text-slate-400 font-medium">
               <span className="flex items-center gap-1">
                 <User className="w-3 h-3" />
                 {viajeEnColaEncadenado.clienteNombre || (viajeEnColaEncadenado.cliente ? `${viajeEnColaEncadenado.cliente.nombre} ${viajeEnColaEncadenado.cliente.apellido || ''}`.trim() : 'Pasajero')}
               </span>
               {viajeEnColaEncadenado.precio ? (
-                <span className="text-emerald-400 font-semibold">${Number(viajeEnColaEncadenado.precio).toLocaleString('es-AR')}</span>
+                <span className="text-emerald-700 dark:text-emerald-400 font-semibold">${Number(viajeEnColaEncadenado.precio).toLocaleString('es-AR')}</span>
               ) : null}
             </div>
           </div>
@@ -2854,7 +2854,7 @@ export default function ChoferApp() {
                     title="Abrir origen en Google Maps"
                   >
                     <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">Orig:</span>
+                    <span className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase shrink-0">Orig:</span>
                     <span className="font-semibold text-gray-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 chofer-texto-clave">
                       {viajeActual.origen}
                     </span>
@@ -2871,7 +2871,7 @@ export default function ChoferApp() {
                     title="Abrir destino en Google Maps"
                   >
                     <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">Dest:</span>
+                    <span className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase shrink-0">Dest:</span>
                     <span className="font-semibold text-gray-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 chofer-texto-clave">
                       {viajeActual.destino}
                     </span>
@@ -3011,7 +3011,7 @@ export default function ChoferApp() {
                   </div>
                   <div className="flex-1 space-y-2">
                     <div>
-                      <p className="text-[10px] text-gray-400 dark:text-slate-400 font-bold">ORIGEN COMPLETO</p>
+                      <p className="text-[10px] text-gray-600 dark:text-slate-400 font-bold">ORIGEN COMPLETO</p>
                       <a
                         href={buildGoogleMapsUrl(viajeActual.origen, viajeActual.origenDetallado, 'dir')}
                         target="_blank"
@@ -3055,7 +3055,7 @@ export default function ChoferApp() {
                     })()}
 
                     <div>
-                      <p className="text-[10px] text-gray-400 dark:text-slate-400 font-bold">DESTINO COMPLETO</p>
+                      <p className="text-[10px] text-gray-600 dark:text-slate-400 font-bold">DESTINO COMPLETO</p>
                       <p className="text-xs font-semibold text-gray-900 dark:text-white">{viajeActual.destino}</p>
                     </div>
                   </div>
@@ -3120,7 +3120,7 @@ export default function ChoferApp() {
                   <button
                     onClick={anularViaje}
                     disabled={actionLoading}
-                    className="flex-1 py-2 px-3 bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs font-semibold rounded-xl border border-white/10 transition-colors cursor-pointer"
+                    className="flex-1 py-2 px-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold rounded-xl border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
                   >
                     Anular Viaje
                   </button>
@@ -3147,11 +3147,11 @@ export default function ChoferApp() {
                     disabled={actionLoading || avisoLlegandoEnviado}
                     className={`w-full py-2.5 px-3 rounded-xl border flex items-center justify-center gap-1.5 font-semibold text-xs transition-all ${
                       avisoLlegandoEnviado
-                        ? 'bg-sky-500/10 border-sky-400/30 text-sky-300 cursor-default'
-                        : 'bg-slate-800/80 border-white/15 text-slate-200 hover:bg-slate-800 cursor-pointer'
+                        ? 'bg-sky-50 dark:bg-sky-500/10 border-sky-300 dark:border-sky-400/30 text-sky-700 dark:text-sky-300 cursor-default'
+                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 border-slate-200 dark:border-white/15 text-slate-800 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer'
                     }`}
                   >
-                    <Navigation className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                    <Navigation className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                     <span className="truncate">
                       {avisoLlegandoEnviado ? 'Aviso "Llegando" enviado' : 'Avisar "Estoy Llegando"'}
                     </span>

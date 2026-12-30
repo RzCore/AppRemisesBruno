@@ -84,21 +84,21 @@ export default function ChoferCobrosEntreChoferes() {
       {aRecibir.map((d) => (
         <div
           key={d.id}
-          className="rounded-2xl border border-emerald-400/50 bg-slate-900 text-white p-3 space-y-2.5 shadow-lg shadow-emerald-500/10"
+          className="rounded-2xl border border-emerald-300 dark:border-emerald-400/50 bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-3 space-y-2.5 shadow-sm dark:shadow-lg dark:shadow-emerald-500/10"
         >
           <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-400/30 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
               <Banknote className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-emerald-200">Cobraron {pesos(d.monto)} a tu favor</p>
-              <p className="text-[11px] text-slate-300">
+              <p className="text-xs font-bold text-emerald-800 dark:text-emerald-200">Cobraron {pesos(d.monto)} a tu favor</p>
+              <p className="text-[11px] text-slate-700 dark:text-slate-300">
                 {d.cobradaEnAgencia ? 'El pasajero lo pagó en la agencia' : `${movil(d.choferCobrador)} lo cobró`} el{' '}
                 {dia(d.fechaCobro)}
               </p>
             </div>
           </div>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-slate-600 dark:text-slate-400">
             Es por la {motivoTexto(d.motivo)}
             {d.viajeOrigen?.fecha ? ` del ${dia(d.viajeOrigen.fecha)}` : ''}
             {d.viajeOrigen?.origen ? ` en ${d.viajeOrigen.origen}` : ''}.{' '}
@@ -129,20 +129,20 @@ export default function ChoferCobrosEntreChoferes() {
       {aEntregar.map((d) => (
         <div
           key={d.id}
-          className="rounded-2xl border border-amber-400/50 bg-slate-900 text-white p-3 space-y-1.5 shadow-lg shadow-amber-500/10"
+          className="rounded-2xl border border-amber-300 dark:border-amber-400/50 bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-3 space-y-1.5 shadow-sm dark:shadow-lg dark:shadow-amber-500/10"
         >
           <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-400/30 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
               <ArrowRightLeft className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-amber-200">
+              <p className="text-xs font-bold text-amber-900 dark:text-amber-200">
                 Tenés que entregar {pesos(d.monto)}
               </p>
-              <p className="text-[11px] text-slate-300">A {movil(d.choferAcreedor)}</p>
+              <p className="text-[11px] text-slate-700 dark:text-slate-300">A {movil(d.choferAcreedor)}</p>
             </div>
           </div>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-slate-600 dark:text-slate-400">
             Lo cobraste el {dia(d.fechaCobro)} por una {motivoTexto(d.motivo)}. Desaparece cuando confirme que lo recibió.
           </p>
         </div>

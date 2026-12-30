@@ -422,7 +422,7 @@ export default function ChoferGastosPage() {
         {loading ? (
           <div className="text-center py-10 bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800">
             <div className="w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
-            <p className="text-xs text-gray-400 dark:text-slate-400">Cargando gastos...</p>
+            <p className="text-xs text-gray-600 dark:text-slate-400">Cargando gastos...</p>
           </div>
         ) : gastosFiltrados.length === 0 ? (
           <div className="text-center py-12 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-gray-300 dark:border-slate-700 p-6">
@@ -430,7 +430,7 @@ export default function ChoferGastosPage() {
               <Fuel className="w-6 h-6" />
             </div>
             <p className="text-sm font-semibold text-gray-700 dark:text-slate-200">Sin gastos registrados</p>
-            <p className="text-xs text-gray-400 dark:text-slate-400 mt-1 max-w-xs mx-auto">
+            <p className="text-xs text-gray-600 dark:text-slate-400 mt-1 max-w-xs mx-auto">
               Carga tus gastos de Nafta, GNC, repuestos o mantenimientos para tener el control de tus ganancias netas.
             </p>
             <button
@@ -467,7 +467,7 @@ export default function ChoferGastosPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-semibold text-gray-900 dark:text-white">{config.label}</span>
-                      <span className="text-[11px] text-gray-400 dark:text-slate-400">• {fechaStr}</span>
+                      <span className="text-[11px] text-gray-600 dark:text-slate-400">• {fechaStr}</span>
                     </div>
 
                     {gasto.descripcion && (
@@ -492,7 +492,7 @@ export default function ChoferGastosPage() {
                         </span>
                       )}
                       {gasto.vehiculo && (
-                        <span className="text-gray-400 dark:text-slate-500">Pat: {gasto.vehiculo.patente}</span>
+                        <span className="text-gray-600 dark:text-slate-500">Pat: {gasto.vehiculo.patente}</span>
                       )}
                     </div>
                   </div>

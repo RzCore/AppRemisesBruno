@@ -909,7 +909,7 @@ export default function ChoferHistorialPage() {
 
           {puedeBloquear && (
             <div className="pt-1.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between gap-2">
-              <span className="text-[10px] text-gray-400 dark:text-slate-500 truncate">
+              <span className="text-[10px] text-gray-600 dark:text-slate-500 truncate">
                 {telMostrado ? `Tel: ${telMostrado}` : 'Pasajero registrado'}
               </span>
               <button
@@ -1088,25 +1088,25 @@ export default function ChoferHistorialPage() {
       {activeTab === 'viajes' && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
           <div className="bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 rounded-xl p-2.5 text-center shadow-2xs">
-            <p className="text-[10px] text-gray-400 dark:text-slate-400 font-medium">Recaudación</p>
+            <p className="text-[10px] text-gray-600 dark:text-slate-400 font-medium">Recaudación</p>
             <p className="text-sm font-black text-emerald-600 dark:text-emerald-400">
               ${metricasPeriodo.totalRecaudado.toLocaleString('es-AR')}
             </p>
           </div>
           <div className="bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 rounded-xl p-2.5 text-center shadow-2xs">
-            <p className="text-[10px] text-gray-400 dark:text-slate-400 font-medium">Total Viajes</p>
+            <p className="text-[10px] text-gray-600 dark:text-slate-400 font-medium">Total Viajes</p>
             <p className="text-sm font-black text-gray-800 dark:text-white">
               {metricasPeriodo.totalViajes}
             </p>
           </div>
           <div className="bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 rounded-xl p-2.5 text-center shadow-2xs">
-            <p className="text-[10px] text-gray-400 dark:text-slate-400 font-medium">Turnos</p>
+            <p className="text-[10px] text-gray-600 dark:text-slate-400 font-medium">Turnos</p>
             <p className="text-sm font-black text-primary-600 dark:text-primary-400">
               {metricasPeriodo.cantTurnos}
             </p>
           </div>
           <div className="bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 rounded-xl p-2.5 text-center shadow-2xs">
-            <p className="text-[10px] text-gray-400 dark:text-slate-400 font-medium">Km Pasajeros</p>
+            <p className="text-[10px] text-gray-600 dark:text-slate-400 font-medium">Km Pasajeros</p>
             <p className="text-sm font-black text-slate-700 dark:text-slate-200">
               {metricasPeriodo.totalKmConPas.toFixed(1)} km
             </p>
@@ -1148,7 +1148,7 @@ export default function ChoferHistorialPage() {
               {activeTab === 'viajes' ? viajesFiltrados.length : liquidacionesFiltradas.length}
             </strong>
             {activeTab === 'viajes' && hayMasViajes && (
-              <span className="block text-[10px] text-gray-400 dark:text-slate-500">
+              <span className="block text-[10px] text-gray-600 dark:text-slate-500">
                 Busca entre los viajes cargados. Tocá &quot;Cargar más viajes&quot; para buscar en los anteriores.
               </span>
             )}

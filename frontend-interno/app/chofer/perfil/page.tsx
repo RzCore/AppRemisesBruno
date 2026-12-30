@@ -860,7 +860,7 @@ export default function ChoferPerfilPage() {
                     <p className="text-[11px] text-gray-500 dark:text-slate-400 truncate">{s.direccion}</p>
                   )}
                   {s.horario && (
-                    <p className="text-[10px] text-gray-400 dark:text-slate-500 truncate">Horario: {s.horario}</p>
+                    <p className="text-[10px] text-gray-600 dark:text-slate-500 truncate">Horario: {s.horario}</p>
                   )}
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -1188,8 +1188,8 @@ export default function ChoferPerfilPage() {
           </div>
         </div>
 
-        <div className="pt-2 border-t border-gray-100 dark:border-slate-800 text-[11px] text-gray-400 dark:text-slate-500 flex items-center gap-1.5">
-          <AlertCircle className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+        <div className="pt-2 border-t border-gray-100 dark:border-slate-800 text-[11px] text-gray-600 dark:text-slate-500 flex items-center gap-1.5">
+          <AlertCircle className="w-3.5 h-3.5 text-gray-500 shrink-0" />
           <span>
             Si cambias de vehículo hoy, el cliente y el coordinador verán automáticamente la patente y el modelo de la nueva unidad.
           </span>
@@ -1436,7 +1436,7 @@ export default function ChoferPerfilPage() {
               Kilometraje del Mes
             </h4>
           </div>
-          <span className="text-[11px] text-gray-400 dark:text-slate-400">
+          <span className="text-[11px] text-gray-600 dark:text-slate-400">
             {resumen?.ingresos?.totalViajes || 0} viajes completados
           </span>
         </div>
@@ -1479,7 +1479,7 @@ export default function ChoferPerfilPage() {
             <h4 className="font-bold text-sm text-gray-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
               Gastos de Combustible y Mecánica
             </h4>
-            <p className="text-xs text-gray-400 dark:text-slate-400">
+            <p className="text-xs text-gray-600 dark:text-slate-400">
               Total: ${Number(resumen?.gastos?.totalGastos || 0).toLocaleString('es-AR')} • Nafta/Gasoil: ${Number(resumen?.gastos?.totalNaftaGasoil || 0).toLocaleString('es-AR')} • GNC: ${Number(resumen?.gastos?.totalGNC || 0).toLocaleString('es-AR')}
             </p>
           </div>
@@ -1502,7 +1502,7 @@ export default function ChoferPerfilPage() {
           </div>
           <div className="min-w-0">
             <p className="font-bold text-sm text-gray-900 dark:text-white">Remises Bruno Choferes</p>
-            <p className="text-xs text-gray-400 dark:text-slate-400">
+            <p className="text-xs text-gray-600 dark:text-slate-400">
               {versionApp === null
                 ? 'Leyendo versión…'
                 : versionApp.tipo === 'web'
