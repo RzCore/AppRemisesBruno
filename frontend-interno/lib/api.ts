@@ -1277,6 +1277,24 @@ export const choferService = {
       };
     }
   },
+
+  enviarAlertaSos: async (data: {
+    viajeId?: string;
+    lat?: number;
+    lon?: number;
+    mensaje?: string;
+    silenciosa?: boolean;
+  }): Promise<ApiResponse<any>> => {
+    try {
+      const response = await api.post('/choferes/sos', data);
+      return handleApiResponse<any>(response);
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.response?.data?.error || 'Error al enviar alerta a la central',
+      };
+    }
+  },
 };
 
 // Servicios de vehículos

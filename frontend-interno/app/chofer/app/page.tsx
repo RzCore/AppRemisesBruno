@@ -3301,13 +3301,17 @@ export default function ChoferApp() {
                 onClick={async () => {
                   setEnviandoAveria(true);
                   try {
-                    await choferService.enviarAlertaSos({
+                    const res = await choferService.enviarAlertaSos({
                       viajeId: viajeActual.id,
                       lat: latestCoords?.lat,
                       lon: latestCoords?.lon,
                       mensaje: `⚠️ AVERÍA EN VIAJE (${averiaMotivo}): El chofer solicita reasignación urgente del móvil.`,
                       silenciosa: false,
                     });
+                    if (!res?.success) {
+                      toast.error(res?.message || 'No se pudo enviar el aviso. Llamá a la central.');
+                      return;
+                    }
                     choferService
                       .togglePausa(true, `Avería: ${averiaMotivo}`, user?.chofer?.id)
                       .catch(() => {});
