@@ -2010,14 +2010,12 @@ export default function ClienteApp() {
       toast.error('Ingresá el origen y el destino del viaje');
       return;
     }
-    const origenValidoSinCoords = origen.trim().length >= 4;
-    const destinoValidoSinCoords = destino.trim().length >= 4;
-    if ((!isOrigenSelected || !origenCoords || !Number.isFinite(origenCoords.lat) || !Number.isFinite(origenCoords.lon)) && !origenValidoSinCoords) {
+    if (!isOrigenSelected || !origenCoords || !Number.isFinite(origenCoords.lat) || !Number.isFinite(origenCoords.lon)) {
       toast.error('Seleccioná el origen de la lista de sugerencias o marcalo en el mapa.');
       setEditandoOrigen(true);
       return;
     }
-    if ((!isDestinoSelected || !destinoCoords || !Number.isFinite(destinoCoords.lat) || !Number.isFinite(destinoCoords.lon)) && !destinoValidoSinCoords) {
+    if (!isDestinoSelected || !destinoCoords || !Number.isFinite(destinoCoords.lat) || !Number.isFinite(destinoCoords.lon)) {
       toast.error('Seleccioná el destino de la lista de sugerencias o marcalo en el mapa.');
       return;
     }
@@ -2926,6 +2924,11 @@ export default function ClienteApp() {
                       ))}
                     </div>
                   )}
+                  {origen.trim().length >= 3 && !isOrigenSelected && (origenSuggestions.length === 0 || campoEnfocado !== 'origen') && (
+                    <p className="pl-7 pt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                      Debe seleccionar una dirección válida de las sugerencias.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -2972,6 +2975,13 @@ export default function ClienteApp() {
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
+                  {parada.direccion.trim().length >= 3 &&
+                    !parada.isSelected &&
+                    (!parada.suggestions || parada.suggestions.length === 0 || paradaActivaIdx !== idx) && (
+                      <p className="pl-6 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                        Debe seleccionar una dirección válida de las sugerencias.
+                      </p>
+                    )}
                 </div>
               ))}
 
@@ -3046,10 +3056,16 @@ export default function ClienteApp() {
                     </button>
                   </div>
                 )}
-                {destino.trim().length >= 3 && !tieneAlturaDireccion(destino, destinoCoords) && destinoSuggestions.length === 0 && (
-                  <p className="pl-7 pt-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
-                    Falta la altura del destino (calle y número).
+                {destino.trim().length >= 3 && !isDestinoSelected && (destinoSuggestions.length === 0 || campoEnfocado !== 'destino') ? (
+                  <p className="pl-7 pt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                    Debe seleccionar una dirección válida de las sugerencias.
                   </p>
+                ) : (
+                  destino.trim().length >= 3 && !tieneAlturaDireccion(destino, destinoCoords) && destinoSuggestions.length === 0 && (
+                    <p className="pl-7 pt-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                      Falta la altura del destino (calle y número).
+                    </p>
+                  )
                 )}
 
                 {/* Sugerencias Destino */}
@@ -5160,10 +5176,16 @@ export default function ClienteApp() {
                   <span>Dirección validada en Maps</span>
                 </div>
               )}
-              {nuevaParadaDireccion.trim().length >= 3 && !tieneAlturaDireccion(nuevaParadaDireccion, nuevaParadaCoords) && nuevaParadaSuggestions.length === 0 && (
-                <p className="mt-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
-                  Falta la altura (calle y número).
+              {nuevaParadaDireccion.trim().length >= 3 && !isNuevaParadaSelected && nuevaParadaSuggestions.length === 0 ? (
+                <p className="mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                  Debe seleccionar una dirección válida de las sugerencias.
                 </p>
+              ) : (
+                nuevaParadaDireccion.trim().length >= 3 && !tieneAlturaDireccion(nuevaParadaDireccion, nuevaParadaCoords) && nuevaParadaSuggestions.length === 0 && (
+                  <p className="mt-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                    Falta la altura (calle y número).
+                  </p>
+                )
               )}
             </div>
 

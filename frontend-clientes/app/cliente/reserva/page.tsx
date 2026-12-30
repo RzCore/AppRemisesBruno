@@ -491,13 +491,11 @@ export default function NuevaReserva() {
       }
       return false;
     }
-    const origenValidoSinCoords = formData.origen.trim().length >= 4;
-    const destinoValidoSinCoords = formData.destino.trim().length >= 4;
-    if ((!isOrigenSelected || !origenCoords || !Number.isFinite(origenCoords.lat) || !Number.isFinite(origenCoords.lon)) && !origenValidoSinCoords) {
+    if (!isOrigenSelected || !origenCoords || !Number.isFinite(origenCoords.lat) || !Number.isFinite(origenCoords.lon)) {
       if (!silencioso) toast.error('Seleccioná el origen desde la lista de sugerencias.');
       return false;
     }
-    if ((!isDestinoSelected || !destinoCoords || !Number.isFinite(destinoCoords.lat) || !Number.isFinite(destinoCoords.lon)) && !destinoValidoSinCoords) {
+    if (!isDestinoSelected || !destinoCoords || !Number.isFinite(destinoCoords.lat) || !Number.isFinite(destinoCoords.lon)) {
       if (!silencioso) toast.error('Seleccioná el destino desde la lista de sugerencias.');
       return false;
     }
@@ -1165,10 +1163,16 @@ export default function NuevaReserva() {
                   <MapPin className="h-4 w-4" />
                   <span>{origenCoords ? 'Ajustar en el mapa' : 'Marcar en el mapa'}</span>
                 </button>
-                {formData.origen.trim().length >= 3 && !tieneAlturaDireccion(formData.origen, origenCoords) && origenSuggestions.length === 0 && (
-                  <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
-                    Falta la altura del origen (calle y número).
+                {formData.origen.trim().length >= 3 && !isOrigenSelected && (origenSuggestions.length === 0 || campoEnfocado !== 'origen') ? (
+                  <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                    Debe seleccionar una dirección válida de las sugerencias.
                   </p>
+                ) : (
+                  formData.origen.trim().length >= 3 && !tieneAlturaDireccion(formData.origen, origenCoords) && origenSuggestions.length === 0 && (
+                    <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                      Falta la altura del origen (calle y número).
+                    </p>
+                  )
                 )}
               </div>
 
@@ -1227,10 +1231,16 @@ export default function NuevaReserva() {
                   <MapPin className="h-4 w-4" />
                   <span>{destinoCoords ? 'Ajustar en el mapa' : 'Marcar en el mapa'}</span>
                 </button>
-                {formData.destino.trim().length >= 3 && !tieneAlturaDireccion(formData.destino, destinoCoords) && destinoSuggestions.length === 0 && (
-                  <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
-                    Falta la altura del destino (calle y número).
+                {formData.destino.trim().length >= 3 && !isDestinoSelected && (destinoSuggestions.length === 0 || campoEnfocado !== 'destino') ? (
+                  <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                    Debe seleccionar una dirección válida de las sugerencias.
                   </p>
+                ) : (
+                  formData.destino.trim().length >= 3 && !tieneAlturaDireccion(formData.destino, destinoCoords) && destinoSuggestions.length === 0 && (
+                    <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                      Falta la altura del destino (calle y número).
+                    </p>
+                  )
                 )}
               </div>
 

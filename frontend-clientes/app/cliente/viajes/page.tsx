@@ -272,6 +272,14 @@ export default function MisViajesPage() {
       toast.error('Completá origen y destino');
       return;
     }
+    if (!isEditOrigenSelected) {
+      toast.error('Debe seleccionar una dirección válida de las sugerencias para el origen.');
+      return;
+    }
+    if (!isEditDestinoSelected) {
+      toast.error('Debe seleccionar una dirección válida de las sugerencias para el destino.');
+      return;
+    }
     setIsGuardandoReserva(true);
     try {
       const res = await clienteService.actualizarReserva(editReservaModal.id, {
@@ -1052,6 +1060,11 @@ export default function MisViajesPage() {
                   ))}
                 </div>
               )}
+              {editReservaModal.origen.trim().length >= 3 && !isEditOrigenSelected && (editOrigenSuggestions.length === 0 || campoEditEnfocado !== 'origen') && (
+                <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                  Debe seleccionar una dirección válida de las sugerencias.
+                </p>
+              )}
             </div>
 
             <div className="relative">
@@ -1094,6 +1107,11 @@ export default function MisViajesPage() {
                     </button>
                   ))}
                 </div>
+              )}
+              {editReservaModal.destino.trim().length >= 3 && !isEditDestinoSelected && (editDestinoSuggestions.length === 0 || campoEditEnfocado !== 'destino') && (
+                <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                  Debe seleccionar una dirección válida de las sugerencias.
+                </p>
               )}
             </div>
 
