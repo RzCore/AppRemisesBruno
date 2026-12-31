@@ -260,10 +260,12 @@ export default function ChoferRouteMap({ origen, destino, estado }: ChoferRouteM
     origenCoords || destinoCoords || MAP_CONFIG.DEFAULT_CENTER;
 
   const abrirNavegacionExterna = () => {
+    const origenDet = origenCoords ? `${origenCoords[0]},${origenCoords[1]}` : null;
+    const destinoDet = destinoCoords ? `${destinoCoords[0]},${destinoCoords[1]}` : null;
     const url =
       estado === 'ACEPTADO' || estado === 'EN_CAMINO'
-        ? buildGoogleMapsRouteWithStopUrl(origen, null, destino, null)
-        : buildGoogleMapsUrl(destino, null, 'dir');
+        ? buildGoogleMapsRouteWithStopUrl(origen, origenDet, destino, destinoDet)
+        : buildGoogleMapsUrl(destino, destinoDet, 'dir');
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 

@@ -87,10 +87,11 @@ export function isExplicitGpsPinText(text?: string | null): boolean {
 
 /**
  * Devuelve el destino óptimo para navegación externa (Google Maps / Waze):
- * - Si el punto es un pin GPS compartido (sin calle escrita), usa lat,lng.
- * - Si es una dirección con calle/altura (ej: "Junín 15, Chivilcoy"), preserva el texto
- *   de la dirección (agregando Chivilcoy si faltaba ciudad) para evitar que lat/lng de esquina
- *   haga snap a una calle transversal (ej: Av. Sarmiento 364).
+ * - Si existen coordenadas exactas (pin GPS o geocodificación guardada en `detallado`),
+ *   usa `lat,lng` para evitar que Google Maps reinterprete alturas desconocidas o
+ *   incompletas en Chivilcoy (ej: "Pascual Grisolia 1270" -> "Pascual Grisolia 800").
+ * - Si no hay coordenadas disponibles, preserva el texto de la dirección agregando
+ *   Chivilcoy / Buenos Aires cuando falta la ciudad.
  */
 export function resolveNavigationTarget(
   text?: string | null,
@@ -99,8 +100,12 @@ export function resolveNavigationTarget(
   const trimmed = (text || '').trim();
   const coords = extractCoordsFromLocation(trimmed, detallado);
 
+  if (coords) {
+    return `${coords.lat},${coords.lng}`;
+  }
+
   if (isExplicitGpsPinText(trimmed)) {
-    return coords ? `${coords.lat},${coords.lng}` : trimmed;
+    return trimmed;
   }
 
   if (
