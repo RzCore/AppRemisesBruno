@@ -1117,7 +1117,8 @@ export default function ChoferApp() {
         : distGps > 1
         ? bajadaBandera + (distGps - 1) * valorKm
         : bajadaBandera;
-    const calculoGpsRedondeado = Math.round(calculoGpsPuro / 100) * 100;
+    const pasoRedondeoBase = viajeActual.artEmpresaId ? 100 : 500;
+    const calculoGpsRedondeado = Math.round(calculoGpsPuro / pasoRedondeoBase) * pasoRedondeoBase;
 
     let precioSugerido = precioBase + costoEsperaChoferLive;
     const esViajeCortadoAntes =
@@ -1616,7 +1617,9 @@ export default function ChoferApp() {
       : distGpsRealChofer > 1
       ? bajadaBanderaChofer + (distGpsRealChofer - 1) * valorKmChofer
       : bajadaBanderaChofer;
-  const precioRecalculadoGps = Math.round(precioGpsPuro / 100) * 100 + costoEsperaChoferLive;
+  const pasoRedondeoBaseChofer = viajeActual?.artEmpresaId ? 100 : 500;
+  const precioRecalculadoGps =
+    Math.round(precioGpsPuro / pasoRedondeoBaseChofer) * pasoRedondeoBaseChofer + costoEsperaChoferLive;
   const esViajeCortadoAntesChofer =
     !viajeActual?.artEmpresaId &&
     distGpsRealChofer >= 0.2 &&

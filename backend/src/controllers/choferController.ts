@@ -3308,13 +3308,12 @@ export const choferController = {
       const distCon = distanciaKmConPasajero !== undefined ? parseFloat(distanciaKmConPasajero) : undefined;
       const distSin = distanciaKmSinPasajero !== undefined ? parseFloat(distanciaKmSinPasajero) : undefined;
 
-      const redondearViaje = viaje.artEmpresaId ? redondearPrecioMultiplo100 : redondearPrecioMultiplo500;
       const updateData: any = { estado };
       const precioFinalNum =
         req.body.precioFinal !== undefined &&
         !isNaN(Number(req.body.precioFinal)) &&
         Number(req.body.precioFinal) > 0
-          ? redondearViaje(Number(req.body.precioFinal))
+          ? redondearPrecioMultiplo100(Number(req.body.precioFinal))
           : undefined;
       const distConFinal = resolverDistanciaConPasajeroAlFinalizar({
         distanciaExistente: viaje.distanciaKmConPasajero,
@@ -3396,16 +3395,17 @@ export const choferController = {
         const valorHora = remiseriaObj?.valorHoraEspera || 12000;
         const delta = Math.max(0, Math.round((new Date().getTime() - new Date(viaje.inicioEsperaActual).getTime()) / 1000));
         const totalSegundos = (viaje.tiempoEsperaSegundos || 0) + delta;
-        // Siempre redondear en múltiplos de 500 para tarifa normal (100 para ART)
-        const costoEspera = redondearViaje((totalSegundos / 3600) * valorHora);
-        const precioBase = updateData.precio !== undefined 
-          ? updateData.precio 
-          : Number(viaje.precio) - (Number(viaje.costoEspera) || 0);
+        // La espera siempre se redondea en múltiplos de 100
+        const costoEspera = redondearPrecioMultiplo100((totalSegundos / 3600) * valorHora);
         updateData.enEspera = false;
         updateData.inicioEsperaActual = null;
         updateData.tiempoEsperaSegundos = totalSegundos;
         updateData.costoEspera = costoEspera;
-        updateData.precio = precioBase + costoEspera;
+        // Si el chofer envió precioFinal ya incluye la espera; si no, sumar al precio base sin espera
+        if (precioFinalNum === undefined) {
+          const precioBase = Number(viaje.precio) - (Number(viaje.costoEspera) || 0);
+          updateData.precio = precioBase + costoEspera;
+        }
       }
 
       const viajeActualizado = await prisma.viaje.update({
@@ -3823,12 +3823,12 @@ export const choferController = {
       const distCon = distanciaKmConPasajero !== undefined ? parseFloat(distanciaKmConPasajero) : NaN;
       const distSin = distanciaKmSinPasajero !== undefined ? parseFloat(distanciaKmSinPasajero) : NaN;
 
-      // Importe que quedó sin cobrar (mismo cálculo que al finalizar: tarifa recalculada + espera)
-      const redondearImpago = viaje.artEmpresaId ? redondearPrecioMultiplo100 : redondearPrecioMultiplo500;
-      let precio =
-        precioFinal !== undefined && !isNaN(Number(precioFinal)) && Number(precioFinal) > 0
-          ? redondearImpago(Number(precioFinal))
-          : Number(viaje.precio);
+      // Importe que quedó sin cobrar (mismo cálculo que al finalizar: tarifa recalculada + espera en múltiplos de 100)
+      const tienePrecioFinal =
+        precioFinal !== undefined && !isNaN(Number(precioFinal)) && Number(precioFinal) > 0;
+      let precio = tienePrecioFinal
+        ? redondearPrecioMultiplo100(Number(precioFinal))
+        : Number(viaje.precio);
       const updateData: any = {
         estado: 'IMPAGO',
         impagoMotivo: motivo,
@@ -3850,14 +3850,13 @@ export const choferController = {
         const valorHora = remiseriaObj?.valorHoraEspera || 12000;
         const delta = Math.max(0, Math.round((Date.now() - new Date(viaje.inicioEsperaActual).getTime()) / 1000));
         const totalSegundos = (viaje.tiempoEsperaSegundos || 0) + delta;
-        const costoEspera = redondearImpago((totalSegundos / 3600) * valorHora);
-        const precioBase =
-          precioFinal !== undefined && !isNaN(Number(precioFinal)) && Number(precioFinal) > 0
-            ? precio
-            : Number(viaje.precio) - (Number(viaje.costoEspera) || 0);
+        const costoEspera = redondearPrecioMultiplo100((totalSegundos / 3600) * valorHora);
         updateData.tiempoEsperaSegundos = totalSegundos;
         updateData.costoEspera = costoEspera;
-        precio = precioBase + costoEspera;
+        if (!tienePrecioFinal) {
+          const precioBase = Number(viaje.precio) - (Number(viaje.costoEspera) || 0);
+          precio = precioBase + costoEspera;
+        }
       }
       updateData.enEspera = false;
       updateData.inicioEsperaActual = null;
@@ -4185,8 +4184,8 @@ export const choferController = {
 
       const redondearParada = viaje.artEmpresaId ? redondearPrecioMultiplo100 : redondearPrecioMultiplo500;
       const costoParadaAdicional = redondearParada(valorKm * 1.5);
-      const nuevoPrecioBase = Math.max(cotizacion.precio, precioBaseAnterior + costoParadaAdicional);
-      const precioFinal = redondearParada(nuevoPrecioBase + (viaje.costoEspera || 0));
+      const nuevoPrecioBase = redondearParada(Math.max(cotizacion.precio, precioBaseAnterior + costoParadaAdicional));
+      const precioFinal = redondearPrecioMultiplo100(nuevoPrecioBase + (viaje.costoEspera || 0));
 
       const updatedViaje = await prisma.viaje.update({
         where: { id: viajeId },
@@ -4278,9 +4277,8 @@ export const choferController = {
         inicioEsperaActual = null;
       }
 
-      // Redondear siempre en múltiplos de 500 para tarifa normal (100 para ART)
-      const redondearEspera = viaje.artEmpresaId ? redondearPrecioMultiplo100 : redondearPrecioMultiplo500;
-      const costoEspera = redondearEspera((nuevoTiempoEspera / 3600) * valorHoraEspera);
+      // La espera siempre se redondea en múltiplos de 100
+      const costoEspera = redondearPrecioMultiplo100((nuevoTiempoEspera / 3600) * valorHoraEspera);
       const precioBase = Number(viaje.precio) - (Number(viaje.costoEspera) || 0);
       const precioTotal = precioBase + costoEspera;
 

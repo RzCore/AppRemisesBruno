@@ -2553,8 +2553,8 @@ export const agregarParadaEnCurso = async (req: AuthenticatedRequest, res: Respo
     // El nuevo precio base debe reflejar el recorrido actualizado o sumar como mínimo la parada añadida
     const redondear = viaje.artEmpresaId ? redondearPrecioMultiplo100 : redondearPrecioMultiplo500;
     const costoParadaAdicional = redondear(valorKm * 1.5);
-    const nuevoPrecioBase = Math.max(cotizacion.precio, precioBaseAnterior + costoParadaAdicional);
-    const precioFinal = redondear(nuevoPrecioBase + (viaje.costoEspera || 0));
+    const nuevoPrecioBase = redondear(Math.max(cotizacion.precio, precioBaseAnterior + costoParadaAdicional));
+    const precioFinal = redondearPrecioMultiplo100(nuevoPrecioBase + (viaje.costoEspera || 0));
 
     const updatedViaje = await prisma.viaje.update({
       where: { id },

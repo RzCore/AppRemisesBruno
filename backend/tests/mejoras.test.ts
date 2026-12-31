@@ -3166,3 +3166,133 @@ test('TABLA/FIFO getMiEstado incluye todos los choferes libres conectados y orde
     choferHeartbeatMap.delete(mariaId);
   }
 });
+
+test('ESPERA/REDONDEO espera se redondea en múltiplos de 100 (8500 + 300 = 8800) y finalizar con precioFinal no duplica espera', async () => {
+  const { choferController } = await import('../src/controllers/choferController');
+
+  // 1. Pausar espera de 90s a $12.000/h ($300) sobre viaje base $8.500 -> $8.800
+    const resPausa = createMockRes();
+    await withPatches(
+      [
+        [
+          prisma.viaje,
+          'findUnique',
+          async () => ({
+            id: 'v-espera-100',
+            remiseriaId: 'remi-1',
+            artEmpresaId: null,
+            estado: 'EN_CURSO',
+            enEspera: true,
+            inicioEsperaActual: new Date(Date.now() - 90_000),
+            tiempoEsperaSegundos: 0,
+            costoEspera: 0,
+            precio: 8500,
+            remiseria: { valorHoraEspera: 12000 },
+          }),
+        ],
+        [
+          prisma.viaje,
+          'update',
+          async ({ data }: any) => ({
+            id: 'v-espera-100',
+            ...data,
+          }),
+        ],
+      ],
+      async () => {
+        await choferController.controlarEspera(
+          createMockReq({
+            params: { viajeId: 'v-espera-100' },
+            body: { accion: 'PAUSAR' },
+          }),
+          resPausa as any
+        );
+      }
+    );
+
+    assert.equal(resPausa.getStatus(), 200);
+    assert.equal(resPausa.getPayload()?.data?.costoEspera, 300);
+    assert.equal(resPausa.getPayload()?.data?.precioTotal, 8800);
+
+    // 2. Finalizar con precioFinal=8800 y espera aún activa (90s) -> guarda 8800 y costoEspera=300 sin duplicar ni redondear a 9000
+    const resFin = createMockRes();
+    let updatedPayload: any = null;
+    await withPatches(
+      [
+        [
+          prisma.chofer,
+          'findUnique',
+          async () => ({
+            id: 'ch-esp-1',
+            remiseriaId: 'remi-1',
+            vehiculoId: 'veh-1',
+            nombre: 'Juan',
+            apellido: 'Test',
+          }),
+        ],
+        [
+          prisma.viaje,
+          'findUnique',
+          async () => ({
+            id: 'v-espera-100-fin',
+            remiseriaId: 'remi-1',
+            choferId: 'ch-esp-1',
+            vehiculoId: 'veh-1',
+            artEmpresaId: null,
+            estado: 'EN_CURSO',
+            enEspera: true,
+            inicioEsperaActual: new Date(Date.now() - 90_000),
+            tiempoEsperaSegundos: 0,
+            costoEspera: 0,
+            precio: 8500,
+            distanciaKmConPasajero: 5,
+            metodoPago: 'EFECTIVO',
+            cliente: null,
+            chofer: null,
+            vehiculo: null,
+          }),
+        ],
+        [
+          prisma.viaje,
+          'findFirst',
+          async () => null,
+        ],
+        [
+          prisma.remiseria,
+          'findUnique',
+          async () => ({ id: 'remi-1', valorHoraEspera: 12000 }),
+        ],
+        [
+          prisma.viaje,
+          'update',
+          async ({ data }: any) => {
+            updatedPayload = data;
+            return {
+              id: 'v-espera-100-fin',
+              remiseriaId: 'remi-1',
+              choferId: 'ch-esp-1',
+              ...data,
+              cliente: null,
+              chofer: null,
+              vehiculo: null,
+            };
+          },
+        ],
+        [prisma.chofer, 'update', async () => ({ id: 'ch-esp-1' })],
+      ],
+      async () => {
+        await choferController.actualizarEstadoViaje(
+          createMockReq({
+            user: { id: 'u-ch-1', rol: 'CHOFER', chofer: { id: 'ch-esp-1' } },
+            params: { viajeId: 'v-espera-100-fin' },
+            body: { estado: 'COMPLETADO', precioFinal: 8800, metodoPago: 'EFECTIVO' },
+          }),
+          resFin as any
+        );
+      }
+    );
+
+    assert.equal(resFin.getStatus(), 200);
+    assert.equal(updatedPayload?.costoEspera, 300);
+    assert.equal(updatedPayload?.precio, 8800);
+});
