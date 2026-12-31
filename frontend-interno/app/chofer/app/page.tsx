@@ -452,6 +452,8 @@ export default function ChoferApp() {
   const [modalArqueoCierreOpen, setModalArqueoCierreOpen] = useState(false);
   const [arqueoData, setArqueoData] = useState<any>(null);
   const [cargandoArqueo, setCargandoArqueo] = useState(false);
+  const [cierrePaso, setCierrePaso] = useState<1 | 2 | 3>(1);
+  const [cierreViajesExpandidos, setCierreViajesExpandidos] = useState(false);
 
   // 5. Calificación del Pasajero por parte del Chofer
   const [modalCalificarPasajeroOpen, setModalCalificarPasajeroOpen] = useState(false);
@@ -945,6 +947,8 @@ export default function ChoferApp() {
       setCierreCombustibleSubtipo('GNC');
       setCierreOtrosGastosMonto('');
       setCierreOtrosGastosDesc('');
+      setCierrePaso(1);
+      setCierreViajesExpandidos(false);
       setModalArqueoCierreOpen(true);
       setCargandoArqueo(true);
       try {
@@ -4088,26 +4092,62 @@ export default function ChoferApp() {
         );
       })()}
 
-      {/* Modal de Arqueo y Cierre de Turno del Chofer */}
+      {/* Modal de Arqueo y Cierre de Turno del Chofer (por pasos) */}
       {modalArqueoCierreOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-gray-100 dark:border-slate-800 shadow-2xl space-y-4 my-8 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 flex items-center justify-center">
-                  <FileText className="w-5 h-5" />
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-5 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-2xl space-y-4 my-8 max-h-[90vh] overflow-y-auto">
+            {/* Header + indicador de pasos */}
+            <div className="space-y-3 pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-extrabold text-base text-gray-900 dark:text-white">Fin de Turno</h3>
+                    <p className="text-[11px] text-gray-500 dark:text-slate-400">
+                      Paso {cierrePaso} de 3 ·{' '}
+                      {cierrePaso === 1
+                        ? 'Gastos y jornada'
+                        : cierrePaso === 2
+                        ? 'Balance y viajes'
+                        : 'Confirmación final'}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="font-extrabold text-base text-gray-900 dark:text-white">Arqueo y Cierre de Turno</h3>
-                  <p className="text-xs text-gray-400 dark:text-slate-400">Balance general de tu jornada</p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setModalArqueoCierreOpen(false)}
+                  className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 p-1 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <button
-                onClick={() => setModalArqueoCierreOpen(false)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 p-1"
-              >
-                <X className="w-5 h-5" />
-              </button>
+
+              {/* Barra de pasos */}
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { num: 1 as const, label: '1. Gastos' },
+                  { num: 2 as const, label: '2. Balance' },
+                  { num: 3 as const, label: '3. Confirmar' },
+                ].map((step) => (
+                  <button
+                    key={step.num}
+                    type="button"
+                    disabled={cargandoArqueo}
+                    onClick={() => setCierrePaso(step.num)}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                      cierrePaso === step.num
+                        ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                        : cierrePaso > step.num
+                        ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'
+                        : 'bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {step.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {cargandoArqueo ? (
@@ -4115,228 +4155,448 @@ export default function ChoferApp() {
                 <div className="w-6 h-6 border-2 border-primary-600 border-t-transparent rounded-full animate-spin"></div>
                 <span>Calculando balance financiero del turno...</span>
               </div>
-            ) : arqueoData ? (() => {
-              const esProp = Boolean(arqueoData.liquidacion?.esPropietario ?? arqueoData.chofer?.esPropietario);
+            ) : (() => {
+              const esProp = Boolean(arqueoData?.liquidacion?.esPropietario ?? arqueoData?.chofer?.esPropietario);
               const extraCombustible = Math.max(0, parseFloat(cierreCombustibleMonto) || 0);
               const extraOtros = Math.max(0, parseFloat(cierreOtrosGastosMonto) || 0);
-              const brutoTurno = Number(arqueoData.viajes?.totalBruto || 0);
-              const chofer30 = esProp ? 0 : Number(arqueoData.liquidacion?.comisionChofer || 0);
-              const agencia20 = Number(arqueoData.liquidacion?.comisionAgencia20 || 0);
-              const agencia15 = Number(arqueoData.liquidacion?.comisionAgencia15 || 0);
-              const combTotal = Number(arqueoData.gastos?.totalCombustible || 0) + extraCombustible;
-              const otrosTotal = Number(arqueoData.gastos?.totalOtrosGastos || 0) + extraOtros;
+              const brutoTurno = Number(arqueoData?.viajes?.totalBruto || 0);
+              const chofer30 = esProp ? 0 : Number(arqueoData?.liquidacion?.comisionChofer || 0);
+              const agencia20 = Number(arqueoData?.liquidacion?.comisionAgencia20 || 0);
+              const agencia15 = Number(arqueoData?.liquidacion?.comisionAgencia15 || 0);
+              const combTotal = Number(arqueoData?.gastos?.totalCombustible || 0) + extraCombustible;
+              const otrosTotal = Number(arqueoData?.gastos?.totalOtrosGastos || 0) + extraOtros;
               const netoAutoLive = Math.round((brutoTurno - chofer30 - agencia20 - agencia15 - combTotal - otrosTotal) * 100) / 100;
-              const fmtArs = (n: number) => `$${Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+              const efectivoEnManoLive = Math.round(
+                (Number(arqueoData?.viajes?.totalEfectivo || 0) +
+                  Number(arqueoData?.viajes?.totalTransferenciaPropia || 0) -
+                  (Number(arqueoData?.gastos?.total || 0) + extraCombustible + extraOtros)) *
+                  100
+              ) / 100;
+              const aRendirLive = Number(arqueoData?.liquidacion?.aRendirCentral ?? (agencia20 + agencia15));
+              const gastosPrevios = Array.isArray(arqueoData?.gastos?.items) ? arqueoData.gastos.items : [];
+              const viajesLista = Array.isArray(arqueoData?.viajes?.lista) ? arqueoData.viajes.lista : [];
+              const inicioTurnoStr = arqueoData?.turno?.fechaInicio
+                ? new Date(arqueoData.turno.fechaInicio).toLocaleTimeString('es-AR', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                  })
+                : null;
+              const fmtArs = (n: number) =>
+                `$${Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+
+              const ejecutarCierreTurno = async () => {
+                setActionLoading(true);
+                try {
+                  if (pendingDeltaRef.current.con > 0 || pendingDeltaRef.current.sin > 0) {
+                    await choferService.actualizarKmTurno({
+                      kmConPasajeroDelta: pendingDeltaRef.current.con,
+                      kmSinPasajeroDelta: pendingDeltaRef.current.sin,
+                      choferId: user?.chofer?.id,
+                    });
+                    pendingDeltaRef.current = { con: 0, sin: 0 };
+                  }
+                  const combNum = parseFloat(cierreCombustibleMonto) || 0;
+                  const otrosNum = parseFloat(cierreOtrosGastosMonto) || 0;
+                  const res = await choferService.finalizarTurno({
+                    choferId: user?.chofer?.id || choferIdRef.current,
+                    gastoCombustible:
+                      combNum > 0 ? { monto: combNum, subtipoCombustible: cierreCombustibleSubtipo } : undefined,
+                    otroGasto:
+                      otrosNum > 0
+                        ? { monto: otrosNum, tipo: 'OTRO', descripcion: cierreOtrosGastosDesc.trim() || undefined }
+                        : undefined,
+                  });
+                  if (!res.success) {
+                    toast.error(res.message || 'Error al cerrar turno');
+                    return;
+                  }
+                  setModalArqueoCierreOpen(false);
+                  setIsActiveState(false);
+                  setAlertaViaje(null);
+                  setRechazosConsecutivos(0);
+                  if (lastCoordsRef.current) {
+                    emitirUbicacionGps(lastCoordsRef.current[0], lastCoordsRef.current[1], 'fuera_servicio');
+                  }
+                  toast.success('Turno cerrado correctamente. ¡Buen descanso!');
+                } finally {
+                  setActionLoading(false);
+                }
+              };
 
               return (
-                <div className="space-y-4">
-                  {/* Pregunta obligatoria/opcional por si se olvidó de cargar combustible o algún gasto */}
-                  <div className="bg-amber-50/80 dark:bg-amber-950/30 rounded-2xl p-3.5 border border-amber-200 dark:border-amber-800/60 space-y-3">
-                    <div>
-                      <p className="text-xs font-extrabold text-amber-900 dark:text-amber-200">
-                        ⛽ ¿Cargaste combustible/GNC u otro gasto que olvidaste anotar?
-                      </p>
-                      <p className="text-[11px] text-amber-700 dark:text-amber-400">
-                        Si ya los cargaste antes, dejá estos campos vacíos. Si los ingresás ahora, se suman al cierre automáticamente.
-                      </p>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <label className="text-[11px] font-bold text-gray-700 dark:text-slate-300">
-                          Combustible / GNC ($)
-                        </label>
-                        <div className="flex gap-1 bg-white dark:bg-slate-800 p-0.5 rounded-lg border border-amber-200 dark:border-slate-700">
-                          <button
-                            type="button"
-                            onClick={() => setCierreCombustibleSubtipo('NAFTA_GASOIL')}
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                              cierreCombustibleSubtipo === 'NAFTA_GASOIL'
-                                ? 'bg-amber-500 text-white'
-                                : 'text-gray-600 dark:text-slate-300'
-                            }`}
-                          >
-                            Nafta/Gasoil
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setCierreCombustibleSubtipo('GNC')}
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                              cierreCombustibleSubtipo === 'GNC'
-                                ? 'bg-amber-500 text-white'
-                                : 'text-gray-600 dark:text-slate-300'
-                            }`}
-                          >
-                            GNC
-                          </button>
+                <>
+                  {/* PASO 1: Gastos del turno + resumen rápido de jornada */}
+                  {cierrePaso === 1 && (
+                    <div className="space-y-4">
+                      {/* Resumen rápido de unidad y kilometraje */}
+                      <div className="grid grid-cols-3 gap-2 text-xs">
+                        <div className="p-2.5 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-200/70 dark:border-slate-700/70">
+                          <span className="text-[10px] text-gray-500 dark:text-slate-400 block uppercase font-bold">
+                            Inicio
+                          </span>
+                          <p className="font-extrabold text-sm text-slate-900 dark:text-white">
+                            {inicioTurnoStr ? `${inicioTurnoStr} hs` : 'Hoy'}
+                          </p>
+                        </div>
+                        <div className="p-2.5 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-200/70 dark:border-slate-700/70">
+                          <span className="text-[10px] text-gray-500 dark:text-slate-400 block uppercase font-bold">
+                            Viajes
+                          </span>
+                          <p className="font-extrabold text-sm text-emerald-600 dark:text-emerald-400">
+                            {arqueoData?.viajes?.total || 0}
+                          </p>
+                        </div>
+                        <div className="p-2.5 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-200/70 dark:border-slate-700/70">
+                          <span className="text-[10px] text-gray-500 dark:text-slate-400 block uppercase font-bold">
+                            Km totales
+                          </span>
+                          <p className="font-extrabold text-sm text-slate-900 dark:text-white">
+                            {Number(arqueoData?.turno?.kmTotalConectado ?? kmTotalConectado ?? 0).toFixed(1)}
+                          </p>
                         </div>
                       </div>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        value={cierreCombustibleMonto}
-                        onChange={(e) => setCierreCombustibleMonto(e.target.value)}
-                        placeholder="0 (ej. 15000)"
-                        className="w-full px-3 py-2 text-xs font-bold rounded-xl border border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white"
-                      />
-                    </div>
 
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="text-[11px] font-bold text-gray-700 dark:text-slate-300 block mb-1">
-                          Otros gastos ($)
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          value={cierreOtrosGastosMonto}
-                          onChange={(e) => setCierreOtrosGastosMonto(e.target.value)}
-                          placeholder="0"
-                          className="w-full px-3 py-2 text-xs font-bold rounded-xl border border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[11px] font-bold text-gray-700 dark:text-slate-300 block mb-1">
-                          Detalle (opcional)
-                        </label>
-                        <input
-                          type="text"
-                          value={cierreOtrosGastosDesc}
-                          onChange={(e) => setCierreOtrosGastosDesc(e.target.value)}
-                          placeholder="Ej: Lavado, peaje..."
-                          className="w-full px-3 py-2 text-xs rounded-xl border border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white"
-                        />
-                      </div>
-                    </div>
-                  </div>
+                      {/* Gastos ya cargados durante el turno */}
+                      {gastosPrevios.length > 0 && (
+                        <div className="bg-slate-50 dark:bg-slate-800/70 rounded-2xl p-3 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                          <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                            Gastos ya registrados en el turno ({gastosPrevios.length}):
+                          </p>
+                          <div className="space-y-1 max-h-24 overflow-y-auto text-[11px]">
+                            {gastosPrevios.map((g: any) => (
+                              <div key={g.id} className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                                <span className="truncate">
+                                  {g.tipo === 'COMBUSTIBLE'
+                                    ? `⛽ ${g.subtipoCombustible || 'Combustible'}`
+                                    : `🧾 ${g.descripcion || g.tipo}`}
+                                </span>
+                                <span className="font-bold text-slate-900 dark:text-white shrink-0 ml-2">
+                                  {fmtArs(g.monto)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
-                  {/* Ticket de Cierre de Turno en formato solicitado */}
-                  <div className="bg-slate-900 text-slate-100 rounded-2xl p-4 font-mono text-xs space-y-2 shadow-lg border border-slate-800">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-slate-300">Bruto ({arqueoData.viajes?.total || 0} viajes)</span>
-                      <span className="font-black text-white">= {fmtArs(brutoTurno)}</span>
-                    </div>
-                    {!esProp && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-emerald-300">30 % chofer</span>
-                        <span className="font-bold text-emerald-300">= {fmtArs(chofer30)}</span>
-                      </div>
-                    )}
-                    <div className="flex items-center justify-between">
-                      <span className="text-amber-300">20 % agencia</span>
-                      <span className="font-bold text-amber-300">= {fmtArs(agencia20)}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-amber-300">15 % agencia</span>
-                      <span className="font-bold text-amber-300">= {fmtArs(agencia15)}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-rose-300">Combustible</span>
-                      <span className="font-bold text-rose-300">= {fmtArs(combTotal)}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-rose-300">Otros gastos</span>
-                      <span className="font-bold text-rose-300">= {fmtArs(otrosTotal)}</span>
-                    </div>
-                    <div className="border-t border-dashed border-slate-600 pt-2.5 mt-1 flex items-center justify-between text-base">
-                      <span className="font-black text-white">Auto</span>
-                      <span className="font-black text-emerald-400">= {fmtArs(netoAutoLive)}</span>
-                    </div>
-                  </div>
+                      {/* Carga de combustible u otros gastos olvidados */}
+                      <div className="bg-amber-50/80 dark:bg-amber-950/30 rounded-2xl p-3.5 border border-amber-200 dark:border-amber-800/60 space-y-3">
+                        <div>
+                          <p className="text-xs font-extrabold text-amber-900 dark:text-amber-200">
+                            ⛽ ¿Cargaste combustible/GNC u otro gasto que olvidaste anotar?
+                          </p>
+                          <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                            Si ya los cargaste antes, dejá estos campos vacíos y tocá Siguiente.
+                          </p>
+                        </div>
 
-                  {/* Desglose por medio de pago */}
-                  <div className="bg-gray-50 dark:bg-slate-800/60 rounded-2xl p-3.5 border border-gray-100 dark:border-slate-800 space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-gray-600 dark:text-slate-300">💵 Efectivo</span>
-                      <span className="font-bold text-gray-900 dark:text-white">{fmtArs(arqueoData.viajes?.totalEfectivo || 0)}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-gray-600 dark:text-slate-300">🏦 Transferencia Agencia</span>
-                      <span className="font-bold text-blue-700 dark:text-blue-400">{fmtArs(arqueoData.viajes?.totalTransferenciaAgencia || 0)}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-gray-600 dark:text-slate-300">📱 Transferencia Propia</span>
-                      <span className="font-bold text-indigo-700 dark:text-indigo-400">{fmtArs(arqueoData.viajes?.totalTransferenciaPropia || 0)}</span>
-                    </div>
-                    {(arqueoData.viajes?.totalCuentaCorriente || 0) > 0 && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-gray-600 dark:text-slate-300">🏛️ Cuenta Corriente</span>
-                        <span className="font-bold text-amber-700 dark:text-amber-400">{fmtArs(arqueoData.viajes?.totalCuentaCorriente || 0)}</span>
-                      </div>
-                    )}
-                  </div>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="text-[11px] font-bold text-gray-700 dark:text-slate-300">
+                              Combustible / GNC ($)
+                            </label>
+                            <div className="flex gap-1 bg-white dark:bg-slate-800 p-0.5 rounded-lg border border-amber-200 dark:border-slate-700">
+                              <button
+                                type="button"
+                                onClick={() => setCierreCombustibleSubtipo('NAFTA_GASOIL')}
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer ${
+                                  cierreCombustibleSubtipo === 'NAFTA_GASOIL'
+                                    ? 'bg-amber-500 text-white'
+                                    : 'text-gray-600 dark:text-slate-300'
+                                }`}
+                              >
+                                Nafta/Gasoil
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setCierreCombustibleSubtipo('GNC')}
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer ${
+                                  cierreCombustibleSubtipo === 'GNC'
+                                    ? 'bg-amber-500 text-white'
+                                    : 'text-gray-600 dark:text-slate-300'
+                                }`}
+                              >
+                                GNC
+                              </button>
+                            </div>
+                          </div>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={cierreCombustibleMonto}
+                            onChange={(e) => setCierreCombustibleMonto(e.target.value)}
+                            placeholder="0 (ej. 15000)"
+                            className="w-full px-3 py-2 text-xs font-bold rounded-xl border border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white"
+                          />
+                        </div>
 
-                  {/* Kilometraje del Turno */}
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="p-2.5 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-150 dark:border-slate-800">
-                      <span className="text-[10px] text-gray-400 block uppercase font-bold">Km c/ Pasajeros</span>
-                      <p className="font-extrabold text-sm text-emerald-600 dark:text-emerald-400">
-                        {Number(arqueoData.turno?.kmConPasajero || kmConPasajero).toFixed(1)} km
-                      </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="text-[11px] font-bold text-gray-700 dark:text-slate-300 block mb-1">
+                              Otros gastos ($)
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              value={cierreOtrosGastosMonto}
+                              onChange={(e) => setCierreOtrosGastosMonto(e.target.value)}
+                              placeholder="0"
+                              className="w-full px-3 py-2 text-xs font-bold rounded-xl border border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[11px] font-bold text-gray-700 dark:text-slate-300 block mb-1">
+                              Detalle (opcional)
+                            </label>
+                            <input
+                              type="text"
+                              value={cierreOtrosGastosDesc}
+                              onChange={(e) => setCierreOtrosGastosDesc(e.target.value)}
+                              placeholder="Ej: Lavado, peaje..."
+                              className="w-full px-3 py-2 text-xs rounded-xl border border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setModalArqueoCierreOpen(false)}
+                          className="flex-1 py-3 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 font-bold rounded-xl text-xs cursor-pointer"
+                        >
+                          Seguir en turno
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCierrePaso(2)}
+                          className="flex-2 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-xl text-xs shadow-md cursor-pointer"
+                        >
+                          Siguiente: Ver Balance →
+                        </button>
+                      </div>
                     </div>
-                    <div className="p-2.5 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-150 dark:border-slate-800">
-                      <span className="text-[10px] text-gray-400 block uppercase font-bold">Km Totales Turno</span>
-                      <p className="font-extrabold text-sm text-slate-800 dark:text-slate-100">
-                        {Number(arqueoData.turno?.kmTotalConectado || kmTotalConectado).toFixed(1)} km
-                      </p>
+                  )}
+
+                  {/* PASO 2: Balance financiero, medios de pago y viajes del turno */}
+                  {cierrePaso === 2 && (
+                    <div className="space-y-3.5">
+                      {/* Ticket de Cierre de Turno */}
+                      <div className="bg-slate-900 text-slate-100 rounded-2xl p-4 font-mono text-xs space-y-2 shadow-lg border border-slate-800">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-slate-300">Bruto ({arqueoData?.viajes?.total || 0} viajes)</span>
+                          <span className="font-black text-white">= {fmtArs(brutoTurno)}</span>
+                        </div>
+                        {!esProp && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-emerald-300">30 % chofer</span>
+                            <span className="font-bold text-emerald-300">= {fmtArs(chofer30)}</span>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between">
+                          <span className="text-amber-300">20 % agencia</span>
+                          <span className="font-bold text-amber-300">= {fmtArs(agencia20)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-amber-300">15 % agencia</span>
+                          <span className="font-bold text-amber-300">= {fmtArs(agencia15)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-rose-300">Combustible</span>
+                          <span className="font-bold text-rose-300">= {fmtArs(combTotal)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-rose-300">Otros gastos</span>
+                          <span className="font-bold text-rose-300">= {fmtArs(otrosTotal)}</span>
+                        </div>
+                        <div className="border-t border-dashed border-slate-600 pt-2.5 mt-1 flex items-center justify-between text-base">
+                          <span className="font-black text-white">Auto</span>
+                          <span className="font-black text-emerald-400">= {fmtArs(netoAutoLive)}</span>
+                        </div>
+                      </div>
+
+                      {/* Desglose por medio de pago */}
+                      <div className="bg-gray-50 dark:bg-slate-800/60 rounded-2xl p-3.5 border border-gray-100 dark:border-slate-800 space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="text-gray-600 dark:text-slate-300">💵 Efectivo</span>
+                          <span className="font-bold text-gray-900 dark:text-white">
+                            {fmtArs(arqueoData?.viajes?.totalEfectivo || 0)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-gray-600 dark:text-slate-300">🏦 Transferencia Agencia</span>
+                          <span className="font-bold text-blue-700 dark:text-blue-400">
+                            {fmtArs(arqueoData?.viajes?.totalTransferenciaAgencia || 0)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-gray-600 dark:text-slate-300">📱 Transferencia Propia</span>
+                          <span className="font-bold text-indigo-700 dark:text-indigo-400">
+                            {fmtArs(arqueoData?.viajes?.totalTransferenciaPropia || 0)}
+                          </span>
+                        </div>
+                        {(arqueoData?.viajes?.totalCuentaCorriente || 0) > 0 && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-gray-600 dark:text-slate-300">🏛️ Cuenta Corriente</span>
+                            <span className="font-bold text-amber-700 dark:text-amber-400">
+                              {fmtArs(arqueoData?.viajes?.totalCuentaCorriente || 0)}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Kilometraje del Turno */}
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="p-2.5 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-150 dark:border-slate-800">
+                          <span className="text-[10px] text-gray-400 block uppercase font-bold">Km c/ Pasajeros</span>
+                          <p className="font-extrabold text-sm text-emerald-600 dark:text-emerald-400">
+                            {Number(arqueoData?.turno?.kmConPasajero ?? kmConPasajero ?? 0).toFixed(1)} km
+                          </p>
+                        </div>
+                        <div className="p-2.5 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-150 dark:border-slate-800">
+                          <span className="text-[10px] text-gray-400 block uppercase font-bold">Km Totales Turno</span>
+                          <p className="font-extrabold text-sm text-slate-800 dark:text-slate-100">
+                            {Number(arqueoData?.turno?.kmTotalConectado ?? kmTotalConectado ?? 0).toFixed(1)} km
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Lista desplegable de viajes del turno */}
+                      {viajesLista.length > 0 && (
+                        <div className="border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => setCierreViajesExpandidos((v) => !v)}
+                            className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-slate-800/80 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                          >
+                            <span>Ver viajes del turno ({viajesLista.length})</span>
+                            <ChevronDown
+                              className={`w-4 h-4 transition-transform ${
+                                cierreViajesExpandidos ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
+                          {cierreViajesExpandidos && (
+                            <div className="max-h-40 overflow-y-auto divide-y divide-gray-100 dark:divide-slate-800 text-[11px] bg-white dark:bg-slate-900">
+                              {viajesLista.map((v: any) => (
+                                <div key={v.id} className="px-3.5 py-2 flex items-center justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                                      {v.origen} → {v.destino}
+                                    </p>
+                                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                                      {v.metodoPago || 'EFECTIVO'}
+                                      {v.distanciaKmConPasajero ? ` · ${Number(v.distanciaKmConPasajero).toFixed(1)} km` : ''}
+                                    </p>
+                                  </div>
+                                  <span className="font-extrabold text-emerald-600 dark:text-emerald-400 shrink-0">
+                                    {fmtArs(v.precio)}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setCierrePaso(1)}
+                          className="flex-1 py-3 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 font-bold rounded-xl text-xs cursor-pointer"
+                        >
+                          ← Atrás
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCierrePaso(3)}
+                          className="flex-2 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold rounded-xl text-xs shadow-md cursor-pointer"
+                        >
+                          Siguiente: Confirmar →
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  )}
+
+                  {/* PASO 3: Confirmación final de cierre */}
+                  {cierrePaso === 3 && (
+                    <div className="space-y-4">
+                      <div className="bg-slate-50 dark:bg-slate-800/70 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 space-y-2.5 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500 dark:text-slate-400">Vehículo</span>
+                          <span className="font-bold text-slate-900 dark:text-white">
+                            {arqueoData?.vehiculo
+                              ? `${arqueoData.vehiculo.patente}${arqueoData.vehiculo.modelo ? ` · ${arqueoData.vehiculo.modelo}` : ''}`
+                              : 'Unidad asignada'}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500 dark:text-slate-400">Total bruto ({arqueoData?.viajes?.total || 0} viajes)</span>
+                          <span className="font-extrabold text-slate-900 dark:text-white">{fmtArs(brutoTurno)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500 dark:text-slate-400">A rendir central (20% + 15%)</span>
+                          <span className="font-bold text-amber-600 dark:text-amber-400">{fmtArs(aRendirLive)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500 dark:text-slate-400">Efectivo neto en mano</span>
+                          <span className="font-bold text-slate-900 dark:text-white">{fmtArs(efectivoEnManoLive)}</span>
+                        </div>
+                        {(extraCombustible > 0 || extraOtros > 0) && (
+                          <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1 text-[11px]">
+                            <span className="font-bold text-amber-700 dark:text-amber-300 block">
+                              Gastos nuevos a registrar al cerrar:
+                            </span>
+                            {extraCombustible > 0 && (
+                              <div className="flex justify-between text-slate-700 dark:text-slate-300">
+                                <span>⛽ {cierreCombustibleSubtipo === 'GNC' ? 'GNC' : 'Nafta/Gasoil'}</span>
+                                <span className="font-bold">{fmtArs(extraCombustible)}</span>
+                              </div>
+                            )}
+                            {extraOtros > 0 && (
+                              <div className="flex justify-between text-slate-700 dark:text-slate-300">
+                                <span>🧾 {cierreOtrosGastosDesc.trim() || 'Otros gastos'}</span>
+                                <span className="font-bold">{fmtArs(extraOtros)}</span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                        <div className="pt-2 border-t border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-between text-sm">
+                          <span className="font-extrabold text-slate-900 dark:text-white">Neto Auto</span>
+                          <span className="font-black text-emerald-600 dark:text-emerald-400">{fmtArs(netoAutoLive)}</span>
+                        </div>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 text-[11px] text-rose-800 dark:text-rose-200 leading-relaxed">
+                        Al confirmar, pasarás a <strong>Fuera de línea</strong>, se guardarán los gastos ingresados y se cerrará tu turno actual.
+                      </div>
+
+                      <div className="flex gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={actionLoading}
+                          onClick={() => setCierrePaso(2)}
+                          className="flex-1 py-3 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 font-bold rounded-xl text-xs cursor-pointer disabled:opacity-50"
+                        >
+                          ← Atrás
+                        </button>
+                        <button
+                          type="button"
+                          onClick={ejecutarCierreTurno}
+                          disabled={actionLoading}
+                          className="flex-2 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs shadow-md shadow-rose-600/30 cursor-pointer disabled:opacity-50"
+                        >
+                          {actionLoading ? 'Finalizando...' : 'Confirmar Cierre de Turno'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
               );
-            })() : null}
-
-            <div className="flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setModalArqueoCierreOpen(false)}
-                className="flex-1 py-3 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 font-bold rounded-xl text-xs cursor-pointer"
-              >
-                Continuar en Turno
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  setActionLoading(true);
-                  try {
-                    if (pendingDeltaRef.current.con > 0 || pendingDeltaRef.current.sin > 0) {
-                      await choferService.actualizarKmTurno({
-                        kmConPasajeroDelta: pendingDeltaRef.current.con,
-                        kmSinPasajeroDelta: pendingDeltaRef.current.sin,
-                        choferId: user?.chofer?.id,
-                      });
-                      pendingDeltaRef.current = { con: 0, sin: 0 };
-                    }
-                    const combNum = parseFloat(cierreCombustibleMonto) || 0;
-                    const otrosNum = parseFloat(cierreOtrosGastosMonto) || 0;
-                    const res = await choferService.finalizarTurno({
-                      choferId: user?.chofer?.id || choferIdRef.current,
-                      gastoCombustible: combNum > 0 ? { monto: combNum, subtipoCombustible: cierreCombustibleSubtipo } : undefined,
-                      otroGasto: otrosNum > 0 ? { monto: otrosNum, tipo: 'OTRO', descripcion: cierreOtrosGastosDesc.trim() || undefined } : undefined,
-                    });
-                    if (!res.success) {
-                      toast.error(res.message || 'Error al cerrar turno');
-                      return;
-                    }
-                    setModalArqueoCierreOpen(false);
-                    setIsActiveState(false);
-                    setAlertaViaje(null);
-                    setRechazosConsecutivos(0);
-                    if (lastCoordsRef.current) {
-                      emitirUbicacionGps(lastCoordsRef.current[0], lastCoordsRef.current[1], 'fuera_servicio');
-                    }
-                    toast.success('Turno cerrado correctamente. ¡Buen descanso!');
-                  } finally {
-                    setActionLoading(false);
-                  }
-                }}
-                disabled={actionLoading}
-                className="flex-2 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs shadow-md shadow-rose-600/30 cursor-pointer"
-              >
-                {actionLoading ? 'Finalizando...' : 'Confirmar Cierre de Turno'}
-              </button>
-            </div>
+            })()}
           </div>
         </div>
       )}
