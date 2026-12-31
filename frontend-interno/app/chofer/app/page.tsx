@@ -2415,13 +2415,23 @@ export default function ChoferApp() {
         <div className="space-y-3">
           {/* PROTAGONISTA ARRIBA: Tarjeta de Estado y Puesto en Tabla */}
           <div className="bg-white dark:bg-slate-900/95 rounded-2xl p-6 border border-slate-200 dark:border-white/10 shadow-sm text-center space-y-3.5">
-            <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center mx-auto">
-              <Car className="w-6 h-6" />
+            <div
+              className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto border ${
+                enPausa
+                  ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-400/25 text-amber-600 dark:text-amber-400'
+                  : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+              }`}
+            >
+              {enPausa ? <Pause className="w-6 h-6" /> : <Car className="w-6 h-6" />}
             </div>
             <div className="space-y-1">
-              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">Esperando solicitudes</h3>
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
+                {enPausa ? `Turno en pausa${motivoPausa ? ` (${motivoPausa})` : ''}` : 'Esperando solicitudes'}
+              </h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 max-w-xs mx-auto leading-relaxed">
-                Se respeta el orden de la Tabla en base o cercanía automática al pedido.
+                {enPausa
+                  ? 'No recibirás viajes mientras estés en pausa. Tocá Reanudar turno cuando vuelvas.'
+                  : 'Se respeta el orden de la Tabla en base o cercanía automática al pedido.'}
               </p>
             </div>
 
@@ -2492,6 +2502,41 @@ export default function ChoferApp() {
               <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">
                 Viaje de Calle (Taxímetro)
               </span>
+            </button>
+          </div>
+
+          {/* Controles visibles de turno: Pausar/Reanudar y Fin de turno */}
+          <div className="grid grid-cols-2 gap-3">
+            {enPausa ? (
+              <button
+                type="button"
+                disabled={pausandoTurno}
+                onClick={() => handleTogglePausa(false)}
+                className="py-3 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 border border-emerald-300 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-200 font-semibold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+              >
+                <Play className="w-4 h-4 shrink-0" />
+                <span>Reanudar turno</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={pausandoTurno}
+                onClick={() => setIsPausaModalOpen(true)}
+                className="py-3 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 border border-amber-300 dark:border-amber-400/30 text-amber-900 dark:text-amber-200 font-semibold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+              >
+                <Pause className="w-4 h-4 shrink-0" />
+                <span>Pausar turno</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={actionLoading}
+              onClick={handleToggleClick}
+              className="py-3 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 border border-rose-300 dark:border-rose-500/30 text-rose-800 dark:text-rose-200 font-semibold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+            >
+              <Power className="w-4 h-4 shrink-0" />
+              <span>Fin de turno</span>
             </button>
           </div>
 
