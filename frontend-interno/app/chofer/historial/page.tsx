@@ -66,6 +66,7 @@ type ResumenViajes = { totalViajes: number; totalRecaudado: number; totalKmConPa
 
 let historialPageCache: {
   choferId?: string;
+  fechaCache?: string;
   viajes: any[];
   hayMas?: boolean;
   cursor?: string | null;
@@ -81,14 +82,19 @@ const precioCobrado = (v: any) => (v.estado === 'COMPLETADO' ? Number(v.precio |
 export default function ChoferHistorialPage() {
   const { user } = useAuth();
   const router = useRouter();
-  const cacheHit = Boolean(historialPageCache && historialPageCache.choferId === user?.chofer?.id);
+  const hoyYmd = toLocalYMD(new Date());
+  const cacheHit = Boolean(
+    historialPageCache &&
+      historialPageCache.choferId === user?.chofer?.id &&
+      historialPageCache.fechaCache === hoyYmd
+  );
 
   const [activeTab, setActiveTab] = useState<'viajes' | 'cierres'>('viajes');
   const [viewMode, setViewMode] = useState<'turnos' | 'lista'>('turnos');
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Filtros de fecha y período
-  const [filterType, setFilterType] = useState<DateFilterType>('TODOS');
+  // Filtros de fecha y período (siempre inicia en HOY)
+  const [filterType, setFilterType] = useState<DateFilterType>('HOY');
   const [fechaExacta, setFechaExacta] = useState<string>(() => toLocalYMD(new Date()));
   const [fechaDesde, setFechaDesde] = useState<string>('');
   const [fechaHasta, setFechaHasta] = useState<string>('');
@@ -131,7 +137,11 @@ export default function ChoferHistorialPage() {
       router.push('/login');
       return;
     }
-    const tieneCache = Boolean(historialPageCache && historialPageCache.choferId === user?.chofer?.id);
+    const tieneCache = Boolean(
+      historialPageCache &&
+        historialPageCache.choferId === user?.chofer?.id &&
+        historialPageCache.fechaCache === toLocalYMD(new Date())
+    );
     loadData(tieneCache);
     loadCierres(tieneCache);
   }, [user?.id, user?.chofer?.id]);
@@ -264,11 +274,15 @@ export default function ChoferHistorialPage() {
         });
       }
 
-      const prevCache = historialPageCache?.choferId === choferId ? historialPageCache : null;
-      // La caché de la pantalla corresponde al filtro inicial ("Todos")
-      const viajesCache = filterType === 'TODOS' && viajesRes?.success ? viajesRes : null;
+      const prevCache =
+        historialPageCache?.choferId === choferId && historialPageCache.fechaCache === toLocalYMD(new Date())
+          ? historialPageCache
+          : null;
+      // La caché de la pantalla corresponde al filtro inicial ("Hoy")
+      const viajesCache = filterType === 'HOY' && viajesRes?.success ? viajesRes : null;
       historialPageCache = {
         choferId,
+        fechaCache: toLocalYMD(new Date()),
         viajes: viajesCache ? nextViajes : prevCache?.viajes ?? [],
         hayMas: viajesCache ? Boolean(viajesCache.paginacion?.hayMas) : prevCache?.hayMas,
         cursor: viajesCache ? viajesCache.paginacion?.siguienteCursor ?? null : prevCache?.cursor,
