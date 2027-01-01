@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
-import { X, Share2, Download, RotateCcw, PackageSearch, Receipt, UserX, HelpCircle, MessageCircle, FileText } from 'lucide-react';
+import { X, Share2, RotateCcw, PackageSearch, Receipt, UserX, HelpCircle, MessageCircle, FileText } from 'lucide-react';
 import { ViajeCliente } from '@/types';
 import { TELEFONOS_FIJOS, WHATSAPP_REMISERIA } from '@/lib/constants/telefonos';
 import { getApiBaseUrl } from '@/lib/api';
@@ -121,24 +121,7 @@ export default function DetalleViajeModal({
       'Por favor, ¿me la podrían emitir y enviar por WhatsApp o mail? (Si necesitan mis datos fiscales o correo, se los paso por acá).',
     ]);
 
-  const textoComprobante = () =>
-    [`Remises Bruno – Comprobante de viaje`, ...filas.map(([k, v]) => `${k}: ${v}`), `Total: ${pesos(viaje.precio)}`].join('\n');
-
   const compartir = async () => {
-    const texto = textoComprobante();
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: `Viaje #${codigoViaje(viaje.id)}`, text: texto });
-        return;
-      }
-      await navigator.clipboard.writeText(texto);
-      toast.success('Comprobante copiado');
-    } catch {
-      // El pasajero cerró el menú de compartir
-    }
-  };
-
-  const descargarPdf = async () => {
     try {
       const { generarComprobanteViajePdfBlob } = await import('@/lib/comprobantePdf');
       const codigo = codigoViaje(viaje.id);
@@ -161,13 +144,12 @@ export default function DetalleViajeModal({
         total: pesos(viaje.precio),
       });
 
-      // En celular / PWA, <a download> suele no mostrarse en Descargas; Web Share API con File abre el visor/Archivos/WhatsApp nativo
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File !== 'undefined') {
         const file = new File([blob], fileName, { type: 'application/pdf' });
         if (navigator.canShare?.({ files: [file] })) {
           try {
             await navigator.share({
-              title: `Comprobante Viaje #${codigoViaje(viaje.id)}`,
+              title: `Comprobante Viaje #${codigo}`,
               files: [file],
             });
             return;
@@ -177,7 +159,7 @@ export default function DetalleViajeModal({
         }
       }
 
-      // Fallback universal (Android WebView, PWA y Desktop): descarga HTTP real con Content-Disposition: attachment
+      // Fallback para PC / navegadores sin share de archivos: descarga directa del PDF
       const token = typeof window !== 'undefined' ? localStorage.getItem('cliente_accessToken') : null;
       if (token) {
         const pdfUrl = `${getApiBaseUrl()}/cliente/viajes/${viaje.id}/comprobante.pdf?token=${encodeURIComponent(token)}`;
@@ -196,7 +178,7 @@ export default function DetalleViajeModal({
       setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
       toast.success('PDF guardado en Descargas');
     } catch (err) {
-      console.error('Error generando PDF del viaje:', err);
+      console.error('Error compartiendo PDF del viaje:', err);
       toast.error('No se pudo generar el PDF');
     }
   };
@@ -238,22 +220,14 @@ export default function DetalleViajeModal({
         </div>
 
         <div className="no-print px-5 pb-5 space-y-4">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={compartir}
               className="flex flex-col items-center gap-1 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-xs font-bold hover:bg-gray-200 dark:hover:bg-slate-700"
             >
               <Share2 className="w-4 h-4" />
-              Compartir
-            </button>
-            <button
-              type="button"
-              onClick={descargarPdf}
-              className="flex flex-col items-center gap-1 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-xs font-bold hover:bg-gray-200 dark:hover:bg-slate-700"
-            >
-              <Download className="w-4 h-4" />
-              Guardar PDF
+              Compartir PDF
             </button>
             <button
               type="button"
