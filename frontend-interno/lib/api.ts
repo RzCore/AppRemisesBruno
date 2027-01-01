@@ -1615,6 +1615,7 @@ export interface R2AdminStats {
     totalBytes: number;
     libreBytes: number;
     porcentajeUsado: number;
+    error?: string;
     porCarpeta: {
       clientes: R2FolderStats;
       choferes: R2FolderStats;

@@ -125,6 +125,16 @@ export default function AdminR2Page() {
               </div>
             )}
 
+            {r2.error && (
+              <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3 text-red-900">
+                <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                <div className="text-sm">
+                  <p className="font-medium">Error al consultar el bucket de Cloudflare R2</p>
+                  <p className="text-red-700 break-all">{r2.error}</p>
+                </div>
+              </div>
+            )}
+
             {/* Barra de capacidad (10 GB gratis) */}
             <section className="card p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">

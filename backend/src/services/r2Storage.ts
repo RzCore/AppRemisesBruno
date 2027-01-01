@@ -2,12 +2,15 @@ import crypto from 'crypto';
 import { DeleteObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import sharp from 'sharp';
 
+const cleanEnv = (val: string | undefined): string =>
+  (val || '').trim().replace(/^["']+|["']+$/g, '').trim();
+
 const getR2Config = () => {
-  const accountId = (process.env.R2_ACCOUNT_ID || '').trim();
-  const accessKeyId = (process.env.R2_ACCESS_KEY_ID || '').trim();
-  const secretAccessKey = (process.env.R2_SECRET_ACCESS_KEY || '').trim();
-  const bucketName = (process.env.R2_BUCKET_NAME || '').trim();
-  const publicUrl = (process.env.R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  const accountId = cleanEnv(process.env.R2_ACCOUNT_ID);
+  const accessKeyId = cleanEnv(process.env.R2_ACCESS_KEY_ID);
+  const secretAccessKey = cleanEnv(process.env.R2_SECRET_ACCESS_KEY);
+  const bucketName = cleanEnv(process.env.R2_BUCKET_NAME);
+  const publicUrl = cleanEnv(process.env.R2_PUBLIC_URL).replace(/\/+$/, '');
 
   return { accountId, accessKeyId, secretAccessKey, bucketName, publicUrl };
 };
@@ -227,6 +230,7 @@ export interface R2BucketStats {
   totalBytes: number;
   libreBytes: number;
   porcentajeUsado: number;
+  error?: string;
   porCarpeta: {
     clientes: R2FolderStats;
     choferes: R2FolderStats;
@@ -260,43 +264,48 @@ export const obtenerEstadisticasR2 = async (): Promise<R2BucketStats> => {
     return base;
   }
 
-  const client = getS3Client();
-  let continuationToken: string | undefined;
+  try {
+    const client = getS3Client();
+    let continuationToken: string | undefined;
 
-  do {
-    const res = await client.send(
-      new ListObjectsV2Command({
-        Bucket: bucketName,
-        ContinuationToken: continuationToken,
-      })
-    );
+    do {
+      const res = await client.send(
+        new ListObjectsV2Command({
+          Bucket: bucketName,
+          ContinuationToken: continuationToken,
+        })
+      );
 
-    for (const obj of res.Contents || []) {
-      const size = obj.Size || 0;
-      const key = obj.Key || '';
-      base.totalObjetos++;
-      base.totalBytes += size;
+      for (const obj of res.Contents || []) {
+        const size = obj.Size || 0;
+        const key = obj.Key || '';
+        base.totalObjetos++;
+        base.totalBytes += size;
 
-      if (key.startsWith('avatars/clientes/')) {
-        base.porCarpeta.clientes.objetos++;
-        base.porCarpeta.clientes.bytes += size;
-      } else if (key.startsWith('avatars/choferes/')) {
-        base.porCarpeta.choferes.objetos++;
-        base.porCarpeta.choferes.bytes += size;
-      } else if (key.startsWith('vouchers-art/')) {
-        base.porCarpeta.vouchersArt.objetos++;
-        base.porCarpeta.vouchersArt.bytes += size;
-      } else {
-        base.porCarpeta.otros.objetos++;
-        base.porCarpeta.otros.bytes += size;
+        if (key.startsWith('avatars/clientes/')) {
+          base.porCarpeta.clientes.objetos++;
+          base.porCarpeta.clientes.bytes += size;
+        } else if (key.startsWith('avatars/choferes/')) {
+          base.porCarpeta.choferes.objetos++;
+          base.porCarpeta.choferes.bytes += size;
+        } else if (key.startsWith('vouchers-art/')) {
+          base.porCarpeta.vouchersArt.objetos++;
+          base.porCarpeta.vouchersArt.bytes += size;
+        } else {
+          base.porCarpeta.otros.objetos++;
+          base.porCarpeta.otros.bytes += size;
+        }
       }
-    }
 
-    continuationToken = res.IsTruncated ? res.NextContinuationToken : undefined;
-  } while (continuationToken);
+      continuationToken = res.IsTruncated ? res.NextContinuationToken : undefined;
+    } while (continuationToken);
 
-  base.libreBytes = Math.max(0, R2_FREE_TIER_BYTES - base.totalBytes);
-  base.porcentajeUsado = Number(((base.totalBytes / R2_FREE_TIER_BYTES) * 100).toFixed(4));
+    base.libreBytes = Math.max(0, R2_FREE_TIER_BYTES - base.totalBytes);
+    base.porcentajeUsado = Number(((base.totalBytes / R2_FREE_TIER_BYTES) * 100).toFixed(4));
+  } catch (err: any) {
+    console.error('[R2] Error listando objetos en obtenerEstadisticasR2:', err);
+    base.error = err?.message || 'Error al consultar el bucket de Cloudflare R2';
+  }
 
   return base;
 };
