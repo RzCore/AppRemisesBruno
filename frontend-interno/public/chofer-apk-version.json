@@ -1,6 +1,6 @@
 {
-  "version": "1.0.7",
-  "build": 8,
+  "version": "1.0.8",
+  "build": 9,
   "url": "https://app-remises-bruno-ygl2.vercel.app/apk/RemisesBrunoChoferes.apk",
-  "notas": "Nuevo logo verde de Remises Bruno e ícono/splash actualizados"
+  "notas": "Alertas de radares por voz, sonido y notificación aunque la app esté minimizada o cerrada"
 }

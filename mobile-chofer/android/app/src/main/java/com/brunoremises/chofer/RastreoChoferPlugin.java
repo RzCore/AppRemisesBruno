@@ -10,6 +10,7 @@ import android.Manifest;
 
 import java.util.Locale;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -67,19 +68,34 @@ public class RastreoChoferPlugin extends Plugin {
 
     @Override
     public void load() {
+        RastreoService.appEnPrimerPlano = true;
         RastreoService.escucha = location -> {
             JSObject ret = new JSObject();
             ret.put("latitude", location.getLatitude());
             ret.put("longitude", location.getLongitude());
             ret.put("accuracy", location.hasAccuracy() ? location.getAccuracy() : null);
             ret.put("speed", location.hasSpeed() ? location.getSpeed() : null);
+            ret.put("bearing", location.hasBearing() ? location.getBearing() : null);
             notifyListeners("ubicacion", ret);
         };
     }
 
     @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        RastreoService.appEnPrimerPlano = true;
+    }
+
+    @Override
+    protected void handleOnPause() {
+        RastreoService.appEnPrimerPlano = false;
+        super.handleOnPause();
+    }
+
+    @Override
     protected void handleOnDestroy() {
         // La página se va (app cerrada); el servicio sigue enviando por su cuenta
+        RastreoService.appEnPrimerPlano = false;
         RastreoService.escucha = null;
         if (tts != null) {
             try {
@@ -201,6 +217,43 @@ public class RastreoChoferPlugin extends Plugin {
             try {
                 tts.stop();
             } catch (Exception ignored) {}
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void configurarRadares(PluginCall call) {
+        SharedPreferences prefs = getContext().getSharedPreferences(RastreoService.PREFS, Context.MODE_PRIVATE);
+        SharedPreferences.Editor ed = prefs.edit();
+
+        if (call.hasOption("habilitado")) {
+            ed.putBoolean(RastreoService.PREF_RADARES_HABILITADO, Boolean.TRUE.equals(call.getBoolean("habilitado", false)));
+        }
+        if (call.hasOption("modo")) {
+            String modo = call.getString("modo", "ambos");
+            if (modo != null) {
+                ed.putString(RastreoService.PREF_RADARES_MODO, modo);
+            }
+        }
+        if (call.hasOption("radares")) {
+            JSArray arr = call.getArray("radares");
+            if (arr != null) {
+                ed.putString(RastreoService.PREF_RADARES_JSON, arr.toString());
+                ed.putLong(RastreoService.PREF_RADARES_SYNC_AT, System.currentTimeMillis());
+            }
+        }
+        ed.apply();
+        RastreoService.recargarConfigRadares();
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void registrarAlertaRadar(PluginCall call) {
+        String radarId = call.getString("radarId", "");
+        if (radarId != null && !radarId.isEmpty()) {
+            RastreoService.registrarAlertaDesdeWeb(radarId);
         }
         call.resolve();
     }

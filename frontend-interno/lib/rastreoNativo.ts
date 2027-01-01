@@ -66,7 +66,13 @@ export async function detenerRastreoNativo(): Promise<void> {
 
 /** Ubicaciones del servicio mientras la página está abierta. Devuelve la función para dejar de escuchar. */
 export async function escucharUbicacionNativa(
-  cb: (loc: { latitude: number; longitude: number; accuracy: number | null; speed: number | null }) => void
+  cb: (loc: {
+    latitude: number;
+    longitude: number;
+    accuracy: number | null;
+    speed: number | null;
+    bearing: number | null;
+  }) => void
 ): Promise<() => void> {
   const plugin = getPlugin();
   if (!plugin || typeof plugin.addListener !== 'function') return () => {};
@@ -80,4 +86,26 @@ export async function escucharUbicacionNativa(
   } catch {
     return () => {};
   }
+}
+
+/** Sincroniza radares y modo de alerta con el servicio nativo para que notifique en segundo plano */
+export async function configurarRadaresNativos(params: {
+  habilitado?: boolean;
+  modo?: 'ambos' | 'voz' | 'sonido' | 'silencio';
+  radares?: any[];
+}): Promise<void> {
+  const plugin = getPlugin();
+  if (!plugin || typeof plugin.configurarRadares !== 'function') return;
+  try {
+    await plugin.configurarRadares(params);
+  } catch {}
+}
+
+/** Informa al servicio nativo que la web ya alertó este radar (evita duplicar al minimizar) */
+export async function registrarAlertaRadarNativa(radarId: string): Promise<void> {
+  const plugin = getPlugin();
+  if (!plugin || typeof plugin.registrarAlertaRadar !== 'function' || !radarId) return;
+  try {
+    await plugin.registrarAlertaRadar({ radarId });
+  } catch {}
 }

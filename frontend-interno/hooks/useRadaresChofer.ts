@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { radarService } from '@/lib/api';
+import { configurarRadaresNativos, registrarAlertaRadarNativa } from '@/lib/rastreoNativo';
 import {
   actualizarVentanaVelocidad,
   calcularBearing,
@@ -154,6 +155,10 @@ export function useRadaresChofer(latestCoords: LatestCoordsRadarInput | null) {
     }
   }, []);
 
+  useEffect(() => {
+    void configurarRadaresNativos({ habilitado, modo, radares });
+  }, [habilitado, modo, radares]);
+
   const setModo = useCallback((nuevo: ModoAlertaRadar) => {
     setModoState(nuevo);
     if (typeof window !== 'undefined') {
@@ -268,6 +273,7 @@ export function useRadaresChofer(latestCoords: LatestCoordsRadarInput | null) {
       const ultimo = ultimoAvisoRef.current.get(mejor.radar.id) || 0;
       if (ahora - ultimo >= COOLDOWN_RADAR_MS) {
         ultimoAvisoRef.current.set(mejor.radar.id, ahora);
+        void registrarAlertaRadarNativa(mejor.radar.id);
         if (modo !== 'silencio') {
           if (modo === 'sonido' || modo === 'ambos') {
             reproducirTonoRadar(modo === 'sonido');
