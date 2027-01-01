@@ -8,6 +8,7 @@ import { JwtPayload } from 'jsonwebtoken';
 import { sendPasswordResetEmail, sendPasswordChangedEmail } from '../lib/mailer';
 import { identityVerificationService } from '../services/identityVerificationService';
 import { AuthenticatedRequest } from '../types';
+import { procesarFotoPerfil } from '../services/r2Storage';
 
 export const login = async (req: Request, res: Response) => {
   try {
@@ -387,6 +388,25 @@ export const registerCliente = async (req: Request, res: Response) => {
 
       return { user, cliente };
     });
+
+    if (fotoUrl !== undefined && fotoUrl !== null && String(fotoUrl).trim() !== '') {
+      try {
+        const finalFotoUrl = await procesarFotoPerfil(fotoUrl, {
+          folder: 'clientes',
+          entityId: result.cliente.id,
+          previousUrl: existingCliente?.fotoUrl,
+        });
+        if (finalFotoUrl !== result.cliente.fotoUrl) {
+          await prisma.cliente.update({
+            where: { id: result.cliente.id },
+            data: { fotoUrl: finalFotoUrl },
+          });
+          result.cliente.fotoUrl = finalFotoUrl;
+        }
+      } catch (r2Err) {
+        console.warn('[registerCliente] No se pudo procesar fotoUrl en R2:', r2Err);
+      }
+    }
 
     // Generar tokens después de crear el usuario
     const accessToken = jwt.sign(

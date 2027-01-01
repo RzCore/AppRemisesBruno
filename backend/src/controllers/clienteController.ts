@@ -18,6 +18,7 @@ import { limiteViajeVigente } from '../lib/viajesAsignados';
 import { SELECT_TARIFA_EMPRESA, aplicaTarifaEmpresa, precioEmpresaParaDistancia, tarifasChofer } from '../lib/tarifaEmpresa';
 import { buscarDireccionesConfirmadas } from '../services/direccionesConfirmadasService';
 import { normalizarDireccion } from './clienteDireccionesController';
+import { procesarFotoPerfil } from '../services/r2Storage';
 
 // Cache y Circuit Breaker para cotizaciones (Blindaje de Carga y Resiliencia QA)
 interface RouteCacheEntry {
@@ -453,7 +454,13 @@ export const updateClienteProfile = async (req: AuthenticatedRequest, res: Respo
     if (preferenciaSexoChofer !== undefined) {
       updateData.preferenciaSexoChofer = normalizarPreferenciaSexo(preferenciaSexoChofer);
     }
-    if (fotoUrl !== undefined) updateData.fotoUrl = fotoUrl;
+    if (fotoUrl !== undefined) {
+      updateData.fotoUrl = await procesarFotoPerfil(fotoUrl, {
+        folder: 'clientes',
+        entityId: cliente.id,
+        previousUrl: cliente.fotoUrl,
+      });
+    }
     if (direccionesFrecuentes !== undefined) {
       updateData.direccionesFrecuentes =
         typeof direccionesFrecuentes === 'object'

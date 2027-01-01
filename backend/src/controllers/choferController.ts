@@ -18,6 +18,7 @@ import { esViajeProgramado, formatearFechaHoraArgentina, limiteViajeVigente } fr
 import { SELECT_TARIFA_EMPRESA, costoEsperaEmpresa, precioEmpresaParaDistancia } from '../lib/tarifaEmpresa';
 import { registrarDireccionConfirmada } from '../services/direccionesConfirmadasService';
 import { UMBRAL_LARGA_DISTANCIA_KM, calcularPrecioTarifaNormal, aplicarEtiquetaRetorno, redondearPrecioMultiplo100, redondearPrecioMultiplo500 } from '../lib/pricingUtils';
+import { procesarFotoPerfil } from '../services/r2Storage';
 import { calcularBaseLiquidacionViaje } from './liquidacionController';
 import { choferTurnosFinanzasController } from './choferTurnosFinanzasController';
 import { choferHeartbeatMap } from '../lib/choferHeartbeat';
@@ -944,7 +945,13 @@ export const choferController = {
       if (aceptaSillaRuedas !== undefined) updateData.aceptaSillaRuedas = Boolean(aceptaSillaRuedas);
       if (aceptaBaul !== undefined) updateData.aceptaBaul = Boolean(aceptaBaul);
       if (comisionPorcentaje !== undefined) updateData.comisionPorcentaje = parseFloat(comisionPorcentaje);
-      if (fotoUrl !== undefined) updateData.fotoUrl = fotoUrl;
+      if (fotoUrl !== undefined) {
+        updateData.fotoUrl = await procesarFotoPerfil(fotoUrl, {
+          folder: 'choferes',
+          entityId: existingChofer.id,
+          previousUrl: existingChofer.fotoUrl,
+        });
+      }
 
       const chofer = await prisma.chofer.update({
         where: { id },
@@ -4929,7 +4936,11 @@ export const choferController = {
       }
 
       if (fotoUrl !== undefined) {
-        dataToUpdate.fotoUrl = fotoUrl;
+        dataToUpdate.fotoUrl = await procesarFotoPerfil(fotoUrl, {
+          folder: 'choferes',
+          entityId: choferActual.id,
+          previousUrl: choferActual.fotoUrl,
+        });
       }
 
       if (aceptaMascotas !== undefined) {
