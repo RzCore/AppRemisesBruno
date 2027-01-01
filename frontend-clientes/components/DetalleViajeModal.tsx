@@ -140,58 +140,26 @@ export default function DetalleViajeModal({
 
   const descargarPdf = async () => {
     try {
-      const { jsPDF } = await import('jspdf');
-      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const margin = 18;
-      let y = 22;
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
-      doc.setTextColor(100, 116, 139);
-      doc.text('REMISES BRUNO', margin, y);
-
-      y += 8;
-      doc.setFontSize(18);
-      doc.setTextColor(15, 23, 42);
-      doc.text(`Comprobante de viaje #${codigoViaje(viaje.id)}`, margin, y);
-
-      y += 6;
-      doc.setDrawColor(226, 232, 240);
-      doc.line(margin, y, pageWidth - margin, y);
-      y += 9;
-
-      doc.setFontSize(11);
-      for (const [k, v] of filas) {
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(100, 116, 139);
-        doc.text(k, margin, y);
-
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(15, 23, 42);
-        const lines = doc.splitTextToSize(v, pageWidth - margin * 2 - 48);
-        doc.text(lines, pageWidth - margin, y, { align: 'right' });
-
-        y += Math.max(1, lines.length) * 6 + 3;
-        doc.setDrawColor(241, 245, 249);
-        doc.line(margin, y - 2, pageWidth - margin, y - 2);
-      }
-
-      y += 4;
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(14);
-      doc.setTextColor(15, 23, 42);
-      doc.text('Total', margin, y);
-      doc.text(pesos(viaje.precio), pageWidth - margin, y, { align: 'right' });
-
-      y += 12;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
-      doc.setTextColor(148, 163, 184);
-      doc.text('Comprobante informativo, no válido como factura.', margin, y);
-
-      const fileName = `comprobante-viaje-${codigoViaje(viaje.id)}.pdf`;
-      const blob = doc.output('blob');
+      const { generarComprobanteViajePdfBlob } = await import('@/lib/comprobantePdf');
+      const codigo = codigoViaje(viaje.id);
+      const fileName = `comprobante-viaje-${codigo}.pdf`;
+      const blob = await generarComprobanteViajePdfBlob({
+        codigo,
+        fechaStr: fechaHoraAR(viaje.fecha),
+        estadoLabel: ESTADOS[viaje.estado] || viaje.estado,
+        estadoRaw: viaje.estado,
+        origen: viaje.origen,
+        destino: viaje.destino,
+        chofer,
+        vehiculo: auto ? `${auto.marca} ${auto.modelo} · ${auto.patente}` : null,
+        metodoPago: viaje.metodoPago ? METODOS[viaje.metodoPago] || viaje.metodoPago : null,
+        espera: Number(viaje.costoEspera) > 0 ? pesos(viaje.costoEspera) : null,
+        cargoCancelacion:
+          cancelado && viaje.debeAbonarMinimo && Number(viaje.costoCancelacion) > 0
+            ? pesos(viaje.costoCancelacion)
+            : null,
+        total: pesos(viaje.precio),
+      });
 
       // En celular / PWA, <a download> suele no mostrarse en Descargas; Web Share API con File abre el visor/Archivos/WhatsApp nativo
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File !== 'undefined') {

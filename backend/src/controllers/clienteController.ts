@@ -4340,72 +4340,25 @@ export const descargarComprobantePdfViaje = async (req: Request, res: Response) 
     const choferNombre = viaje.chofer ? `${viaje.chofer.nombre} ${viaje.chofer.apellido || ''}`.trim() : null;
     const auto = viaje.vehiculo || viaje.chofer?.vehiculo;
 
-    const filas: Array<[string, string]> = [
-      ['Viaje', `#${codigo}`],
-      ['Fecha', fechaStr],
-      ['Estado', ESTADOS_PDF[viaje.estado] || viaje.estado],
-      ['Origen', viaje.origen],
-      ['Destino', viaje.destino],
-    ];
-    if (choferNombre) filas.push(['Chofer', choferNombre]);
-    if (auto) filas.push(['Auto', `${auto.marca} ${auto.modelo} · ${auto.patente}`]);
-    if (viaje.metodoPago) filas.push(['Pago', METODOS_PDF[viaje.metodoPago] || viaje.metodoPago]);
-    if (Number(viaje.costoEspera) > 0) filas.push(['Espera', pesosPdf(viaje.costoEspera)]);
-    if (viaje.estado === 'CANCELADO' && viaje.debeAbonarMinimo && Number(viaje.costoCancelacion) > 0) {
-      filas.push(['Cargo por cancelación', pesosPdf(viaje.costoCancelacion)]);
-    }
+    const { generarComprobanteViajePdfBuffer } = await import('../lib/comprobantePdf');
+    const pdfBuffer = await generarComprobanteViajePdfBuffer({
+      codigo,
+      fechaStr,
+      estadoLabel: ESTADOS_PDF[viaje.estado] || viaje.estado,
+      estadoRaw: viaje.estado,
+      origen: viaje.origen,
+      destino: viaje.destino,
+      chofer: choferNombre,
+      vehiculo: auto ? `${auto.marca} ${auto.modelo} · ${auto.patente}` : null,
+      metodoPago: viaje.metodoPago ? METODOS_PDF[viaje.metodoPago] || viaje.metodoPago : null,
+      espera: Number(viaje.costoEspera) > 0 ? pesosPdf(viaje.costoEspera) : null,
+      cargoCancelacion:
+        viaje.estado === 'CANCELADO' && viaje.debeAbonarMinimo && Number(viaje.costoCancelacion) > 0
+          ? pesosPdf(viaje.costoCancelacion)
+          : null,
+      total: pesosPdf(viaje.precio),
+    });
 
-    const { jsPDF } = await import('jspdf');
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const margin = 18;
-    let y = 22;
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
-    doc.setTextColor(100, 116, 139);
-    doc.text('REMISES BRUNO', margin, y);
-
-    y += 8;
-    doc.setFontSize(18);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`Comprobante de viaje #${codigo}`, margin, y);
-
-    y += 6;
-    doc.setDrawColor(226, 232, 240);
-    doc.line(margin, y, pageWidth - margin, y);
-    y += 9;
-
-    doc.setFontSize(11);
-    for (const [k, v] of filas) {
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(100, 116, 139);
-      doc.text(k, margin, y);
-
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(15, 23, 42);
-      const lines = doc.splitTextToSize(v, pageWidth - margin * 2 - 48);
-      doc.text(lines, pageWidth - margin, y, { align: 'right' });
-
-      y += Math.max(1, lines.length) * 6 + 3;
-      doc.setDrawColor(241, 245, 249);
-      doc.line(margin, y - 2, pageWidth - margin, y - 2);
-    }
-
-    y += 4;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
-    doc.setTextColor(15, 23, 42);
-    doc.text('Total', margin, y);
-    doc.text(pesosPdf(viaje.precio), pageWidth - margin, y, { align: 'right' });
-
-    y += 12;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(148, 163, 184);
-    doc.text('Comprobante informativo, no válido como factura.', margin, y);
-
-    const pdfBuffer = Buffer.from(doc.output('arraybuffer'));
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="comprobante-viaje-${codigo}.pdf"`);
     res.setHeader('Content-Length', pdfBuffer.length);
