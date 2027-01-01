@@ -189,8 +189,35 @@ export default function DetalleViajeModal({
       doc.setTextColor(148, 163, 184);
       doc.text('Comprobante informativo, no válido como factura.', margin, y);
 
-      doc.save(`comprobante-viaje-${codigoViaje(viaje.id)}.pdf`);
-      toast.success('PDF descargado');
+      const fileName = `comprobante-viaje-${codigoViaje(viaje.id)}.pdf`;
+      const blob = doc.output('blob');
+
+      // En celular / PWA, <a download> suele no mostrarse en Descargas; Web Share API con File abre el visor/Archivos/WhatsApp nativo
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File !== 'undefined') {
+        const file = new File([blob], fileName, { type: 'application/pdf' });
+        if (navigator.canShare?.({ files: [file] })) {
+          try {
+            await navigator.share({
+              title: `Comprobante Viaje #${codigoViaje(viaje.id)}`,
+              files: [file],
+            });
+            return;
+          } catch (shareErr: any) {
+            if (shareErr?.name === 'AbortError') return;
+          }
+        }
+      }
+
+      // Desktop / navegadores sin share de archivos: descarga directa + apertura en nueva pestaña si es móvil
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+      toast.success('PDF guardado en Descargas');
     } catch (err) {
       console.error('Error generando PDF del viaje:', err);
       toast.error('No se pudo generar el PDF');
