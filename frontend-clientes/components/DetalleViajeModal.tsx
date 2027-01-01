@@ -5,6 +5,7 @@ import { toast } from 'react-hot-toast';
 import { X, Share2, Download, RotateCcw, PackageSearch, Receipt, UserX, HelpCircle, MessageCircle, FileText } from 'lucide-react';
 import { ViajeCliente } from '@/types';
 import { TELEFONOS_FIJOS, WHATSAPP_REMISERIA } from '@/lib/constants/telefonos';
+import { getApiBaseUrl } from '@/lib/api';
 
 const ESTADOS: Record<string, string> = {
   PENDIENTE: 'Buscando chofer',
@@ -208,7 +209,15 @@ export default function DetalleViajeModal({
         }
       }
 
-      // Desktop / navegadores sin share de archivos: descarga directa + apertura en nueva pestaña si es móvil
+      // Fallback universal (Android WebView, PWA y Desktop): descarga HTTP real con Content-Disposition: attachment
+      const token = typeof window !== 'undefined' ? localStorage.getItem('cliente_accessToken') : null;
+      if (token) {
+        const pdfUrl = `${getApiBaseUrl()}/cliente/viajes/${viaje.id}/comprobante.pdf?token=${encodeURIComponent(token)}`;
+        window.open(pdfUrl, '_blank');
+        toast.success('Descargando comprobante PDF...');
+        return;
+      }
+
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = blobUrl;

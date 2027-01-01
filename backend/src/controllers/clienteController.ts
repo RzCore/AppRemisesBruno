@@ -4264,3 +4264,155 @@ export const verificarAutorizacionEmpresa = async (req: AuthenticatedRequest, re
     return res.status(500).json({ success: false, message: 'Error al verificar autorización de empresa' });
   }
 };
+
+export const descargarComprobantePdfViaje = async (req: Request, res: Response) => {
+  try {
+    const authHeader = req.headers['authorization'];
+    const headerToken = authHeader && authHeader.split(' ')[1];
+    const queryToken = typeof req.query.token === 'string' ? req.query.token : undefined;
+    const token = headerToken || queryToken;
+
+    if (!token) {
+      return res.status(401).json({ success: false, error: 'Token de acceso requerido' });
+    }
+
+    const jwtSecret = process.env.JWT_SECRET;
+    if (!jwtSecret) {
+      return res.status(500).json({ success: false, error: 'JWT_SECRET no configurado' });
+    }
+
+    let decoded: { id: string; rol?: string };
+    try {
+      decoded = jwt.verify(token, jwtSecret) as { id: string; rol?: string };
+    } catch {
+      return res.status(401).json({ success: false, error: 'Token inválido o expirado' });
+    }
+
+    const { id: viajeId } = req.params;
+    const cliente = await prisma.cliente.findUnique({
+      where: { userId: decoded.id },
+      select: { id: true },
+    });
+
+    if (!cliente) {
+      return res.status(403).json({ success: false, error: 'Cliente no encontrado' });
+    }
+
+    const viaje = await prisma.viaje.findFirst({
+      where: { id: viajeId, clienteId: cliente.id },
+      include: {
+        chofer: { select: { nombre: true, apellido: true, vehiculo: { select: { marca: true, modelo: true, patente: true } } } },
+        vehiculo: { select: { marca: true, modelo: true, patente: true } },
+      },
+    });
+
+    if (!viaje) {
+      return res.status(404).json({ success: false, error: 'Viaje no encontrado' });
+    }
+
+    const ESTADOS_PDF: Record<string, string> = {
+      PENDIENTE: 'Buscando chofer',
+      ACEPTADO: 'Aceptado',
+      EN_CAMINO: 'En camino',
+      EN_CURSO: 'En curso',
+      COMPLETADO: 'Completado',
+      CANCELADO: 'Cancelado',
+      IMPAGO: 'Impago',
+    };
+    const METODOS_PDF: Record<string, string> = {
+      EFECTIVO: 'Efectivo',
+      TRANSFERENCIA: 'Transferencia',
+      CUENTA_CORRIENTE: 'Cuenta corriente',
+    };
+    const pesosPdf = (n: unknown) => {
+      const v = Number(n);
+      return Number.isFinite(v) ? `$${Math.round(v).toLocaleString('es-AR')}` : '-';
+    };
+    const codigo = viaje.id.slice(-6).toUpperCase();
+    const fechaStr = new Date(viaje.fecha).toLocaleString('es-AR', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const choferNombre = viaje.chofer ? `${viaje.chofer.nombre} ${viaje.chofer.apellido || ''}`.trim() : null;
+    const auto = viaje.vehiculo || viaje.chofer?.vehiculo;
+
+    const filas: Array<[string, string]> = [
+      ['Viaje', `#${codigo}`],
+      ['Fecha', fechaStr],
+      ['Estado', ESTADOS_PDF[viaje.estado] || viaje.estado],
+      ['Origen', viaje.origen],
+      ['Destino', viaje.destino],
+    ];
+    if (choferNombre) filas.push(['Chofer', choferNombre]);
+    if (auto) filas.push(['Auto', `${auto.marca} ${auto.modelo} · ${auto.patente}`]);
+    if (viaje.metodoPago) filas.push(['Pago', METODOS_PDF[viaje.metodoPago] || viaje.metodoPago]);
+    if (Number(viaje.costoEspera) > 0) filas.push(['Espera', pesosPdf(viaje.costoEspera)]);
+    if (viaje.estado === 'CANCELADO' && viaje.debeAbonarMinimo && Number(viaje.costoCancelacion) > 0) {
+      filas.push(['Cargo por cancelación', pesosPdf(viaje.costoCancelacion)]);
+    }
+
+    const { jsPDF } = await import('jspdf');
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const margin = 18;
+    let y = 22;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(100, 116, 139);
+    doc.text('REMISES BRUNO', margin, y);
+
+    y += 8;
+    doc.setFontSize(18);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`Comprobante de viaje #${codigo}`, margin, y);
+
+    y += 6;
+    doc.setDrawColor(226, 232, 240);
+    doc.line(margin, y, pageWidth - margin, y);
+    y += 9;
+
+    doc.setFontSize(11);
+    for (const [k, v] of filas) {
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      doc.text(k, margin, y);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      const lines = doc.splitTextToSize(v, pageWidth - margin * 2 - 48);
+      doc.text(lines, pageWidth - margin, y, { align: 'right' });
+
+      y += Math.max(1, lines.length) * 6 + 3;
+      doc.setDrawColor(241, 245, 249);
+      doc.line(margin, y - 2, pageWidth - margin, y - 2);
+    }
+
+    y += 4;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Total', margin, y);
+    doc.text(pesosPdf(viaje.precio), pageWidth - margin, y, { align: 'right' });
+
+    y += 12;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(148, 163, 184);
+    doc.text('Comprobante informativo, no válido como factura.', margin, y);
+
+    const pdfBuffer = Buffer.from(doc.output('arraybuffer'));
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="comprobante-viaje-${codigo}.pdf"`);
+    res.setHeader('Content-Length', pdfBuffer.length);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.send(pdfBuffer);
+  } catch (error) {
+    console.error('Error al generar comprobante PDF:', error);
+    return res.status(500).json({ success: false, error: 'No se pudo generar el comprobante PDF' });
+  }
+};
