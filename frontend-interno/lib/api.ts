@@ -1600,6 +1600,63 @@ export const facturacionAdminService = {
   },
 };
 
+export interface R2FolderStats {
+  objetos: number;
+  bytes: number;
+}
+
+export interface R2AdminStats {
+  r2: {
+    configurado: boolean;
+    bucketName: string;
+    publicUrl: string;
+    limiteGratisBytes: number;
+    totalObjetos: number;
+    totalBytes: number;
+    libreBytes: number;
+    porcentajeUsado: number;
+    porCarpeta: {
+      clientes: R2FolderStats;
+      choferes: R2FolderStats;
+      vouchersArt: R2FolderStats;
+      otros: R2FolderStats;
+    };
+  };
+  cuentas: {
+    clientes: {
+      total: number;
+      conFotoR2: number;
+      conFotoBase64: number;
+      conFotoTotal: number;
+      sinFoto: number;
+    };
+    choferes: {
+      total: number;
+      conFotoR2: number;
+      conFotoBase64: number;
+      conFotoTotal: number;
+      sinFoto: number;
+    };
+    vouchersArt: {
+      total: number;
+      enR2: number;
+      enBase64: number;
+    };
+  };
+  generadoEn: string;
+}
+
+export const r2AdminService = {
+  obtenerStats: async (): Promise<ApiResponse<R2AdminStats>> => {
+    try {
+      const response = await api.get('/admin/r2/stats');
+      return handleApiResponse<R2AdminStats>(response);
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.error || 'No se pudieron obtener las estadísticas de R2' };
+    }
+  },
+};
+
 export const cargosPasajerosService = {
   listar: async (params: { estado: 'PENDIENTE' | 'COBRADA'; q?: string }): Promise<ApiResponse<any[]>> => {
     try {

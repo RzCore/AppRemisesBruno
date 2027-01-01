@@ -32,6 +32,7 @@ import whatsappRoutes from './routes/whatsapp';
 import gastosRemiseriaRoutes from './routes/gastosRemiseria';
 import deudasCancelacionRoutes from './routes/deudasCancelacion';
 import adminFacturacionRoutes from './routes/adminFacturacion';
+import adminR2Routes from './routes/adminR2';
 import radaresRoutes from './routes/radares';
 
 // Cargar variables de entorno
@@ -146,6 +147,7 @@ app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/gastos-remiseria', gastosRemiseriaRoutes);
 app.use('/api/deudas-cancelacion', deudasCancelacionRoutes);
 app.use('/api/admin/facturacion', adminFacturacionRoutes);
+app.use('/api/admin/r2', adminR2Routes);
 app.use('/api/radares', radaresRoutes);
 
 // Ruta de salud con chequeo real de PostgreSQL y métricas básicas de proceso

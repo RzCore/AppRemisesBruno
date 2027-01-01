@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import sharp from 'sharp';
 
 const getR2Config = () => {
@@ -211,4 +211,92 @@ export const procesarVoucherArt = async (
   }
 
   return { url: `${publicUrl}/${key}`, isWebp: true };
+};
+
+export interface R2FolderStats {
+  objetos: number;
+  bytes: number;
+}
+
+export interface R2BucketStats {
+  configurado: boolean;
+  bucketName: string;
+  publicUrl: string;
+  limiteGratisBytes: number;
+  totalObjetos: number;
+  totalBytes: number;
+  libreBytes: number;
+  porcentajeUsado: number;
+  porCarpeta: {
+    clientes: R2FolderStats;
+    choferes: R2FolderStats;
+    vouchersArt: R2FolderStats;
+    otros: R2FolderStats;
+  };
+}
+
+const R2_FREE_TIER_BYTES = 10 * 1000 * 1000 * 1000; // 10 GB (10^10 bytes según plan gratuito de Cloudflare R2)
+
+export const obtenerEstadisticasR2 = async (): Promise<R2BucketStats> => {
+  const { bucketName, publicUrl } = getR2Config();
+  const base: R2BucketStats = {
+    configurado: isR2Configured(),
+    bucketName: bucketName || '',
+    publicUrl: publicUrl || '',
+    limiteGratisBytes: R2_FREE_TIER_BYTES,
+    totalObjetos: 0,
+    totalBytes: 0,
+    libreBytes: R2_FREE_TIER_BYTES,
+    porcentajeUsado: 0,
+    porCarpeta: {
+      clientes: { objetos: 0, bytes: 0 },
+      choferes: { objetos: 0, bytes: 0 },
+      vouchersArt: { objetos: 0, bytes: 0 },
+      otros: { objetos: 0, bytes: 0 },
+    },
+  };
+
+  if (!base.configurado) {
+    return base;
+  }
+
+  const client = getS3Client();
+  let continuationToken: string | undefined;
+
+  do {
+    const res = await client.send(
+      new ListObjectsV2Command({
+        Bucket: bucketName,
+        ContinuationToken: continuationToken,
+      })
+    );
+
+    for (const obj of res.Contents || []) {
+      const size = obj.Size || 0;
+      const key = obj.Key || '';
+      base.totalObjetos++;
+      base.totalBytes += size;
+
+      if (key.startsWith('avatars/clientes/')) {
+        base.porCarpeta.clientes.objetos++;
+        base.porCarpeta.clientes.bytes += size;
+      } else if (key.startsWith('avatars/choferes/')) {
+        base.porCarpeta.choferes.objetos++;
+        base.porCarpeta.choferes.bytes += size;
+      } else if (key.startsWith('vouchers-art/')) {
+        base.porCarpeta.vouchersArt.objetos++;
+        base.porCarpeta.vouchersArt.bytes += size;
+      } else {
+        base.porCarpeta.otros.objetos++;
+        base.porCarpeta.otros.bytes += size;
+      }
+    }
+
+    continuationToken = res.IsTruncated ? res.NextContinuationToken : undefined;
+  } while (continuationToken);
+
+  base.libreBytes = Math.max(0, R2_FREE_TIER_BYTES - base.totalBytes);
+  base.porcentajeUsado = Number(((base.totalBytes / R2_FREE_TIER_BYTES) * 100).toFixed(4));
+
+  return base;
 };

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { remiseriaService, duenioService, appUsageService } from '@/lib/api';
 import { Remiseria, Duenio } from '@/types';
-import { Car, Users, Building, LogOut, Plus, Eye, Activity, TrendingUp, Clock, UserCheck, Receipt, Radio } from 'lucide-react';
+import { Car, Users, Building, LogOut, Plus, Eye, Activity, TrendingUp, Clock, UserCheck, Receipt, Radio, HardDrive } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAppTracking } from '@/hooks/useAppTracking';
 
@@ -266,6 +266,19 @@ export default function AdminDashboard() {
               <div>
                 <h3 className="font-medium text-gray-900">Radares, Multas y Choferes</h3>
                 <p className="text-sm text-gray-600">Servicio mensual, multas PBA/CABA y OSM</p>
+              </div>
+            </div>
+          </button>
+
+          <button
+            onClick={() => router.push('/admin/r2')}
+            className="card card-hover p-6"
+          >
+            <div className="flex items-center">
+              <HardDrive className="w-6 h-6 text-orange-600 mr-3" />
+              <div>
+                <h3 className="font-medium text-gray-900">Almacenamiento R2</h3>
+                <p className="text-sm text-gray-600">Fotos de perfil y espacio libre (10 GB)</p>
               </div>
             </div>
           </button>
