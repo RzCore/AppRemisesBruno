@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
-import { X, Share2, Printer, RotateCcw, PackageSearch, Receipt, UserX, HelpCircle, MessageCircle, FileText } from 'lucide-react';
+import { X, Share2, Download, RotateCcw, PackageSearch, Receipt, UserX, HelpCircle, MessageCircle, FileText } from 'lucide-react';
 import { ViajeCliente } from '@/types';
 import { TELEFONOS_FIJOS, WHATSAPP_REMISERIA } from '@/lib/constants/telefonos';
 
@@ -137,6 +137,66 @@ export default function DetalleViajeModal({
     }
   };
 
+  const descargarPdf = async () => {
+    try {
+      const { jsPDF } = await import('jspdf');
+      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const margin = 18;
+      let y = 22;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(100, 116, 139);
+      doc.text('REMISES BRUNO', margin, y);
+
+      y += 8;
+      doc.setFontSize(18);
+      doc.setTextColor(15, 23, 42);
+      doc.text(`Comprobante de viaje #${codigoViaje(viaje.id)}`, margin, y);
+
+      y += 6;
+      doc.setDrawColor(226, 232, 240);
+      doc.line(margin, y, pageWidth - margin, y);
+      y += 9;
+
+      doc.setFontSize(11);
+      for (const [k, v] of filas) {
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(100, 116, 139);
+        doc.text(k, margin, y);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(15, 23, 42);
+        const lines = doc.splitTextToSize(v, pageWidth - margin * 2 - 48);
+        doc.text(lines, pageWidth - margin, y, { align: 'right' });
+
+        y += Math.max(1, lines.length) * 6 + 3;
+        doc.setDrawColor(241, 245, 249);
+        doc.line(margin, y - 2, pageWidth - margin, y - 2);
+      }
+
+      y += 4;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.setTextColor(15, 23, 42);
+      doc.text('Total', margin, y);
+      doc.text(pesos(viaje.precio), pageWidth - margin, y, { align: 'right' });
+
+      y += 12;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(148, 163, 184);
+      doc.text('Comprobante informativo, no válido como factura.', margin, y);
+
+      doc.save(`comprobante-viaje-${codigoViaje(viaje.id)}.pdf`);
+      toast.success('PDF descargado');
+    } catch (err) {
+      console.error('Error generando PDF del viaje:', err);
+      toast.error('No se pudo generar el PDF');
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4 animate-fade-in">
       <div className="bg-white dark:bg-slate-900 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-xl border border-gray-100 dark:border-slate-800 max-h-[92vh] overflow-y-auto">
@@ -185,10 +245,10 @@ export default function DetalleViajeModal({
             </button>
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={descargarPdf}
               className="flex flex-col items-center gap-1 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-xs font-bold hover:bg-gray-200 dark:hover:bg-slate-700"
             >
-              <Printer className="w-4 h-4" />
+              <Download className="w-4 h-4" />
               Guardar PDF
             </button>
             <button
