@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { prisma } from '../src/lib/prisma';
-import { isR2Configured, procesarFotoPerfil } from '../src/services/r2Storage';
+import { isR2Configured, procesarFotoPerfil, procesarVoucherArt } from '../src/services/r2Storage';
 
 const isDryRun = process.argv.includes('--dry-run');
 
@@ -96,6 +96,56 @@ async function main() {
   console.log('\n=== Resumen ===');
   console.log('Clientes:', resClientes);
   console.log('Choferes:', resChoferes);
+
+  // Vouchers ART (Viaje.voucherArtUrl)
+  const vouchers = await prisma.viaje.findMany({
+    where: { voucherArtUrl: { startsWith: 'data:image/' } },
+    select: { id: true, voucherArtNombre: true },
+  });
+  console.log(`\n[vouchers-art] Encontrados ${vouchers.length} registros con voucher base64.`);
+
+  let vouchersMigrados = 0;
+  let vouchersErrores = 0;
+  if (!isDryRun && vouchers.length > 0) {
+    for (let i = 0; i < vouchers.length; i++) {
+      const { id, voucherArtNombre } = vouchers[i];
+      try {
+        const actual = await prisma.viaje.findUnique({
+          where: { id },
+          select: { id: true, voucherArtUrl: true },
+        });
+        if (!actual?.voucherArtUrl || !actual.voucherArtUrl.startsWith('data:image/')) continue;
+
+        const { url, isWebp } = await procesarVoucherArt(actual.voucherArtUrl, {
+          viajeId: id,
+          previousUrl: null,
+        });
+
+        if (url && url.startsWith('http')) {
+          const nuevoNombre =
+            isWebp && voucherArtNombre
+              ? voucherArtNombre.replace(/\.(png|jpe?g)$/i, '.webp')
+              : voucherArtNombre;
+          await prisma.viaje.update({
+            where: { id },
+            data: { voucherArtUrl: url, voucherArtNombre: nuevoNombre },
+          });
+          vouchersMigrados++;
+          console.log(`[vouchers-art] (${i + 1}/${vouchers.length}) ${id} -> ${url}`);
+        } else {
+          vouchersErrores++;
+        }
+      } catch (err) {
+        vouchersErrores++;
+        console.error(`[vouchers-art] (${i + 1}/${vouchers.length}) Error migrando ${id}:`, err);
+      }
+    }
+  }
+  console.log('Vouchers ART:', {
+    total: vouchers.length,
+    migrados: vouchersMigrados,
+    errores: vouchersErrores,
+  });
 }
 
 main()

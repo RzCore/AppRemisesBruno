@@ -6,6 +6,7 @@ import { redondearKmArt } from '../lib/pricingUtils';
 import { encryptPortalPassword, sincronizarPortalArt } from '../services/felevalSyncService';
 import { getDuenioRemiseriasInfo } from '../lib/duenioLookupCache';
 import { enviarAvisoViajeAsignadoOffline } from '../services/driverAssignmentNotificationService';
+import { eliminarObjetoR2, procesarVoucherArt } from '../services/r2Storage';
 
 async function resolveRemiseriaId(req: AuthenticatedRequest): Promise<string | null> {
   const userId = req.user?.id;
@@ -1952,6 +1953,7 @@ export const artEmpresaController = {
       }
 
       if (!voucherBase64) {
+        await eliminarObjetoR2(viaje.voucherArtUrl);
         const actualizado = await prisma.viaje.update({
           where: { id: viaje.id },
           data: {
@@ -1973,10 +1975,15 @@ export const artEmpresaController = {
         return res.status(400).json({ success: false, message: 'Formato de imagen inválido' });
       }
 
-      const ext = voucherBase64.startsWith('data:image/png')
-        ? 'png'
-        : voucherBase64.startsWith('data:image/webp')
-          ? 'webp'
+      const { url: voucherFinalUrl, isWebp } = await procesarVoucherArt(voucherBase64, {
+        viajeId: viaje.id,
+        previousUrl: viaje.voucherArtUrl,
+      });
+
+      const ext = isWebp
+        ? 'webp'
+        : voucherBase64.startsWith('data:image/png')
+          ? 'png'
           : 'jpg';
 
       const fechaStr = new Date(viaje.fecha).toLocaleDateString('en-CA', {
@@ -1990,7 +1997,7 @@ export const artEmpresaController = {
       const actualizado = await prisma.viaje.update({
         where: { id: viaje.id },
         data: {
-          voucherArtUrl: voucherBase64,
+          voucherArtUrl: voucherFinalUrl,
           voucherArtNombre: nombreArchivo,
           voucherArtSubidoEn: new Date(),
         },
@@ -2071,10 +2078,34 @@ export const artEmpresaController = {
 
       for (const v of viajesConVoucher) {
         if (!v.voucherArtUrl) continue;
-        const match = v.voucherArtUrl.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
-        if (!match) continue;
-        const ext = match[1] === 'png' ? 'png' : match[1] === 'webp' ? 'webp' : 'jpg';
-        const dataBuf = Buffer.from(match[2], 'base64');
+
+        let ext = 'webp';
+        let dataBuf: Buffer | null = null;
+
+        if (/^https?:\/\//i.test(v.voucherArtUrl)) {
+          try {
+            const resp = await fetch(v.voucherArtUrl);
+            if (!resp.ok) {
+              console.warn(`[ZIP Vouchers] No se pudo descargar ${v.voucherArtUrl}: HTTP ${resp.status}`);
+              continue;
+            }
+            const arrBuf = await resp.arrayBuffer();
+            dataBuf = Buffer.from(arrBuf);
+            const urlSinQuery = v.voucherArtUrl.split('?')[0].toLowerCase();
+            if (urlSinQuery.endsWith('.png')) ext = 'png';
+            else if (urlSinQuery.endsWith('.jpg') || urlSinQuery.endsWith('.jpeg')) ext = 'jpg';
+          } catch (fetchErr) {
+            console.warn(`[ZIP Vouchers] Error descargando ${v.voucherArtUrl}:`, fetchErr);
+            continue;
+          }
+        } else {
+          const match = v.voucherArtUrl.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+          if (!match) continue;
+          ext = match[1] === 'png' ? 'png' : match[1] === 'webp' ? 'webp' : 'jpg';
+          dataBuf = Buffer.from(match[2], 'base64');
+        }
+
+        if (!dataBuf || dataBuf.length === 0) continue;
 
         const fechaStr = new Date(v.fecha).toLocaleDateString('en-CA', {
           timeZone: 'America/Argentina/Buenos_Aires',

@@ -137,3 +137,78 @@ export const procesarFotoPerfil = async (
 
   return `${publicUrl}/${key}`;
 };
+
+export interface ProcesarVoucherArtOptions {
+  viajeId: string;
+  previousUrl?: string | null;
+}
+
+/**
+ * Procesa una foto de voucher ART manteniendo su relación de aspecto (máx. 1600px)
+ * en WebP calidad 85 para conservar legibilidad de firma/texto, y la sube a R2.
+ */
+export const procesarVoucherArt = async (
+  input: string | null | undefined,
+  options: ProcesarVoucherArtOptions
+): Promise<{ url: string | null; isWebp: boolean }> => {
+  const { viajeId, previousUrl } = options;
+
+  if (input === null || input === undefined || String(input).trim() === '') {
+    await eliminarObjetoR2(previousUrl);
+    return { url: null, isWebp: false };
+  }
+
+  const trimmed = String(input).trim();
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    return { url: trimmed, isWebp: trimmed.toLowerCase().endsWith('.webp') };
+  }
+
+  if (!trimmed.startsWith('data:image/')) {
+    throw new Error('Formato de imagen inválido');
+  }
+
+  if (!isR2Configured()) {
+    if (!warnedMissingConfig) {
+      warnedMissingConfig = true;
+      console.warn('[R2] Variables R2_* incompletas en .env; se mantiene base64 en PostgreSQL como fallback.');
+    }
+    return { url: trimmed, isWebp: trimmed.startsWith('data:image/webp') };
+  }
+
+  const match = trimmed.match(/^data:image\/[a-zA-Z0-9+.-]+;base64,(.+)$/s);
+  if (!match) {
+    throw new Error('Formato de imagen base64 inválido');
+  }
+
+  const rawBuffer = Buffer.from(match[1], 'base64');
+  if (rawBuffer.length === 0) {
+    throw new Error('La imagen enviada está vacía');
+  }
+
+  const webpBuffer = await sharp(rawBuffer)
+    .rotate()
+    .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 85 })
+    .toBuffer();
+
+  const { bucketName, publicUrl } = getR2Config();
+  const suffix = crypto.randomBytes(8).toString('hex');
+  const key = `vouchers-art/${viajeId}-${suffix}.webp`;
+
+  await getS3Client().send(
+    new PutObjectCommand({
+      Bucket: bucketName,
+      Key: key,
+      Body: webpBuffer,
+      ContentType: 'image/webp',
+      CacheControl: 'public, max-age=31536000, immutable',
+    })
+  );
+
+  if (previousUrl && previousUrl !== `${publicUrl}/${key}`) {
+    await eliminarObjetoR2(previousUrl);
+  }
+
+  return { url: `${publicUrl}/${key}`, isWebp: true };
+};
